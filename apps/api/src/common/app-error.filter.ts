@@ -6,21 +6,50 @@ import {
   Logger,
 } from '@nestjs/common';
 import { AppError, type ApiErrorBody, ErrorCode } from '@oriachad/shared';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
+import type { ErrorsService } from '../telemetry/errors.service';
 
 /**
  * Turns every thrown error into a consistent {@link ApiErrorBody} with a stable
  * code. The web app owns the Arabic wording, so we never send raw messages.
+ * Records 5xx server errors into error_events.
  */
 @Catch()
 export class AppErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger('AppErrorFilter');
 
+  constructor(private readonly errorsService?: ErrorsService) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
-    const res = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const req = http.getRequest<Request>();
+    const res = http.getResponse<Response>();
+
+    const requestId =
+      (typeof req.headers?.['x-request-id'] === 'string'
+        ? req.headers['x-request-id']
+        : undefined) || randomUUID();
+
+    res.setHeader('x-request-id', requestId);
+
+    const userId: number | undefined = (req as any).principal?.userId;
 
     if (exception instanceof AppError) {
+      if (exception.status >= 500 && this.errorsService) {
+        this.errorsService.record({
+          source: 'api',
+          route: req.originalUrl || req.url,
+          method: req.method,
+          status: exception.status,
+          code: exception.code,
+          message: exception.message,
+          stack: exception.stack,
+          userId,
+          requestId,
+        });
+      }
       res.status(exception.status).json(exception.toBody());
       return;
     }
@@ -39,11 +68,41 @@ export class AppErrorFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const code = status === 401 ? ErrorCode.UNAUTHENTICATED : mapStatus(status);
+
+      if (status >= 500 && this.errorsService) {
+        this.errorsService.record({
+          source: 'api',
+          route: req.originalUrl || req.url,
+          method: req.method,
+          status,
+          code,
+          message: exception.message,
+          stack: exception.stack,
+          userId,
+          requestId,
+        });
+      }
+
       res.status(status).json({ code } satisfies ApiErrorBody);
       return;
     }
 
     this.logger.error('Unhandled error', exception instanceof Error ? exception.stack : exception);
+
+    if (this.errorsService) {
+      this.errorsService.record({
+        source: 'api',
+        route: req.originalUrl || req.url,
+        method: req.method,
+        status: 500,
+        code: ErrorCode.UNKNOWN,
+        message: exception instanceof Error ? exception.message : String(exception),
+        stack: exception instanceof Error ? exception.stack : undefined,
+        userId,
+        requestId,
+      });
+    }
+
     res.status(500).json({ code: ErrorCode.UNKNOWN } satisfies ApiErrorBody);
   }
 }

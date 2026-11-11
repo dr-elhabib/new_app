@@ -6,6 +6,7 @@ import {
   ErrorCode,
   type FileKind,
   type StoredFile,
+  UsageEvent,
   UserRole,
 } from '@oriachad/shared';
 import { eq } from 'drizzle-orm';
@@ -18,6 +19,7 @@ import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { files } from '../db/schema/index';
+import { UsageService } from '../telemetry/usage.service';
 import { resolveMime } from './sniff';
 
 export interface FileUploadInput {
@@ -29,7 +31,10 @@ export interface FileUploadInput {
 export class FilesService {
   private readonly env = loadEnv();
 
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    private readonly usage?: UsageService,
+  ) {}
 
   /**
    * Save an uploaded file after validating its sniffed MIME type and size limit.
@@ -73,6 +78,8 @@ export class FilesService {
     if (!row) {
       throw new Error('Failed to insert file record');
     }
+
+    this.usage?.record(UsageEvent.FILE_UPLOADED, owner.userId, { kind, fileId: row.id });
 
     return this.toStoredFile(row);
   }

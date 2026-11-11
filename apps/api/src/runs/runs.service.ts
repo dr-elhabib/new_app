@@ -8,6 +8,7 @@ import {
   type RunWarning,
   type StoredRun,
   type Term,
+  UsageEvent,
 } from '@oriachad/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
@@ -16,6 +17,7 @@ import { DB } from '../db/db.module';
 import { runs } from '../db/schema/index';
 import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { UsageService } from '../telemetry/usage.service';
 import { AnalysisRegistry, type RunContext } from './registry';
 
 @Injectable()
@@ -25,6 +27,7 @@ export class RunsService implements OnModuleInit {
     private readonly jobs: JobsService,
     private readonly notifications: NotificationsService,
     private readonly registry: AnalysisRegistry,
+    private readonly usage?: UsageService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -71,6 +74,11 @@ export class RunsService implements OnModuleInit {
       }
 
       await this.jobs.enqueue('run.execute', { runId: row.id });
+      this.usage?.record(UsageEvent.RUN_STARTED, scope.adviserId, {
+        code,
+        term,
+        runId: row.id,
+      });
       return { runId: row.id };
     } catch (err: any) {
       if (
@@ -149,6 +157,10 @@ export class RunsService implements OnModuleInit {
           { runId: run.id, code: run.analysisCode },
           tx as Database,
         );
+        this.usage?.record(UsageEvent.RUN_SUCCEEDED, run.adviserId, {
+          code: run.analysisCode,
+          runId: run.id,
+        });
       });
     } catch (err: any) {
       // 3. On failure, transaction rolled back; record FAILED and notify RUN_FAILED
@@ -167,6 +179,10 @@ export class RunsService implements OnModuleInit {
         NotificationKind.RUN_FAILED,
         { runId: run.id, code: run.analysisCode, error: errorMessage },
       );
+      this.usage?.record(UsageEvent.RUN_FAILED, run.adviserId, {
+        code: run.analysisCode,
+        runId: run.id,
+      });
     }
   }
 

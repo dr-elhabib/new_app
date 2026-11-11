@@ -6,6 +6,7 @@ import {
   type LoginInput,
   type PublicUser,
   type SessionInfo,
+  UsageEvent,
 } from '@oriachad/shared';
 import argon2 from 'argon2';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -15,6 +16,7 @@ import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { refreshTokens, users } from '../db/schema/index';
+import { UsageService } from '../telemetry/usage.service';
 import { newRefreshToken, sha256Hex, signAccessToken } from './tokens';
 
 /** A refresh token re-presented within this window was rotated by another tab, not stolen. */
@@ -55,6 +57,7 @@ export class AuthService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly years: SchoolYearService,
+    private readonly usage?: UsageService,
   ) {}
 
   async login(input: LoginInput): Promise<{ session: SessionInfo; tokens: IssuedTokens }> {
@@ -68,6 +71,7 @@ export class AuthService {
     }
     if (user.status === AccountStatus.SUSPENDED) throw new AppError(ErrorCode.ACCOUNT_NOT_ACTIVE);
 
+    this.usage?.record(UsageEvent.SIGN_IN, user.id);
     const tokens = await this.issue(user, randomUUID(), input.rememberMe);
     return { session: await this.sessionFor(user), tokens };
   }

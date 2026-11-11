@@ -4,3 +4,4 @@ export * from './auth';
 export * from './files';
 export * from './jobs';
 export * from './imports';
+export * from './telemetry';

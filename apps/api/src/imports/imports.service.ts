@@ -6,6 +6,7 @@ import {
   type ImportReport,
   locateHeader,
   type RowIssue,
+  UsageEvent,
 } from '@oriachad/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
@@ -16,6 +17,7 @@ import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { files, importBatches } from '../db/schema/index';
+import { UsageService } from '../telemetry/usage.service';
 import { ImportRegistry } from './registry';
 import { readGrid } from './xlsx';
 
@@ -27,6 +29,7 @@ export class ImportsService {
     @Inject(DB) private readonly db: Database,
     private readonly aliases: AliasesService,
     private readonly registry: ImportRegistry,
+    private readonly usage?: UsageService,
   ) {}
 
   /**
@@ -58,6 +61,8 @@ export class ImportsService {
     const issueRowSet = new Set(issues.map((i) => i.row));
     const validRows = rows.filter((r) => !issueRowSet.has(r.row));
     const totalDataRows = rows.length + issueRowSet.size - rows.filter((r) => issueRowSet.has(r.row)).length;
+
+    this.usage?.record(UsageEvent.IMPORT_CHECKED, scope.adviserId, { kind, fileId });
 
     return {
       kind,
@@ -139,6 +144,11 @@ export class ImportsService {
         .returning();
 
       if (!batch) throw new Error('Failed to record import batch');
+      this.usage?.record(UsageEvent.IMPORT_COMMITTED, scope.adviserId, {
+        kind,
+        fileId,
+        committed,
+      });
       return { batchId: batch.id, committed };
     });
   }

@@ -16,6 +16,7 @@ import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { RunsModule } from './runs/runs.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
+import { TelemetryModule } from './telemetry/telemetry.module';
 
 /**
  * Root module. Feature modules are added here one per proposal module
@@ -38,6 +39,7 @@ import { SchoolYearsModule } from './school-years/school-years.module';
     NotificationsModule,
     RunsModule,
     SchoolYearsModule,
+    TelemetryModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AppThrottlerGuard },

@@ -1,14 +1,34 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AccessModule } from './access/access.module';
+import { AuthGuard } from './access/auth.guard';
+import { CsrfGuard } from './access/csrf.guard';
+import { AppThrottlerGuard, RATE_LIMITS } from './access/throttler.guard';
 import { AuthModule } from './auth/auth.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
+import { MailModule } from './mail/mail.module';
 
 /**
  * Root module. Feature modules are added here one per proposal module
  * (accounts, school data, planning, casework, orientation, …).
+ *
+ * Global guards run in the order listed: rate limit → CSRF header → auth.
  */
 @Module({
-  imports: [DbModule, AccessModule, AuthModule, HealthModule],
+  imports: [
+    ThrottlerModule.forRoot([{ name: 'default', ...RATE_LIMITS.default }]),
+    DbModule,
+    AccessModule,
+    MailModule,
+    AuthModule,
+    HealthModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
 })
 export class AppModule {}

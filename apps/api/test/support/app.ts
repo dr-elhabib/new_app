@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
 import supertest from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
@@ -36,7 +37,8 @@ export async function createTestApp(): Promise<TestApp> {
     app,
     db,
     reset,
-    http: () => supertest.agent(app.getHttpServer()),
+    // Each agent is its own client for rate limiting (x-test-client is honoured only in tests).
+    http: () => supertest.agent(app.getHttpServer()).set('x-test-client', randomUUID()),
     close: () => app.close(),
   };
 }

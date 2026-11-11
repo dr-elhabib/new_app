@@ -1,19 +1,35 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
-import { type AuthPrincipal, loginSchema, type LoginInput, type SessionInfo, UserRole } from '@oriachad/shared';
+import { Throttle } from '@nestjs/throttler';
+import {
+  type AuthPrincipal,
+  loginSchema,
+  type LoginInput,
+  passwordResetRequestSchema,
+  passwordResetSchema,
+  type PasswordResetInput,
+  type SessionInfo,
+  UserRole,
+} from '@oriachad/shared';
 import type { Request, Response } from 'express';
 import { AllowInactive, CurrentUser, Public, Roles } from '../access/decorators';
+import { RATE_LIMITS } from '../access/throttler.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { loadEnv } from '../config/env';
 import { AuthService } from './auth.service';
 import { clearSessionCookies, REFRESH_COOKIE, setSessionCookies } from './cookies';
+import { ResetService } from './reset.service';
 
 @Controller('auth')
 export class AuthController {
   private readonly env = loadEnv();
 
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly reset: ResetService,
+  ) {}
 
   @Public()
+  @Throttle(RATE_LIMITS.login)
   @Post('login')
   @HttpCode(200)
   async login(
@@ -39,6 +55,26 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.auth.logout(readCookie(req, REFRESH_COOKIE));
     clearSessionCookies(res);
+  }
+
+  @Public()
+  @Throttle(RATE_LIMITS.resetRequest)
+  @Post('password-reset/request')
+  @HttpCode(204)
+  async requestReset(
+    @Body(new ZodValidationPipe(passwordResetRequestSchema)) body: { email: string },
+  ): Promise<void> {
+    await this.reset.request(body.email);
+  }
+
+  @Public()
+  @Throttle(RATE_LIMITS.resetConfirm)
+  @Post('password-reset/confirm')
+  @HttpCode(204)
+  async confirmReset(
+    @Body(new ZodValidationPipe(passwordResetSchema)) body: PasswordResetInput,
+  ): Promise<void> {
+    await this.reset.confirm(body);
   }
 
   @Roles(UserRole.ADVISER, UserRole.ADMIN)

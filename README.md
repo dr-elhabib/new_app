@@ -31,6 +31,20 @@ pnpm db:seed                    # one admin + demo establishment
 pnpm dev                        # web on :3000, api on :4000
 ```
 
+### Run without Docker (embedded database)
+
+Set `DATABASE_MODE=embedded` in `.env` (and optionally `EMBEDDED_PG_DATA_DIR`).
+Then run:
+
+```bash
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+This uses a local embedded database in `.pglite/` and does not require `pnpm db:up`.
+
 ## Common scripts
 
 | Command | What it does |

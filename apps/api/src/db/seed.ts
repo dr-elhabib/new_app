@@ -11,7 +11,7 @@ import { establishments, holidays, schoolYears, terms, users } from './schema/in
  */
 async function main() {
   const env = loadEnv();
-  const { db } = createDb(env.DATABASE_URL);
+  const { db } = createDb(env);
 
   const adminEmail = env.SEED_ADMIN_EMAIL ?? 'admin@oriachad.dz';
   const adminPassword = env.SEED_ADMIN_PASSWORD;

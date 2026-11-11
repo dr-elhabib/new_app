@@ -7,6 +7,7 @@ import { CsrfGuard } from './access/csrf.guard';
 import { AppThrottlerGuard, RATE_LIMITS } from './access/throttler.guard';
 import { AuthModule } from './auth/auth.module';
 import { DbModule } from './db/db.module';
+import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
 import { MailModule } from './mail/mail.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
@@ -25,6 +26,7 @@ import { SchoolYearsModule } from './school-years/school-years.module';
     MailModule,
     AuthModule,
     HealthModule,
+    FilesModule,
     SchoolYearsModule,
   ],
   providers: [

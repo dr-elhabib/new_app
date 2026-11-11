@@ -11,7 +11,9 @@ const boolFromString = z
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    DATABASE_URL: z.string().url(),
+    DATABASE_MODE: z.enum(['postgres', 'embedded']).default('postgres'),
+    DATABASE_URL: z.string().url().optional(),
+    EMBEDDED_PG_DATA_DIR: z.string().default('./.pglite'),
     API_PORT: z.coerce.number().int().positive().default(4000),
     CORS_ORIGINS: z
       .string()
@@ -40,6 +42,14 @@ const envSchema = z
     SEED_ADMIN_PASSWORD: z.string().min(8).optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.DATABASE_MODE === 'postgres' && !env.DATABASE_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL'],
+        message: 'is required when DATABASE_MODE=postgres',
+      });
+    }
+
     if (env.NODE_ENV !== 'production') return;
     for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
       const value = env[key];

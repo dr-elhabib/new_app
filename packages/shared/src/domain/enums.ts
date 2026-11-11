@@ -118,3 +118,26 @@ export const AnalysisCode = {
   CLASS_COUNCIL: 'TCO013',
 } as const;
 export type AnalysisCode = (typeof AnalysisCode)[keyof typeof AnalysisCode];
+
+/** What an uploaded file is for; each kind allows its own file types (1.8). */
+export const FileKind = {
+  ATTESTATION: 'ATTESTATION',
+  IMAGE: 'IMAGE',
+  SPREADSHEET: 'SPREADSHEET',
+  ATTACHMENT: 'ATTACHMENT',
+} as const;
+export type FileKind = (typeof FileKind)[keyof typeof FileKind];
+
+export const MIME = {
+  PDF: 'application/pdf',
+  PNG: 'image/png',
+  JPEG: 'image/jpeg',
+  XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+} as const;
+
+export const ALLOWED_MIME_BY_KIND: Record<FileKind, readonly string[]> = {
+  [FileKind.ATTESTATION]: [MIME.PDF, MIME.PNG, MIME.JPEG],
+  [FileKind.IMAGE]: [MIME.PNG, MIME.JPEG],
+  [FileKind.SPREADSHEET]: [MIME.XLSX],
+  [FileKind.ATTACHMENT]: [MIME.PDF, MIME.PNG, MIME.JPEG, MIME.XLSX],
+};

@@ -38,6 +38,7 @@ test-results/
 
 # local storage (uploads)
 /storage/
+.pglite/
 .superpowers/
 
 # local backups

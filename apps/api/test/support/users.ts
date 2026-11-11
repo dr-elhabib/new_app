@@ -51,7 +51,7 @@ export async function createEstablishment(db: Database): Promise<number> {
   const [row] = await db
     .insert(establishments)
     .values({ name: 'ثانوية الاختبار', schoolType: 'SECONDARY', wilaya: 'Oran', commune: 'Oran' })
-    .returning({ id: establishments.id });
+    .returning();
   if (!row) throw new Error('establishment insert failed');
   return row.id;
 }
@@ -63,11 +63,11 @@ export async function createCurrentYear(t: TestApp): Promise<{ currentId: number
   const [past] = await db
     .insert(schoolYears)
     .values({ label: `${y - 2}/${y - 1}`, startsOn: `${y - 2}-09-01`, endsOn: `${y - 1}-07-05`, published: true })
-    .returning({ id: schoolYears.id });
+    .returning();
   const [current] = await db
     .insert(schoolYears)
     .values({ label: `${y - 1}/${y}`, startsOn: `${y - 1}-09-01`, endsOn: `${y}-07-05`, published: true })
-    .returning({ id: schoolYears.id });
+    .returning();
   if (!past || !current) throw new Error('year insert failed');
   t.app.get(SchoolYearService).invalidate();
   return { currentId: current.id, pastId: past.id };

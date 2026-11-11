@@ -10,7 +10,7 @@ export const DB = Symbol('DB');
   providers: [
     {
       provide: DB,
-      useFactory: (): Database => createDb(loadEnv().DATABASE_URL).db,
+      useFactory: (): Database => createDb(loadEnv()).db,
     },
   ],
   exports: [DB],

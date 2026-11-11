@@ -105,7 +105,7 @@ export class AuthService {
       .update(refreshTokens)
       .set({ revokedAt: now, replacedAt: now })
       .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.revokedAt)))
-      .returning({ id: refreshTokens.id });
+      .returning();
     if (rotated.length === 0) return null; // lost a race with another tab
 
     return this.issue(user, row.familyId, row.persistent);

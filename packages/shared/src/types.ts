@@ -30,3 +30,14 @@ export interface SessionInfo {
   /** The school year that is current today, or null when none is published yet. */
   currentYearId: number | null;
 }
+
+/** Metadata of a stored upload (the bytes are fetched from GET /files/:id). */
+export interface StoredFile {
+  id: number;
+  kind: string;
+  mime: string;
+  sizeBytes: number;
+  sha256: string;
+  originalName: string;
+  createdAt: string;
+}

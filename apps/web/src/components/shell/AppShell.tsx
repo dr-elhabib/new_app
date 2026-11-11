@@ -4,6 +4,7 @@ import { menuFor, type SessionInfo } from '@oriachad/shared';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { getSelectedYearId, logout, useSession } from '@/lib/session';
+import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './Sidebar';
 import { YearSelector } from './YearSelector';
 
@@ -22,6 +23,7 @@ function Header({ session, onMenu }: { session: SessionInfo; onMenu: () => void 
         <span className="font-semibold text-brand">{session.user.fullName}</span>
       </div>
       <div className="flex items-center gap-3">
+        <NotificationBell />
         <YearSelector currentYearId={session.currentYearId} />
         <button type="button" onClick={() => void logout()} className="text-sm text-slate-600 underline">
           تسجيل الخروج

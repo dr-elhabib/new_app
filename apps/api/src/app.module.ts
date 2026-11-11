@@ -9,7 +9,9 @@ import { AuthModule } from './auth/auth.module';
 import { DbModule } from './db/db.module';
 import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
+import { JobsModule } from './jobs/jobs.module';
 import { MailModule } from './mail/mail.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 
 /**
@@ -27,6 +29,8 @@ import { SchoolYearsModule } from './school-years/school-years.module';
     AuthModule,
     HealthModule,
     FilesModule,
+    JobsModule,
+    NotificationsModule,
     SchoolYearsModule,
   ],
   providers: [

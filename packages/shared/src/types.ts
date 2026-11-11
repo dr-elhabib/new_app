@@ -41,3 +41,12 @@ export interface StoredFile {
   originalName: string;
   createdAt: string;
 }
+
+/** In-app notification received by a user. */
+export interface StoredNotification {
+  id: number;
+  kind: string;
+  payload: Record<string, unknown>;
+  readAt: string | null;
+  createdAt: string;
+}

@@ -1,0 +1,120 @@
+/**
+ * Stable domain enums. Anything that the Ministry can rename (stream labels,
+ * schooling systems) is kept as data with an alias table, NOT here.
+ */
+
+/** The three kinds of school; each has its own adviser and menu. */
+export const SchoolType = {
+  PRIMARY: 'PRIMARY', // ابتدائي
+  MIDDLE: 'MIDDLE', // متوسطة (CEM)
+  SECONDARY: 'SECONDARY', // ثانوي (LYC)
+} as const;
+export type SchoolType = (typeof SchoolType)[keyof typeof SchoolType];
+
+export const UserRole = {
+  ADVISER: 'ADVISER',
+  ADMIN: 'ADMIN',
+} as const;
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+export const AccountStatus = {
+  PENDING: 'PENDING', // قيد المراجعة
+  ACTIVE: 'ACTIVE',
+  REJECTED: 'REJECTED',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+export type AccountStatus = (typeof AccountStatus)[keyof typeof AccountStatus];
+
+/** Academic term. Annual analysis uses ANNUAL as a pseudo-term. */
+export const Term = {
+  T1: 'T1',
+  T2: 'T2',
+  T3: 'T3',
+  ANNUAL: 'ANNUAL',
+} as const;
+export type Term = (typeof Term)[keyof typeof Term];
+
+/** Grade levels, grouped by school type. Values match the Ministry labels' latin keys. */
+export const Level = {
+  // primary
+  AP1: '1AP',
+  AP2: '2AP',
+  AP3: '3AP',
+  AP4: '4AP',
+  AP5: '5AP',
+  // middle
+  AM1: '1AM',
+  AM2: '2AM',
+  AM3: '3AM',
+  AM4: '4AM',
+  // secondary
+  AS1: '1AS',
+  AS2: '2AS',
+  AS3: '3AS',
+} as const;
+export type Level = (typeof Level)[keyof typeof Level];
+
+export const LEVELS_BY_SCHOOL_TYPE: Record<SchoolType, readonly Level[]> = {
+  [SchoolType.PRIMARY]: [Level.AP1, Level.AP2, Level.AP3, Level.AP4, Level.AP5],
+  [SchoolType.MIDDLE]: [Level.AM1, Level.AM2, Level.AM3, Level.AM4],
+  [SchoolType.SECONDARY]: [Level.AS1, Level.AS2, Level.AS3],
+};
+
+/** Status of a planned activity/task on the year program. */
+export const TaskStatus = {
+  PLANNED: 'PLANNED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  PAUSED: 'PAUSED',
+  DONE: 'DONE',
+  CANCELLED: 'CANCELLED',
+  NOT_COMPLETED: 'NOT_COMPLETED',
+} as const;
+export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
+
+/** Lifecycle of a background analysis run. */
+export const RunStatus = {
+  QUEUED: 'QUEUED',
+  RUNNING: 'RUNNING',
+  SUCCEEDED: 'SUCCEEDED',
+  FAILED: 'FAILED',
+  STALE: 'STALE', // inputs changed after the run (e.g. term unlocked)
+} as const;
+export type RunStatus = (typeof RunStatus)[keyof typeof RunStatus];
+
+/** How an interview/follow-up was closed. */
+export const CaseOutcome = {
+  RESOLVED: 'RESOLVED',
+  CONTINUE: 'CONTINUE',
+  REFERRED: 'REFERRED',
+} as const;
+export type CaseOutcome = (typeof CaseOutcome)[keyof typeof CaseOutcome];
+
+/** Card step kinds (3.1 / 3.4). */
+export const StepType = {
+  MANUAL: 'MANUAL',
+  OPEN_SCREEN: 'OPEN_SCREEN',
+  DOWNLOAD_FILE: 'DOWNLOAD_FILE',
+  RUN_ANALYSIS: 'RUN_ANALYSIS',
+  DELIVER_LESSON: 'DELIVER_LESSON',
+} as const;
+export type StepType = (typeof StepType)[keyof typeof StepType];
+
+/** Origin badge for an adviser's card copy (3.4). */
+export const CardOrigin = {
+  REFERENCE: 'REFERENCE', // مرجعية, unchanged copy
+  MODIFIED: 'MODIFIED', // معدّلة
+  OWN: 'OWN', // خاصة, built by the adviser
+} as const;
+export type CardOrigin = (typeof CardOrigin)[keyof typeof CardOrigin];
+
+/** Analysis codes kept from the old app as names only. */
+export const AnalysisCode = {
+  PAST_SCHOOLING: 'TCE002',
+  TERM_ANALYSIS: 'TCE003', // parameterised across T1/T2/T3/annual
+  GUIDANCE_PATHWAY: 'TCG001',
+  STREAM_FIT: 'TCO001',
+  STREAM_DISTRIBUTION: 'TCO002',
+  EDUCATIONAL_ORGANIZATION: 'TCO005',
+  CLASS_COUNCIL: 'TCO013',
+} as const;
+export type AnalysisCode = (typeof AnalysisCode)[keyof typeof AnalysisCode];

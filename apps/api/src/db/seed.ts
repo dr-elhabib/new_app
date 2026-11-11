@@ -1,0 +1,76 @@
+import 'reflect-metadata';
+import argon2 from 'argon2';
+import { eq } from 'drizzle-orm';
+import { loadEnv } from '../config/env';
+import { closeDb, createDb } from './client';
+import { establishments, holidays, schoolYears, terms, users } from './schema/index';
+
+/**
+ * Minimal seed: one admin and one demo establishment, so a fresh database is
+ * usable immediately. Credentials come from the environment, never hard-coded.
+ */
+async function main() {
+  const env = loadEnv();
+  const { db } = createDb(env.DATABASE_URL);
+
+  const adminEmail = env.SEED_ADMIN_EMAIL ?? 'admin@oriachad.dz';
+  const adminPassword = env.SEED_ADMIN_PASSWORD;
+  if (!adminPassword) {
+    throw new Error('Set SEED_ADMIN_PASSWORD in .env before seeding (no default password).');
+  }
+
+  const existing = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
+  if (existing.length > 0) {
+    console.log(`Admin ${adminEmail} already exists; skipping.`);
+    await closeDb();
+    return;
+  }
+
+  const [school] = await db
+    .insert(establishments)
+    .values({
+      name: 'ثانوية الأمير عبد القادر',
+      schoolType: 'SECONDARY',
+      wilaya: 'Oran',
+      commune: 'Oran',
+    })
+    .returning();
+
+  await db.insert(users).values({
+    fullName: 'مدير المنصة',
+    email: adminEmail,
+    phone: '0550000000',
+    passwordHash: await argon2.hash(adminPassword),
+    role: 'ADMIN',
+    status: 'ACTIVE',
+    establishmentId: school?.id ?? null,
+  });
+
+  // Development data only: one published year so scoped screens work locally.
+  const [year] = await db
+    .insert(schoolYears)
+    .values({ label: '2026/2027', startsOn: '2026-09-01', endsOn: '2027-07-05', published: true })
+    .onConflictDoNothing()
+    .returning();
+  if (year) {
+    await db.insert(terms).values([
+      { schoolYearId: year.id, term: 'T1', startsOn: '2026-09-21', endsOn: '2026-12-03' },
+      { schoolYearId: year.id, term: 'T2', startsOn: '2026-12-04', endsOn: '2027-03-11' },
+      { schoolYearId: year.id, term: 'T3', startsOn: '2027-03-12', endsOn: '2027-06-05' },
+    ]);
+    await db.insert(holidays).values({
+      schoolYearId: year.id,
+      label: 'عطلة الشتاء',
+      startsOn: '2026-12-18',
+      endsOn: '2027-01-03',
+    });
+  }
+
+  console.log(`Seeded admin ${adminEmail}, demo establishment and school year 2026/2027.`);
+  await closeDb();
+}
+
+main().catch((err) => {
+  console.error('Seed failed:', err);
+  process.exit(1);
+});

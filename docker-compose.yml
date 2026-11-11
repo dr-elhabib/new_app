@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: oriachad2-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: oriachad
+      POSTGRES_PASSWORD: oriachad_dev
+      POSTGRES_DB: oriachad2
+    ports:
+      - "5432:5432"
+    volumes:
+      - oriachad2_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oriachad -d oriachad2"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  oriachad2_pgdata:

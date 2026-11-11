@@ -1,0 +1,38 @@
+import { ErrorCode } from './errors';
+
+/**
+ * Arabic messages for each error code. The web app looks a code up here to show
+ * the user a clear sentence. Keep these short and field-agnostic; screens add
+ * the field name when they show the message.
+ */
+export const errorMessagesAr: Record<ErrorCode, string> = {
+  [ErrorCode.UNKNOWN]: 'حدث خطأ غير متوقع. حاول مرة أخرى.',
+  [ErrorCode.VALIDATION]: 'تحقق من البيانات المدخلة.',
+  [ErrorCode.NOT_FOUND]: 'العنصر المطلوب غير موجود.',
+  [ErrorCode.CONFLICT]: 'العملية تتعارض مع بيانات موجودة.',
+
+  [ErrorCode.UNAUTHENTICATED]: 'يجب تسجيل الدخول للمتابعة.',
+  [ErrorCode.INVALID_CREDENTIALS]: 'البريد الإلكتروني أو كلمة السر غير صحيحة.',
+  [ErrorCode.SESSION_EXPIRED]: 'انتهت الجلسة. يرجى تسجيل الدخول من جديد.',
+  [ErrorCode.FORBIDDEN]: 'لا تملك صلاحية القيام بهذه العملية.',
+  [ErrorCode.NOT_OWNER]: 'لا يمكنك الوصول إلى بيانات مستشار آخر.',
+  [ErrorCode.ACCOUNT_NOT_ACTIVE]: 'حسابك قيد المراجعة ولم يُفعّل بعد.',
+  [ErrorCode.RATE_LIMITED]: 'عدد المحاولات كبير. انتظر قليلًا ثم أعد المحاولة.',
+  [ErrorCode.SUBSCRIPTION_EXPIRED]: 'انتهى اشتراكك. التطبيق متاح للقراءة فقط حتى التجديد.',
+
+  [ErrorCode.UPLOAD_TOO_LARGE]: 'حجم الملف أكبر من المسموح به.',
+  [ErrorCode.UPLOAD_TYPE_NOT_ALLOWED]: 'نوع الملف غير مسموح به.',
+
+  [ErrorCode.IMPORT_HEADER_MISMATCH]:
+    'أعمدة الملف لا تطابق تصدير منصة الرقمنة. تأكد من الملف الصحيح.',
+  [ErrorCode.IMPORT_HAS_ERRORS]: 'الملف يحتوي على أخطاء. صحّحها أو تجاوز الصفوف قبل الحفظ.',
+
+  [ErrorCode.TERM_LOCKED]: 'الفصل مُقفل. لا يمكن تعديل نتائجه.',
+  [ErrorCode.COUNCIL_CLOSED]: 'المجلس مُغلق ومحمي. أعد فتحه مع ذكر السبب للتعديل.',
+  [ErrorCode.RUN_IN_PROGRESS]: 'هناك تحليل قيد التنفيذ. انتظر انتهاءه.',
+  [ErrorCode.READINESS_FAILED]: 'بعض الشروط غير مكتملة. راجع قائمة التحقق قبل التشغيل.',
+};
+
+export function errorMessageAr(code: ErrorCode): string {
+  return errorMessagesAr[code] ?? errorMessagesAr[ErrorCode.UNKNOWN];
+}

@@ -1,0 +1,110 @@
+/**
+ * Canonical error codes shared by the API and the web app.
+ *
+ * Every failure the API returns carries one of these codes plus an optional
+ * `field`. The web app maps the code to an Arabic message (see messages.ar.ts),
+ * so the server never has to format user-facing text and messages stay
+ * consistent across screens. This replaces today's "everything is HTTP 400
+ * with a raw message".
+ */
+export const ErrorCode = {
+  // generic
+  UNKNOWN: 'UNKNOWN',
+  VALIDATION: 'VALIDATION',
+  NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
+
+  // auth / access
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  SESSION_EXPIRED: 'SESSION_EXPIRED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_OWNER: 'NOT_OWNER',
+  ACCOUNT_NOT_ACTIVE: 'ACCOUNT_NOT_ACTIVE',
+  RATE_LIMITED: 'RATE_LIMITED',
+  SUBSCRIPTION_EXPIRED: 'SUBSCRIPTION_EXPIRED',
+
+  // uploads
+  UPLOAD_TOO_LARGE: 'UPLOAD_TOO_LARGE',
+  UPLOAD_TYPE_NOT_ALLOWED: 'UPLOAD_TYPE_NOT_ALLOWED',
+
+  // imports
+  IMPORT_HEADER_MISMATCH: 'IMPORT_HEADER_MISMATCH',
+  IMPORT_HAS_ERRORS: 'IMPORT_HAS_ERRORS',
+
+  // domain
+  TERM_LOCKED: 'TERM_LOCKED',
+  COUNCIL_CLOSED: 'COUNCIL_CLOSED',
+  RUN_IN_PROGRESS: 'RUN_IN_PROGRESS',
+  READINESS_FAILED: 'READINESS_FAILED',
+} as const;
+
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/** Shape every error response body takes. */
+export interface ApiErrorBody {
+  code: ErrorCode;
+  /** Field path for a validation error, e.g. "email" or "students.3.birthDate". */
+  field?: string;
+  /** Machine-readable details (never shown raw to the user). */
+  details?: unknown;
+}
+
+/**
+ * Application error thrown on the server. The HTTP layer turns it into an
+ * {@link ApiErrorBody}. Carries no Arabic text — the web app owns wording.
+ */
+export class AppError extends Error {
+  readonly code: ErrorCode;
+  readonly status: number;
+  readonly field?: string;
+  readonly details?: unknown;
+
+  constructor(
+    code: ErrorCode,
+    opts: { status?: number; field?: string; details?: unknown; message?: string } = {},
+  ) {
+    super(opts.message ?? code);
+    this.name = 'AppError';
+    this.code = code;
+    this.status = opts.status ?? defaultStatusFor(code);
+    this.field = opts.field;
+    this.details = opts.details;
+  }
+
+  toBody(): ApiErrorBody {
+    return { code: this.code, field: this.field, details: this.details };
+  }
+}
+
+function defaultStatusFor(code: ErrorCode): number {
+  switch (code) {
+    case ErrorCode.VALIDATION:
+    case ErrorCode.IMPORT_HEADER_MISMATCH:
+    case ErrorCode.IMPORT_HAS_ERRORS:
+    case ErrorCode.UPLOAD_TOO_LARGE:
+    case ErrorCode.UPLOAD_TYPE_NOT_ALLOWED:
+    case ErrorCode.READINESS_FAILED:
+      return 400;
+    case ErrorCode.UNAUTHENTICATED:
+    case ErrorCode.INVALID_CREDENTIALS:
+    case ErrorCode.SESSION_EXPIRED:
+      return 401;
+    case ErrorCode.FORBIDDEN:
+    case ErrorCode.NOT_OWNER:
+    case ErrorCode.ACCOUNT_NOT_ACTIVE:
+    case ErrorCode.SUBSCRIPTION_EXPIRED:
+      return 403;
+    case ErrorCode.NOT_FOUND:
+      return 404;
+    case ErrorCode.CONFLICT:
+    case ErrorCode.TERM_LOCKED:
+    case ErrorCode.COUNCIL_CLOSED:
+    case ErrorCode.RUN_IN_PROGRESS:
+      return 409;
+    case ErrorCode.RATE_LIMITED:
+      return 429;
+    default:
+      return 500;
+  }
+}

@@ -1,4 +1,4 @@
-import type { AccountStatus, SchoolType, UserRole } from './domain/enums';
+import type { AccountStatus, RunStatus, SchoolType, Term, UserRole } from './domain/enums';
 
 /** The authenticated principal attached to every request (1.7). */
 export interface AuthPrincipal {
@@ -50,3 +50,28 @@ export interface StoredNotification {
   readAt: string | null;
   createdAt: string;
 }
+
+export interface RunWarning {
+  code: string;
+  ref?: string;
+  params?: Record<string, string | number>;
+}
+
+export interface StoredRun {
+  id: number;
+  adviserId: number;
+  schoolYearId: number;
+  analysisCode: string;
+  term: Term | null;
+  status: RunStatus;
+  progress: number;
+  inputs: unknown;
+  warnings: RunWarning[];
+  results: unknown | null;
+  error: string | null;
+  queuedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export type RunSummary = Omit<StoredRun, 'results'>;

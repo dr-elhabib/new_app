@@ -12,6 +12,7 @@ import { HealthModule } from './health/health.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { RunsModule } from './runs/runs.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 
 /**
@@ -31,6 +32,7 @@ import { SchoolYearsModule } from './school-years/school-years.module';
     FilesModule,
     JobsModule,
     NotificationsModule,
+    RunsModule,
     SchoolYearsModule,
   ],
   providers: [

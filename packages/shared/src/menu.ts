@@ -1,0 +1,66 @@
+import { SchoolType, UserRole } from './domain/enums';
+
+export interface MenuItem {
+  key: string;
+  labelAr: string;
+  href: string;
+  /** False until the module ships; the item then links to the "قريبًا" page. */
+  available: boolean;
+}
+
+type Entry = [key: string, labelAr: string];
+
+const HOME: Entry = ['home', 'الرئيسية'];
+
+const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
+  [SchoolType.PRIMARY]: [
+    HOME,
+    ['students', 'التلاميذ'],
+    ['term-analysis', 'تحليل النتائج'],
+    ['guidance-pathway', 'مسار المتابعة'],
+    ['documents', 'الوثائق'],
+  ],
+  [SchoolType.MIDDLE]: [
+    HOME,
+    ['students', 'التلاميذ'],
+    ['program', 'البرنامج'],
+    ['interviews', 'المقابلات'],
+    ['orientation', 'مركز التوجيه'],
+    ['councils', 'المجالس'],
+    ['documents', 'الوثائق'],
+  ],
+  [SchoolType.SECONDARY]: [
+    HOME,
+    ['students', 'التلاميذ'],
+    ['program', 'البرنامج'],
+    ['interviews', 'المقابلات'],
+    ['orientation', 'مركز التوجيه'],
+    ['councils', 'المجالس'],
+    ['university', 'التسجيلات الجامعية'],
+    ['documents', 'الوثائق'],
+  ],
+};
+
+const ADMIN_MENU: Entry[] = [
+  HOME,
+  ['members', 'الأعضاء'],
+  ['reference-cards', 'البطاقات المرجعية'],
+  ['school-years', 'السنوات الدراسية'],
+  ['settings', 'الإعدادات'],
+  ['statistics', 'الإحصائيات'],
+];
+
+/** Keys of modules that exist today. Each release adds its own. */
+const AVAILABLE = new Set(['home']);
+
+function toItem([key, labelAr]: Entry): MenuItem {
+  const available = AVAILABLE.has(key);
+  return { key, labelAr, href: key === 'home' ? '/' : available ? `/${key}` : '/soon', available };
+}
+
+/** The one menu of the app, driven by role and school type. */
+export function menuFor(role: UserRole, schoolType: SchoolType | null): MenuItem[] {
+  if (role === UserRole.ADMIN) return ADMIN_MENU.map(toItem);
+  if (!schoolType) return [];
+  return ADVISER_MENUS[schoolType].map(toItem);
+}

@@ -1,4 +1,5 @@
-import { type ApiErrorBody, errorMessageAr, ErrorCode } from '@oriachad/shared';
+import { type ApiErrorBody, ErrorCode, errorMessageAr } from '@oriachad/shared';
+import { getSelectedYearId } from './session';
 
 /** Error thrown by the API client, already carrying an Arabic message. */
 export class ApiClientError extends Error {
@@ -6,34 +7,76 @@ export class ApiClientError extends Error {
     readonly code: ErrorCode,
     readonly field?: string,
     readonly status?: number,
+    readonly details?: unknown,
   ) {
     super(errorMessageAr(code));
     this.name = 'ApiClientError';
   }
 }
 
+const SAFE_METHODS = new Set(['GET', 'HEAD']);
+let refreshing: Promise<boolean> | null = null;
+
+/** One refresh at a time, shared by every request that hit an expired session. */
+function refreshSession(): Promise<boolean> {
+  refreshing ??= fetch('/api/auth/refresh', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'x-oriachad': '1' },
+  })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+function buildHeaders(init: RequestInit | undefined): Headers {
+  const headers = new Headers(init?.headers);
+  const method = (init?.method ?? 'GET').toUpperCase();
+  if (!SAFE_METHODS.has(method)) headers.set('x-oriachad', '1');
+  if (!(init?.body instanceof FormData) && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json');
+  }
+  const year = getSelectedYearId();
+  if (year !== null && !headers.has('x-school-year')) headers.set('x-school-year', String(year));
+  return headers;
+}
+
+async function toError(res: Response): Promise<ApiClientError> {
+  let body: ApiErrorBody | null = null;
+  try {
+    body = (await res.json()) as ApiErrorBody;
+  } catch {
+    /* non-JSON error */
+  }
+  return new ApiClientError(body?.code ?? ErrorCode.UNKNOWN, body?.field, res.status, body?.details);
+}
+
 /**
- * Thin fetch wrapper. On a non-2xx response it reads the {@link ApiErrorBody}
- * and raises an {@link ApiClientError} whose message is the Arabic text for the
- * code — so screens show consistent wording without duplicating it.
+ * Fetch wrapper for the API. Adds the CSRF header and the selected school year;
+ * on an expired session it refreshes once and retries; if that fails it sends
+ * the user to sign in with "انتهت الجلسة".
  */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    ...init,
-    headers: { 'content-type': 'application/json', ...init?.headers },
-    credentials: 'include',
-  });
+  const doFetch = () =>
+    fetch(`/api${path}`, { ...init, headers: buildHeaders(init), credentials: 'include' });
 
-  if (!res.ok) {
-    let body: ApiErrorBody | null = null;
-    try {
-      body = (await res.json()) as ApiErrorBody;
-    } catch {
-      /* non-JSON error */
+  let res = await doFetch();
+  if (res.status === 401 && !path.startsWith('/auth/login')) {
+    const err = await toError(res.clone());
+    if (err.code === ErrorCode.SESSION_EXPIRED || err.code === ErrorCode.UNAUTHENTICATED) {
+      if (await refreshSession()) {
+        res = await doFetch();
+      } else {
+        if (typeof window !== 'undefined') window.location.assign('/login?expired=1');
+        throw err;
+      }
     }
-    throw new ApiClientError(body?.code ?? ErrorCode.UNKNOWN, body?.field, res.status);
   }
 
+  if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

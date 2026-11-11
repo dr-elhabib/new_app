@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { MailModule } from './mail/mail.module';
+import { SchoolYearsModule } from './school-years/school-years.module';
 
 /**
  * Root module. Feature modules are added here one per proposal module
@@ -24,6 +25,7 @@ import { MailModule } from './mail/mail.module';
     MailModule,
     AuthModule,
     HealthModule,
+    SchoolYearsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AppThrottlerGuard },

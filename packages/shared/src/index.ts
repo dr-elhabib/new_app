@@ -5,3 +5,4 @@ export * from './schemas/common';
 export * from './schemas/auth';
 export * from './types';
 export * from './time';
+export * from './menu';

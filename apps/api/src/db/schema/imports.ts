@@ -1,12 +1,14 @@
 import {
   integer,
+  jsonb,
   pgTable,
   serial,
   timestamp,
   unique,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { users } from './core';
+import { schoolYears, users } from './core';
+import { files } from './files';
 
 /**
  * Mapping of variations in school Excel column/value names to canonical system names.
@@ -28,3 +30,22 @@ export const labelAliases = pgTable(
       .nullsNotDistinct(),
   ],
 );
+
+/** Record of a committed spreadsheet import. */
+export const importBatches = pgTable('import_batches', {
+  id: serial('id').primaryKey(),
+  adviserId: integer('adviser_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  schoolYearId: integer('school_year_id')
+    .notNull()
+    .references(() => schoolYears.id, { onDelete: 'cascade' }),
+  kind: varchar('kind', { length: 40 }).notNull(),
+  fileId: integer('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  committedRows: integer('committed_rows').notNull(),
+  skippedRows: jsonb('skipped_rows').notNull().default([]),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+

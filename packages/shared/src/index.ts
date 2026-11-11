@@ -10,3 +10,5 @@ export * from './print';
 export * from './notifications';
 export * from './text/normalize';
 export * from './text/parse';
+export * from './imports/types';
+export * from './imports/check';

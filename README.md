@@ -47,3 +47,23 @@ pnpm dev                        # web on :3000, api on :4000
 Releases follow the school calendar (see `docs/planning/Oriachad2-subtasks.md`):
 Foundations → September launch → term analysis (December) → orientation (February) →
 councils & post-school (May) → outputs. This repository is at **Release 1 — Foundations**.
+
+## Deploy
+
+Images build from the repository root:
+
+```bash
+docker compose -f docker-compose.prod.yml build
+```
+
+`docker-compose.prod.yml` runs PostgreSQL, the API (it applies pending migrations on start), the web
+app and a daily backup job. Put the production values in `.env.production` (git-ignored). In
+production the API refuses to start when a JWT secret is shorter than 32 characters, still starts with
+`change-me`, or when both secrets are equal. The hosting provider is not chosen yet.
+
+## Backups
+
+- `scripts/db-backup.sh` writes `oriachad2-YYYYmmdd-HHMMSS.dump` (custom format) to `$BACKUP_DIR` and
+  removes dumps older than `$BACKUP_KEEP_DAYS` days (default 14).
+- `scripts/db-restore.sh <dump> <target-url>` restores a dump into another database.
+- CI job `backup-restore` proves a restore works on every push.

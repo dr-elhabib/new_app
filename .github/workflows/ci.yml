@@ -55,3 +55,46 @@ jobs:
         with:
           name: playwright-report
           path: apps/web/playwright-report
+
+  backup-restore:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: oriachad
+          POSTGRES_PASSWORD: oriachad_dev
+          POSTGRES_DB: oriachad2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U oriachad"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://oriachad:oriachad_dev@localhost:5432/oriachad2
+      PGPASSWORD: oriachad_dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update && sudo apt-get install -y postgresql-client-17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
+      - run: BACKUP_DIR=./backups scripts/db-backup.sh
+      - run: createdb -h localhost -U oriachad oriachad2_restore
+      - run: scripts/db-restore.sh "$(ls backups/*.dump | head -1)" postgres://oriachad:oriachad_dev@localhost:5432/oriachad2_restore
+      - name: Restored database has the seeded admin
+        run: test "$(psql postgres://oriachad:oriachad_dev@localhost:5432/oriachad2_restore -tAc 'select count(*) from users')" = "1"

@@ -15,6 +15,7 @@ out/
 # env & secrets
 .env
 .env.local
+.env.production
 .env.*.local
 *.pem
 
@@ -38,3 +39,6 @@ test-results/
 # local storage (uploads)
 /storage/
 .superpowers/
+
+# local backups
+/backups/

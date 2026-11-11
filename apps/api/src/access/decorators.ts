@@ -1,0 +1,46 @@
+import {
+  createParamDecorator,
+  type ExecutionContext,
+  SetMetadata,
+  applyDecorators,
+} from '@nestjs/common';
+import { type AuthPrincipal, UserRole } from '@oriachad/shared';
+import type { OwnerScope } from './scope';
+
+export const PUBLIC_KEY = 'access:public';
+export const ROLES_KEY = 'access:roles';
+export const SCOPED_KEY = 'access:adviser-scoped';
+export const ALLOW_INACTIVE_KEY = 'access:allow-inactive';
+
+/** Every handler must carry exactly one of these three; route-audit.test.ts enforces it. */
+export const ACCESS_KEYS = [PUBLIC_KEY, ROLES_KEY, SCOPED_KEY] as const;
+
+/** Reachable without signing in. */
+export const Public = () => SetMetadata(PUBLIC_KEY, true);
+
+/** Signed-in users with one of these roles. */
+export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
+
+/** Advisers only, limited to their own data in the requested school year. */
+export const AdviserScoped = () =>
+  applyDecorators(SetMetadata(SCOPED_KEY, true), SetMetadata(ROLES_KEY, [UserRole.ADVISER]));
+
+/** Also reachable by PENDING / REJECTED accounts (status page, attestation upload). */
+export const AllowInactive = () => SetMetadata(ALLOW_INACTIVE_KEY, true);
+
+export interface AccessRequest {
+  principal?: AuthPrincipal;
+  scope?: OwnerScope;
+}
+
+export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
+  const req = ctx.switchToHttp().getRequest<AccessRequest>();
+  if (!req.principal) throw new Error('CurrentUser used on a route without an auth check');
+  return req.principal;
+});
+
+export const Scope = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
+  const req = ctx.switchToHttp().getRequest<AccessRequest>();
+  if (!req.scope) throw new Error('Scope used on a route that is not @AdviserScoped');
+  return req.scope;
+});

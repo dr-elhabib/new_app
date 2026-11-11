@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AccessModule } from './access/access.module';
+import { AuthModule } from './auth/auth.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 
@@ -7,6 +9,6 @@ import { HealthModule } from './health/health.module';
  * (accounts, school data, planning, casework, orientation, …).
  */
 @Module({
-  imports: [DbModule, HealthModule],
+  imports: [DbModule, AccessModule, AuthModule, HealthModule],
 })
 export class AppModule {}

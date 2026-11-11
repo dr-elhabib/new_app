@@ -19,10 +19,16 @@ export const ErrorCode = {
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
   FORBIDDEN: 'FORBIDDEN',
-  NOT_OWNER: 'NOT_OWNER',
   ACCOUNT_NOT_ACTIVE: 'ACCOUNT_NOT_ACTIVE',
   RATE_LIMITED: 'RATE_LIMITED',
   SUBSCRIPTION_EXPIRED: 'SUBSCRIPTION_EXPIRED',
+  CODE_INVALID: 'CODE_INVALID',
+  CODE_EXPIRED: 'CODE_EXPIRED',
+  CODE_TOO_MANY_ATTEMPTS: 'CODE_TOO_MANY_ATTEMPTS',
+
+  // school years
+  NO_SCHOOL_YEAR: 'NO_SCHOOL_YEAR',
+  YEAR_READ_ONLY: 'YEAR_READ_ONLY',
 
   // uploads
   UPLOAD_TOO_LARGE: 'UPLOAD_TOO_LARGE',
@@ -85,18 +91,23 @@ function defaultStatusFor(code: ErrorCode): number {
     case ErrorCode.UPLOAD_TOO_LARGE:
     case ErrorCode.UPLOAD_TYPE_NOT_ALLOWED:
     case ErrorCode.READINESS_FAILED:
+    case ErrorCode.CODE_INVALID:
+    case ErrorCode.CODE_EXPIRED:
+    case ErrorCode.CODE_TOO_MANY_ATTEMPTS:
       return 400;
     case ErrorCode.UNAUTHENTICATED:
     case ErrorCode.INVALID_CREDENTIALS:
     case ErrorCode.SESSION_EXPIRED:
       return 401;
     case ErrorCode.FORBIDDEN:
-    case ErrorCode.NOT_OWNER:
     case ErrorCode.ACCOUNT_NOT_ACTIVE:
     case ErrorCode.SUBSCRIPTION_EXPIRED:
+    case ErrorCode.YEAR_READ_ONLY:
       return 403;
     case ErrorCode.NOT_FOUND:
       return 404;
+    case ErrorCode.NO_SCHOOL_YEAR:
+      return 409;
     case ErrorCode.CONFLICT:
     case ErrorCode.TERM_LOCKED:
     case ErrorCode.COUNCIL_CLOSED:

@@ -23,3 +23,10 @@ export interface PublicUser {
   schoolType: SchoolType | null;
   establishmentId: number | null;
 }
+
+/** What the web app learns about the signed-in user (GET /auth/me, POST /auth/login). */
+export interface SessionInfo {
+  user: PublicUser;
+  /** The school year that is current today, or null when none is published yet. */
+  currentYearId: number | null;
+}

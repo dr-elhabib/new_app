@@ -15,10 +15,15 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.INVALID_CREDENTIALS]: 'البريد الإلكتروني أو كلمة السر غير صحيحة.',
   [ErrorCode.SESSION_EXPIRED]: 'انتهت الجلسة. يرجى تسجيل الدخول من جديد.',
   [ErrorCode.FORBIDDEN]: 'لا تملك صلاحية القيام بهذه العملية.',
-  [ErrorCode.NOT_OWNER]: 'لا يمكنك الوصول إلى بيانات مستشار آخر.',
   [ErrorCode.ACCOUNT_NOT_ACTIVE]: 'حسابك قيد المراجعة ولم يُفعّل بعد.',
   [ErrorCode.RATE_LIMITED]: 'عدد المحاولات كبير. انتظر قليلًا ثم أعد المحاولة.',
   [ErrorCode.SUBSCRIPTION_EXPIRED]: 'انتهى اشتراكك. التطبيق متاح للقراءة فقط حتى التجديد.',
+  [ErrorCode.CODE_INVALID]: 'الرمز غير صحيح.',
+  [ErrorCode.CODE_EXPIRED]: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.',
+  [ErrorCode.CODE_TOO_MANY_ATTEMPTS]: 'تجاوزت عدد المحاولات المسموح بها. اطلب رمزًا جديدًا.',
+
+  [ErrorCode.NO_SCHOOL_YEAR]: 'لم تُنشر أي سنة دراسية بعد. تواصل مع الإدارة.',
+  [ErrorCode.YEAR_READ_ONLY]: 'هذه سنة دراسية سابقة، وهي متاحة للقراءة فقط.',
 
   [ErrorCode.UPLOAD_TOO_LARGE]: 'حجم الملف أكبر من المسموح به.',
   [ErrorCode.UPLOAD_TYPE_NOT_ALLOWED]: 'نوع الملف غير مسموح به.',

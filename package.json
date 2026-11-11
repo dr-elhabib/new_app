@@ -19,7 +19,8 @@
     "db:migrate": "pnpm --filter @oriachad/api db:migrate",
     "db:seed": "pnpm --filter @oriachad/api db:seed",
     "db:up": "docker compose up -d db",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "test:e2e": "turbo run test:e2e"
   },
   "devDependencies": {
     "@types/node": "22.10.5",

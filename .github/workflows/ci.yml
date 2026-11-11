@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  NODE_ENV: test
+  JWT_ACCESS_SECRET: ci-only-access-secret-0123456789ab
+  JWT_REFRESH_SECRET: ci-only-refresh-secret-0123456789a
+  SEED_ADMIN_EMAIL: admin@test.local
+  SEED_ADMIN_PASSWORD: Test1234pass
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -14,7 +21,7 @@ jobs:
         env:
           POSTGRES_USER: oriachad
           POSTGRES_PASSWORD: oriachad_dev
-          POSTGRES_DB: oriachad2_test
+          POSTGRES_DB: oriachad2
         ports:
           - 5432:5432
         options: >-
@@ -23,7 +30,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://oriachad:oriachad_dev@localhost:5432/oriachad2_test
+      DATABASE_URL: postgres://oriachad:oriachad_dev@localhost:5432/oriachad2
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,3 +46,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
+      - run: pnpm --filter @oriachad/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report

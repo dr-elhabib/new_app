@@ -8,3 +8,5 @@ export * from './time';
 export * from './menu';
 export * from './print';
 export * from './notifications';
+export * from './text/normalize';
+export * from './text/parse';

@@ -103,10 +103,14 @@ describe('password reset', () => {
   it('11th login in a minute from the same client → 429 RATE_LIMITED', async () => {
     const agent = t.http().set('x-oriachad', '1');
     for (let i = 0; i < 10; i += 1) {
-      const res = await agent.post('/api/auth/login').send({ email: 'x@test.local', password: 'nope1234' });
+      const res = await agent
+        .post('/api/auth/login')
+        .send({ email: 'x@test.local', password: 'nope1234' });
       expect(res.status).toBe(401);
     }
-    const blocked = await agent.post('/api/auth/login').send({ email: 'x@test.local', password: 'nope1234' });
+    const blocked = await agent
+      .post('/api/auth/login')
+      .send({ email: 'x@test.local', password: 'nope1234' });
     expect(blocked.status).toBe(429);
     expect(blocked.body.code).toBe('RATE_LIMITED');
   });

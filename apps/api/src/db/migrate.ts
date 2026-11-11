@@ -5,7 +5,7 @@ import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { loadEnv } from '../config/env';
 import { closeDb, createDb } from './client';
-import * as schema from './schema/index';
+import type * as schema from './schema/index';
 
 /** Apply all pending SQL migrations. Run in CI and on deploy before the app starts. */
 async function main() {
@@ -13,9 +13,13 @@ async function main() {
   const { db } = createDb(env);
   console.log('Running migrations…');
   if (env.DATABASE_MODE === 'embedded') {
-    await migratePglite(db as PgliteDatabase<typeof schema>, { migrationsFolder: `${__dirname}/migrations` });
+    await migratePglite(db as PgliteDatabase<typeof schema>, {
+      migrationsFolder: `${__dirname}/migrations`,
+    });
   } else {
-    await migrateNodePg(db as NodePgDatabase<typeof schema>, { migrationsFolder: `${__dirname}/migrations` });
+    await migrateNodePg(db as NodePgDatabase<typeof schema>, {
+      migrationsFolder: `${__dirname}/migrations`,
+    });
   }
   console.log('Migrations complete.');
   await closeDb();

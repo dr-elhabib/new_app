@@ -26,9 +26,9 @@ describe('resolveCurrentYear', () => {
     expect(resolveCurrentYear(years, '2026-09-01')).toBe(2);
   });
   it('ignores an unpublished year', () => {
-    expect(
-      resolveCurrentYear([years[0]!, { ...years[1]!, published: false }], '2026-10-01'),
-    ).toBe(1);
+    expect(resolveCurrentYear([years[0]!, { ...years[1]!, published: false }], '2026-10-01')).toBe(
+      1,
+    );
   });
   it('is null when the only year starts in the future', () => {
     expect(resolveCurrentYear([years[1]!], '2026-08-01')).toBeNull();

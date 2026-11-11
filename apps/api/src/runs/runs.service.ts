@@ -15,10 +15,11 @@ import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { runs } from '../db/schema/index';
-import { JobsService } from '../jobs/jobs.service';
-import { NotificationsService } from '../notifications/notifications.service';
-import { UsageService } from '../telemetry/usage.service';
-import { AnalysisRegistry, type RunContext } from './registry';
+import type { JobsService } from '../jobs/jobs.service';
+import type { NotificationsService } from '../notifications/notifications.service';
+import type { UsageService } from '../telemetry/usage.service';
+import type { AnalysisRegistry } from './registry';
+import { type RunContext } from './registry';
 
 @Injectable()
 export class RunsService implements OnModuleInit {
@@ -80,11 +81,12 @@ export class RunsService implements OnModuleInit {
         runId: row.id,
       });
       return { runId: row.id };
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errorObj = err as { code?: string; message?: string } | null;
       if (
-        err?.code === '23505' ||
-        err?.message?.includes('runs_one_active') ||
-        err?.message?.includes('unique')
+        errorObj?.code === '23505' ||
+        errorObj?.message?.includes('runs_one_active') ||
+        errorObj?.message?.includes('unique')
       ) {
         throw new AppError(ErrorCode.RUN_IN_PROGRESS);
       }
@@ -130,7 +132,7 @@ export class RunsService implements OnModuleInit {
       scope,
       term: run.term as Term | null,
       inputs: run.inputs,
-      tx: null as any,
+      tx: null as unknown as Database,
       reportProgress,
     };
 
@@ -162,9 +164,9 @@ export class RunsService implements OnModuleInit {
           runId: run.id,
         });
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       // 3. On failure, transaction rolled back; record FAILED and notify RUN_FAILED
-      const errorMessage = err?.message ?? String(err);
+      const errorMessage = err instanceof Error ? err.message : String(err);
       await this.db
         .update(runs)
         .set({
@@ -174,11 +176,11 @@ export class RunsService implements OnModuleInit {
         })
         .where(eq(runs.id, run.id));
 
-      await this.notifications.notify(
-        run.adviserId,
-        NotificationKind.RUN_FAILED,
-        { runId: run.id, code: run.analysisCode, error: errorMessage },
-      );
+      await this.notifications.notify(run.adviserId, NotificationKind.RUN_FAILED, {
+        runId: run.id,
+        code: run.analysisCode,
+        error: errorMessage,
+      });
       this.usage?.record(UsageEvent.RUN_FAILED, run.adviserId, {
         code: run.analysisCode,
         runId: run.id,
@@ -190,10 +192,7 @@ export class RunsService implements OnModuleInit {
     scope: OwnerScope,
     filters?: { analysisCode?: string; term?: Term | null },
   ): Promise<RunSummary[]> {
-    const conditions = [
-      eq(runs.adviserId, scope.adviserId),
-      eq(runs.schoolYearId, scope.yearId),
-    ];
+    const conditions = [eq(runs.adviserId, scope.adviserId), eq(runs.schoolYearId, scope.yearId)];
 
     if (filters?.analysisCode) {
       conditions.push(eq(runs.analysisCode, filters.analysisCode));

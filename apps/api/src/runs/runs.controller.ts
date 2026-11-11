@@ -1,17 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { type RunSummary, type StoredRun, type Term } from '@oriachad/shared';
 import { AdviserScoped, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
-import { RunsService } from './runs.service';
+import type { RunsService } from './runs.service';
 
 export interface StartRunDto {
   analysisCode: string;
@@ -26,10 +17,7 @@ export class RunsController {
   @AdviserScoped()
   @Post()
   @HttpCode(202)
-  async start(
-    @Scope() scope: OwnerScope,
-    @Body() body: StartRunDto,
-  ): Promise<{ runId: number }> {
+  async start(@Scope() scope: OwnerScope, @Body() body: StartRunDto): Promise<{ runId: number }> {
     return this.runs.start(scope, body.analysisCode, body.term ?? null, body.inputs ?? {});
   }
 

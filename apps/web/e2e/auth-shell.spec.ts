@@ -6,7 +6,10 @@ test('an anonymous visitor is sent to sign in', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test('the seeded admin signs in, sees the admin menu, and signs out', async ({ page, isMobile }) => {
+test('the seeded admin signs in, sees the admin menu, and signs out', async ({
+  page,
+  isMobile,
+}) => {
   await loginAsAdmin(page);
   if (isMobile) await page.getByRole('button', { name: 'فتح القائمة' }).click();
   await expect(page.getByRole('link', { name: /الأعضاء/ })).toBeVisible();

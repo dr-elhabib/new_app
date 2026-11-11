@@ -158,6 +158,16 @@ importers:
         specifier: 3.4.17
         version: 3.4.17
 
+  packages/fixtures:
+    dependencies:
+      '@oriachad/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      vitest:
+        specifier: 2.1.8
+        version: 2.1.8(@types/node@22.10.5)(terser@5.51.2)
+
   packages/shared:
     dependencies:
       zod:

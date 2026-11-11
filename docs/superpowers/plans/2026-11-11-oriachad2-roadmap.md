@@ -15,22 +15,22 @@ Only **P1 — Foundations** is planned in detail today:
 
 ## 1. Plan units in build order
 
-| Unit | Release | Backlog tasks | Delivers | Needs |
-|---|---|---|---|---|
-| **P1 Foundations** | 1 | 1.1–1.15 | Running monorepo, CI + e2e, deploy images, backups, auth, roles + ownership scope, file storage, app shell, print layout, job queue + notifications, run store, aliases, import pipeline, usage + error tracking, golden fixture school | — |
-| P2a Accounts & setup | 2 | 2.1–2.5 | Sign-up (wilaya → commune → establishment, attestation), admin members queue, subscription (read-only on lapse, 15-day reminder), school years/terms/holidays admin, school profile + staff | P1 |
-| P2b School data | 2 | 2.6–2.11 | Student, professor and grade imports on real Ministry files (first users of the P1 pipeline), classes, grade grid + term lock, sensitive-data purge | P1, P2a, **sample files (0.13)** |
-| P2c Planning & doing | 2 | 2.12–2.19 | Reference cards + adviser copies, year/week program, tasks, journal, Today home | P2a, P2b (classes, breaks) |
-| P2d Casework | 2 | 2.21–2.26 | Diagnosis catalogue, interviews (+ offline notes S), follow-ups, groups, past schooling TCE002 (S) | P2b; TCE002 also needs P3a calculators — moves to P3a if P3a is not ready |
-| P2e Launch readiness | 2 | 2.20, 2.27–2.29 | Setup wizard, help articles, pilot on last year's files, launch | P2a–P2d |
-| P3a Engine core | 3 | 3.1–3.5 | Rule table, calculators, readiness checks, Orientation + Run centre, results → actions | P1 run store, P2d |
-| P3b Term analysis & pathway | 3 | 3.6–3.7 | TCE003/004/005 parameterised, TCG001 live stats | P3a |
-| P3c Analysis follow-ons (Should) | 3 | 3.8–3.10 | Follow-up cards, Student 360, review cards | P3b |
-| P4a Desires & stream configs | 4 | 4.1–4.2 | Desire grid + Excel template, stream configs | P1 imports, P3a rule table |
-| P4b Orientation analyses | 4 | 4.3–4.5 | Stream fit, educational organization, stream distribution | P4a, **0.3 answered** |
-| P5a Councils & rollover | 5 | 5.1–5.2 | Class councils (closed = protected), year rollover assistant | P4b |
-| P5b Post-school (Should) | 5 | 5.3–5.4 | University + vocational catalogues and proposals | P3a, P5a |
-| P6 Outputs & content | 6 | 6.1–6.8 | Documents centre, statistics, usage dashboard, lesson plans, announcements, tickets, help centre | P1, P2c |
+| Unit                             | Release | Backlog tasks   | Delivers                                                                                                                                                                                                                                | Needs                                                                     |
+| -------------------------------- | ------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **P1 Foundations**               | 1       | 1.1–1.15        | Running monorepo, CI + e2e, deploy images, backups, auth, roles + ownership scope, file storage, app shell, print layout, job queue + notifications, run store, aliases, import pipeline, usage + error tracking, golden fixture school | —                                                                         |
+| P2a Accounts & setup             | 2       | 2.1–2.5         | Sign-up (wilaya → commune → establishment, attestation), admin members queue, subscription (read-only on lapse, 15-day reminder), school years/terms/holidays admin, school profile + staff                                             | P1                                                                        |
+| P2b School data                  | 2       | 2.6–2.11        | Student, professor and grade imports on real Ministry files (first users of the P1 pipeline), classes, grade grid + term lock, sensitive-data purge                                                                                     | P1, P2a, **sample files (0.13)**                                          |
+| P2c Planning & doing             | 2       | 2.12–2.19       | Reference cards + adviser copies, year/week program, tasks, journal, Today home                                                                                                                                                         | P2a, P2b (classes, breaks)                                                |
+| P2d Casework                     | 2       | 2.21–2.26       | Diagnosis catalogue, interviews (+ offline notes S), follow-ups, groups, past schooling TCE002 (S)                                                                                                                                      | P2b; TCE002 also needs P3a calculators — moves to P3a if P3a is not ready |
+| P2e Launch readiness             | 2       | 2.20, 2.27–2.29 | Setup wizard, help articles, pilot on last year's files, launch                                                                                                                                                                         | P2a–P2d                                                                   |
+| P3a Engine core                  | 3       | 3.1–3.5         | Rule table, calculators, readiness checks, Orientation + Run centre, results → actions                                                                                                                                                  | P1 run store, P2d                                                         |
+| P3b Term analysis & pathway      | 3       | 3.6–3.7         | TCE003/004/005 parameterised, TCG001 live stats                                                                                                                                                                                         | P3a                                                                       |
+| P3c Analysis follow-ons (Should) | 3       | 3.8–3.10        | Follow-up cards, Student 360, review cards                                                                                                                                                                                              | P3b                                                                       |
+| P4a Desires & stream configs     | 4       | 4.1–4.2         | Desire grid + Excel template, stream configs                                                                                                                                                                                            | P1 imports, P3a rule table                                                |
+| P4b Orientation analyses         | 4       | 4.3–4.5         | Stream fit, educational organization, stream distribution                                                                                                                                                                               | P4a, **0.3 answered**                                                     |
+| P5a Councils & rollover          | 5       | 5.1–5.2         | Class councils (closed = protected), year rollover assistant                                                                                                                                                                            | P4b                                                                       |
+| P5b Post-school (Should)         | 5       | 5.3–5.4         | University + vocational catalogues and proposals                                                                                                                                                                                        | P3a, P5a                                                                  |
+| P6 Outputs & content             | 6       | 6.1–6.8         | Documents centre, statistics, usage dashboard, lesson plans, announcements, tickets, help centre                                                                                                                                        | P1, P2c                                                                   |
 
 Golden tests for the 22 old-app bugs live with the unit that owns the analysis, as listed at the end of
 `Oriachad2-subtasks.md`. All of them run against the P1 golden fixture school.
@@ -39,15 +39,15 @@ Golden tests for the 22 old-app bugs live with the unit that owns the analysis, 
 
 Launch is fixed to a September by decision 0.12. The nearest realistic one is **September 2027**.
 
-| Window | Units | Hard date |
-|---|---|---|
-| Nov 2026 – Jan 2027 | P1 | Release 1 gate by **31 Jan 2027** |
-| Feb – May 2027 | P2a → P2b → P2c ∥ P2d | Launch scope code-complete **31 May 2027** |
-| Jun – Aug 2027 | P2e pilot on 2026/27 files; P3a starts | Launch **September 2027** |
-| Sep – Nov 2027 | P3a, P3b (P3c if time) | Term analysis live before term 1 ends (**early Dec 2027**) |
-| Dec 2027 – Jan 2028 | P4a, P4b | Orientation live by **February 2028** |
-| Feb – Apr 2028 | P5a, P5b | Councils live by **May 2028** |
-| Through 2027/28 | P6 items between the above | — |
+| Window              | Units                                  | Hard date                                                  |
+| ------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| Nov 2026 – Jan 2027 | P1                                     | Release 1 gate by **31 Jan 2027**                          |
+| Feb – May 2027      | P2a → P2b → P2c ∥ P2d                  | Launch scope code-complete **31 May 2027**                 |
+| Jun – Aug 2027      | P2e pilot on 2026/27 files; P3a starts | Launch **September 2027**                                  |
+| Sep – Nov 2027      | P3a, P3b (P3c if time)                 | Term analysis live before term 1 ends (**early Dec 2027**) |
+| Dec 2027 – Jan 2028 | P4a, P4b                               | Orientation live by **February 2028**                      |
+| Feb – Apr 2028      | P5a, P5b                               | Councils live by **May 2028**                              |
+| Through 2027/28     | P6 items between the above             | —                                                          |
 
 Rule from the proposal: if a release slips, its **Should** items move to the next release; **Must**
 items and dates do not move. No release ships during term-end import weeks or June councils.
@@ -72,12 +72,12 @@ items and dates do not move. No release ships during term-end import weeks or Ju
 
 ## 4. Open decisions that block a unit
 
-| Decision | Blocks | Needed by |
-|---|---|---|
-| 0.1 dates and team size | the calendar above | now |
-| 0.9 stack confirmation (the repo already uses it) | everything — P1 assumes it is confirmed | now |
-| 0.13 sample Ministry files (new) | P2b | 31 Jan 2027 |
-| Hosting provider for staging and production | P1 Task 3 deploy step only (images and backups are built either way) | before Release 2 pilot |
-| 0.3 orientation titles ↔ algorithms | P4b | Dec 2027 |
-| 0.8 digitisation ID | nothing (name + birth-date matching is the plan); would simplify P2b | — |
-| Dependency versions: the pinned set dates from late 2024 | nothing, but upgrading majors gets costlier as code grows | before P2a |
+| Decision                                                 | Blocks                                                               | Needed by              |
+| -------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------- |
+| 0.1 dates and team size                                  | the calendar above                                                   | now                    |
+| 0.9 stack confirmation (the repo already uses it)        | everything — P1 assumes it is confirmed                              | now                    |
+| 0.13 sample Ministry files (new)                         | P2b                                                                  | 31 Jan 2027            |
+| Hosting provider for staging and production              | P1 Task 3 deploy step only (images and backups are built either way) | before Release 2 pilot |
+| 0.3 orientation titles ↔ algorithms                     | P4b                                                                  | Dec 2027               |
+| 0.8 digitisation ID                                      | nothing (name + birth-date matching is the plan); would simplify P2b | —                      |
+| Dependency versions: the pinned set dates from late 2024 | nothing, but upgrading majors gets costlier as code grows            | before P2a             |

@@ -21,9 +21,7 @@ export const testPeopleImportDef: ApiImportDefinition<TestPersonRow> = {
     birthDate: z
       .preprocess((v) => parseDmyDate(v), z.string({ message: 'INVALID_DATE' }))
       .refine((v) => v !== null, 'INVALID_DATE'),
-    average: z
-      .preprocess((v) => parseDecimal(v), z.number().optional())
-      .optional(),
+    average: z.preprocess((v) => parseDecimal(v), z.number().optional()).optional(),
   }),
   async commit(rows, ctx) {
     for (const row of rows) {

@@ -74,12 +74,8 @@
           "name": "audit_log_actor_user_id_users_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -211,12 +207,8 @@
           "name": "holidays_school_year_id_school_years_id_fk",
           "tableFrom": "holidays",
           "tableTo": "school_years",
-          "columnsFrom": [
-            "school_year_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["school_year_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -325,12 +317,8 @@
           "name": "refresh_tokens_user_id_users_id_fk",
           "tableFrom": "refresh_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -340,9 +328,7 @@
         "refresh_tokens_hash_unique": {
           "name": "refresh_tokens_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -406,9 +392,7 @@
         "school_years_label_unique": {
           "name": "school_years_label_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "label"
-          ]
+          "columns": ["label"]
         }
       },
       "policies": {},
@@ -469,12 +453,8 @@
           "name": "terms_school_year_id_school_years_id_fk",
           "tableFrom": "terms",
           "tableTo": "school_years",
-          "columnsFrom": [
-            "school_year_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["school_year_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -484,10 +464,7 @@
         "terms_year_term_unique": {
           "name": "terms_year_term_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "school_year_id",
-            "term"
-          ]
+          "columns": ["school_year_id", "term"]
         }
       },
       "policies": {},
@@ -612,12 +589,8 @@
           "name": "users_establishment_id_establishments_id_fk",
           "tableFrom": "users",
           "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["establishment_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -627,9 +600,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -719,12 +690,8 @@
           "name": "auth_codes_user_id_users_id_fk",
           "tableFrom": "auth_codes",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -817,12 +784,8 @@
           "name": "files_owner_user_id_users_id_fk",
           "tableFrom": "files",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -904,12 +867,8 @@
           "name": "notifications_user_id_users_id_fk",
           "tableFrom": "notifications",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1054,12 +1013,8 @@
           "name": "runs_adviser_id_users_id_fk",
           "tableFrom": "runs",
           "tableTo": "users",
-          "columnsFrom": [
-            "adviser_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adviser_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1067,12 +1022,8 @@
           "name": "runs_school_year_id_school_years_id_fk",
           "tableFrom": "runs",
           "tableTo": "school_years",
-          "columnsFrom": [
-            "school_year_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["school_year_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1144,12 +1095,8 @@
           "name": "import_batches_adviser_id_users_id_fk",
           "tableFrom": "import_batches",
           "tableTo": "users",
-          "columnsFrom": [
-            "adviser_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adviser_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1157,12 +1104,8 @@
           "name": "import_batches_school_year_id_school_years_id_fk",
           "tableFrom": "import_batches",
           "tableTo": "school_years",
-          "columnsFrom": [
-            "school_year_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["school_year_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1170,12 +1113,8 @@
           "name": "import_batches_file_id_files_id_fk",
           "tableFrom": "import_batches",
           "tableTo": "files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1234,12 +1173,8 @@
           "name": "label_aliases_adviser_id_users_id_fk",
           "tableFrom": "label_aliases",
           "tableTo": "users",
-          "columnsFrom": [
-            "adviser_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adviser_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1249,11 +1184,7 @@
         "label_aliases_unique": {
           "name": "label_aliases_unique",
           "nullsNotDistinct": true,
-          "columns": [
-            "kind",
-            "raw_normalized",
-            "adviser_id"
-          ]
+          "columns": ["kind", "raw_normalized", "adviser_id"]
         }
       },
       "policies": {},
@@ -1338,12 +1269,8 @@
           "name": "error_events_user_id_users_id_fk",
           "tableFrom": "error_events",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1419,12 +1346,8 @@
           "name": "usage_events_user_id_users_id_fk",
           "tableFrom": "usage_events",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1440,39 +1363,22 @@
     "public.account_status": {
       "name": "account_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "ACTIVE",
-        "REJECTED",
-        "SUSPENDED"
-      ]
+      "values": ["PENDING", "ACTIVE", "REJECTED", "SUSPENDED"]
     },
     "public.school_type": {
       "name": "school_type",
       "schema": "public",
-      "values": [
-        "PRIMARY",
-        "MIDDLE",
-        "SECONDARY"
-      ]
+      "values": ["PRIMARY", "MIDDLE", "SECONDARY"]
     },
     "public.term": {
       "name": "term",
       "schema": "public",
-      "values": [
-        "T1",
-        "T2",
-        "T3",
-        "ANNUAL"
-      ]
+      "values": ["T1", "T2", "T3", "ANNUAL"]
     },
     "public.user_role": {
       "name": "user_role",
       "schema": "public",
-      "values": [
-        "ADVISER",
-        "ADMIN"
-      ]
+      "values": ["ADVISER", "ADMIN"]
     }
   },
   "schemas": {},

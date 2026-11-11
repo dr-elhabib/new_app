@@ -29,14 +29,13 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center font-arabic" dir="rtl">
+    <div
+      className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center font-arabic"
+      dir="rtl"
+    >
       <div className="rounded-xl border border-red-200 bg-red-50/50 p-8 shadow-sm">
-        <h2 className="text-lg font-bold text-red-800">
-          {errorMessagesAr[ErrorCode.UNKNOWN]}
-        </h2>
-        <p className="mt-2 text-sm text-red-600">
-          تم تسجيل الخطأ وسيتم التحقق منه تلقائياً.
-        </p>
+        <h2 className="text-lg font-bold text-red-800">{errorMessagesAr[ErrorCode.UNKNOWN]}</h2>
+        <p className="mt-2 text-sm text-red-600">تم تسجيل الخطأ وسيتم التحقق منه تلقائياً.</p>
         <button
           type="button"
           onClick={() => reset()}

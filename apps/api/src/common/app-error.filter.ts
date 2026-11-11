@@ -34,7 +34,8 @@ export class AppErrorFilter implements ExceptionFilter {
 
     res.setHeader('x-request-id', requestId);
 
-    const userId: number | undefined = (req as any).principal?.userId;
+    const userId: number | undefined = (req as Request & { principal?: { userId?: number } })
+      .principal?.userId;
 
     if (exception instanceof AppError) {
       if (exception.status >= 500 && this.errorsService) {

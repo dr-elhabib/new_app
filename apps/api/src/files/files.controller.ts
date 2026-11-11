@@ -23,7 +23,7 @@ import {
 import type { Response } from 'express';
 import { AllowInactive, CurrentUser, Roles } from '../access/decorators';
 import { loadEnv } from '../config/env';
-import { FilesService } from './files.service';
+import type { FilesService } from './files.service';
 
 @Controller('files')
 export class FilesController {

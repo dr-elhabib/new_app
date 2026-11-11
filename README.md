@@ -9,12 +9,13 @@ decisions.
 
 TypeScript end-to-end in a pnpm + Turborepo monorepo.
 
-| Part | Package | Tech |
-| --- | --- | --- |
-| Web | `apps/web` | Next.js (App Router), React, Tailwind (RTL) |
-| API | `apps/api` | NestJS, Drizzle ORM, pg-boss |
-| Shared | `packages/shared` | Zod schemas, error codes, Arabic messages, domain enums |
-| Database | — | PostgreSQL |
+| Part     | Package             | Tech                                                                             |
+| -------- | ------------------- | -------------------------------------------------------------------------------- |
+| Web      | `apps/web`          | Next.js (App Router), React, Tailwind (RTL)                                      |
+| API      | `apps/api`          | NestJS, Drizzle ORM, pg-boss                                                     |
+| Shared   | `packages/shared`   | Zod schemas, error codes, Arabic messages, domain enums, print layout            |
+| Fixtures | `packages/fixtures` | Golden fixture school (60 students, 4 classes, deterministic marks & edge cases) |
+| Database | —                   | PostgreSQL                                                                       |
 
 The import checks and validation rules live once in `packages/shared` and run on both the
 web form and the API.
@@ -45,16 +46,55 @@ pnpm dev
 
 This uses a local embedded database in `.pglite/` and does not require `pnpm db:up`.
 
+## Environment variables
+
+Configured in `.env` (copy from `.env.example`):
+
+| Variable               | Default / Example                                           | Purpose                                                                |
+| ---------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `DATABASE_MODE`        | `postgres`                                                  | `postgres` for PostgreSQL (Docker or host); `embedded` for PGlite      |
+| `DATABASE_URL`         | `postgres://oriachad:oriachad_dev@localhost:5432/oriachad2` | PostgreSQL connection string                                           |
+| `EMBEDDED_PG_DATA_DIR` | `./.pglite`                                                 | Data directory for embedded PGlite mode                                |
+| `API_PORT`             | `4000`                                                      | Port for the NestJS API server                                         |
+| `CORS_ORIGINS`         | `http://localhost:3000`                                     | Comma-separated list of allowed origins                                |
+| `NEXT_PUBLIC_API_URL`  | `http://localhost:4000`                                     | Base URL used by the web application                                   |
+| `JWT_ACCESS_SECRET`    | _(32+ chars)_                                               | Access token secret (checked on boot)                                  |
+| `JWT_REFRESH_SECRET`   | _(32+ chars)_                                               | Refresh token secret (checked on boot, must differ from access)        |
+| `ACCESS_TOKEN_TTL`     | `900`                                                       | Access token lifespan in seconds (15 min)                              |
+| `REFRESH_TOKEN_TTL`    | `2592000`                                                   | Refresh token lifespan in seconds (30 days)                            |
+| `STORAGE_DIR`          | `./storage`                                                 | Directory where uploaded files (spreadsheets, attestations) are stored |
+| `MAX_UPLOAD_BYTES`     | `10485760`                                                  | Max file upload size in bytes (default 10 MB)                          |
+| `JOBS_ENABLED`         | `true`                                                      | Set to `false` to disable pg-boss background workers                   |
+| `MAIL_FROM`            | `no-reply@oriachad.dz`                                      | Sender address for system emails                                       |
+| `MAIL_TRANSPORT`       | `console`                                                   | Email delivery transport                                               |
+| `SEED_ADMIN_EMAIL`     | `admin@oriachad.dz`                                         | Initial admin account created by `pnpm db:seed`                        |
+| `SEED_ADMIN_PASSWORD`  | _(dev password)_                                            | Initial admin password (required by seed script)                       |
+
 ## Common scripts
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Run web and API in watch mode |
-| `pnpm build` | Build every package |
-| `pnpm typecheck` | Type-check every package |
-| `pnpm lint` | Lint every package |
-| `pnpm test` | Run unit tests |
-| `pnpm format` | Format with Prettier |
+| Command             | What it does                                               |
+| ------------------- | ---------------------------------------------------------- |
+| `pnpm dev`          | Run web and API in watch mode                              |
+| `pnpm build`        | Build every package and application                        |
+| `pnpm typecheck`    | Type-check every package and test suite (`tsc --noEmit`)   |
+| `pnpm lint`         | Lint every package with ESLint                             |
+| `pnpm test`         | Run fast unit tests across packages                        |
+| `pnpm test:e2e`     | Run end-to-end integration test suites against the test DB |
+| `pnpm format`       | Format repository files with Prettier                      |
+| `pnpm format:check` | Verify formatting without modifying files                  |
+| `pnpm db:up`        | Start local development PostgreSQL via Docker Compose      |
+| `pnpm db:down`      | Stop local development PostgreSQL container                |
+| `pnpm db:generate`  | Generate migration SQL from Drizzle schemas                |
+| `pnpm db:migrate`   | Apply pending migrations                                   |
+| `pnpm db:seed`      | Seed database with initial admin and sample establishment  |
+
+## Testing
+
+- **Unit tests:** Run via `pnpm test`. Covers Zod parsing, file sniffer, Arabic normalisation, cell parsing, check-all report logic, and golden fixture school invariants.
+- **E2E & Integration tests:** Run via `pnpm test:e2e`. These tests use `global-setup.ts` to automatically spin up a dedicated `oriachad2_test` database and apply all migrations before executing.
+- **Access control & Isolation:**
+  - Route audit (`apps/api/test/route-audit.test.ts`) verifies that every single endpoint carries an explicit decorator (`@Public()`, `@Roles()`, or `@AdviserScoped()`).
+  - Owner isolation tests (`expectOwnerIsolation`) verify that resources belonging to Adviser A return 404 (never 403) to Adviser B across files, notifications, runs, aliases, and imports.
 
 ## Release plan
 

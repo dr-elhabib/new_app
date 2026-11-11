@@ -31,7 +31,10 @@ export type SignupInput = z.infer<typeof signupSchema>;
 
 export const emailCodeSchema = z.object({
   email: emailSchema,
-  code: z.string().length(6).regex(/^\d{6}$/),
+  code: z
+    .string()
+    .length(6)
+    .regex(/^\d{6}$/),
 });
 export type EmailCodeInput = z.infer<typeof emailCodeSchema>;
 
@@ -39,7 +42,10 @@ export const passwordResetRequestSchema = z.object({ email: emailSchema });
 
 export const passwordResetSchema = z.object({
   email: emailSchema,
-  code: z.string().length(6).regex(/^\d{6}$/),
+  code: z
+    .string()
+    .length(6)
+    .regex(/^\d{6}$/),
   password: passwordSchema,
 });
 export type PasswordResetInput = z.infer<typeof passwordResetSchema>;

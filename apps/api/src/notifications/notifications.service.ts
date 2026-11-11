@@ -31,7 +31,10 @@ export class NotificationsService {
     });
   }
 
-  async list(principal: AuthPrincipal, opts?: ListNotificationsOptions): Promise<StoredNotification[]> {
+  async list(
+    principal: AuthPrincipal,
+    opts?: ListNotificationsOptions,
+  ): Promise<StoredNotification[]> {
     const conditions = [eq(notifications.userId, principal.userId)];
     if (opts?.unreadOnly) {
       conditions.push(isNull(notifications.readAt));

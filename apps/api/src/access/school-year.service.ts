@@ -20,7 +20,11 @@ export class SchoolYearService {
       return this.cache.id;
     }
     const years = await this.db
-      .select({ id: schoolYears.id, startsOn: schoolYears.startsOn, published: schoolYears.published })
+      .select({
+        id: schoolYears.id,
+        startsOn: schoolYears.startsOn,
+        published: schoolYears.published,
+      })
       .from(schoolYears);
     const id = resolveCurrentYear(years, today);
     this.cache = { at: Date.now(), today, id };
@@ -36,7 +40,9 @@ export class SchoolYearService {
    * The year a request works on: the `x-school-year` header, or the current
    * year. Any year other than the current one is read-only.
    */
-  async resolveRequestedYear(header: string | undefined): Promise<{ yearId: number; readOnly: boolean }> {
+  async resolveRequestedYear(
+    header: string | undefined,
+  ): Promise<{ yearId: number; readOnly: boolean }> {
     const current = await this.currentYearId();
     if (header === undefined || header === '') {
       if (current === null) throw new AppError(ErrorCode.NO_SCHOOL_YEAR);

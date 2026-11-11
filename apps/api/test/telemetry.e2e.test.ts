@@ -70,21 +70,15 @@ describe('telemetry (usage counters and error tracking)', () => {
     const { user, password } = await createUser(t.db);
     const agent = await loginAgent(t, user.email, password);
 
-    const res = await agent
-      .post('/api/client-errors')
-      .set('x-oriachad', '1')
-      .send({
-        message: 'Uncaught TypeError: Cannot read properties of undefined',
-        stack: 'TypeError at Component (bundle.js:123)',
-        route: '/casework/students',
-      });
+    const res = await agent.post('/api/client-errors').set('x-oriachad', '1').send({
+      message: 'Uncaught TypeError: Cannot read properties of undefined',
+      stack: 'TypeError at Component (bundle.js:123)',
+      route: '/casework/students',
+    });
 
     expect(res.status).toBe(204);
 
-    const rows = await t.db
-      .select()
-      .from(errorEvents)
-      .where(eq(errorEvents.source, 'web'));
+    const rows = await t.db.select().from(errorEvents).where(eq(errorEvents.source, 'web'));
 
     expect(rows).toHaveLength(1);
     const webErr = rows[0]!;

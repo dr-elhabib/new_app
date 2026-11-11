@@ -62,4 +62,3 @@ export const runs = pgTable(
       .where(sql`${t.status} in ('QUEUED', 'RUNNING')`),
   ],
 );
-

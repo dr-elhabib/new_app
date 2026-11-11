@@ -5,20 +5,19 @@ import {
   ErrorCode,
   type ImportReport,
   locateHeader,
-  type RowIssue,
   UsageEvent,
 } from '@oriachad/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { OwnerScope } from '../access/scope';
-import { AliasesService } from '../aliases/aliases.service';
+import type { AliasesService } from '../aliases/aliases.service';
 import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { files, importBatches } from '../db/schema/index';
-import { UsageService } from '../telemetry/usage.service';
-import { ImportRegistry } from './registry';
+import type { UsageService } from '../telemetry/usage.service';
+import type { ImportRegistry } from './registry';
 import { readGrid } from './xlsx';
 
 @Injectable()
@@ -36,11 +35,7 @@ export class ImportsService {
    * Check an uploaded spreadsheet against the import definition.
    * Scans headers, validates row schemas, and optionally runs resolver checks.
    */
-  async check(
-    scope: OwnerScope,
-    kind: string,
-    fileId: number,
-  ): Promise<ImportReport<unknown>> {
+  async check(scope: OwnerScope, kind: string, fileId: number): Promise<ImportReport<unknown>> {
     const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId);
 
     const match = locateHeader(grid, def.columns);
@@ -60,7 +55,8 @@ export class ImportsService {
 
     const issueRowSet = new Set(issues.map((i) => i.row));
     const validRows = rows.filter((r) => !issueRowSet.has(r.row));
-    const totalDataRows = rows.length + issueRowSet.size - rows.filter((r) => issueRowSet.has(r.row)).length;
+    const totalDataRows =
+      rows.length + issueRowSet.size - rows.filter((r) => issueRowSet.has(r.row)).length;
 
     this.usage?.record(UsageEvent.IMPORT_CHECKED, scope.adviserId, { kind, fileId });
 
@@ -116,9 +112,7 @@ export class ImportsService {
       });
     }
 
-    const commitRows = rows
-      .filter((r) => !skipSet.has(r.row))
-      .map((r) => r.value);
+    const commitRows = rows.filter((r) => !skipSet.has(r.row)).map((r) => r.value);
 
     const skippedList = issues
       .filter((i) => skipSet.has(i.row))
@@ -170,11 +164,7 @@ export class ImportsService {
   }
 
   private async loadAndVerifyFile(scope: OwnerScope, kind: string, fileId: number) {
-    const [file] = await this.db
-      .select()
-      .from(files)
-      .where(eq(files.id, fileId))
-      .limit(1);
+    const [file] = await this.db.select().from(files).where(eq(files.id, fileId)).limit(1);
 
     if (!file || file.ownerUserId !== scope.adviserId || file.kind !== 'SPREADSHEET') {
       throw new AppError(ErrorCode.NOT_FOUND);

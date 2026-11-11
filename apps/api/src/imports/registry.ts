@@ -10,25 +10,19 @@ export interface ImportContext {
 }
 
 export interface ApiImportDefinition<Row = unknown> extends ImportDefinition<Row> {
-  resolve?(
-    rows: Array<{ row: number; value: Row }>,
-    ctx: ImportContext,
-  ): Promise<RowIssue[]>;
-  commit(
-    rows: Row[],
-    ctx: ImportContext & { tx: Database },
-  ): Promise<{ committed: number }>;
+  resolve?(rows: Array<{ row: number; value: Row }>, ctx: ImportContext): Promise<RowIssue[]>;
+  commit(rows: Row[], ctx: ImportContext & { tx: Database }): Promise<{ committed: number }>;
 }
 
 @Injectable()
 export class ImportRegistry {
-  private readonly definitions = new Map<string, ApiImportDefinition<any>>();
+  private readonly definitions = new Map<string, ApiImportDefinition<unknown>>();
 
-  register(def: ApiImportDefinition<any>): void {
+  register(def: ApiImportDefinition<unknown>): void {
     this.definitions.set(def.kind, def);
   }
 
-  get(kind: string): ApiImportDefinition<any> {
+  get(kind: string): ApiImportDefinition<unknown> {
     const def = this.definitions.get(kind);
     if (!def) {
       throw new AppError(ErrorCode.NOT_FOUND);

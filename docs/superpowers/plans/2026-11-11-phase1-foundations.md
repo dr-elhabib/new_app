@@ -81,12 +81,14 @@ docker-compose.prod.yml                       (new)
 ### Task 1: Make the skeleton install, test and commit (1.1, 1.4)
 
 **Files:**
+
 - Modify: `package.json` (root: add `@eslint/js`), `apps/api/package.json` (deps listed in Global Constraints, script `"test": "vitest run"`), `apps/web/package.json` (add `"test": "echo no unit tests"` so turbo passes until Task 2 adds e2e)
 - Modify: `packages/shared/src/domain/enums.ts`, `apps/api/src/db/seed.ts`, `apps/api/src/config/env.ts`, `.env.example`
 - Create: `apps/api/vitest.config.ts`, `apps/api/test/support/{global-setup.ts,db.ts,app.ts}`, `apps/api/test/health.e2e.test.ts`, `packages/shared/src/domain/enums.test.ts`
 - Generate: `pnpm-lock.yaml`, `apps/api/src/db/migrations/0000_*.sql`
 
 **Interfaces:**
+
 - Produces: `createTestApp(): Promise<TestApp>` where `TestApp = { app: INestApplication; http: () => supertest.Agent; db: Database; close(): Promise<void> }` (applies the same global prefix, filters, cookie parser and guards as `main.ts` through a shared `configureApp(app: INestApplication, env: Env): void` exported from `apps/api/src/main.ts`'s new sibling `apps/api/src/app.setup.ts`); `resetDb(db: Database): Promise<void>` truncates every table in `public` except `__drizzle_migrations` with `RESTART IDENTITY CASCADE`.
 - Produces: `Level.AP1..AP5 = '1AP'..'5AP'`, `LEVELS_BY_SCHOOL_TYPE.PRIMARY = [AP1..AP5]`.
 
@@ -104,10 +106,12 @@ docker-compose.prod.yml                       (new)
 ### Task 2: CI with end-to-end tests (1.2)
 
 **Files:**
+
 - Create: `apps/web/playwright.config.ts`, `apps/web/e2e/smoke.spec.ts`
 - Modify: `apps/web/package.json` (`"test:e2e": "playwright test"`, remove the placeholder `test` script), `turbo.json` (task `test:e2e`, `cache: false`, `dependsOn: ["^build"]`), root `package.json` (`"test:e2e": "turbo run test:e2e"`), `.github/workflows/ci.yml`
 
 **Interfaces:**
+
 - Produces: Playwright `webServer` starts the built API (`node ../api/dist/main.js`, port 4000) and `next start` (port 3000); `baseURL: 'http://localhost:3000'`. Projects: `desktop` (1280×800) and `mobile` (`devices['Pixel 7']`). Later tasks add specs under `apps/web/e2e/`.
 
 - [ ] **Step 1: Write the failing smoke test.** `/` responds, the `html` element has `dir="rtl"` and `lang="ar"`, and an `h1` is visible. (After Task 7, `/` redirects to `/login`; Task 7 updates this spec.)
@@ -121,10 +125,12 @@ docker-compose.prod.yml                       (new)
 ### Task 3: Environments, deploy images, backups with a tested restore (1.3)
 
 **Files:**
+
 - Create: `apps/api/Dockerfile`, `apps/web/Dockerfile`, `docker-compose.prod.yml`, `scripts/db-backup.sh`, `scripts/db-restore.sh`, `apps/api/src/config/env.test.ts`
 - Modify: `apps/api/src/config/env.ts`, `apps/web/next.config.mjs` (`output: 'standalone'`), `.github/workflows/ci.yml` (job `backup-restore`), `README.md` (Deploy and Backups sections)
 
 **Interfaces:**
+
 - Produces: `parseEnv(source: Record<string,string|undefined>): Env`. It is the pure core of `loadEnv` and throws with the list of issues.
 
 - [ ] **Step 1: Write failing tests** in `env.test.ts`:
@@ -145,10 +151,12 @@ Choosing a host for staging and production is an open decision (roadmap §4). Th
 ### Task 4: Sign-in, rotating refresh tokens, sign-out (1.6, proposal 1.2)
 
 **Files:**
+
 - Create: `apps/api/src/auth/{auth.module.ts,auth.controller.ts,auth.service.ts,tokens.ts,cookies.ts}`, `apps/api/test/support/users.ts`, `apps/api/test/auth.e2e.test.ts`, `apps/api/src/auth/tokens.test.ts`
 - Modify: `apps/api/src/db/schema/core.ts` (`refreshTokens` adds `persistent boolean not null default false` and `replacedAt timestamptz null`), `apps/api/src/app.setup.ts` (`cookie-parser`), `packages/shared/src/types.ts` (`PublicUser` unchanged; add `SessionInfo = { user: PublicUser }`; Task 5 extends it with `currentYearId: number | null`)
 
 **Interfaces:**
+
 - Produces (`tokens.ts`): `signAccessToken(userId: number, role: UserRole, env: Env): Promise<string>` (HS256 through `jose`, `exp = ACCESS_TOKEN_TTL`); `verifyAccessToken(token: string, env: Env): Promise<{ userId: number; role: UserRole }>`, which throws `AppError(SESSION_EXPIRED)` when expired and `UNAUTHENTICATED` when invalid; `newRefreshToken(): { token: string; hash: string }` (32 random bytes base64url, SHA-256 hex hash).
 - Produces (`cookies.ts`): cookie names `ACCESS_COOKIE = 'oa_at'` (path `/`, httpOnly, SameSite Lax), `REFRESH_COOKIE = 'oa_rt'` (path `/api/auth`, httpOnly, SameSite Strict), `SESSION_COOKIE = 'oa_s'` (value `1`, path `/`, httpOnly, SameSite Lax; it only lets the Next middleware see that a session exists). All three are `Secure` when `NODE_ENV === 'production'`. Refresh and session cookies get `maxAge = REFRESH_TOKEN_TTL` when persistent, otherwise they are browser-session cookies. `setSessionCookies(res, { access, refresh, persistent }, env)` and `clearSessionCookies(res)`.
 - Produces (endpoints, all `@Public` except `me`):
@@ -159,6 +167,7 @@ Choosing a host for staging and production is an open decision (roadmap §4). Th
 - Produces (test support): `createUser(db, overrides?: Partial<{ role; status; schoolType; email; password }>): Promise<{ user: PublicUser; password: string }>` and `loginAgent(t: TestApp, email, password): Promise<supertest.Agent>`. The agent always sends `x-oriachad: 1` (see Task 5).
 
 Rules the tests pin:
+
 - Wrong email or wrong password → 401 `INVALID_CREDENTIALS`. Same timing path: run argon2 verify against a dummy hash when the user is unknown.
 - Status `SUSPENDED` → 403 `ACCOUNT_NOT_ACTIVE` at login. `PENDING` and `REJECTED` **can** sign in (the "under review" page needs it); Task 5 limits what they can reach.
 - Refresh: the token hash must exist, not be revoked and not be expired. Otherwise:
@@ -186,10 +195,12 @@ Rules the tests pin:
 ### Task 5: Default-deny guards, roles, ownership scope, school year (1.7)
 
 **Files:**
+
 - Create: `apps/api/src/access/{decorators.ts,auth.guard.ts,csrf.guard.ts,scope.ts,school-year.service.ts,access.module.ts}`, `packages/shared/src/time.ts`, `packages/shared/src/time.test.ts`, `apps/api/test/support/isolation.ts`, `apps/api/test/access.e2e.test.ts`, `apps/api/test/route-audit.test.ts`
 - Modify: `packages/shared/src/errors.ts`, `messages.ar.ts`, `types.ts`, `index.ts`; `apps/api/src/app.module.ts` (register the guards globally with `APP_GUARD`, in the order CSRF → Auth)
 
 **Interfaces:**
+
 - Produces (shared `time.ts`):
   - `todayInAlgiers(now?: Date): string` returns `YYYY-MM-DD` through `Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' })`.
   - `resolveCurrentYear(years: ReadonlyArray<{ id: number; startsOn: string; published: boolean }>, today: string): number | null` returns the published year with the greatest `startsOn <= today`, or `null`.
@@ -204,6 +215,7 @@ Rules the tests pin:
   - Remove `NOT_OWNER` and its message (an id outside the scope answers `NOT_FOUND`).
 
 Guard behaviour the tests pin:
+
 1. **CSRF guard:** every non-GET/HEAD request must carry the header `x-oriachad: 1`, otherwise 403 `FORBIDDEN`. Login is included (no exemption).
 2. **Auth guard:** reads `oa_at` and verifies it, then **loads the user row on every request** (so a suspension takes effect immediately) and builds `AuthPrincipal` (`adviserId = userId` for advisers, `null` for admins).
    - A route without `@Public` and without a valid token → 401.
@@ -236,10 +248,12 @@ Guard behaviour the tests pin:
 ### Task 6: Password reset by code, mail, rate limits (1.6)
 
 **Files:**
+
 - Create: `apps/api/src/db/schema/auth.ts` (`authCodes`), `apps/api/src/mail/{mail.module.ts,mail.service.ts,templates.ar.ts}`, `apps/api/src/auth/reset.service.ts`, `apps/api/test/reset.e2e.test.ts`
 - Modify: `apps/api/src/auth/auth.controller.ts`, `apps/api/src/config/env.ts` (`MAIL_TRANSPORT: 'console'|'smtp'|'memory'`; `smtp` throws `not configured` until P2a), `apps/api/src/app.module.ts` (`ThrottlerModule`, global `ThrottlerGuard` placed before the CSRF guard), `packages/shared/src/errors.ts`, `messages.ar.ts`
 
 **Interfaces:**
+
 - Produces (table `auth_codes`): `id serial`, `userId → users (cascade)`, `purpose varchar(20)` (`'PASSWORD_RESET'`; `'EMAIL_VERIFY'` is reserved for later), `codeHash text`, `expiresAt`, `attempts int default 0`, `consumedAt null`, `createdAt`. Index on `(userId, purpose)`.
 - Produces (`MailService`): `send(msg: { to: string; subject: string; text: string }): Promise<void>`. The `memory` transport keeps the messages in `MailService.outbox: MailMessage[]` for tests.
 - Produces endpoints (`@Public`):
@@ -273,11 +287,13 @@ Guard behaviour the tests pin:
 ### Task 7: Web session handling and app shell (1.9)
 
 **Files:**
+
 - Create: `packages/shared/src/menu.ts` + `menu.test.ts`, `apps/web/src/middleware.ts`, `apps/web/src/app/login/page.tsx`, `apps/web/src/app/pending/page.tsx`, `apps/web/src/app/(app)/layout.tsx`, `apps/web/src/app/(app)/page.tsx`, `apps/web/src/app/(app)/soon/page.tsx`, `apps/web/src/components/shell/{AppShell.tsx,Sidebar.tsx,YearSelector.tsx}`, `apps/web/src/lib/session.ts`, `apps/web/e2e/auth-shell.spec.ts`
 - Modify: `apps/web/src/lib/api.ts`; delete `apps/web/src/app/page.tsx` (its menu data moves into `menu.ts`); fix the brand spelling in `layout.tsx` only after the user confirms it (see the hand-off notes)
 - Add API endpoint: `GET /api/school-years` (`@Roles('ADVISER','ADMIN')`) → `{ id, label, startsOn, endsOn }[]` (published only, newest first), in a new `apps/api/src/school-years/` module.
 
 **Interfaces:**
+
 - Produces (shared): `interface MenuItem { key: string; labelAr: string; href: string; available: boolean }` and `menuFor(role: UserRole, schoolType: SchoolType | null): MenuItem[]`.
   - Adviser menus keep the labels and order of today's `page.tsx` (`PRIMARY`, `MIDDLE`, `SECONDARY` lists).
   - The admin menu is `['الرئيسية','الأعضاء','البطاقات المرجعية','السنوات الدراسية','الإعدادات','الإحصائيات']`.
@@ -308,9 +324,11 @@ Guard behaviour the tests pin:
 ### Task 8: File storage with type and size limits (1.8)
 
 **Files:**
+
 - Create: `apps/api/src/db/schema/files.ts`, `apps/api/src/files/{files.module.ts,files.controller.ts,files.service.ts,sniff.ts}`, `apps/api/src/files/sniff.test.ts`, `apps/api/test/files.e2e.test.ts`, fixtures `apps/api/test/fixtures/{tiny.pdf,tiny.png,tiny.jpg,tiny.xlsx,fake.pdf}` (`fake.pdf` is a text file renamed to .pdf)
 
 **Interfaces:**
+
 - Table `files`: `id serial`, `ownerUserId → users`, `kind varchar(20)`, `mime varchar(100)`, `sizeBytes int`, `sha256 char(64)`, `storagePath text` (relative to `STORAGE_DIR`), `originalName varchar(255)`, `createdAt`.
 - Shared: `FileKind = { ATTESTATION, IMAGE, SPREADSHEET, ATTACHMENT }`, with allowed MIME types `ATTESTATION: pdf, png, jpeg`, `IMAGE: png, jpeg`, `SPREADSHEET: xlsx`, `ATTACHMENT: pdf, png, jpeg, xlsx`.
 - `sniffMime(head: Buffer): 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/zip' | null`. The checks are: PDF starts with `%PDF-`; PNG with `89 50 4E 47 0D 0A 1A 0A`; JPEG with `FF D8 FF`; ZIP with `50 4B 03 04`. A ZIP is accepted as xlsx only when the name ends in `.xlsx`, and its MIME is stored as `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. **The client's declared type is ignored.**
@@ -338,9 +356,11 @@ Guard behaviour the tests pin:
 ### Task 9: Shared print layout (1.10)
 
 **Files:**
+
 - Create: `packages/shared/src/print.ts`, `apps/web/src/components/print/{PrintLayout.tsx,print.css}`, `apps/web/src/app/(app)/print-demo/page.tsx`, `apps/web/e2e/print.spec.ts`
 
 **Interfaces:**
+
 - Produces (shared): `interface PrintHeader { wilaya: string; establishmentName: string; schoolYearLabel: string; documentTitle: string; logoUrl?: string }`. P2a fills it from the school profile; in P1 the demo page passes literal values.
 - Produces (web): `<PrintLayout header={PrintHeader}>{children}</PrintLayout>` renders a fixed header block in this order:
   - `الجمهورية الجزائرية الديمقراطية الشعبية`
@@ -365,10 +385,12 @@ Guard behaviour the tests pin:
 ### Task 10: Background jobs and in-app notifications (1.11)
 
 **Files:**
+
 - Create: `apps/api/src/db/schema/jobs.ts` (`notifications`; `runs` is added in Task 11), `apps/api/src/jobs/{jobs.module.ts,jobs.service.ts}`, `apps/api/src/notifications/{notifications.module.ts,notifications.controller.ts,notifications.service.ts}`, `apps/api/test/jobs.e2e.test.ts`, `apps/api/test/notifications.e2e.test.ts`, `apps/web/src/components/shell/NotificationBell.tsx`
 - Modify: `env.ts` (`JOBS_ENABLED: boolean default true`)
 
 **Interfaces:**
+
 - `JobsService` (wraps pg-boss 10, `schema: 'pgboss'`, started on `onModuleInit`, stopped gracefully on destroy):
   - `register<T>(queue: string, handler: (data: T) => Promise<void>, opts?: { teamSize?: number }): Promise<void>` calls `boss.createQueue(queue)` then `boss.work(queue, { batchSize: 1 }, async ([job]) => handler(job.data))`. In pg-boss 10 the handler receives an **array**.
   - `enqueue<T>(queue: string, data: T, opts?: { singletonKey?: string }): Promise<string>`.
@@ -396,10 +418,12 @@ Guard behaviour the tests pin:
 ### Task 11: Run store (1.12)
 
 **Files:**
+
 - Modify: `apps/api/src/db/schema/jobs.ts` (`runs`)
 - Create: `apps/api/src/runs/{runs.module.ts,runs.controller.ts,runs.service.ts,registry.ts}`, `apps/api/test/runs.e2e.test.ts`, `apps/api/test/support/test-analyses.ts`
 
 **Interfaces:**
+
 - Table `runs`:
   - `id serial`, `adviserId → users`, `schoolYearId → school_years`;
   - `analysisCode varchar(20)`, `term term null` (null for analyses without a term);
@@ -428,11 +452,13 @@ Guard behaviour the tests pin:
   - `GET /api/runs/:id` → the full run
 
 Test analyses, registered only in tests:
+
 - `TEST_OK` returns `{ results: { echo: inputs }, warnings: [{ code: 'W1' }] }`.
 - `TEST_SLOW` awaits a deferred promise.
 - `TEST_FAIL` calls `notify(...)` with `tx` and then throws (this proves the rollback; this is old bug 22).
 
 - [ ] **Step 1: Write failing tests:**
+
   - `start TEST_OK → eventually SUCCEEDED with results.echo and 1 warning, plus a RUN_SUCCEEDED notification`
   - `second start while TEST_SLOW active → 409 RUN_IN_PROGRESS`
   - `same analysis, different term → allowed`
@@ -444,6 +470,7 @@ Test analyses, registered only in tests:
   - `read-only year → POST /runs 403 YEAR_READ_ONLY`
 
   Poll the run status in tests with a helper `waitForRun(t, agent, id, status, timeoutMs = 5000)`.
+
 - [ ] **Step 2: Run:** FAIL. **Step 3: Implement** and generate the migration (hand-check the expression index in the generated SQL). **Step 4: Run:** PASS.
 - [ ] **Step 5: Commit** `feat(runs): run store with one-active-run rule and transactional results`.
 
@@ -452,9 +479,11 @@ Test analyses, registered only in tests:
 ### Task 12: Arabic normalisation, cell parsing, label aliases (part of 1.13)
 
 **Files:**
+
 - Create: `packages/shared/src/text/{normalize.ts,normalize.test.ts,parse.ts,parse.test.ts}`, `apps/api/src/db/schema/imports.ts` (`labelAliases`), `apps/api/src/aliases/{aliases.module.ts,aliases.controller.ts,aliases.service.ts}`, `apps/api/test/aliases.e2e.test.ts`
 
 **Interfaces:**
+
 - `normalizeArabic(s: string): string` applies, in this order:
   1. Unicode NFKC;
   2. remove the diacritics `ً-ٰٟ` and the tatweel `ـ`;
@@ -468,6 +497,7 @@ Test analyses, registered only in tests:
 - Table `label_aliases`: `id`, `kind varchar(40)` (e.g. `SUBJECT`, `STREAM`, `CLASS`, `HEADER`), `rawNormalized varchar(200)`, `canonical varchar(200)`, `adviserId → users null` (null = global), `createdAt`. Unique `(kind, raw_normalized, adviser_id)` with **`NULLS NOT DISTINCT`**.
 - `AliasService.resolve(adviserId: number, kind: string, raw: string): Promise<string | null>` checks the adviser's own alias first, then the global one. `resolveMany(adviserId, kind, raws: string[]): Promise<Map<string, string>>` does it in one query.
 - Endpoints:
+
   - `GET/POST/DELETE /api/aliases` (`@AdviserScoped`; aliases are per adviser, **not** per year, so `ownedBy` uses `adviserId` only);
   - `GET /api/admin/aliases?kind=` and `POST /api/admin/aliases/:id/promote` (`@Roles('ADMIN')`). Promote copies the alias as a global one; it is idempotent.
 
@@ -495,24 +525,54 @@ Test analyses, registered only in tests:
 ### Task 13: Import pipeline — check every row, full report, all-or-nothing commit (1.13)
 
 **Files:**
+
 - Create: `packages/shared/src/imports/{types.ts,check.ts,check.test.ts}`, `apps/api/src/imports/{imports.module.ts,imports.controller.ts,imports.service.ts,registry.ts,xlsx.ts}`, `apps/api/test/imports.e2e.test.ts`, `apps/api/test/support/test-import.ts`, `apps/api/test/support/make-xlsx.ts`
 - Modify: `apps/api/src/db/schema/imports.ts` (`importBatches`)
 
 **Interfaces (shared):**
+
 ```ts
-interface ImportColumn { key: string; headers: string[]; required: boolean }   // headers = accepted labels
-interface ImportDefinition<Row> { kind: string; columns: ImportColumn[]; rowSchema: z.ZodType<Row> }
-interface RowIssue { row: number; column?: string; code: string; value?: string }  // row = 1-based sheet row
-interface HeaderMatch { rowIndex: number; columnIndex: Record<string, number>; missing: string[]; unknown: string[] }
+interface ImportColumn {
+  key: string;
+  headers: string[];
+  required: boolean;
+} // headers = accepted labels
+interface ImportDefinition<Row> {
+  kind: string;
+  columns: ImportColumn[];
+  rowSchema: z.ZodType<Row>;
+}
+interface RowIssue {
+  row: number;
+  column?: string;
+  code: string;
+  value?: string;
+} // row = 1-based sheet row
+interface HeaderMatch {
+  rowIndex: number;
+  columnIndex: Record<string, number>;
+  missing: string[];
+  unknown: string[];
+}
 interface ImportReport<Row> {
-  kind: string; fileId: number; headerRow: number; totalRows: number; validRows: number;
-  issues: RowIssue[]; skippedRows: number[]; unknownHeaders: string[]; preview: Row[]; canCommit: boolean;
+  kind: string;
+  fileId: number;
+  headerRow: number;
+  totalRows: number;
+  validRows: number;
+  issues: RowIssue[];
+  skippedRows: number[];
+  unknownHeaders: string[];
+  preview: Row[];
+  canCommit: boolean;
 }
 ```
+
 - `locateHeader(grid: string[][], columns: ImportColumn[], scanRows = 15): HeaderMatch | null` scans the first `scanRows` rows. The best row is the one that matches the most columns, comparing `normalizeArabic(cell)` with `normalizeArabic(header)`; ties go to the earliest row. It returns `null` when the best row misses any `required` column.
 - `checkRows<Row>(grid, match, def): { rows: Array<{ row: number; value: Row }>; issues: RowIssue[] }`. Rows where every mapped cell is empty are ignored (trailing rows). Zod issues are mapped to `RowIssue` with `code = issue.message || issue.code` and `column = path[0]`.
 
 **Interfaces (API):**
+
 - `ApiImportDefinition<Row> extends ImportDefinition<Row>`:
   - `resolve?(rows, ctx: ImportContext): Promise<RowIssue[]>`: alias and matching checks that need the database.
   - `commit(rows: Row[], ctx: ImportContext & { tx: Database }): Promise<{ committed: number }>`.
@@ -526,6 +586,7 @@ interface ImportReport<Row> {
 - Check runs synchronously in the request (files are ≤ 10 MB). Moving it to a job is deferred until load tests ask for it; that is my call, not the spec's.
 
 Test definition `TEST_PEOPLE` (in `test/support/test-import.ts`):
+
 - columns: `name` (headers `['الاسم واللقب']`, required), `birthDate` (`['تاريخ الميلاد']`, required), `average` (`['المعدل']`, optional);
 - `rowSchema` uses `parseDmyDate` and `parseDecimal` through `z.preprocess`;
 - `commit` inserts one notification per row (the side effect used to prove rollback) and throws when a row's name is `'FAIL'`.
@@ -557,10 +618,12 @@ Test definition `TEST_PEOPLE` (in `test/support/test-import.ts`):
 ### Task 14: Usage counters and error tracking (1.14)
 
 **Files:**
+
 - Create: `packages/shared/src/telemetry.ts`, `apps/api/src/db/schema/telemetry.ts`, `apps/api/src/telemetry/{telemetry.module.ts,usage.service.ts,errors.service.ts,admin.controller.ts,client-errors.controller.ts}`, `apps/api/test/telemetry.e2e.test.ts`, `apps/web/src/app/error.tsx`
 - Modify: `apps/api/src/common/app-error.filter.ts` (record 5xx), call sites in auth (`SIGN_IN`), files (`FILE_UPLOADED`), imports (`IMPORT_CHECKED`, `IMPORT_COMMITTED`), runs (`RUN_STARTED`, `RUN_SUCCEEDED`, `RUN_FAILED`)
 
 **Interfaces:**
+
 - Shared: `UsageEvent = { SIGN_IN, FILE_UPLOADED, IMPORT_CHECKED, IMPORT_COMMITTED, RUN_STARTED, RUN_SUCCEEDED, RUN_FAILED }`. P2 adds sign-up and setup-wizard events.
 - Tables:
   - `usage_events`: `id bigserial`, `event varchar(60)`, `userId null`, `meta jsonb default '{}'`, `at`; index on `(event, at)`.
@@ -585,39 +648,60 @@ Test definition `TEST_PEOPLE` (in `test/support/test-import.ts`):
 ### Task 15: Golden fixture school (1.15)
 
 **Files:**
+
 - Create: `packages/fixtures/{package.json,tsconfig.json,vitest.config.ts}`, `packages/fixtures/src/{index.ts,golden-school.ts,golden-school.test.ts}`
 
 **Interfaces:**
+
 - Package `@oriachad/fixtures` (private), with dependency `@oriachad/shared: workspace:*`.
 - Exports `goldenSchool: GoldenSchool`:
+
 ```ts
 interface GoldenSchool {
-  schoolType: 'MIDDLE'; schoolYearLabel: '2026/2027'; referenceDate: '2026-12-31';
+  schoolType: 'MIDDLE';
+  schoolYearLabel: '2026/2027';
+  referenceDate: '2026-12-31';
   subjects: { code: string; nameAr: string; coefficient: number }[];
-  classes: { code: string; level: '3AM' | '4AM' }[];                  // 3AM1, 3AM2, 4AM1, 4AM2
-  students: { id: number; classCode: string; fullName: string; birthDate: string;
-              sex: 'M' | 'F'; repeating: boolean; leftOn: string | null; tag?: SpecialTag }[];
-  grades: { studentId: number; subject: string; term: 'T1' | 'T2' | 'T3'; mark: number }[];  // missing mark = absent row
-  lastYearGrades: { studentId: number; subject: string; term: 'ANNUAL'; mark: number }[];   // 4AM only (their 3AM year)
-  streams: { code: 'SCI' | 'LET'; nameAr: string }[];   // 'جذع مشترك علوم وتكنولوجيا', 'جذع مشترك آداب'
-  wishes: { studentId: number; ranked: ('SCI' | 'LET')[] }[];          // 4AM only
+  classes: { code: string; level: '3AM' | '4AM' }[]; // 3AM1, 3AM2, 4AM1, 4AM2
+  students: {
+    id: number;
+    classCode: string;
+    fullName: string;
+    birthDate: string;
+    sex: 'M' | 'F';
+    repeating: boolean;
+    leftOn: string | null;
+    tag?: SpecialTag;
+  }[];
+  grades: { studentId: number; subject: string; term: 'T1' | 'T2' | 'T3'; mark: number }[]; // missing mark = absent row
+  lastYearGrades: { studentId: number; subject: string; term: 'ANNUAL'; mark: number }[]; // 4AM only (their 3AM year)
+  streams: { code: 'SCI' | 'LET'; nameAr: string }[]; // 'جذع مشترك علوم وتكنولوجيا', 'جذع مشترك آداب'
+  wishes: { studentId: number; ranked: ('SCI' | 'LET')[] }[]; // 4AM only
 }
-type SpecialTag = 'MISSING_MARK' | 'REPEATER' | 'LEAVER' | 'TWIN_A' | 'TWIN_B' | 'ALEF_VARIANT' | 'AGE_EDGE';
+type SpecialTag =
+  | 'MISSING_MARK'
+  | 'REPEATER'
+  | 'LEAVER'
+  | 'TWIN_A'
+  | 'TWIN_B'
+  | 'ALEF_VARIANT'
+  | 'AGE_EDGE';
 ```
+
 - Values:
   - **subjects** with these fixture coefficients (not official values; P3a replaces them with admin stream configs): `AR` Arabic 5, `MATH` 4, `FR` 3, `EN` 2, `PHY` 2, `SVT` 2, `HG` 2, `ISL` 2, `CIV` 1;
   - **4 classes × 15 students = 60**; **student ids run from 120 to 179**, so ids cross 127 (old bug 5). They are assigned in class order: 4AM1 = 120–134, 4AM2 = 135–149, 3AM1 = 150–164, 3AM2 = 165–179;
   - **marks** follow `mark(i, s, t) = ((i * 7 + s * 3 + t * 5) % 13) + 6` (range 6–18), where `i` is the 0-based student index, `s` the 0-based subject index and `t` the 0-based term index; the "known grades" are therefore reproducible.
 - Special students:
 
-  | Tag | Who | What makes them special |
-  |---|---|---|
-  | `MISSING_MARK` | id 120, 4AM1 | no `MATH` mark in T1 |
-  | `REPEATER` | id 121 | `repeating: true` |
-  | `LEAVER` | id 140, 4AM2 | `leftOn: '2027-01-15'`; has T1 marks only |
-  | `TWIN_A`, `TWIN_B` | ids 150, 151, 3AM1 | names that normalise the same, birth dates one day apart |
-  | `ALEF_VARIANT` | id 170, 3AM2 | name `'إيمان'`; the grade sheet test data in P2b spells it `'ايمان'` |
-  | `AGE_EDGE` | id 175, 3AM2 | born `2011-12-31`: aged 15 on the reference date but 14 if computed from a date in Nov 2026 |
+  | Tag                | Who                | What makes them special                                                                     |
+  | ------------------ | ------------------ | ------------------------------------------------------------------------------------------- |
+  | `MISSING_MARK`     | id 120, 4AM1       | no `MATH` mark in T1                                                                        |
+  | `REPEATER`         | id 121             | `repeating: true`                                                                           |
+  | `LEAVER`           | id 140, 4AM2       | `leftOn: '2027-01-15'`; has T1 marks only                                                   |
+  | `TWIN_A`, `TWIN_B` | ids 150, 151, 3AM1 | names that normalise the same, birth dates one day apart                                    |
+  | `ALEF_VARIANT`     | id 170, 3AM2       | name `'إيمان'`; the grade sheet test data in P2b spells it `'ايمان'`                        |
+  | `AGE_EDGE`         | id 175, 3AM2       | born `2011-12-31`: aged 15 on the reference date but 14 if computed from a date in Nov 2026 |
 
 - Every 4AM student has 2 ranked wishes, except id 122, who has none (a missing-wish case).
 
@@ -638,6 +722,7 @@ type SpecialTag = 'MISSING_MARK' | 'REPEATER' | 'LEAVER' | 'TWIN_A' | 'TWIN_B' |
 ### Task 16: Release 1 gate and document refresh
 
 **Files:**
+
 - Modify: `README.md` (scripts, env variables, test DB, e2e, deploy, backup), `docs/planning/Oriachad2-proposal.md` (rewrite the "Technical foundation" section to describe what P1 built: guards, scope, cookies, pipeline, run store; keep the switch-over section consistent with decisions 0.10–0.12), `docs/planning/Oriachad2-subtasks.md` (mark 1.1–1.15 done; add Phase 0 row 0.13 "sample Ministry files"; move the "real Ministry files" gate to 2.6, as in roadmap §3)
 
 - [ ] **Step 1: Run the full gate:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm test:e2e`. Expected: all green, and CI green on the pushed branch.

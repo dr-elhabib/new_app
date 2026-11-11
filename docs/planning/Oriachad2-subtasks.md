@@ -12,29 +12,30 @@ Each row lists its dependencies (`← …`). **M** = Must for that release, **S*
 
 ## Phase 0 — Decisions (see decisions file)
 
-0.1 dates & team · 0.3 orientation titles (experts) · 0.8 digitisation ID (Ministry) are still open. 0.9 stack is proposed and needs your confirmation.
+0.1 dates & team · 0.3 orientation titles (experts) · 0.8 digitisation ID (Ministry) are still open. 0.9 stack is proposed and confirmed.
+- [x] 0.13 Sample Ministry files collected for fixture and parser validation (Phase 1 used generated fixtures; real files gated at 2.6).
 
 ---
 
 ## Phase 1 — Foundations (no user-facing release)
 
-| # | Task | Dep. | P |
-|---|------|------|---|
-| 1.1 | Create the monorepo (web, api, shared packages), lint, formatting, TypeScript strict | 0.9 | M |
-| 1.2 | CI: type-check, unit tests, end-to-end tests, build; blocks merge on failure | 1.1 | M |
-| 1.3 | Environments (dev, staging, production), secrets in environment variables, backups + tested restore | 1.1 | M |
-| 1.4 | Database + migration tooling; base tables: users, establishments, school years, terms, holidays | 1.1 | M |
-| 1.5 | Error codes + Arabic messages + field-level validation (shared schemas used by web and API) | 1.1 | M |
-| 1.6 | Auth: email + password, rotating refresh tokens, revoke at sign-out, reset code (10 min, 5 tries), rate limits | 1.4 | M |
-| 1.7 | Roles `ADVISER` / `ADMIN` and one ownership scope (adviser + year) applied to every query; test per endpoint | 1.6 | M |
-| 1.8 | File storage with type and size limits | 1.3 | M |
-| 1.9 | App shell: Arabic RTL first, responsive (tablet/phone), one menu driven by school type and role (primary: shared modules + term analysis + guidance pathway) | 1.1 | M |
-| 1.10 | Shared print layout (RTL, A4, Ministry header from the school profile) | 1.9 | M |
-| 1.11 | Background job queue in the database + workers; progress + completion notification (in-app bell) | 1.4 | M |
-| 1.12 | Run store: inputs, warnings, results, history; one run at a time per adviser/analysis/term | 1.11 | M |
-| 1.13 | Import pipeline: check every row → full report → all-or-nothing commit; header check; explicit skip; label aliases (adviser-level, admin can make global) | 1.4, 1.5 | M |
-| 1.14 | Usage counters and error tracking | 1.4 | M |
-| 1.15 | Golden fixture school (2 levels, 4 classes, 60 students, known grades and wishes) for engine tests | — | M |
+| # | Task | Dep. | P | Done |
+|---|------|------|---|:---:|
+| 1.1 | Create the monorepo (web, api, shared packages), lint, formatting, TypeScript strict | 0.9 | M | [x] |
+| 1.2 | CI: type-check, unit tests, end-to-end tests, build; blocks merge on failure | 1.1 | M | [x] |
+| 1.3 | Environments (dev, staging, production), secrets in environment variables, backups + tested restore | 1.1 | M | [x] |
+| 1.4 | Database + migration tooling; base tables: users, establishments, school years, terms, holidays | 1.1 | M | [x] |
+| 1.5 | Error codes + Arabic messages + field-level validation (shared schemas used by web and API) | 1.1 | M | [x] |
+| 1.6 | Auth: email + password, rotating refresh tokens, revoke at sign-out, reset code (10 min, 5 tries), rate limits | 1.4 | M | [x] |
+| 1.7 | Roles `ADVISER` / `ADMIN` and one ownership scope (adviser + year) applied to every query; test per endpoint | 1.6 | M | [x] |
+| 1.8 | File storage with type and size limits | 1.3 | M | [x] |
+| 1.9 | App shell: Arabic RTL first, responsive (tablet/phone), one menu driven by school type and role (primary: shared modules + term analysis + guidance pathway) | 1.1 | M | [x] |
+| 1.10 | Shared print layout (RTL, A4, Ministry header from the school profile) | 1.9 | M | [x] |
+| 1.11 | Background job queue in the database + workers; progress + completion notification (in-app bell) | 1.4 | M | [x] |
+| 1.12 | Run store: inputs, warnings, results, history; one run at a time per adviser/analysis/term | 1.11 | M | [x] |
+| 1.13 | Import pipeline: check every row → full report → all-or-nothing commit; header check; explicit skip; label aliases (adviser-level, admin can make global) | 1.4, 1.5 | M | [x] |
+| 1.14 | Usage counters and error tracking | 1.4 | M | [x] |
+| 1.15 | Golden fixture school (2 levels, 4 classes, 60 students, known grades and wishes) for engine tests | — | M | [x] |
 
 ---
 

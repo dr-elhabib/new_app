@@ -27,9 +27,7 @@ async function auditRoutes(imports: unknown[]): Promise<string[]> {
         (k) => reflector.getAllAndOverride<unknown>(k, targets) !== undefined,
       );
       // @AdviserScoped sets ROLES too; count it as one rule.
-      const rules = present.includes(SCOPED_KEY)
-        ? present.filter((k) => k !== ROLES_KEY)
-        : present;
+      const rules = present.includes(SCOPED_KEY) ? present.filter((k) => k !== ROLES_KEY) : present;
       if (rules.length !== 1) offenders.push(`${wrapper.name}.${name} [${rules.join(',')}]`);
     }
   }

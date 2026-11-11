@@ -25,7 +25,11 @@ function Header({ session, onMenu }: { session: SessionInfo; onMenu: () => void 
       <div className="flex items-center gap-3">
         <NotificationBell />
         <YearSelector currentYearId={session.currentYearId} />
-        <button type="button" onClick={() => void logout()} className="text-sm text-slate-600 underline">
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="text-sm text-slate-600 underline"
+        >
           تسجيل الخروج
         </button>
       </div>

@@ -20,11 +20,7 @@ export class UsageService {
   /**
    * Fire-and-forget usage event recording. Errors are caught and logged, never failing the caller.
    */
-  record(
-    event: UsageEvent,
-    userId?: number,
-    meta?: Record<string, unknown>,
-  ): void {
+  record(event: UsageEvent, userId?: number, meta?: Record<string, unknown>): void {
     Promise.resolve()
       .then(async () => {
         await this.db.insert(usageEvents).values({

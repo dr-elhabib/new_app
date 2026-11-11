@@ -9,6 +9,7 @@ export interface ImportColumn {
 export interface ImportDefinition<Row> {
   kind: string;
   columns: ImportColumn[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   rowSchema: z.ZodType<Row, z.ZodTypeDef, any>;
 }
 

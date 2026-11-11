@@ -2,11 +2,16 @@ import type supertest from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ImportRegistry } from '../src/imports/registry';
 import { createTestApp, type TestApp } from './support/app';
+import { expectOwnerIsolation } from './support/isolation';
 import { makeXlsx } from './support/make-xlsx';
 import { testPeopleImportDef } from './support/test-import';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 
-async function uploadSpreadsheet(agent: supertest.Agent, buffer: Buffer, filename = 'sheet.xlsx'): Promise<number> {
+async function uploadSpreadsheet(
+  agent: supertest.Agent,
+  buffer: Buffer,
+  filename = 'sheet.xlsx',
+): Promise<number> {
   const res = await agent
     .post('/api/files?kind=SPREADSHEET')
     .set('x-oriachad', '1')
@@ -194,26 +199,22 @@ describe('imports pipeline (check-all report and all-or-nothing commit)', () => 
     expect(checkRes.body.details.missing).toContain('birthDate');
   });
 
-  it("another adviser's fileId → 404", async () => {
-    await createCurrentYear(t);
-    const estId = await createEstablishment(t.db);
-    const a = await createUser(t.db, { establishmentId: estId });
-    const b = await createUser(t.db, { establishmentId: estId });
-
-    const agentA = await loginAgent(t, a.user.email, a.password);
-    const agentB = await loginAgent(t, b.user.email, b.password);
-
-    const buffer = await makeXlsx([['الاسم واللقب', 'تاريخ الميلاد']]);
-    const fileIdA = await uploadSpreadsheet(agentA, buffer);
-
-    // Adviser B attempts to check Adviser A's file
-    const res = await agentB
-      .post('/api/imports/TEST_PEOPLE/check')
-      .set('x-oriachad', '1')
-      .send({ fileId: fileIdA });
-
-    expect(res.status).toBe(404);
-    expect(res.body.code).toBe('NOT_FOUND');
+  it('expectOwnerIsolation on check fileId (adviser B → 404)', async () => {
+    await expectOwnerIsolation(t, {
+      async create(agent) {
+        const buffer = await makeXlsx([
+          ['الاسم واللقب', 'تاريخ الميلاد', 'المعدل'],
+          ['ياسين', '01/01/2008', '13'],
+        ]);
+        return uploadSpreadsheet(agent, buffer);
+      },
+      read(agent, id) {
+        return agent
+          .post('/api/imports/TEST_PEOPLE/check')
+          .set('x-oriachad', '1')
+          .send({ fileId: id });
+      },
+    });
   });
 
   it('a read-only year → commit gets 403', async () => {

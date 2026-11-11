@@ -25,6 +25,8 @@ export function normalizeArabic(s: string): string {
   out = out.replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776 + 48));
   // Collapse whitespace, trim, lowercase
   out = out.replace(/\s+/g, ' ').trim().toLowerCase();
+  // Attach proclitic conjunction waw (e.g. "و اللقب" -> "واللقب")
+  out = out.replace(/(^|\s)و\s+/g, '$1و');
   return out;
 }
 

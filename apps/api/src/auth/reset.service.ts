@@ -6,9 +6,9 @@ import { randomInt, timingSafeEqual } from 'node:crypto';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { authCodes, users } from '../db/schema/index';
-import { MailService } from '../mail/mail.service';
+import type { MailService } from '../mail/mail.service';
 import { passwordResetMail, RESET_CODE_TTL_MINUTES } from '../mail/templates.ar';
-import { AuthService } from './auth.service';
+import type { AuthService } from './auth.service';
 import { sha256Hex } from './tokens';
 
 const PURPOSE = 'PASSWORD_RESET';
@@ -38,7 +38,11 @@ export class ResetService {
         .update(authCodes)
         .set({ consumedAt: now })
         .where(
-          and(eq(authCodes.userId, user.id), eq(authCodes.purpose, PURPOSE), isNull(authCodes.consumedAt)),
+          and(
+            eq(authCodes.userId, user.id),
+            eq(authCodes.purpose, PURPOSE),
+            isNull(authCodes.consumedAt),
+          ),
         );
       await tx.insert(authCodes).values({
         userId: user.id,

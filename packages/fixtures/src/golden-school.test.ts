@@ -33,9 +33,7 @@ describe('goldenSchool fixture', () => {
     );
     expect(m140T2T3).toHaveLength(0);
 
-    const m140T1 = goldenSchool.grades.filter(
-      (g) => g.studentId === 140 && g.term === 'T1',
-    );
+    const m140T1 = goldenSchool.grades.filter((g) => g.studentId === 140 && g.term === 'T1');
     expect(m140T1).toHaveLength(9);
 
     // Every other student has 9 * 3 = 27 marks

@@ -1,12 +1,4 @@
-import {
-  integer,
-  jsonb,
-  pgTable,
-  serial,
-  timestamp,
-  unique,
-  varchar,
-} from 'drizzle-orm/pg-core';
+import { integer, jsonb, pgTable, serial, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
 import { schoolYears, users } from './core';
 import { files } from './files';
 
@@ -25,9 +17,7 @@ export const labelAliases = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique('label_aliases_unique')
-      .on(t.kind, t.rawNormalized, t.adviserId)
-      .nullsNotDistinct(),
+    unique('label_aliases_unique').on(t.kind, t.rawNormalized, t.adviserId).nullsNotDistinct(),
   ],
 );
 
@@ -48,4 +38,3 @@ export const importBatches = pgTable('import_batches', {
   skippedRows: jsonb('skipped_rows').notNull().default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
-

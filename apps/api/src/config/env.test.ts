@@ -20,9 +20,9 @@ describe('parseEnv', () => {
   });
 
   it('accepts embedded mode without DATABASE_URL', () => {
-    expect(parseEnv({ ...valid, DATABASE_MODE: 'embedded', DATABASE_URL: undefined }).DATABASE_MODE).toBe(
-      'embedded',
-    );
+    expect(
+      parseEnv({ ...valid, DATABASE_MODE: 'embedded', DATABASE_URL: undefined }).DATABASE_MODE,
+    ).toBe('embedded');
   });
 
   it('requires DATABASE_URL when postgres mode is active', () => {
@@ -46,8 +46,8 @@ describe('parseEnv', () => {
   });
 
   it('rejects identical access and refresh secrets in production', () => {
-    expect(() =>
-      parseEnv({ ...strong, JWT_REFRESH_SECRET: strong.JWT_ACCESS_SECRET }),
-    ).toThrow(/JWT_REFRESH_SECRET/);
+    expect(() => parseEnv({ ...strong, JWT_REFRESH_SECRET: strong.JWT_ACCESS_SECRET })).toThrow(
+      /JWT_REFRESH_SECRET/,
+    );
   });
 });

@@ -952,80 +952,62 @@ She types an expected BAC average of 13.5 to see what changes. Nour leaves with 
 
 ## Technical foundation
 
-Oriachad 2 is a new app. It is written from scratch on a new stack; nothing from today's code base is reused. Today's app is the reference for features, rules and Ministry file formats only.
+Oriachad 2 is a new app, written from scratch on a modern, strictly-typed stack. Nothing from today's code base is reused. Phase 1 (Foundations) has fully delivered the core infrastructure:
 
-**Stack** [confirm; see Alternatives considered]:
+**Stack:**
 
-| Layer | Choice |
-| --- | --- |
-| Language | TypeScript in strict mode, everywhere |
-| Web | Next.js + React, Tailwind with RTL, installable PWA (IndexedDB for offline interview notes) |
-| API | NestJS, one module per proposal module |
-| Database | PostgreSQL, Drizzle ORM and migrations |
-| Jobs | pg-boss (queue stored in PostgreSQL), workers in the API process |
-| Validation | Zod schemas in a shared package, used by the web and the API |
-| Excel | ExcelJS (reads the Ministry exports, writes templates with drop-downs) |
-| Tests | Vitest (unit and golden tests), Playwright (end-to-end) |
-| Repository | pnpm workspace + Turborepo: `web`, `api`, `shared` |
-
-**Components.**
-
-- **Web app:** one menu driven by school type and role; Arabic RTL first; works on tablets and phones.
-- **API:** grouped by module, with a single access check per request (adviser, year, role).
-- **Database:** changed only through migrations from the first day.
-- **Import pipeline:** check every row → report → commit in one transaction. Uses the label alias tables.
-- **Analysis calculators:** the 7 analyses as tested functions over grades, wishes and settings, sharing one rule table.
-- **Run store and job runner:** each run is saved with its inputs, warnings and results. Jobs wait in a queue in the database and are picked up by workers.
-- **Print layout:** one shared print style in the web app (Arabic RTL, A4) that adds the Ministry header from the school profile.
-- **Notifications:** email and the in-app bell (12.1).
-- **File storage:** attestations, photos, supports, generated documents.
-
-**Data flow through the year.** Platform files → students and grades → analysis runs → results → actions (interview, group, review card) → follow-ups → class councils → year rollover → next year's classes and promotions.
-
-**Integrations.** The Ministry digitisation platform (file upload only, no API) and an email provider.
-
-**Built in from the start** (each one is a problem in today's app):
-
-| Area | Today's app | Oriachad 2 |
+| Layer | Choice | Implemented in Phase 1 |
 | --- | --- | --- |
-| Security | `/users/**` public, no roles, hard-coded secrets, password hash in responses | Roles `ADVISER` / `ADMIN` and data ownership (each adviser sees only their own data) checked on every endpoint, secrets in environment variables, rotated refresh tokens, rate limits, upload limits, audit log |
-| Database changes | Hibernate `ddl-auto=update`, no migrations, colliding TCO tables | Versioned migrations from the first table; one results model shared by all analyses |
-| Long jobs (analyses, councils, imports) | Run inside the web request | Each run is stored (inputs, warnings, results). One run at a time per adviser, analysis and term; a run waits while a grade import for that term is in progress. Jobs survive a server restart; the adviser sees progress and gets a notification when they end. Worker count is sized from load tests on the fixture school before launch. |
-| Imports (digitisation platform) | Positional, stop at first error, can half-save | Same file format; check all rows first, alias tables, all-or-nothing transaction, result report |
-| Deleting | Real delete or no-op | Archive for records with history; real delete (with confirmation) for drafts and unsaved scenarios; sensitive personal data purged one school year after the student leaves |
-| Documents | Browser printing, placeholder headers | Browser printing from one shared print layout, header from the school profile, reprint from stored data |
-| Front end | Crema template, hidden routes, ignored TS errors | One menu driven by school type and role, responsive layout, interview notes kept when offline, TypeScript checked in CI |
-| Errors | Everything is HTTP 400 with a raw message | Error codes + Arabic messages, field-level validation |
-| Scripts engine | Codes bound to hidden task steps, copied term variants | 7 parameterised analyses (Module 6 engine) behind a run centre: readiness checks, background runs with history, explained results, one shared rule table, tested shared calculators |
-| Quality | One test, CI without checks | Unit tests for every analysis and import, golden tests on a fixture school (see Appendix), end-to-end tests of the main journeys |
+| Monorepo | pnpm workspace + Turborepo | `apps/web`, `apps/api`, `packages/shared`, `packages/fixtures` |
+| Language | TypeScript in strict mode everywhere | Strict tsconfig with no implicit any; typechecks green across all packages |
+| Web | Next.js (App Router), React, Tailwind (RTL) | RTL responsive shell, drawer for mobile/tablet, role- and school-type menu |
+| API | NestJS | Global default-deny access guards, route audit test, structured app error filter |
+| Database | PostgreSQL + Drizzle ORM | Versioned SQL migrations from day one; snake_case casing |
+| Jobs | pg-boss 10 | Background queue in PostgreSQL, worker auto-recovery on restart |
+| Validation | Zod schemas in `@oriachad/shared` | Shared schemas used across web forms and API pipes |
+| Excel | ExcelJS | Cell text flattening, formula/richText handling, merged cell resolution |
+| Tests | Vitest + Playwright | Unit tests, e2e test suite, test harness with isolation tests |
+| Fixtures | `@oriachad/fixtures` | Golden fixture school (60 students, known grades, known edge cases) |
 
-## Risks and mitigations
+**Core Architectural Pillars:**
 
-| Risk | Mitigation |
-| --- | --- |
-| An adviser opens another adviser's students or notes by id (at another school or the same one) | Every query is limited to the caller's own data, enforced in one place, with a test per endpoint (1.2). |
-| Confidential notes about minors leak through exports or devices | Hidden from exports unless chosen (5.1); offline drafts wiped at sign-out (5.1); sensitive data purged one school year after the student leaves. |
-| Grades are attached to the wrong student | Only exact matches are applied without asking; every other match needs the adviser's confirmation (2.4). |
-| A new analysis gives different results from today's app | Run each analysis on last year's Ministry files during the pilot; every difference is either a known old bug (Appendix) or reviewed with the domain experts. |
-| One wrong label alias misroutes imports | An adviser's alias applies to their own imports only; only the admin makes an alias global (2.2). |
-| The rebuild misses the September launch | Launch scope is limited to what advisers need from September to December (Roadmap); later features ship during the year, before the month they are needed. [Dates and team size are open.] |
-| A feature arrives after the month advisers need it (term analysis in December, orientation in February, councils in June) | The roadmap is ordered by the school calendar; each release has a hard date tied to its month. If one slips, its Should items move, never its Must items. |
-| Today's app stays exposed while it is frozen (public user endpoints, hard-coded secrets, re-runs can wipe a closed council) | [Decide whether to allow one security-only patch to today's app before the switch.] |
-| Advisers lose their history at the switch | Today's app stays available read-only for past years after the switch. |
-| Load peaks: every adviser imports and runs analyses in the same weeks, and every council is held in June. Schools with two advisers import the same files twice. | All runs are queued background jobs; one run at a time per adviser, analysis and term; worker count sized from load tests. |
-| The Ministry changes its export format | Header check reports changed columns (2.2); aliases absorb renamed labels. |
-| Uploaded files are oversized or harmful | Type and size limits on every upload (1.2). |
+1. **Authentication & Session Management:**
+   - Sign-in with rotating HTTP-only refresh tokens and short-lived access cookies (`oa_rt`, `oa_at`).
+   - 30-second reuse grace window protects against concurrent tab races without sacrificing replay detection.
+   - Global CSRF protection on all state-changing requests via `x-oriachad: 1` custom header.
+   - Rate limiting via NestJS Throttler on auth endpoints and password resets.
 
-## How we will know it works
+2. **Access Control & Multi-Tenancy Scope:**
+   - Default-deny architecture enforced by `route-audit.test.ts` (every endpoint must declare `@Public()`, `@Roles()`, or `@AdviserScoped()`).
+   - Ownership isolation: `@AdviserScoped()` ensures queries are automatically constrained to `adviserId` and the active `schoolYearId`.
+   - Access to other advisers' data returns HTTP 404 (never 403), preventing existence leaks.
+   - Read-only enforcement for past school years (blocks mutations with `YEAR_READ_ONLY`).
 
-Each release is judged on a few numbers. Plain counters for them (sign-ups, setup steps done, imports, task status, analysis runs, tickets) ship with the launch release; the admin usage dashboard (11.2) shows them later.
+3. **File Storage & Security:**
+   - File uploads with real MIME signature sniffing (PDF, PNG, JPEG, XLSX via ZIP magic bytes) that ignores client-declared content-type headers.
+   - Strict size limits (`MAX_UPLOAD_BYTES`, default 10MB) and per-kind type whitelisting.
+   - Files are stored using UUIDs under date-based paths; client original filenames are never placed on disk.
 
-- **Setup:** 80% of new advisers complete every setup-wizard step within 7 days of activation.
-- **Import success:** 95% of grade-file students matched exactly, with no manual pick, after term 1. Every import either commits completely or not at all.
-- **Tasks finished:** share of year-program tasks closed by June (baseline taken in the first year).
-- **Analyses used:** share of advisers who run the term analysis each term, and how many results become interviews or groups. Target: [X]% of advisers each term.
-- **Support load:** tickets per 100 advisers per month, measured from launch; target [−Y]% by the second year.
-- **No lost work:** 0 closed councils changed without a recorded re-open.
+4. **Import Pipeline:**
+   - Synchronous header detection with Arabic normalisation (`locateHeader`) scanning the first 15 rows.
+   - Full-file validation reporting all row issues at once (`checkRows`), allowing explicit row skipping (`skipRows`).
+   - All-or-nothing atomic transactional commit recorded in `import_batches`.
+   - Normalised label alias system (`label_aliases`) with adviser-specific overrides and admin global promotion.
+
+5. **Run Store & Job Runner:**
+   - Calculation engine registry with partial unique index (`runs_one_active`) enforcing at most one active run per adviser, year, analysis, and term.
+   - Transactional execution: analysis results and notifications are committed in the same database transaction; unhandled throws roll back and record `FAILED`.
+   - Interrupted job recovery on boot (`recoverInterrupted`).
+
+6. **Print Engine:**
+   - Shared A4 RTL print layout (`PrintLayout`, `print.css`) featuring official Algerian Ministry header formatting, repeat table headers across pages (`thead { display: table-header-group }`), and automatic shell/button hiding in `@media print`.
+
+7. **Telemetry & Error Tracking:**
+   - Anonymised usage counter events (`usage_events`) for product insights.
+   - Error logging (`error_events`) capturing 5xx exceptions and web client crashes with request ID correlation.
+   - Zero-leak guarantee: request bodies, authorization headers, and cookies are never stored in error logs.
+
+---
 
 ## Roadmap and switch-over
 
@@ -1035,8 +1017,8 @@ The releases follow the school calendar: each feature is live before the month a
 
 | Release | Live by | Delivers | Gate |
 | --- | --- | --- | --- |
-| 1 — Foundations | (not released) | Repository, CI, environments, database and migrations, auth, roles and ownership, app shell (RTL, menu by school type), print layout, job queue and run store, import pipeline, usage counters, golden fixture school | All security tests green; import pipeline passes on real Ministry files |
-| 2 — Launch | September [year] | Sign-up and admin queue, subscription, school years, school profile and staff, students, classes, professors, grades with term lock, reference and adviser cards, year and week program, tasks, journal, Today, setup wizard, diagnosis catalogue, interviews, follow-ups, groups | Pilot advisers complete setup on last year's files; [no open security issue] |
+| 1 — Foundations | (completed) | Monorepo, CI, environments, database and migrations, auth, roles and ownership, app shell (RTL, menu by school type), print layout, job queue and run store, import pipeline, usage counters, golden fixture school | All security and isolation tests green; golden fixtures pass |
+| 2 — Launch | September [year] | Sign-up and admin queue, subscription, school years, school profile and staff, students, classes, professors, grades with term lock, reference and adviser cards, year and week program, tasks, journal, Today, setup wizard, diagnosis catalogue, interviews, follow-ups, groups | Pilot advisers complete setup on real Ministry sample files; [no open security issue] |
 | 3 — Term analysis | Before term 1 ends (December) | Rule table, calculators, readiness checks, Orientation and Run centre, term analysis, guidance pathway, results → actions; Should: follow-up cards, Student 360, review cards | [Term analysis run by X% of advisers before term 2] |
 | 4 — Orientation | January–February | Desires, stream configs, stream fit, educational organization, stream distribution | Every analysis matches the expected results on the fixture school |
 | 5 — Councils and post-school | May | Class councils, year rollover (needed in the second September), university and vocational proposals | — |

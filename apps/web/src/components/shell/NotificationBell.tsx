@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  NotificationKind,
-  notificationTextAr,
-  type StoredNotification,
-} from '@oriachad/shared';
+import { notificationTextAr, type StoredNotification } from '@oriachad/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function NotificationBell() {
@@ -179,7 +175,10 @@ export function NotificationBell() {
                     <div className="flex items-center justify-between">
                       <span className="text-slate-900">{message}</span>
                       {isUnread && (
-                        <span className="h-2 w-2 rounded-full bg-emerald-600" aria-label="غير مقروء" />
+                        <span
+                          className="h-2 w-2 rounded-full bg-emerald-600"
+                          aria-label="غير مقروء"
+                        />
                       )}
                     </div>
                     <span className="mt-1 block text-xs text-slate-400">

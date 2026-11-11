@@ -51,7 +51,12 @@ async function toError(res: Response): Promise<ApiClientError> {
   } catch {
     /* non-JSON error */
   }
-  return new ApiClientError(body?.code ?? ErrorCode.UNKNOWN, body?.field, res.status, body?.details);
+  return new ApiClientError(
+    body?.code ?? ErrorCode.UNKNOWN,
+    body?.field,
+    res.status,
+    body?.details,
+  );
 }
 
 /**

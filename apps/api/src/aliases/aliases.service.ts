@@ -44,11 +44,7 @@ export class AliasesService {
    * Resolve multiple raw labels in a single query.
    * Adviser-specific aliases take precedence over global ones.
    */
-  async resolveMany(
-    adviserId: number,
-    kind: string,
-    raws: string[],
-  ): Promise<Map<string, string>> {
+  async resolveMany(adviserId: number, kind: string, raws: string[]): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     if (raws.length === 0) return result;
 
@@ -110,11 +106,12 @@ export class AliasesService {
 
       if (!row) throw new Error('Alias insert failed');
       return row;
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errorObj = err as { code?: string; message?: string } | null;
       if (
-        err?.code === '23505' ||
-        err?.message?.includes('label_aliases_unique') ||
-        err?.message?.includes('unique')
+        errorObj?.code === '23505' ||
+        errorObj?.message?.includes('label_aliases_unique') ||
+        errorObj?.message?.includes('unique')
       ) {
         throw new AppError(ErrorCode.CONFLICT);
       }
@@ -123,9 +120,7 @@ export class AliasesService {
   }
 
   async list(adviserId: number, kind?: string) {
-    const conditions = [
-      or(eq(labelAliases.adviserId, adviserId), isNull(labelAliases.adviserId)),
-    ];
+    const conditions = [or(eq(labelAliases.adviserId, adviserId), isNull(labelAliases.adviserId))];
     if (kind) {
       conditions.push(eq(labelAliases.kind, kind));
     }

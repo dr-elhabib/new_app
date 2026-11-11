@@ -23,7 +23,9 @@ export interface TestApp {
 
 /** Boot the real AppModule wired exactly like main.ts, on an emptied test database. */
 export async function createTestApp(): Promise<TestApp> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule, TestSupportModule] }).compile();
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule, TestSupportModule],
+  }).compile();
   const app = moduleRef.createNestApplication({ logger: ['error'] });
   configureApp(app, loadEnv());
   await app.init();

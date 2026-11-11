@@ -1,15 +1,7 @@
-import {
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { type AuthPrincipal, type StoredNotification, UserRole } from '@oriachad/shared';
 import { CurrentUser, Roles } from '../access/decorators';
-import { NotificationsService } from './notifications.service';
+import type { NotificationsService } from './notifications.service';
 
 @Roles(UserRole.ADVISER, UserRole.ADMIN)
 @Controller('notifications')

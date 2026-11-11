@@ -8,7 +8,7 @@ import ExcelJS from 'exceljs';
 export async function readGrid(buffer: Buffer): Promise<string[][]> {
   const workbook = new ExcelJS.Workbook();
   // ExcelJS xlsx.load takes Buffer or Uint8Array
-  await workbook.xlsx.load(buffer as any);
+  await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
   const worksheet = workbook.worksheets[0];
   if (!worksheet) return [];
 

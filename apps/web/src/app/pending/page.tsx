@@ -14,9 +14,7 @@ export default function PendingPage() {
   return (
     <main className="mx-auto max-w-lg px-4 py-16 text-center">
       <h1 className="mb-4 text-2xl font-bold text-brand">حالة الحساب</h1>
-      {session && (
-        <p className="text-slate-700">{STATUS_TEXT[status ?? ''] ?? 'حسابك مفعّل.'}</p>
-      )}
+      {session && <p className="text-slate-700">{STATUS_TEXT[status ?? ''] ?? 'حسابك مفعّل.'}</p>}
       <button onClick={() => void logout()} className="mt-8 text-sm text-brand underline">
         تسجيل الخروج
       </button>

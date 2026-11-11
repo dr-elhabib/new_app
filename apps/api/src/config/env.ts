@@ -54,7 +54,11 @@ const envSchema = z
     for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
       const value = env[key];
       if (value.length < 32) {
-        ctx.addIssue({ code: 'custom', path: [key], message: 'must be at least 32 characters in production' });
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'must be at least 32 characters in production',
+        });
       }
       if (value.startsWith('change-me')) {
         ctx.addIssue({ code: 'custom', path: [key], message: 'still holds the example value' });

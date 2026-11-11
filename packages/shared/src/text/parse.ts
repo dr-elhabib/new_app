@@ -35,13 +35,13 @@ export function parseDmyDate(v: unknown): string | null {
   if (typeof v === 'string') {
     const s = v.trim();
     let y: number, m: number, d: number;
-    const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     if (dmy) {
       d = Number(dmy[1]);
       m = Number(dmy[2]);
       y = Number(dmy[3]);
     } else {
-      const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+      const ymd = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
       if (ymd) {
         y = Number(ymd[1]);
         m = Number(ymd[2]);

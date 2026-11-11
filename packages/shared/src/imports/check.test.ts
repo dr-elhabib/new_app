@@ -24,9 +24,7 @@ const testDef: ImportDefinition<TestPerson> = {
     birthDate: z
       .preprocess((v) => parseDmyDate(v), z.string({ message: 'INVALID_DATE' }))
       .refine((v) => v !== null, 'INVALID_DATE'),
-    average: z
-      .preprocess((v) => parseDecimal(v), z.number().optional())
-      .optional(),
+    average: z.preprocess((v) => parseDecimal(v), z.number().optional()).optional(),
   }),
 };
 

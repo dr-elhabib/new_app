@@ -21,13 +21,13 @@ export interface Analysis<I = unknown, R = unknown> {
 
 @Injectable()
 export class AnalysisRegistry {
-  private readonly analyses = new Map<string, Analysis<any, any>>();
+  private readonly analyses = new Map<string, Analysis<unknown, unknown>>();
 
-  register(analysis: Analysis<any, any>): void {
+  register(analysis: Analysis<unknown, unknown>): void {
     this.analyses.set(analysis.code, analysis);
   }
 
-  get(code: string): Analysis<any, any> {
+  get(code: string): Analysis<unknown, unknown> {
     const a = this.analyses.get(code);
     if (!a) {
       throw new AppError(ErrorCode.NOT_FOUND);

@@ -19,7 +19,7 @@ import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { files } from '../db/schema/index';
-import { UsageService } from '../telemetry/usage.service';
+import type { UsageService } from '../telemetry/usage.service';
 import { resolveMime } from './sniff';
 
 export interface FileUploadInput {
@@ -88,7 +88,10 @@ export class FilesService {
    * Open a file stream.
    * Access rule: the owner can open their files, an admin only ATTESTATION files, anyone else gets NOT_FOUND.
    */
-  async open(principal: AuthPrincipal, id: number): Promise<{ meta: StoredFile; stream: Readable }> {
+  async open(
+    principal: AuthPrincipal,
+    id: number,
+  ): Promise<{ meta: StoredFile; stream: Readable }> {
     const [row] = await this.db.select().from(files).where(eq(files.id, id)).limit(1);
     if (!row) {
       throw new AppError(ErrorCode.NOT_FOUND);

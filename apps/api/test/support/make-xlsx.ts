@@ -5,10 +5,7 @@ export interface MakeXlsxOptions {
 }
 
 /** Helper to generate in-memory Excel files for import tests without storing binary files in git. */
-export async function makeXlsx(
-  rows: unknown[][],
-  opts?: MakeXlsxOptions,
-): Promise<Buffer> {
+export async function makeXlsx(rows: unknown[][], opts?: MakeXlsxOptions): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Sheet1');
 

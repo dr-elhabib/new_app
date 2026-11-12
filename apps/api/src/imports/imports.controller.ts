@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import type { ImportReport } from '@oriachad/shared';
-import { AdviserScoped, Scope } from '../access/decorators';
+import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
 import { ImportsService } from './imports.service';
 
@@ -18,6 +18,7 @@ export class ImportsController {
   constructor(private readonly imports: ImportsService) {}
 
   @AdviserScoped()
+  @AllowPreviousYear()
   @Post(':kind/check')
   @HttpCode(200)
   async check(
@@ -29,6 +30,7 @@ export class ImportsController {
   }
 
   @AdviserScoped()
+  @AllowPreviousYear()
   @Post(':kind/commit')
   @HttpCode(200)
   async commit(
@@ -38,6 +40,7 @@ export class ImportsController {
   ): Promise<{ batchId: number; committed: number }> {
     return this.imports.commit(scope, kind, body.fileId, body.skipRows ?? []);
   }
+
 
   @AdviserScoped()
   @Get()

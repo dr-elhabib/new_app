@@ -7,7 +7,10 @@ export interface OwnerScope {
   yearId: number;
   /** True when the requested year is not the current one (past years are read-only). */
   readOnly: boolean;
+  /** True when the requested year is the immediately preceding school year. */
+  isPreviousYear?: boolean;
 }
+
 
 /**
  * The one WHERE clause every owned query uses. Tables without a year column

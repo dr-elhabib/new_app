@@ -56,12 +56,22 @@ const AVAILABLE = new Set(['home']);
 function toItemWithRole(role: UserRole) {
   return ([key, labelAr]: Entry): MenuItem => {
     const isMemberAdmin = role === UserRole.ADMIN && key === 'members';
-    const available = AVAILABLE.has(key) || isMemberAdmin;
+    const isSchoolYearsAdmin = role === UserRole.ADMIN && key === 'school-years';
+    const available = AVAILABLE.has(key) || isMemberAdmin || isSchoolYearsAdmin;
     const href =
-      key === 'home' ? '/' : isMemberAdmin ? '/admin/members' : available ? `/${key}` : '/soon';
+      key === 'home'
+        ? '/'
+        : isMemberAdmin
+        ? '/admin/members'
+        : isSchoolYearsAdmin
+        ? '/admin/school-years'
+        : available
+        ? `/${key}`
+        : '/soon';
     return { key, labelAr, href, available };
   };
 }
+
 
 /** The one menu of the app, driven by role and school type. */
 export function menuFor(role: UserRole, schoolType: SchoolType | null): MenuItem[] {

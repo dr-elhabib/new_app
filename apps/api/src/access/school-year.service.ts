@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError, ErrorCode, resolveCurrentYear, todayInAlgiers } from '@oriachad/shared';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, lt } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { schoolYears } from '../db/schema/index';
@@ -31,10 +31,39 @@ export class SchoolYearService {
     return id;
   }
 
+  /** The published year with the greatest endsOn before the current year's startsOn. */
+  async previousYearId(): Promise<number | null> {
+    const currentId = await this.currentYearId();
+    if (!currentId) return null;
+
+    const [current] = await this.db
+      .select({ startsOn: schoolYears.startsOn })
+      .from(schoolYears)
+      .where(eq(schoolYears.id, currentId))
+      .limit(1);
+
+    if (!current) return null;
+
+    const [prev] = await this.db
+      .select({ id: schoolYears.id })
+      .from(schoolYears)
+      .where(
+        and(
+          eq(schoolYears.published, true),
+          lt(schoolYears.endsOn, current.startsOn),
+        ),
+      )
+      .orderBy(desc(schoolYears.endsOn))
+      .limit(1);
+
+    return prev ? prev.id : null;
+  }
+
   /** Forget the cached current year (after the admin publishes a year; used by tests). */
   invalidate(): void {
     this.cache = null;
   }
+
 
   /**
    * The year a request works on: the `x-school-year` header, or the current

@@ -20,6 +20,7 @@ import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import {
   type AccessRequest,
   ALLOW_INACTIVE_KEY,
+  ALLOW_PREVIOUS_YEAR_KEY,
   ALLOW_WHEN_EXPIRED_KEY,
   PUBLIC_KEY,
   ROLES_KEY,
@@ -81,9 +82,26 @@ export class AuthGuard implements CanActivate {
       const { yearId, readOnly } = await this.years.resolveRequestedYear(
         typeof header === 'string' ? header : undefined,
       );
-      if (readOnly && !READ_METHODS.has(req.method)) throw new AppError(ErrorCode.YEAR_READ_ONLY);
+      const prevYearId = await this.years.previousYearId();
+      const isPreviousYear = prevYearId !== null && yearId === prevYearId;
+      const allowPreviousYear = this.reflector.getAllAndOverride<boolean>(
+        ALLOW_PREVIOUS_YEAR_KEY,
+        targets,
+      );
+
+      if (readOnly && !READ_METHODS.has(req.method)) {
+        if (!allowPreviousYear || !isPreviousYear) {
+          throw new AppError(ErrorCode.YEAR_READ_ONLY);
+        }
+      }
       principal.yearId = yearId;
-      req.scope = { adviserId: user.id, yearId, readOnly };
+      req.scope = {
+        adviserId: user.id,
+        yearId,
+        readOnly,
+        ...(isPreviousYear ? { isPreviousYear: true } : {}),
+      };
+
 
       if (principal.role === UserRole.ADVISER && !READ_METHODS.has(req.method)) {
         const allowWhenExpired = this.reflector.getAllAndOverride<boolean>(

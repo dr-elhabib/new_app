@@ -1,10 +1,10 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, Inject, Param, ParseIntPipe } from '@nestjs/common';
 import { UserRole } from '@oriachad/shared';
 import { desc, eq } from 'drizzle-orm';
 import { Roles } from '../access/decorators';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
-import { schoolYears } from '../db/schema/index';
+import { holidays, schoolYears, terms } from '../db/schema/index';
 
 export interface SchoolYearDto {
   id: number;
@@ -32,4 +32,16 @@ export class SchoolYearsController {
       .where(eq(schoolYears.published, true))
       .orderBy(desc(schoolYears.startsOn));
   }
+
+  @Roles(UserRole.ADVISER, UserRole.ADMIN)
+  @Get(':id/calendar')
+  async calendar(@Param('id', ParseIntPipe) id: number) {
+    const yearTerms = await this.db.select().from(terms).where(eq(terms.schoolYearId, id));
+    const yearHolidays = await this.db.select().from(holidays).where(eq(holidays.schoolYearId, id));
+    return {
+      terms: yearTerms,
+      holidays: yearHolidays,
+    };
+  }
 }
+

@@ -10,9 +10,11 @@ export interface ImportContext {
 }
 
 export interface ApiImportDefinition<Row = unknown> extends ImportDefinition<Row> {
+  allowPreviousYear?: boolean;
   resolve?(rows: Array<{ row: number; value: Row }>, ctx: ImportContext): Promise<RowIssue[]>;
   commit(rows: Row[], ctx: ImportContext & { tx: Database }): Promise<{ committed: number }>;
 }
+
 
 @Injectable()
 export class ImportRegistry {

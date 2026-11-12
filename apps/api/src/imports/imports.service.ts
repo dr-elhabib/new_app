@@ -84,11 +84,12 @@ export class ImportsService {
     fileId: number,
     skipRows: number[] = [],
   ): Promise<{ batchId: number; committed: number }> {
-    if (scope.readOnly) {
+    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId);
+
+    if (scope.readOnly && !(scope.isPreviousYear && def.allowPreviousYear)) {
       throw new AppError(ErrorCode.YEAR_READ_ONLY);
     }
 
-    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId);
 
     const match = locateHeader(grid, def.columns);
     if (!match) {

@@ -1,6 +1,13 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AccountStatus, AppError, type AuthPrincipal, ErrorCode, UserRole } from '@oriachad/shared';
+import {
+  AccountStatus,
+  AppError,
+  type AuthPrincipal,
+  ErrorCode,
+  SubscriptionState,
+  UserRole,
+} from '@oriachad/shared';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { ACCESS_COOKIE } from '../auth/cookies';
@@ -9,9 +16,11 @@ import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { users } from '../db/schema/index';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import {
   type AccessRequest,
   ALLOW_INACTIVE_KEY,
+  ALLOW_WHEN_EXPIRED_KEY,
   PUBLIC_KEY,
   ROLES_KEY,
   SCOPED_KEY,
@@ -32,7 +41,9 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Inject(DB) private readonly db: Database,
     private readonly years: SchoolYearService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
+
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
@@ -73,7 +84,21 @@ export class AuthGuard implements CanActivate {
       if (readOnly && !READ_METHODS.has(req.method)) throw new AppError(ErrorCode.YEAR_READ_ONLY);
       principal.yearId = yearId;
       req.scope = { adviserId: user.id, yearId, readOnly };
+
+      if (principal.role === UserRole.ADVISER && !READ_METHODS.has(req.method)) {
+        const allowWhenExpired = this.reflector.getAllAndOverride<boolean>(
+          ALLOW_WHEN_EXPIRED_KEY,
+          targets,
+        );
+        if (!allowWhenExpired) {
+          const sub = await this.subscriptions.statusOf(user.id);
+          if (sub?.state === SubscriptionState.EXPIRED) {
+            throw new AppError(ErrorCode.SUBSCRIPTION_EXPIRED);
+          }
+        }
+      }
     }
     return true;
+
   }
 }

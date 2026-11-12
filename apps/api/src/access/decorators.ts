@@ -11,6 +11,7 @@ export const PUBLIC_KEY = 'access:public';
 export const ROLES_KEY = 'access:roles';
 export const SCOPED_KEY = 'access:adviser-scoped';
 export const ALLOW_INACTIVE_KEY = 'access:allow-inactive';
+export const ALLOW_WHEN_EXPIRED_KEY = 'access:allow-when-expired';
 
 /** Every handler must carry exactly one of these three; route-audit.test.ts enforces it. */
 export const ACCESS_KEYS = [PUBLIC_KEY, ROLES_KEY, SCOPED_KEY] as const;
@@ -27,6 +28,10 @@ export const AdviserScoped = () =>
 
 /** Also reachable by PENDING / REJECTED accounts (status page, attestation upload). */
 export const AllowInactive = () => SetMetadata(ALLOW_INACTIVE_KEY, true);
+
+/** Also reachable when adviser's subscription has lapsed / expired. */
+export const AllowWhenExpired = () => SetMetadata(ALLOW_WHEN_EXPIRED_KEY, true);
+
 
 export interface AccessRequest {
   principal?: AuthPrincipal;

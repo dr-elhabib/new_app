@@ -7,6 +7,7 @@ import {
   type PublicUser,
   type SessionInfo,
   UsageEvent,
+  UserRole,
 } from '@oriachad/shared';
 import argon2 from 'argon2';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -16,8 +17,10 @@ import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { refreshTokens, users } from '../db/schema/index';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { UsageService } from '../telemetry/usage.service';
 import { newRefreshToken, sha256Hex, signAccessToken } from './tokens';
+
 
 /** A refresh token re-presented within this window was rotated by another tab, not stolen. */
 export const REFRESH_REUSE_GRACE_MS = 30_000;
@@ -57,8 +60,10 @@ export class AuthService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly years: SchoolYearService,
+    private readonly subscriptions: SubscriptionsService,
     private readonly usage?: UsageService,
   ) {}
+
 
   async login(input: LoginInput): Promise<{ session: SessionInfo; tokens: IssuedTokens }> {
     const [user] = await this.db.select().from(users).where(eq(users.email, input.email)).limit(1);
@@ -163,6 +168,13 @@ export class AuthService {
   }
 
   async sessionFor(user: UserRow): Promise<SessionInfo> {
-    return { user: toPublicUser(user), currentYearId: await this.years.currentYearId() };
+    const subscription =
+      user.role === UserRole.ADVISER ? await this.subscriptions.statusOf(user.id) : null;
+    return {
+      user: toPublicUser(user),
+      currentYearId: await this.years.currentYearId(),
+      subscription,
+    };
   }
+
 }

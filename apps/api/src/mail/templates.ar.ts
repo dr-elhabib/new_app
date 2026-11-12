@@ -64,3 +64,18 @@ export function accountRejectedMail(to: string, reason: string): MailMessage {
     ].join('\n'),
   };
 }
+
+export function subscriptionExpiringMail(to: string, endsOn: string): MailMessage {
+  return {
+    to,
+    subject: 'تذكير بانتهاء الاشتراك',
+    text: [
+      'السلام عليكم،',
+      '',
+      `نود تذكيركم بأن اشتراككم في منصة Oriachad 2 ينتهي بتاريخ: ${endsOn}.`,
+      'يرجى تجديد الاشتراك لتفادي تحول الحساب إلى وضع القراءة فقط.',
+      '',
+      'Oriachad 2',
+    ].join('\n'),
+  };
+}

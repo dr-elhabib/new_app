@@ -1,4 +1,5 @@
 import type { AccountStatus, RunStatus, SchoolType, Term, UserRole } from './domain/enums';
+import type { SubscriptionView } from './schemas/subscriptions';
 
 /** The authenticated principal attached to every request (1.7). */
 export interface AuthPrincipal {
@@ -29,6 +30,8 @@ export interface SessionInfo {
   user: PublicUser;
   /** The school year that is current today, or null when none is published yet. */
   currentYearId: number | null;
+  /** Current subscription status for advisers; null for admins. */
+  subscription?: SubscriptionView | null;
 }
 
 /** Metadata of a stored upload (the bytes are fetched from GET /files/:id). */

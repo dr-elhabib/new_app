@@ -104,7 +104,7 @@ export class MembersService {
       });
 
       await this.mail.send(accountActivatedMail(user.email));
-      this.events.emit('member.activated', { userId: user.id });
+      await this.events.emitAsync('member.activated', { userId: user.id });
     }
 
     return { activated: toActivate.length };

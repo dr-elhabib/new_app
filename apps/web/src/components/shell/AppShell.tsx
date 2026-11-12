@@ -84,7 +84,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               سنة سابقة — قراءة فقط
             </p>
           )}
+          {session.subscription?.state === 'EXPIRING' && (
+            <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-800">
+              تنبيه: سينتهي اشتراكك خلال {session.subscription.daysLeft} يوم. يرجى تجديد الاشتراك لضمان استمرار الخدمة.
+            </p>
+          )}
+          {session.subscription?.state === 'EXPIRED' && (
+            <p className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-center text-sm text-rose-800">
+              انتهت صلاحية اشتراكك — الحساب في وضع القراءة فقط. يرجى التواصل مع الإدارة للتجديد.
+            </p>
+          )}
         </div>
+
         <main className="flex-1 p-4 lg:p-6">{children}</main>
       </div>
     </div>

@@ -73,4 +73,13 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     });
     return id ?? randomUUID();
   }
+
+  /**
+   * Schedule a recurring cron job.
+   */
+  async schedule(queue: string, cron: string, data?: object): Promise<void> {
+    if (!this.boss) return;
+    await this.boss.schedule(queue, cron, data ?? {});
+  }
 }
+

@@ -5,3 +5,4 @@ export * from './files';
 export * from './jobs';
 export * from './imports';
 export * from './telemetry';
+export * from './subscriptions';

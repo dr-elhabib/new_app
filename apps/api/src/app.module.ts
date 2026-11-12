@@ -8,6 +8,7 @@ import { AuthGuard } from './access/auth.guard';
 import { CsrfGuard } from './access/csrf.guard';
 import { AppThrottlerGuard, RATE_LIMITS } from './access/throttler.guard';
 import { AuthModule } from './auth/auth.module';
+import { CommonModule } from './common/common.module';
 import { DbModule } from './db/db.module';
 import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
@@ -17,6 +18,7 @@ import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { RunsModule } from './runs/runs.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 
 /**
@@ -28,11 +30,13 @@ import { TelemetryModule } from './telemetry/telemetry.module';
 @Module({
   imports: [
     ThrottlerModule.forRoot([{ name: 'default', ...RATE_LIMITS.default }]),
+    CommonModule,
     DbModule,
     AccessModule,
     AdminModule,
     AliasesModule,
     MailModule,
+    SubscriptionsModule,
     AuthModule,
     HealthModule,
     ImportsModule,
@@ -43,6 +47,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     SchoolYearsModule,
     TelemetryModule,
   ],
+
   providers: [
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },

@@ -15,9 +15,9 @@ import { AllowInactive, CurrentUser, Public, Roles } from '../access/decorators'
 import { RATE_LIMITS } from '../access/throttler.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { loadEnv } from '../config/env';
-import type { AuthService } from './auth.service';
+import { AuthService } from './auth.service';
 import { clearSessionCookies, REFRESH_COOKIE, setSessionCookies } from './cookies';
-import type { ResetService } from './reset.service';
+import { ResetService } from './reset.service';
 
 @Controller('auth')
 export class AuthController {

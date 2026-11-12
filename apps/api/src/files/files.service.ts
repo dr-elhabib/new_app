@@ -19,7 +19,7 @@ import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { files } from '../db/schema/index';
-import type { UsageService } from '../telemetry/usage.service';
+import { UsageService } from '../telemetry/usage.service';
 import { resolveMime } from './sniff';
 
 export interface FileUploadInput {

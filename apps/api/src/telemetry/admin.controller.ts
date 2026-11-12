@@ -1,8 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { UserRole } from '@oriachad/shared';
 import { Roles } from '../access/decorators';
-import type { ErrorsService } from './errors.service';
-import type { UsageService } from './usage.service';
+import { ErrorsService } from './errors.service';
+import { UsageService } from './usage.service';
 
 @Roles(UserRole.ADMIN)
 @Controller('admin')

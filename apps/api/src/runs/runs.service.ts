@@ -15,11 +15,10 @@ import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { runs } from '../db/schema/index';
-import type { JobsService } from '../jobs/jobs.service';
-import type { NotificationsService } from '../notifications/notifications.service';
-import type { UsageService } from '../telemetry/usage.service';
-import type { AnalysisRegistry } from './registry';
-import { type RunContext } from './registry';
+import { JobsService } from '../jobs/jobs.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { UsageService } from '../telemetry/usage.service';
+import { AnalysisRegistry, type RunContext } from './registry';
 
 @Injectable()
 export class RunsService implements OnModuleInit {

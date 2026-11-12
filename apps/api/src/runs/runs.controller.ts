@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } fro
 import { type RunSummary, type StoredRun, type Term } from '@oriachad/shared';
 import { AdviserScoped, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
-import type { RunsService } from './runs.service';
+import { RunsService } from './runs.service';
 
 export interface StartRunDto {
   analysisCode: string;

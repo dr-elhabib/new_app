@@ -11,13 +11,13 @@ import { and, desc, eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { OwnerScope } from '../access/scope';
-import type { AliasesService } from '../aliases/aliases.service';
+import { AliasesService } from '../aliases/aliases.service';
 import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { files, importBatches } from '../db/schema/index';
-import type { UsageService } from '../telemetry/usage.service';
-import type { ImportRegistry } from './registry';
+import { UsageService } from '../telemetry/usage.service';
+import { ImportRegistry } from './registry';
 import { readGrid } from './xlsx';
 
 @Injectable()

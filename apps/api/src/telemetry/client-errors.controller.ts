@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { type AuthPrincipal, UserRole } from '@oriachad/shared';
 import { AllowInactive, CurrentUser, Roles } from '../access/decorators';
-import type { ErrorsService } from './errors.service';
+import { ErrorsService } from './errors.service';
 
 export interface ClientErrorDto {
   message: string;

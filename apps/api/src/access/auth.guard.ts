@@ -1,5 +1,5 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
-import type { Reflector } from '@nestjs/core';
+import { Reflector } from '@nestjs/core';
 import { AccountStatus, AppError, type AuthPrincipal, ErrorCode, UserRole } from '@oriachad/shared';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
@@ -16,7 +16,7 @@ import {
   ROLES_KEY,
   SCOPED_KEY,
 } from './decorators';
-import type { SchoolYearService } from './school-year.service';
+import { SchoolYearService } from './school-year.service';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 

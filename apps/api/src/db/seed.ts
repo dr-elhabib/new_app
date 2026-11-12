@@ -36,15 +36,26 @@ async function main() {
     })
     .returning();
 
-  await db.insert(users).values({
-    fullName: 'مدير المنصة',
-    email: adminEmail,
-    phone: '0550000000',
-    passwordHash: await argon2.hash(adminPassword),
-    role: 'ADMIN',
-    status: 'ACTIVE',
-    establishmentId: school?.id ?? null,
-  });
+  await db.insert(users).values([
+    {
+      fullName: 'مدير المنصة',
+      email: adminEmail,
+      phone: '0550000000',
+      passwordHash: await argon2.hash(adminPassword),
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      establishmentId: school?.id ?? null,
+    },
+    {
+      fullName: 'مستشار التوجيه (تجريبي)',
+      email: 'adviser@oriachad.dz',
+      phone: '0551111111',
+      passwordHash: await argon2.hash(adminPassword),
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId: school?.id ?? null,
+    },
+  ]);
 
   // Development data only: one published year so scoped screens work locally.
   const [year] = await db

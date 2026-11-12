@@ -58,7 +58,7 @@ export const runs = pgTable(
   },
   (t) => [
     uniqueIndex('runs_one_active')
-      .on(t.adviserId, t.schoolYearId, t.analysisCode, sql`coalesce(${t.term}::text, '-')`)
+      .on(t.adviserId, t.schoolYearId, t.analysisCode, t.term)
       .where(sql`${t.status} in ('QUEUED', 'RUNNING')`),
   ],
 );

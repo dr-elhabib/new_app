@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/com
 import type { ImportReport } from '@oriachad/shared';
 import { AdviserScoped, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
-import type { ImportsService } from './imports.service';
+import { ImportsService } from './imports.service';
 
 export interface CheckImportDto {
   fileId: number;

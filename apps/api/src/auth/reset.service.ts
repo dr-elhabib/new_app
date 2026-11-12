@@ -6,9 +6,9 @@ import { randomInt, timingSafeEqual } from 'node:crypto';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { authCodes, users } from '../db/schema/index';
-import type { MailService } from '../mail/mail.service';
+import { MailService } from '../mail/mail.service';
 import { passwordResetMail, RESET_CODE_TTL_MINUTES } from '../mail/templates.ar';
-import type { AuthService } from './auth.service';
+import { AuthService } from './auth.service';
 import { sha256Hex } from './tokens';
 
 const PURPOSE = 'PASSWORD_RESET';

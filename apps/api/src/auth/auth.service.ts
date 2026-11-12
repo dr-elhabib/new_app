@@ -11,12 +11,12 @@ import {
 import argon2 from 'argon2';
 import { and, eq, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import type { SchoolYearService } from '../access/school-year.service';
+import { SchoolYearService } from '../access/school-year.service';
 import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { refreshTokens, users } from '../db/schema/index';
-import type { UsageService } from '../telemetry/usage.service';
+import { UsageService } from '../telemetry/usage.service';
 import { newRefreshToken, sha256Hex, signAccessToken } from './tokens';
 
 /** A refresh token re-presented within this window was rotated by another tab, not stolen. */

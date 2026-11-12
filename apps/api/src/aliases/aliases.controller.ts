@@ -12,7 +12,7 @@ import {
 import { UserRole } from '@oriachad/shared';
 import { AdviserScoped, Roles, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
-import type { AliasesService } from './aliases.service';
+import { AliasesService } from './aliases.service';
 import { type CreateAliasInput } from './aliases.service';
 
 @Controller()

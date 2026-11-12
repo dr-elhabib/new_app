@@ -21,9 +21,12 @@ describe('menuFor', () => {
     expect(menuFor('ADMIN', null).map((i) => i.labelAr)).toContain('الأعضاء');
   });
 
-  it('marks only the home item available in every menu', () => {
+  it('marks available items in menus', () => {
+    expect(menuFor('ADMIN', null).filter((i) => i.available).map((i) => i.key)).toEqual([
+      'home',
+      'members',
+    ]);
     for (const menu of [
-      menuFor('ADMIN', null),
       menuFor('ADVISER', 'PRIMARY'),
       menuFor('ADVISER', 'MIDDLE'),
       menuFor('ADVISER', 'SECONDARY'),

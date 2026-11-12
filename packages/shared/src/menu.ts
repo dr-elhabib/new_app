@@ -53,14 +53,19 @@ const ADMIN_MENU: Entry[] = [
 /** Keys of modules that exist today. Each release adds its own. */
 const AVAILABLE = new Set(['home']);
 
-function toItem([key, labelAr]: Entry): MenuItem {
-  const available = AVAILABLE.has(key);
-  return { key, labelAr, href: key === 'home' ? '/' : available ? `/${key}` : '/soon', available };
+function toItemWithRole(role: UserRole) {
+  return ([key, labelAr]: Entry): MenuItem => {
+    const isMemberAdmin = role === UserRole.ADMIN && key === 'members';
+    const available = AVAILABLE.has(key) || isMemberAdmin;
+    const href =
+      key === 'home' ? '/' : isMemberAdmin ? '/admin/members' : available ? `/${key}` : '/soon';
+    return { key, labelAr, href, available };
+  };
 }
 
 /** The one menu of the app, driven by role and school type. */
 export function menuFor(role: UserRole, schoolType: SchoolType | null): MenuItem[] {
-  if (role === UserRole.ADMIN) return ADMIN_MENU.map(toItem);
+  if (role === UserRole.ADMIN) return ADMIN_MENU.map(toItemWithRole(role));
   if (!schoolType) return [];
-  return ADVISER_MENUS[schoolType].map(toItem);
+  return ADVISER_MENUS[schoolType].map(toItemWithRole(role));
 }

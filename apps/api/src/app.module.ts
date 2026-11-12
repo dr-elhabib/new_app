@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AccessModule } from './access/access.module';
+import { AdminModule } from './admin/admin.module';
 import { AliasesModule } from './aliases/aliases.module';
 import { AuthGuard } from './access/auth.guard';
 import { CsrfGuard } from './access/csrf.guard';
@@ -29,6 +30,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     ThrottlerModule.forRoot([{ name: 'default', ...RATE_LIMITS.default }]),
     DbModule,
     AccessModule,
+    AdminModule,
     AliasesModule,
     MailModule,
     AuthModule,

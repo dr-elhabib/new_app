@@ -19,7 +19,9 @@ function createNodeDatabase(databaseUrl: string): NodePgDatabase<typeof schema> 
 function createEmbeddedDatabase(dataDir: string): PgliteDatabase<typeof schema> {
   // Ensure the storage directory exists before PGlite initializes files.
   mkdirSync(dataDir, { recursive: true });
-  embedded = new PGlite(dataDir);
+  if (!embedded) {
+    embedded = new PGlite(dataDir);
+  }
   return drizzlePglite(embedded, { schema, casing: 'snake_case' });
 }
 

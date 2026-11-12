@@ -17,3 +17,50 @@ export function passwordResetMail(to: string, code: string): MailMessage {
     ].join('\n'),
   };
 }
+
+export function signupReceivedMail(to: string, fullName: string): MailMessage {
+  return {
+    to,
+    subject: 'تم استلام طلب التسجيل',
+    text: [
+      `السلام عليكم ${fullName}،`,
+      '',
+      'تم استلام طلب التسجيل الخاص بك بنجاح.',
+      'طلبك قيد المراجعة حالياً من قبل الإدارة وسيتم إشعارك فور تفعيل الحساب.',
+      '',
+      'Oriachad 2',
+    ].join('\n'),
+  };
+}
+
+export function accountActivatedMail(to: string): MailMessage {
+  return {
+    to,
+    subject: 'تم تفعيل حسابك',
+    text: [
+      'السلام عليكم،',
+      '',
+      'يسرّنا إعلامك بأنه تم تفعيل حسابك بنجاح في منصة Oriachad 2.',
+      'يمكنك الآن تسجيل الدخول والبدء في استخدام كافة ميزات التطبيق.',
+      '',
+      'Oriachad 2',
+    ].join('\n'),
+  };
+}
+
+export function accountRejectedMail(to: string, reason: string): MailMessage {
+  return {
+    to,
+    subject: 'تعذّر قبول طلب التسجيل',
+    text: [
+      'السلام عليكم،',
+      '',
+      'نأسف لإعلامك بأنه تعذّر قبول طلب التسجيل الخاص بك للسبب التالي:',
+      reason,
+      '',
+      'يمكنك تسجيل الدخول لتحديث شهادة العمل وإعادة تقديم الطلب.',
+      '',
+      'Oriachad 2',
+    ].join('\n'),
+  };
+}

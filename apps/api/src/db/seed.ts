@@ -28,12 +28,44 @@ async function main() {
 
   const [school] = await db
     .insert(establishments)
-    .values({
-      name: 'ثانوية الأمير عبد القادر',
-      schoolType: 'SECONDARY',
-      wilaya: 'Oran',
-      commune: 'Oran',
-    })
+    .values([
+      {
+        name: 'ثانوية الأمير عبد القادر',
+        schoolType: 'SECONDARY',
+        wilaya: 'Oran',
+        commune: 'Oran',
+      },
+      {
+        name: 'متوسطة العقيد لطفي',
+        schoolType: 'MIDDLE',
+        wilaya: 'Oran',
+        commune: 'Aïn El Turk',
+      },
+      {
+        name: 'ثانوية الإدريسي',
+        schoolType: 'SECONDARY',
+        wilaya: 'Alger',
+        commune: 'Alger Centre',
+      },
+      {
+        name: 'مدرسة الشهداء',
+        schoolType: 'PRIMARY',
+        wilaya: 'Alger',
+        commune: 'Bab El Oued',
+      },
+      {
+        name: 'ثانوية ابن باديس',
+        schoolType: 'SECONDARY',
+        wilaya: 'Constantine',
+        commune: 'Constantine',
+      },
+      {
+        name: 'متوسطة الفلاح',
+        schoolType: 'MIDDLE',
+        wilaya: 'Constantine',
+        commune: 'El Khroub',
+      },
+    ])
     .returning();
 
   await db.insert(users).values([

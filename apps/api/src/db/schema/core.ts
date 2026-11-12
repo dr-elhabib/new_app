@@ -1,5 +1,6 @@
 import { relations, sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   date,
   index,
@@ -12,15 +13,8 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { accountStatusEnum, schoolTypeEnum, termEnum, userRoleEnum } from './enums';
-
-/** Common audit columns reused by every table. */
-const timestamps = {
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-};
+import { timestamps } from './columns';
+import { files } from './files';
 
 /**
  * Establishments are created/deleted by admins only (1.4). A school can host
@@ -58,7 +52,7 @@ export const users = pgTable(
     schoolType: schoolTypeEnum('school_type'),
     establishmentId: integer('establishment_id').references(() => establishments.id),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
-    attestationPath: text('attestation_path'),
+    attestationFileId: integer('attestation_file_id').references((): AnyPgColumn => files.id),
     rejectionReason: text('rejection_reason'),
     ...timestamps,
   },

@@ -20,6 +20,7 @@ export const ErrorCode = {
   SESSION_EXPIRED: 'SESSION_EXPIRED',
   FORBIDDEN: 'FORBIDDEN',
   ACCOUNT_NOT_ACTIVE: 'ACCOUNT_NOT_ACTIVE',
+  EMAIL_TAKEN: 'EMAIL_TAKEN',
   RATE_LIMITED: 'RATE_LIMITED',
   SUBSCRIPTION_EXPIRED: 'SUBSCRIPTION_EXPIRED',
   CODE_INVALID: 'CODE_INVALID',
@@ -109,6 +110,7 @@ function defaultStatusFor(code: ErrorCode): number {
     case ErrorCode.NO_SCHOOL_YEAR:
       return 409;
     case ErrorCode.CONFLICT:
+    case ErrorCode.EMAIL_TAKEN:
     case ErrorCode.TERM_LOCKED:
     case ErrorCode.COUNCIL_CLOSED:
     case ErrorCode.RUN_IN_PROGRESS:

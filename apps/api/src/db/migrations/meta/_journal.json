@@ -43,6 +43,13 @@
       "when": 1794439910369,
       "tag": "0005_lucky_power_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794513693041,
+      "tag": "0006_easy_bloodscream",
+      "breakpoints": true
     }
   ]
 }

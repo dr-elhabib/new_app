@@ -146,7 +146,7 @@ export class AuthService {
       .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
   }
 
-  private async issue(user: UserRow, familyId: string, persistent: boolean): Promise<IssuedTokens> {
+  async issue(user: UserRow, familyId: string, persistent: boolean): Promise<IssuedTokens> {
     const { token, hash } = newRefreshToken();
     await this.db.insert(refreshTokens).values({
       userId: user.id,
@@ -162,7 +162,7 @@ export class AuthService {
     };
   }
 
-  private async sessionFor(user: UserRow): Promise<SessionInfo> {
+  async sessionFor(user: UserRow): Promise<SessionInfo> {
     return { user: toPublicUser(user), currentYearId: await this.years.currentYearId() };
   }
 }

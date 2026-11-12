@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
+  type AccountStatusView,
   type AuthPrincipal,
   loginSchema,
   type LoginInput,
@@ -8,9 +9,12 @@ import {
   passwordResetSchema,
   type PasswordResetInput,
   type SessionInfo,
+  signupSchema,
+  type SignupInput,
   UserRole,
 } from '@oriachad/shared';
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { AllowInactive, CurrentUser, Public, Roles } from '../access/decorators';
 import { RATE_LIMITS } from '../access/throttler.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -18,6 +22,7 @@ import { loadEnv } from '../config/env';
 import { AuthService } from './auth.service';
 import { clearSessionCookies, REFRESH_COOKIE, setSessionCookies } from './cookies';
 import { ResetService } from './reset.service';
+import { SignupService } from './signup.service';
 
 @Controller('auth')
 export class AuthController {
@@ -26,6 +31,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly reset: ResetService,
+    private readonly signupService: SignupService,
   ) {}
 
   @Public()
@@ -39,6 +45,38 @@ export class AuthController {
     const { session, tokens } = await this.auth.login(body);
     setSessionCookies(res, tokens, this.env);
     return session;
+  }
+
+  @Public()
+  @Throttle(RATE_LIMITS.login)
+  @Post('sign-up')
+  @HttpCode(201)
+  async signUp(
+    @Body(new ZodValidationPipe(signupSchema)) body: SignupInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionInfo> {
+    const { session, tokens } = await this.signupService.signUp(body);
+    setSessionCookies(res, tokens, this.env);
+    return session;
+  }
+
+  @Roles(UserRole.ADVISER)
+  @AllowInactive()
+  @Put('attestation')
+  @HttpCode(204)
+  async attachAttestation(
+    @CurrentUser() principal: AuthPrincipal,
+    @Body(new ZodValidationPipe(z.object({ fileId: z.number().int().positive() })))
+    body: { fileId: number },
+  ): Promise<void> {
+    await this.signupService.attachAttestation(principal, body.fileId);
+  }
+
+  @Roles(UserRole.ADVISER)
+  @AllowInactive()
+  @Get('status')
+  async status(@CurrentUser() principal: AuthPrincipal): Promise<AccountStatusView> {
+    return this.signupService.status(principal.userId);
   }
 
   @Public()

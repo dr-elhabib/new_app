@@ -16,6 +16,7 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.SESSION_EXPIRED]: 'انتهت الجلسة. يرجى تسجيل الدخول من جديد.',
   [ErrorCode.FORBIDDEN]: 'لا تملك صلاحية القيام بهذه العملية.',
   [ErrorCode.ACCOUNT_NOT_ACTIVE]: 'حسابك قيد المراجعة ولم يُفعّل بعد.',
+  [ErrorCode.EMAIL_TAKEN]: 'البريد الإلكتروني مستخدم بالفعل.',
   [ErrorCode.RATE_LIMITED]: 'عدد المحاولات كبير. انتظر قليلًا ثم أعد المحاولة.',
   [ErrorCode.SUBSCRIPTION_EXPIRED]: 'انتهى اشتراكك. التطبيق متاح للقراءة فقط حتى التجديد.',
   [ErrorCode.CODE_INVALID]: 'الرمز غير صحيح.',

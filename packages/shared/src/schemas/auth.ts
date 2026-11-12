@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, nonEmptyString, phoneSchema } from './common';
-import { SchoolType } from '../domain/enums';
+import { AccountStatus, SchoolType } from '../domain/enums';
 
 /**
  * Password policy, enforced identically on the web form and the API (1.6).
@@ -49,3 +49,10 @@ export const passwordResetSchema = z.object({
   password: passwordSchema,
 });
 export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
+
+export interface AccountStatusView {
+  status: AccountStatus;
+  rejectionReason: string | null;
+  establishmentName: string;
+  hasAttestation: boolean;
+}

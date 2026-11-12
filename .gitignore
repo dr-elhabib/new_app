@@ -37,8 +37,10 @@ playwright-report/
 test-results/
 
 # local storage (uploads)
+storage/
 /storage/
 .pglite/
+.pglite-test/
 .superpowers/
 
 # local backups

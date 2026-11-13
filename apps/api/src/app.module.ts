@@ -12,6 +12,7 @@ import { CommonModule } from './common/common.module';
 import { DbModule } from './db/db.module';
 import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
+import { GradesModule } from './grades/grades.module';
 import { ImportsModule } from './imports/imports.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MailModule } from './mail/mail.module';
@@ -44,6 +45,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     ProfileModule,
     StudentsModule,
     ProfessorsModule,
+    GradesModule,
     HealthModule,
     ImportsModule,
     FilesModule,

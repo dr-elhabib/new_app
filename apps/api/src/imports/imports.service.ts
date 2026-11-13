@@ -35,8 +35,25 @@ export class ImportsService {
    * Check an uploaded spreadsheet against the import definition.
    * Scans headers, validates row schemas, and optionally runs resolver checks.
    */
-  async check(scope: OwnerScope, kind: string, fileId: number): Promise<ImportReport<unknown>> {
+  async check(
+    scope: OwnerScope,
+    kind: string,
+    fileId: number,
+    options?: unknown,
+  ): Promise<ImportReport<unknown>> {
     const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId);
+
+    let parsedOptions: unknown = options;
+    if (def.optionsSchema) {
+      const result = def.optionsSchema.safeParse(options);
+      if (!result.success) {
+        throw new AppError(ErrorCode.VALIDATION, {
+          field: 'options',
+          details: result.error.issues,
+        });
+      }
+      parsedOptions = result.data;
+    }
 
     const match = locateHeader(grid, def.columns);
     if (!match) {
@@ -49,7 +66,11 @@ export class ImportsService {
     const { rows, issues } = checkRows(grid, match, def);
 
     if (def.resolve) {
-      const resolveIssues = await def.resolve(rows, { scope, aliases: this.aliases });
+      const resolveIssues = await def.resolve(rows, {
+        scope,
+        aliases: this.aliases,
+        options: parsedOptions,
+      });
       issues.push(...resolveIssues);
     }
 
@@ -87,6 +108,7 @@ export class ImportsService {
     kind: string,
     fileId: number,
     skipRows: number[] = [],
+    options?: unknown,
   ): Promise<{ batchId: number; committed: number }> {
     const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId);
 
@@ -94,6 +116,17 @@ export class ImportsService {
       throw new AppError(ErrorCode.YEAR_READ_ONLY);
     }
 
+    let parsedOptions: unknown = options;
+    if (def.optionsSchema) {
+      const result = def.optionsSchema.safeParse(options);
+      if (!result.success) {
+        throw new AppError(ErrorCode.VALIDATION, {
+          field: 'options',
+          details: result.error.issues,
+        });
+      }
+      parsedOptions = result.data;
+    }
 
     const match = locateHeader(grid, def.columns);
     if (!match) {
@@ -105,7 +138,11 @@ export class ImportsService {
 
     const { rows, issues } = checkRows(grid, match, def);
     if (def.resolve) {
-      const resolveIssues = await def.resolve(rows, { scope, aliases: this.aliases });
+      const resolveIssues = await def.resolve(rows, {
+        scope,
+        aliases: this.aliases,
+        options: parsedOptions,
+      });
       issues.push(...resolveIssues);
     }
 
@@ -131,6 +168,7 @@ export class ImportsService {
       const { committed } = await def.commit(commitRows, {
         scope,
         aliases: this.aliases,
+        options: parsedOptions,
         tx: tx as Database,
       });
 

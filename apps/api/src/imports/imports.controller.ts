@@ -6,11 +6,13 @@ import { ImportsService } from './imports.service';
 
 export interface CheckImportDto {
   fileId: number;
+  options?: unknown;
 }
 
 export interface CommitImportDto {
   fileId: number;
   skipRows?: number[];
+  options?: unknown;
 }
 
 @Controller('imports')
@@ -26,7 +28,7 @@ export class ImportsController {
     @Param('kind') kind: string,
     @Body() body: CheckImportDto,
   ): Promise<ImportReport<unknown>> {
-    return this.imports.check(scope, kind, body.fileId);
+    return this.imports.check(scope, kind, body.fileId, body.options);
   }
 
   @AdviserScoped()
@@ -38,9 +40,8 @@ export class ImportsController {
     @Param('kind') kind: string,
     @Body() body: CommitImportDto,
   ): Promise<{ batchId: number; committed: number }> {
-    return this.imports.commit(scope, kind, body.fileId, body.skipRows ?? []);
+    return this.imports.commit(scope, kind, body.fileId, body.skipRows ?? [], body.options);
   }
-
 
   @AdviserScoped()
   @Get()

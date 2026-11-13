@@ -18,9 +18,14 @@ export class AliasesService {
   /**
    * Resolve a raw label against the adviser's own aliases first, then global aliases.
    */
-  async resolve(adviserId: number, kind: string, raw: string): Promise<string | null> {
+  async resolve(
+    adviserId: number,
+    kind: string,
+    raw: string,
+    db: Database = this.db,
+  ): Promise<string | null> {
     const norm = normalizeArabic(raw);
-    const rows = await this.db
+    const rows = await db
       .select()
       .from(labelAliases)
       .where(
@@ -44,7 +49,12 @@ export class AliasesService {
    * Resolve multiple raw labels in a single query.
    * Adviser-specific aliases take precedence over global ones.
    */
-  async resolveMany(adviserId: number, kind: string, raws: string[]): Promise<Map<string, string>> {
+  async resolveMany(
+    adviserId: number,
+    kind: string,
+    raws: string[],
+    db: Database = this.db,
+  ): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     if (raws.length === 0) return result;
 
@@ -57,7 +67,7 @@ export class AliasesService {
     }
 
     const uniqueNorms = Array.from(normMap.keys());
-    const rows = await this.db
+    const rows = await db
       .select()
       .from(labelAliases)
       .where(

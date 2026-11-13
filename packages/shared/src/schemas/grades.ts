@@ -1,0 +1,47 @@
+import { z } from 'zod';
+import { Term } from '../domain/enums';
+
+export const gradeTermSchema = z.enum([Term.T1, Term.T2, Term.T3, Term.ANNUAL]);
+export type GradeTerm = z.infer<typeof gradeTermSchema>;
+
+export interface GradeGridSubject {
+  code: string;
+  nameAr: string;
+}
+
+export interface GradeGridRow {
+  studentId: number;
+  fullName: string;
+  marks: Record<string, number | 'ABS' | null>;
+}
+
+export interface GradeGrid {
+  subjects: GradeGridSubject[];
+  rows: GradeGridRow[];
+}
+
+export const batchGradeChangeSchema = z.object({
+  studentId: z.number().int().positive(),
+  subjectCode: z.string().min(1),
+  mark: z.number().min(0).max(20).nullable(),
+  isAbsent: z.boolean(),
+});
+export type BatchGradeChange = z.infer<typeof batchGradeChangeSchema>;
+
+export const batchGradeSchema = z.object({
+  term: gradeTermSchema,
+  changes: z.array(batchGradeChangeSchema).max(500),
+});
+export type BatchGradeInput = z.infer<typeof batchGradeSchema>;
+
+export const gradeMatchItemSchema = z.object({
+  rawName: z.string().min(1),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  studentId: z.number().int().positive().nullable(),
+});
+export type GradeMatchItem = z.infer<typeof gradeMatchItemSchema>;
+
+export const saveGradeMatchesSchema = z.object({
+  items: z.array(gradeMatchItemSchema),
+});
+export type SaveGradeMatchesInput = z.infer<typeof saveGradeMatchesSchema>;

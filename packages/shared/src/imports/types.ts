@@ -11,6 +11,11 @@ export interface ImportDefinition<Row> {
   columns: ImportColumn[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   rowSchema: z.ZodType<Row, z.ZodTypeDef, any>;
+  extractDynamic?(
+    row: string[],
+    match: HeaderMatch,
+    headerRow: string[],
+  ): Record<string, unknown>;
 }
 
 export interface RowIssue {
@@ -18,6 +23,7 @@ export interface RowIssue {
   column?: string;
   code: string;
   value?: string;
+  candidates?: unknown[];
 }
 
 export interface HeaderMatch {

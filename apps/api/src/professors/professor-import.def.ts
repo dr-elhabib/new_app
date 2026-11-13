@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type ImportColumn,
-  normalizeArabic,
   normalizeName,
   professorImportColumns,
   type ProfessorImportRow,
@@ -13,113 +12,13 @@ import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
   classes,
-  DEFAULT_SUBJECTS,
   professorAssignments,
   professors,
   professorYears,
-  subjects,
 } from '../db/schema/index';
 import type { ApiImportDefinition, ImportContext } from '../imports/registry';
 import type { AliasesService } from '../aliases/aliases.service';
-
-const SUBJECT_SYNONYMS: Record<string, string[]> = {
-  MATH: ['رياضيات', 'الرياضيات', 'رياضيات عامة', 'math', 'mathematiques', 'mathematics'],
-  PHY: [
-    'علوم فيزيائية',
-    'علوم فيزيائيه',
-    'فيزياء',
-    'فيزياء وتكنولوجيا',
-    'العلوم الفيزيائية',
-    'العلوم الفيزيائية والتكنولوجيا',
-    'physique',
-    'physics',
-    'phy',
-    'phys',
-  ],
-  SVT: [
-    'علوم طبيعية',
-    'علوم طبيعيه',
-    'علوم الطبيعة والحياة',
-    'علوم الطبيعه والحياه',
-    'علوم',
-    'العلوم الطبيعية',
-    'svt',
-    'sciences',
-  ],
-  AR: [
-    'لغة عربية',
-    'لغة عربيه',
-    'اللغة العربية',
-    'عربية',
-    'عربيه',
-    'ادب عربي',
-    'arabe',
-    'arabic',
-    'ar',
-    'arab',
-  ],
-  FR: [
-    'لغة فرنسية',
-    'لغة فرنسيه',
-    'اللغة الفرنسية',
-    'فرنسية',
-    'فرنسيه',
-    'francais',
-    'french',
-    'fr',
-    'fran',
-  ],
-  EN: [
-    'لغة إنجليزية',
-    'لغة انجليزية',
-    'اللغة الإنجليزية',
-    'اللغة الانجليزية',
-    'إنجليزية',
-    'انجليزية',
-    'anglais',
-    'english',
-    'en',
-    'eng',
-  ],
-  HG: [
-    'تاريخ وجغرافيا',
-    'التاريخ والجغرافيا',
-    'اجتماعيات',
-    'الاجتماعيات',
-    'تاريخ',
-    'جغرافيا',
-    'histoire geo',
-    'hg',
-    'hist',
-  ],
-  ISL: [
-    'تربية إسلامية',
-    'تربية اسلامية',
-    'التربية الإسلامية',
-    'علوم إسلامية',
-    'علوم اسلامية',
-    'العلوم الإسلامية',
-    'اسلامية',
-    'education islamique',
-    'isl',
-    'islam',
-  ],
-  CIV: ['تربية مدنية', 'التربية المدنية', 'مدنية', 'education civique', 'civ'],
-  PHIL: ['فلسفة', 'الفلسفة', 'philosophie', 'phil'],
-  TECH: ['تكنولوجيا', 'التكنولوجيا', 'technologie', 'tech'],
-  ECO: ['اقتصاد', 'اقتصاد ومانجمنت', 'الاقتصاد والمانجمنت', 'economie', 'eco'],
-  GEST: ['قانون', 'تسيير واقتصاد', 'القانون والمالية', 'gestion', 'gest'],
-  TAM: ['أمازيغية', 'امازيغية', 'اللغة الأمازيغية', 'tamazight', 'tam'],
-  ART: ['تربية فنية', 'تربية تشكيلية', 'رسم وموسيقى', 'التربية التشكيلية والموسيقية', 'arts', 'art'],
-  SPORT: [
-    'تربية بدنية',
-    'رياضة',
-    'التربية البدنية والرياضية',
-    'تربية بدنية ورياضية',
-    'eps',
-    'sport',
-  ],
-};
+import { resolveSubject } from '../subjects/subject-resolver';
 
 @Injectable()
 export class ProfessorImportDef implements ApiImportDefinition<ProfessorImportRow> {
@@ -135,48 +34,7 @@ export class ProfessorImportDef implements ApiImportDefinition<ProfessorImportRo
     adviserId: number,
     aliases?: AliasesService,
   ): Promise<string | null> {
-    if (!raw) return null;
-    const clean = raw.trim();
-    const upper = clean.toUpperCase();
-
-    // 1. Check direct subject code
-    for (const s of DEFAULT_SUBJECTS) {
-      if (s.code.toUpperCase() === upper) return s.code;
-    }
-
-    // 2. Check synonyms
-    const norm = normalizeArabic(clean);
-    for (const [code, syns] of Object.entries(SUBJECT_SYNONYMS)) {
-      if (syns.some((syn) => normalizeArabic(syn) === norm)) {
-        return code;
-      }
-    }
-
-    // 3. Check alias resolution
-    if (aliases) {
-      const alias = await aliases.resolve(adviserId, 'SUBJECT', clean);
-      if (alias) {
-        const aliasUpper = alias.toUpperCase();
-        for (const s of DEFAULT_SUBJECTS) {
-          if (s.code.toUpperCase() === aliasUpper) return s.code;
-        }
-        for (const [code, syns] of Object.entries(SUBJECT_SYNONYMS)) {
-          if (syns.some((syn) => normalizeArabic(syn) === normalizeArabic(alias))) {
-            return code;
-          }
-        }
-      }
-    }
-
-    // 4. Check DB subjects by nameAr
-    const dbSubjects = await this.db.select().from(subjects);
-    for (const s of dbSubjects) {
-      if (normalizeArabic(s.nameAr) === norm || s.code.toUpperCase() === upper) {
-        return s.code;
-      }
-    }
-
-    return null;
+    return resolveSubject(raw, adviserId, aliases, this.db);
   }
 
   async resolve(

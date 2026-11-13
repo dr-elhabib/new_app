@@ -1,30 +1,39 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, ErrorCode, type ImportDefinition, type RowIssue } from '@oriachad/shared';
+import type { ZodType } from 'zod';
 import type { OwnerScope } from '../access/scope';
 import type { AliasesService } from '../aliases/aliases.service';
 import type { Database } from '../db/client';
 
-export interface ImportContext {
+export interface ImportContext<Options = unknown> {
   scope: OwnerScope;
   aliases: AliasesService;
+  options?: Options;
 }
 
-export interface ApiImportDefinition<Row = unknown> extends ImportDefinition<Row> {
+export interface ApiImportDefinition<Row = unknown, Options = unknown>
+  extends ImportDefinition<Row> {
   allowPreviousYear?: boolean;
-  resolve?(rows: Array<{ row: number; value: Row }>, ctx: ImportContext): Promise<RowIssue[]>;
-  commit(rows: Row[], ctx: ImportContext & { tx: Database }): Promise<{ committed: number }>;
+  optionsSchema?: ZodType<Options>;
+  resolve?(
+    rows: Array<{ row: number; value: Row }>,
+    ctx: ImportContext<Options>,
+  ): Promise<RowIssue[]>;
+  commit(
+    rows: Row[],
+    ctx: ImportContext<Options> & { tx: Database },
+  ): Promise<{ committed: number }>;
 }
-
 
 @Injectable()
 export class ImportRegistry {
-  private readonly definitions = new Map<string, ApiImportDefinition<unknown>>();
+  private readonly definitions = new Map<string, ApiImportDefinition<unknown, unknown>>();
 
-  register(def: ApiImportDefinition<unknown>): void {
+  register(def: ApiImportDefinition<unknown, unknown>): void {
     this.definitions.set(def.kind, def);
   }
 
-  get(kind: string): ApiImportDefinition<unknown> {
+  get(kind: string): ApiImportDefinition<unknown, unknown> {
     const def = this.definitions.get(kind);
     if (!def) {
       throw new AppError(ErrorCode.NOT_FOUND);

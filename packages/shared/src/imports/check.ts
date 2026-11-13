@@ -97,6 +97,14 @@ export function checkRows<Row>(
       }
     }
 
+    if (def.extractDynamic) {
+      const dynamic = def.extractDynamic(grid[r] ?? [], match, grid[match.rowIndex] ?? []);
+      Object.assign(rawData, dynamic);
+      if (Object.keys(dynamic).length > 0) {
+        allEmpty = false;
+      }
+    }
+
     // Ignore trailing empty rows
     if (allEmpty) continue;
 

@@ -134,6 +134,13 @@
       "when": 1794587969030,
       "tag": "0018_tiny_colleen_wing",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794588385652,
+      "tag": "0019_cuddly_katie_power",
+      "breakpoints": true
     }
   ]
 }

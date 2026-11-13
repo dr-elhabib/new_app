@@ -15,6 +15,7 @@ import type { TaskStatus } from '@oriachad/shared';
 import { technicalCards } from './cards';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
+import { files } from './files';
 
 /** One planned activity of an adviser's year program (2.15); a task once started (2.16). */
 export const programItems = pgTable(
@@ -50,4 +51,26 @@ export const programItems = pgTable(
       .where(sql`${t.technicalCardId} is not null`),
     index('program_items_adviser_year_idx').on(t.adviserId, t.schoolYearId),
   ],
+);
+
+/** The card's steps as they were when the task started (2.16); later card edits never change them. */
+export const taskStepSnapshots = pgTable(
+  'task_step_snapshots',
+  {
+    id: serial('id').primaryKey(),
+    programItemId: integer('program_item_id')
+      .notNull()
+      .references(() => programItems.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    titleAr: varchar('title_ar', { length: 255 }).notNull(),
+    kind: varchar('kind', { length: 30 }).notNull(),
+    target: varchar('target', { length: 200 }),
+    dependsOnPositions: jsonb('depends_on_positions').$type<number[]>().notNull().default([]),
+    doneOn: date('done_on'),
+    note: text('note'),
+    attachmentFileId: integer('attachment_file_id').references(() => files.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [uniqueIndex('task_step_snapshots_item_pos').on(t.programItemId, t.position)],
 );

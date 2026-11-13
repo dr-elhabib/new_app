@@ -43,6 +43,8 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.STEP_UNKNOWN_DEPENDENCY]: 'إحدى خطوات البطاقة تعتمد على خطوة غير موجودة.',
   [ErrorCode.CARD_TASK_STARTED]: 'لا يمكن إعادة تعيين البطاقة لأن هناك مهمة بدأت بالفعل.',
   [ErrorCode.CARD_NOT_REFERENCE]: 'هذا الإجراء متاح فقط للبطاقات المرجعية.',
+  [ErrorCode.STEP_BLOCKED]: 'لا يمكن إنجاز هذه الخطوة بعد: أنجز الخطوات التي تعتمد عليها أولًا.',
+  [ErrorCode.STEPS_PENDING]: 'لا يمكن إنهاء المهمة: بعض الخطوات لم تُنجز بعد.',
 };
 
 export function errorMessageAr(code: ErrorCode): string {

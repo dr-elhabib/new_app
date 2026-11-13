@@ -281,7 +281,9 @@ export default function YearProgramPage() {
                 <div key={item.id} className="flex border-b h-10 items-center">
                   <div className="w-[220px] shrink-0 px-2 text-sm truncate" title={item.titleAr}>
                     {item.overdue && <span className="text-rose-600 me-1" title="متأخر">●</span>}
-                    {item.titleAr}
+                    <Link href={`/program/tasks/${item.id}`} className="hover:underline">
+                      {item.titleAr}
+                    </Link>
                   </div>
                   <div className="relative h-full" style={{ width: weeks.length * WEEK_PX }}>
                     {weeks.map((w) =>
@@ -338,7 +340,9 @@ export default function YearProgramPage() {
               return (
                 <tr key={item.id} className="border-t">
                   <td className="p-2">
-                    {item.titleAr}
+                    <Link href={`/program/tasks/${item.id}`} className="hover:underline">
+                      {item.titleAr}
+                    </Link>
                     {item.overdue && (
                       <span className="ms-2 px-1.5 py-0.5 rounded text-xs bg-rose-100 text-rose-700">متأخر</span>
                     )}

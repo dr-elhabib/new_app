@@ -50,11 +50,45 @@ export interface ProgramItemView {
   startedAt: string | null;
   doneAt: string | null;
   overdue: boolean;
-  /** Steps done / total; done stays 0 until tasks keep step progress (2.16). */
+  /** Steps done / total: the task's own steps once started, else the card's (done = 0).*/
   progress: { done: number; total: number };
 }
 
 export interface BuildProgramReport {
   created: number;
   skipped: number;
+}
+
+// --- Tasks (2.16) ---
+
+export const stepDoneSchema = z.object({
+  doneOn: isoDate,
+  note: z.string().trim().max(2000).nullable().optional(),
+  attachmentFileId: z.number().int().positive().nullable().optional(),
+});
+export type StepDoneInput = z.infer<typeof stepDoneSchema>;
+
+export const taskDoneSchema = z.object({
+  doneOn: isoDate,
+  feedback: z.string().trim().max(2000).nullable().optional(),
+});
+export type TaskDoneInput = z.infer<typeof taskDoneSchema>;
+
+export interface TaskStepView {
+  position: number;
+  titleAr: string;
+  kind: string;
+  target: string | null;
+  dependsOnPositions: number[];
+  doneOn: string | null;
+  note: string | null;
+  attachmentFileId: number | null;
+  done: boolean;
+  /** A dependency is not done yet. */
+  blocked: boolean;
+}
+
+export interface TaskView extends ProgramItemView {
+  feedback: string | null;
+  steps: TaskStepView[];
 }

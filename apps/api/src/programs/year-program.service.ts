@@ -20,6 +20,7 @@ import {
   referenceCards,
   schoolYears,
   technicalCards,
+  taskStepSnapshots,
   technicalCardSteps,
 } from '../db/schema/index';
 
@@ -153,7 +154,7 @@ export class YearProgramService {
     return (await this.toViews([row!]))[0]!;
   }
 
-  private async findOwned(scope: OwnerScope, id: number): Promise<ItemRow> {
+  async findOwned(scope: OwnerScope, id: number): Promise<ItemRow> {
     const [row] = await this.db
       .select()
       .from(programItems)
@@ -162,7 +163,8 @@ export class YearProgramService {
     return row;
   }
 
-  private async toViews(rows: ItemRow[]): Promise<ProgramItemView[]> {
+  /** Started tasks count their own step snapshots; others count the card's steps. */
+  async toViews(rows: ItemRow[]): Promise<ProgramItemView[]> {
     const cardIds = rows.map((r) => r.technicalCardId).filter((x): x is number => x !== null);
     const counts = cardIds.length
       ? await this.db
@@ -175,6 +177,19 @@ export class YearProgramService {
           .groupBy(technicalCardSteps.technicalCardId)
       : [];
     const totals = new Map(counts.map((c) => [c.cardId, c.total]));
+    const itemIds = rows.map((r) => r.id);
+    const snaps = itemIds.length
+      ? await this.db
+          .select({
+            itemId: taskStepSnapshots.programItemId,
+            total: sql<number>`count(*)::int`,
+            done: sql<number>`count(${taskStepSnapshots.doneOn})::int`,
+          })
+          .from(taskStepSnapshots)
+          .where(inArray(taskStepSnapshots.programItemId, itemIds))
+          .groupBy(taskStepSnapshots.programItemId)
+      : [];
+    const snapProgress = new Map(snaps.map((p) => [p.itemId, { done: p.done, total: p.total }]));
     const now = new Date();
     return rows.map((r) => ({
       id: r.id,
@@ -188,7 +203,10 @@ export class YearProgramService {
       startedAt: r.startedAt?.toISOString() ?? null,
       doneAt: r.doneAt?.toISOString() ?? null,
       overdue: isOverdue(r, now),
-      progress: { done: 0, total: r.technicalCardId ? (totals.get(r.technicalCardId) ?? 0) : 0 },
+      progress: snapProgress.get(r.id) ?? {
+        done: 0,
+        total: r.technicalCardId ? (totals.get(r.technicalCardId) ?? 0) : 0,
+      },
     }));
   }
 }

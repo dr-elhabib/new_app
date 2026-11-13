@@ -92,3 +92,53 @@ export interface TaskView extends ProgramItemView {
   feedback: string | null;
   steps: TaskStepView[];
 }
+
+// --- Week program (2.17) ---
+
+const slotRef = z.object({
+  day: z.number().int().min(0).max(4),
+  period: z.number().int().min(1).max(8),
+});
+
+/**
+ * PUT a slot: `moveFrom` moves an existing slot here; otherwise the slot is set
+ * to a program item (`programItemId`) or a custom item (`titleAr`).
+ */
+export const putWeekSlotSchema = z
+  .object({
+    moveFrom: slotRef.optional(),
+    programItemId: z.number().int().positive().nullable().optional(),
+    classId: z.number().int().positive().nullable().optional(),
+    titleAr: z.string().trim().min(1).max(255).optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+  })
+  .refine((v) => v.moveFrom || v.programItemId || v.titleAr, {
+    path: ['titleAr'],
+    message: 'REQUIRED',
+  });
+export type PutWeekSlotInput = z.infer<typeof putWeekSlotSchema>;
+
+export interface WeekSlotView {
+  id: number;
+  day: number;
+  period: number;
+  programItemId: number | null;
+  classId: number | null;
+  titleAr: string;
+  note: string | null;
+  isCustom: boolean;
+}
+
+export interface WeekView {
+  week: number;
+  /** Sunday..Thursday dates of the school week. */
+  dates: string[];
+  /** One flag per day: the date is a holiday. */
+  holidayDays: boolean[];
+  slots: WeekSlotView[];
+}
+
+export interface AutoFillReport {
+  placed: number;
+  unplaced: Array<{ programItemId: number; titleAr: string }>;
+}

@@ -20,6 +20,8 @@ export * from './domain/grades';
 export * from './domain/cards';
 export * from './domain/casework';
 export * from './domain/programs';
+export * from './domain/week-fill';
+export * from './calendar/ics';
 export * from './imports/students';
 export * from './imports/professors';
 export * from './imports/grades';

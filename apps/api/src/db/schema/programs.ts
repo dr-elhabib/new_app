@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   date,
   index,
   integer,
   jsonb,
   pgTable,
   serial,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -16,6 +18,7 @@ import { technicalCards } from './cards';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
 import { files } from './files';
+import { classes } from './students';
 
 /** One planned activity of an adviser's year program (2.15); a task once started (2.16). */
 export const programItems = pgTable(
@@ -73,4 +76,31 @@ export const taskStepSnapshots = pgTable(
     }),
   },
   (t) => [uniqueIndex('task_step_snapshots_item_pos').on(t.programItemId, t.position)],
+);
+
+/** The week grid (2.17): one cell per (week, day, period). Layout, not history: cells may be deleted. */
+export const weekSlots = pgTable(
+  'week_slots',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    week: integer('week').notNull(),
+    day: smallint('day').notNull(),
+    period: smallint('period').notNull(),
+    programItemId: integer('program_item_id').references(() => programItems.id, {
+      onDelete: 'cascade',
+    }),
+    classId: integer('class_id').references(() => classes.id, { onDelete: 'set null' }),
+    titleAr: varchar('title_ar', { length: 255 }).notNull(),
+    note: text('note'),
+    isCustom: boolean('is_custom').notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex('week_slots_cell').on(t.adviserId, t.schoolYearId, t.week, t.day, t.period),
+  ],
 );

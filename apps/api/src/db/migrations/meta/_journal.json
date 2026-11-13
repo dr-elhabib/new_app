@@ -141,6 +141,13 @@
       "when": 1794588385652,
       "tag": "0019_cuddly_katie_power",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794588806400,
+      "tag": "0020_daily_the_hand",
+      "breakpoints": true
     }
   ]
 }

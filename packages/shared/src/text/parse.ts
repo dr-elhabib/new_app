@@ -20,6 +20,39 @@ export function parseDecimal(v: unknown): number | null {
 }
 
 /**
+ * Parse date from Excel cell which may be a serial number (e.g. 39500),
+ * an Algerian format string (DD/MM/YYYY), or a Date instance.
+ */
+export function parseExcelDate(v: unknown): string | null {
+  if (v === null || v === undefined || v === '') return null;
+  if (v instanceof Date) return parseDmyDate(v);
+  if (typeof v === 'number' && Number.isFinite(v) && v > 1000 && v < 150000) {
+    const epoch = new Date(Date.UTC(1899, 11, 31));
+    const dt = new Date(epoch.getTime() + Math.round(v) * 86400000);
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (/^\d{4,6}$/.test(s)) {
+      const num = Number(s);
+      if (num > 1000 && num < 150000) {
+        const epoch = new Date(Date.UTC(1899, 11, 31));
+        const dt = new Date(epoch.getTime() + num * 86400000);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(dt.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+    }
+    return parseDmyDate(s);
+  }
+  return null;
+}
+
+/**
  * Parse dates in Algerian formats (DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, or Date object).
  * Returns strict ISO YYYY-MM-DD or null if invalid or impossible calendar date (e.g. 31/02).
  */

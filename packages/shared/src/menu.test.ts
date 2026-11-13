@@ -25,13 +25,14 @@ describe('menuFor', () => {
     expect(menuFor('ADMIN', null).filter((i) => i.available).map((i) => i.key)).toEqual([
       'home',
       'members',
+      'school-years',
     ]);
     for (const menu of [
       menuFor('ADVISER', 'PRIMARY'),
       menuFor('ADVISER', 'MIDDLE'),
       menuFor('ADVISER', 'SECONDARY'),
     ]) {
-      expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual(['home']);
+      expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual(['home', 'students']);
       expect(menu.filter((i) => !i.available).every((i) => i.href === '/soon')).toBe(true);
     }
   });

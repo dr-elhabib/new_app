@@ -51,7 +51,7 @@ const ADMIN_MENU: Entry[] = [
 ];
 
 /** Keys of modules that exist today. Each release adds its own. */
-const AVAILABLE = new Set(['home']);
+const AVAILABLE = new Set(['home', 'students']);
 
 function toItemWithRole(role: UserRole) {
   return ([key, labelAr]: Entry): MenuItem => {

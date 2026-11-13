@@ -19,6 +19,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { ProfileModule } from './profile/profile.module';
 import { RunsModule } from './runs/runs.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
+import { StudentsModule } from './students/students.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 
@@ -40,6 +41,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     SubscriptionsModule,
     AuthModule,
     ProfileModule,
+    StudentsModule,
     HealthModule,
     ImportsModule,
     FilesModule,

@@ -58,6 +58,9 @@ export class ImportsService {
     const totalDataRows =
       rows.length + issueRowSet.size - rows.filter((r) => issueRowSet.has(r.row)).length;
 
+    const nonBlockingCodes = new Set(['CLASS_MISSING']);
+    const blockingIssues = issues.filter((i) => !nonBlockingCodes.has(i.code));
+
     this.usage?.record(UsageEvent.IMPORT_CHECKED, scope.adviserId, { kind, fileId });
 
     return {
@@ -70,7 +73,7 @@ export class ImportsService {
       skippedRows: [],
       unknownHeaders: match.unknown,
       preview: validRows.slice(0, 5).map((r) => r.value),
-      canCommit: issues.length === 0,
+      canCommit: blockingIssues.length === 0,
     };
   }
 
@@ -105,8 +108,11 @@ export class ImportsService {
       issues.push(...resolveIssues);
     }
 
+    const nonBlockingCodes = new Set(['CLASS_MISSING']);
     const skipSet = new Set(skipRows);
-    const unhandledIssues = issues.filter((issue) => !skipSet.has(issue.row));
+    const unhandledIssues = issues.filter(
+      (issue) => !nonBlockingCodes.has(issue.code) && !skipSet.has(issue.row),
+    );
     if (unhandledIssues.length > 0) {
       throw new AppError(ErrorCode.IMPORT_HAS_ERRORS, {
         details: { issues: unhandledIssues },

@@ -40,6 +40,8 @@ export const ErrorCode = {
   IMPORT_HAS_ERRORS: 'IMPORT_HAS_ERRORS',
 
   // domain
+  STUDENT_ALREADY_ACTIVE: 'STUDENT_ALREADY_ACTIVE',
+  CLASS_HAS_STUDENTS: 'CLASS_HAS_STUDENTS',
   TERM_LOCKED: 'TERM_LOCKED',
   COUNCIL_CLOSED: 'COUNCIL_CLOSED',
   RUN_IN_PROGRESS: 'RUN_IN_PROGRESS',
@@ -111,6 +113,8 @@ function defaultStatusFor(code: ErrorCode): number {
       return 409;
     case ErrorCode.CONFLICT:
     case ErrorCode.EMAIL_TAKEN:
+    case ErrorCode.STUDENT_ALREADY_ACTIVE:
+    case ErrorCode.CLASS_HAS_STUDENTS:
     case ErrorCode.TERM_LOCKED:
     case ErrorCode.COUNCIL_CLOSED:
     case ErrorCode.RUN_IN_PROGRESS:

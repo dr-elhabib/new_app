@@ -33,6 +33,8 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
     'أعمدة الملف لا تطابق تصدير منصة الرقمنة. تأكد من الملف الصحيح.',
   [ErrorCode.IMPORT_HAS_ERRORS]: 'الملف يحتوي على أخطاء. صحّحها أو تجاوز الصفوف قبل الحفظ.',
 
+  [ErrorCode.STUDENT_ALREADY_ACTIVE]: 'التلميذ في حالة نشطة بالفعل.',
+  [ErrorCode.CLASS_HAS_STUDENTS]: 'لا يمكن أرشفة قسم يضم تلاميذ نشطين.',
   [ErrorCode.TERM_LOCKED]: 'الفصل مُقفل. لا يمكن تعديل نتائجه.',
   [ErrorCode.COUNCIL_CLOSED]: 'المجلس مُغلق ومحمي. أعد فتحه مع ذكر السبب للتعديل.',
   [ErrorCode.RUN_IN_PROGRESS]: 'هناك تحليل قيد التنفيذ. انتظر انتهاءه.',

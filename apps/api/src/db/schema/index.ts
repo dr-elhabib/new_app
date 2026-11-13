@@ -7,4 +7,5 @@ export * from './imports';
 export * from './telemetry';
 export * from './subscriptions';
 export * from './profile';
+export * from './students';
 

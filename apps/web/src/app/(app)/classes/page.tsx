@@ -69,6 +69,14 @@ export default function ClassesPage() {
             إدارة الأفواج التربوية وفترات الراحة الأسبوعية وتعيين الأساتذة والمسؤولين.
           </p>
         </div>
+        <div>
+          <Link
+            href="/professors"
+            className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white hover:bg-gray-50 transition"
+          >
+            الأساتذة والمواد
+          </Link>
+        </div>
       </div>
 
       {msg && (

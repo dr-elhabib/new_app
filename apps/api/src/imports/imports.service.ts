@@ -58,7 +58,8 @@ export class ImportsService {
     const totalDataRows =
       rows.length + issueRowSet.size - rows.filter((r) => issueRowSet.has(r.row)).length;
 
-    const nonBlockingCodes = new Set(['CLASS_MISSING']);
+    const nonBlockingCodes =
+      def.kind === 'STUDENTS' ? new Set(['CLASS_MISSING']) : new Set<string>();
     const blockingIssues = issues.filter((i) => !nonBlockingCodes.has(i.code));
 
     this.usage?.record(UsageEvent.IMPORT_CHECKED, scope.adviserId, { kind, fileId });
@@ -108,7 +109,8 @@ export class ImportsService {
       issues.push(...resolveIssues);
     }
 
-    const nonBlockingCodes = new Set(['CLASS_MISSING']);
+    const nonBlockingCodes =
+      def.kind === 'STUDENTS' ? new Set(['CLASS_MISSING']) : new Set<string>();
     const skipSet = new Set(skipRows);
     const unhandledIssues = issues.filter(
       (issue) => !nonBlockingCodes.has(issue.code) && !skipSet.has(issue.row),

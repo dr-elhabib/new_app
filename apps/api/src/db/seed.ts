@@ -3,7 +3,7 @@ import argon2 from 'argon2';
 import { eq } from 'drizzle-orm';
 import { loadEnv } from '../config/env';
 import { closeDb, createDb } from './client';
-import { establishments, holidays, schoolYears, terms, users } from './schema/index';
+import { DEFAULT_SUBJECTS, establishments, holidays, schoolYears, subjects, terms, users } from './schema/index';
 
 /**
  * Minimal seed: one admin and one demo establishment, so a fresh database is
@@ -108,6 +108,8 @@ async function main() {
       endsOn: '2027-01-03',
     });
   }
+
+  await db.insert(subjects).values(DEFAULT_SUBJECTS).onConflictDoNothing();
 
   console.log(`Seeded admin ${adminEmail}, demo establishment and school year 2026/2027.`);
   await closeDb();

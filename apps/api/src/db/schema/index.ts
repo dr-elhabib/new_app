@@ -8,4 +8,6 @@ export * from './telemetry';
 export * from './subscriptions';
 export * from './profile';
 export * from './students';
+export * from './subjects';
+export * from './professors';
 

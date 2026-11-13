@@ -13,7 +13,13 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
-import { classes, enrollments, students } from '../db/schema/index';
+import {
+  classes,
+  enrollments,
+  professorAssignments,
+  professors,
+  students,
+} from '../db/schema/index';
 
 @Injectable()
 export class ClassesService {
@@ -152,6 +158,38 @@ export class ClassesService {
     const girls = enrolledStudents.filter((s) => s.sex === 'F').length;
     const repeaters = enrolledStudents.filter((s) => s.repeating).length;
 
+    let headTeacher: { id: number; fullName: string } | null = null;
+    if (cls.headTeacherProfessorId) {
+      const [ht] = await this.db
+        .select({ id: professors.id, fullName: professors.fullName })
+        .from(professors)
+        .where(
+          and(
+            eq(professors.id, cls.headTeacherProfessorId),
+            eq(professors.adviserId, scope.adviserId),
+          ),
+        );
+      if (ht) {
+        headTeacher = ht;
+      }
+    }
+
+    const assignedProfessors = await this.db
+      .select({
+        id: professors.id,
+        fullName: professors.fullName,
+        subjectCode: professorAssignments.subjectCode,
+      })
+      .from(professorAssignments)
+      .innerJoin(professors, eq(professors.id, professorAssignments.professorId))
+      .where(
+        and(
+          eq(professorAssignments.classId, cls.id),
+          eq(professorAssignments.schoolYearId, scope.yearId),
+          eq(professors.adviserId, scope.adviserId),
+        ),
+      );
+
     return {
       id: cls.id,
       code: cls.code,
@@ -162,8 +200,8 @@ export class ClassesService {
       girls,
       repeaters,
       breakSlots: (cls.breakSlots as SchoolSlot[]) || [],
-      headTeacher: null,
-      professors: [],
+      headTeacher,
+      professors: assignedProfessors,
     };
   }
 

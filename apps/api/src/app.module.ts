@@ -17,6 +17,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ProfileModule } from './profile/profile.module';
+import { ProfessorsModule } from './professors/professors.module';
 import { RunsModule } from './runs/runs.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 import { StudentsModule } from './students/students.module';
@@ -42,6 +43,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     AuthModule,
     ProfileModule,
     StudentsModule,
+    ProfessorsModule,
     HealthModule,
     ImportsModule,
     FilesModule,

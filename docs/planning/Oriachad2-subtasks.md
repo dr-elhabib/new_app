@@ -31,17 +31,22 @@ Each row lists its dependencies (`← …`). **M** = Must for that release, **S*
 | 1.8 | File storage with type and size limits | 1.3 | M | [x] |
 | 1.9 | App shell: Arabic RTL first, responsive (tablet/phone), one menu driven by school type and role (primary: shared modules + term analysis + guidance pathway) | 1.1 | M | [x] |
 | 1.10 | Shared print layout (RTL, A4, Ministry header from the school profile) | 1.9 | M | [x] |
-| 1.11 | Background job queue in the database + workers; progress + completion notification (in-app bell) | 1.4 | M | [x] |
-| 1.12 | Run store: inputs, warnings, results, history; one run at a time per adviser/analysis/term | 1.11 | M | [x] |
+| 1.11 | Background job queue in the database + workers (mail, notifications, scheduled jobs); completion notification (in-app bell) | 1.4 | M | [x] |
+| 1.12 | ~~Run store: inputs, warnings, results, history; one run at a time per adviser/analysis/term~~ — **superseded 2026-11-13**: analyses are plain feature modules that calculate on request; removed in 2.0 | 1.11 | M | [x] |
 | 1.13 | Import pipeline: check every row → full report → all-or-nothing commit; header check; explicit skip; label aliases (adviser-level, admin can make global) | 1.4, 1.5 | M | [x] |
 | 1.14 | Usage counters and error tracking | 1.4 | M | [x] |
-| 1.15 | Golden fixture school (2 levels, 4 classes, 60 students, known grades and wishes) for engine tests | — | M | [x] |
+| 1.15 | Golden fixture school (2 levels, 4 classes, 60 students, known grades and wishes) for analysis tests | — | M | [x] |
 
 ---
 
 ## Phase 2 — Launch release (live by September)
 
 What an adviser needs from the first day of the year.
+
+### Clean-up
+| # | Task | Source | Dep. | P |
+|---|------|--------|------|---|
+| 2.0 | Remove the run store (`apps/api/src/runs/`, `runs` table migration, run e2e tests and test analyses, `markStale` on unlock); keep the job queue | Module 6 "How every analysis works" | 1.12 | M |
 
 ### Accounts and setup
 | # | Task | Source | Dep. | P |
@@ -59,17 +64,17 @@ What an adviser needs from the first day of the year.
 | 2.7 | Classes: head teacher, break slots grid, headcount, quick links | 2.1 | 2.6 | M |
 | 2.8 | Professors: import, coordinator flag, optional contacts, active per year, class assignment, free slots | 2.3 | 1.13 | M |
 | 2.9 | Grade import: exact match (normalised name + birth date), other matches confirmed by adviser and remembered for the year, unknown subject headers mapped, "الإعادة" column, one transaction; spreadsheet grid for corrections | 2.4 | 1.13, 2.6 | M |
-| 2.10 | Grade completeness board + "validate the term" lock (unlock marks dependent runs out of date) | 2.4 | 2.9, 1.12 | M |
+| 2.10 | Grade completeness board + "validate the term" lock (saved results and drafts made before the last grade change show a "data changed" notice) | 2.4 | 2.9 | M |
 | 2.11 | Sensitive-data purge one school year after a student leaves | Decision 0.6 | 2.6 | M |
 
 ### Planning and doing
 | # | Task | Source | Dep. | P |
 |---|------|--------|------|---|
-| 2.12 | Reference cards (admin): editor, typed steps with dependencies, versions + changelog, publish to all / school type / selected advisers with report | 3.4, 11.2 | 1.7 | M |
+| 2.12 | Reference cards (admin): editor, typed steps with dependencies (manual, open screen, open analysis, check, download, lesson; targets picked from a typed list, never free text), versions + changelog, publish to all / school type / selected advisers with report | 3.4, 11.2 | 1.7 | M |
 | 2.13 | Adviser cards: copy linked to its template (`source`, `version`, `modified`), own steps, clone, create, calendar dates; sign-up copies school-type **and** "all" cards | 3.1, 3.4 | 2.12 | M |
 | 2.14 | Version notice + "reset to reference" (tasks not started only); origin badge | 3.4 | 2.13 | S |
 | 2.15 | Year program: build from reference cards, timeline + list, drag, all statuses, overdue, progress bars | 3.2 | 2.13, 2.4 | M |
-| 2.16 | Tasks: step snapshot at start, explicit "done" with note/date/attachment, re-open, step-less tasks finish with feedback | 4.2 | 2.15 | M |
+| 2.16 | Tasks: step snapshot at start, explicit "done" with note/date/attachment, re-open, step-less tasks finish with feedback; step status from one plain map (check steps tick themselves, analysis steps are done on "save result" or "finalize") | 4.2 | 2.15 | M |
 | 2.17 | Week program: auto-fill from year program respecting breaks and holidays, drag, custom items, print, ICS | 3.3 | 2.15, 2.7 | M |
 | 2.18 | Activity journal: automatic + manual entries, views, monthly/term/annual reports | 4.3 | 2.16, 1.10 | M |
 | 2.19 | Today home: interviews today, tasks this week/overdue, stale follow-ups, grade import progress, student search | 4.1 | 2.16 | M |
@@ -83,7 +88,7 @@ What an adviser needs from the first day of the year.
 | 2.23 | Offline interview notes (device storage, "not sent" marker, wipe at sign-out, no duplicate on resend) | 5.1 | 2.22 | S |
 | 2.24 | Follow-ups: timeline, new interview from timeline, close with summary, inactivity alerts | 5.2 | 2.22 | M |
 | 2.25 | Guidance groups: create from class/list/diagnosis, page with members, sessions, attendance | 5.3 | 2.22 | M |
-| 2.26 | Past schooling analysis (TCE002) — needs only last year's grades, imported by the adviser | Engine | 1.12, 1.15, 2.9 | S |
+| 2.26 | Past schooling analysis (TCE002) — needs only last year's grades, imported by the adviser | Module 6 | 3.1, 3.2, 1.15, 2.9 | S |
 
 ### Launch
 | # | Task | Dep. | P |
@@ -98,14 +103,14 @@ What an adviser needs from the first day of the year.
 
 | # | Task | Source | Dep. | P |
 |---|------|--------|------|---|
-| 3.1 | Shared rule table (one condition model: target, metric, operator, min/max, scope) + admin screen with preview | Engine | 1.12 | M |
-| 3.2 | Shared calculators: averages with coefficients (missing mark → incomplete, never 0), rates, age at reference date | Engine | 1.15 | M |
-| 3.3 | Readiness-check framework (each blocker links to its fix screen) | Run centre | 1.12 | M |
-| 3.4 | Orientation centre shell + Run centre tab; "why" line on every result; diff with previous run | 6 | 3.3 | M |
-| 3.5 | Results → proposals → actions (group, interview, review card), linked to the run; re-run never touches what the adviser created | Run centre | 3.4, 2.22, 2.25 | M |
+| 3.1 | Rule tables, one small table per analysis (metric, operator, threshold, diagnosis, scoped by school type and level) + admin screen with preview | Module 6 | 2.21 | M |
+| 3.2 | Shared calculators as pure functions in `packages/shared/src/domain`: averages with coefficients (missing mark → incomplete, never 0), rates, ranks, age at reference date | Module 6 | 1.15 | M |
+| 3.3 | Readiness checks: one pure `readiness()` per analysis + a shared readiness block on the page (each problem links to its fix screen) | Module 6 | 3.2 | M |
+| 3.4 | Orientation centre shell; shared page layout (readiness → summary → details), "why" line on every result; saved results (`analysis_snapshots`: summary + findings with a copy of each diagnosis, dated) and diff with the previous saved result; past years show saved results only (no recalculation) | 6 | 3.3 | M |
+| 3.5 | Results → proposals → actions (group, interview, review card), linked to the saved result or draft; regenerating never touches what the adviser created | Module 6 | 3.4, 2.22, 2.25 | M |
 | 3.6 | Term analysis (TCE003/004/005, one analysis for T1, T2, T3, annual): dashboard, official report, Excel; T2 reads T1 from grades | 6.2 | 3.1–3.5, 2.10 | M |
-| 3.7 | Guidance pathway (TCG001): always-live stats on student/class/school pages | Engine | 2.24 | M |
-| 3.8 | Follow-up cards (class/level/stream/subject/school) with comparisons and "run X to fill this" | 7.2 | 3.6 | S |
+| 3.7 | Guidance pathway (TCG001): always-live stats on student/class/school pages | Module 6 | 2.24 | M |
+| 3.8 | Follow-up cards (class/level/stream/subject/school) with comparisons and "open X to fill this" | 7.2 | 3.6 | S |
 | 3.9 | Student 360 (tabs filled as modules arrive) + printable summary | 7.1 | 3.6 | S |
 | 3.10 | Review cards: batch, day-by-day timetable, PDF per student, impact view | 6.7 | 3.6 | S |
 
@@ -119,7 +124,7 @@ Order follows the data flow: desires → stream fit → organization → distrib
 |---|------|--------|------|---|
 | 4.1 | Desires: grid entry (one save per class), Excel template export/import, completeness, validation, printable form | 6.1 | 1.13 | M |
 | 4.2 | Stream configs (stream → key subjects + coefficients) per level (admin) | 11.3 | 3.1 | M |
-| 4.3 | Stream fit (pre-orientation, T1 or T1+T2): explained proposals, overrides with reason, minutes | 6.3 | 4.1, 4.2, 0.3 | M |
+| 4.3 | Stream fit (pre-orientation, T1 or T1+T2), as a draft (generate → edit → finalize): explained proposals, overrides with reason, minutes | 6.3 | 4.1, 4.2, 0.3 | M |
 | 4.4 | Educational organization (T1 or T1+T2): counts promotions from the level below, rate per target stream, scenarios, apply, print | 6.5 | 3.2 | M |
 | 4.5 | Stream distribution (T1 or T1+T2): capacities from 4.4 (1AS) or typed by the adviser (4AM); weakest-out allocation; repeaters and leavers kept apart; cut-offs; scenarios; overrides; minutes | 6.4 | 4.3, 4.4 | M |
 
@@ -129,7 +134,7 @@ Order follows the data flow: desires → stream fit → organization → distrib
 
 | # | Task | Source | Dep. | P |
 |---|------|--------|------|---|
-| 5.1 | Class councils (4AM and 1AS, one engine): wizard prepare → study → close, closed councils protected on the server, re-open with reason, per-class minutes, appeals, parent letters | 6.6 | 4.5 | M |
+| 5.1 | Class councils (4AM and 1AS, one module): wizard prepare → study → close, closed councils protected on the server, re-open with reason, per-class minutes, appeals, parent letters | 6.6 | 4.5 | M |
 | 5.2 | Year rollover assistant: promotions from council decisions and final averages, re-implement permanent cards, carry open follow-ups (needed in September of year 2) | 1.5 | 5.1, 2.24 | M |
 | 5.3 | University catalogue (yearly import) + proposals: estimate source, expected/real BAC, margins, near misses | 9.1 | 3.2 | S |
 | 5.4 | Vocational catalogue (yearly import) + proposals: any level, filters, expired sessions hidden, pre-filled from wishes and council | 9.2 | 5.1 | S |
@@ -140,7 +145,7 @@ Order follows the data flow: desires → stream fit → organization → distrib
 
 | # | Task | Source | Dep. | P |
 |---|------|--------|------|---|
-| 6.1 | Documents centre: one place for all documents, reprint from stored runs | 10.1 | 1.10, 1.12 | S |
+| 6.1 | Documents centre: one place for all documents, reprint from saved results and finalized drafts | 10.1 | 1.10, 3.4 | S |
 | 6.2 | Statistics: charts, year-over-year, activity stats from the journal | 10.2 | 2.18 | S |
 | 6.3 | Admin usage dashboard per reference card and version | 11.2 | 1.14 | S |
 | 6.4 | Lesson plans: library, create/clone in rich editor, defaults at sign-up | 8.1 | 1.8 | S |
@@ -164,7 +169,7 @@ Order follows the data flow: desires → stream fit → organization → distrib
 
 ## Acceptance tests carried over from the old app
 
-The new engine must not repeat today's bugs. Each of the 19 bugs (plus the 3 extra defects) in `Oriachad2-phase0-decisions.md` becomes a golden test on the fixture school (1.15), written with the analysis that owns it:
+The new analyses must not repeat today's bugs. Each of the 19 bugs (plus the 3 extra defects) in `Oriachad2-phase0-decisions.md` becomes a golden test on the fixture school (1.15), written with the analysis that owns it:
 
 | Bugs | Test lives with |
 |------|-----------------|
@@ -174,4 +179,4 @@ The new engine must not repeat today's bugs. Each of the 19 bugs (plus the 3 ext
 | 9, 10, 11, 12 + extra: failed students distributed | 4.5 stream distribution |
 | 13, 14, 15, 16 | 4.4 educational organization |
 | 17, 18 | 5.1 class councils |
-| 19 + extra: transactions | not applicable (no placeholder script; jobs are transactional by design in 1.11) |
+| 19 + extra: transactions | not applicable (no placeholder script; each saved result, draft and finalize is written in one transaction) |

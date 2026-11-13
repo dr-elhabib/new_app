@@ -216,14 +216,14 @@ She corrects the two rows and imports. The app reports "920 updated, 30 created,
 2. Check report: matched students, unmatched students (choose or skip), and ignored columns (link or ignore).
 3. Confirm. Grades and the term average are saved in one transaction.
 4. A completeness board shows which classes are done for the term.
-5. "Validate the term" locks the grades before the scripts run. Unlocking marks the analyses that used these grades as out of date so they can be re-run; closed councils are never touched.
+5. "Validate the term" locks the grades, so saved analysis results and orientation drafts rest on final data. Live analyses always read the current grades. A saved result or draft made before the grades last changed shows "the data changed since this was made → regenerate"; closed councils are never touched.
 
 **What's improved.**
 
 - Today one unmatched student cancels the whole file and only the first one is named. Now all are listed and resolved in the screen.
 - Today an unknown subject header silently drops its grades. Now it is reported and mapped once.
 - Students are matched exactly first (normalised name + birth date). Any other match, even a single close one, is shown for the adviser to confirm; nothing but an exact match is applied without asking.
-- A completeness board and term locking protect the scripts' results.
+- A completeness board and term locking protect the analysis results.
 - A spreadsheet-like grid for quick manual corrections.
 
 ## Module 3 — Planning: activity cards, year program, week program
@@ -239,11 +239,12 @@ She corrects the two rows and imports. The app reports "920 updated, 30 created,
 
    - manual (with notes and attachments)
    - open a screen
+   - open an analysis (done when the adviser saves its result or finalizes its draft)
+   - check (ticks itself when a condition is true, e.g. "term 1 grades complete")
    - download a file
-   - run an analysis
    - deliver a lesson plan
 
-   Steps can depend on each other.
+   Steps can depend on each other. A step never runs anything itself: it links to the screen where the work is done, or checks that the work is there. Targets (screens, analyses, checks) are picked from a list, never typed.
 3. Planning by real dates on the school calendar (start/end week), not "month + week number".
 
 **What's improved.**
@@ -319,7 +320,7 @@ The problems this causes:
 
 1. **Link the copy to its template.** Add `sourceAdminCardId` and `sourceVersion` to `TechnicalCard`, plus a `modified` flag set when the adviser edits the copy.
 2. **Number the template versions.** Each publish raises the `AdminTechnicalCard` version number and records a changelog.
-3. **Give each copy its own steps.** Copy the template's steps into adviser-owned `CardStep` rows (title, order, type, target, script, dependencies). Admin step edits then never break running tasks, and advisers can edit their own steps. When a task starts, it keeps its own copy of the card's steps, so later edits to the card don't change it.
+3. **Give each copy its own steps.** Copy the template's steps into adviser-owned `CardStep` rows (title, order, type, target, dependencies). Admin step edits then never break running tasks, and advisers can edit their own steps. When a task starts, it keeps its own copy of the card's steps, so later edits to the card don't change it.
 4. **Notify on publish, never overwrite.** Every adviser whose copy is older gets a notice; nothing changes until they choose "reset to reference". A task keeps the steps it started with, so a reset applies only to tasks not yet started. Automatic updates, side-by-side comparison and picking individual changes are left out until the usage counters show advisers need them.
 5. **Fix the sign-up and push rules.** Sign-up copies the cards of the adviser's school type **and** the cards marked "all". A push targets all, a school type, or selected advisers, and reports created / updated / notified / skipped.
 6. **Use the link, not the code.** Matching goes through `sourceAdminCardId`; the code becomes a plain display value the admin can change safely.
@@ -354,9 +355,9 @@ It replaces the separate "rapid access" page and the "this week" drop-down.
 
 **Story.** Amina starts the task "Analysis of term 1 results". It shows four steps:
 
-1. Check grades are complete (the app shows 24/24 ✓).
-2. Run the analysis; she watches a progress bar.
-3. Review the results.
+1. Check grades are complete: the app shows 24/24 ✓ and the step ticks itself.
+2. Open the term-1 analysis: the results are on screen at once. She reviews them and clicks "Save result"; the step is done.
+3. Act on the results: create a group for the struggling students.
 4. Present to the director, which she marks done with a note and a photo of the meeting.
 
 The task closes itself when the last step is done.
@@ -364,13 +365,17 @@ The task closes itself when the last step is done.
 **How the user does it.**
 
 1. Open a task → its steps, with their dependencies.
-2. Each step has an explicit "done" button, with an optional note, date and attachment. Opening a screen doesn't count as done.
-3. Re-open a step, or re-run an analysis, at any time. The previous run is kept.
+2. Each step says how it is done:
+   - manual and screen steps have an explicit "done" button, with an optional note, date and attachment (opening a screen doesn't count as done);
+   - analysis steps are done when the adviser saves the analysis result (or finalizes the draft, for orientation and councils);
+   - check steps tick themselves when their condition is true.
+3. Re-open a step at any time. Opening the analysis again shows the current data; saving again keeps the earlier saved results.
 
 **What's improved.**
 
 - Today clicking a step marks it finished even if nothing was done, and it can't be undone or re-run.
-- Analyses run in the background with progress, instead of inside a web request that can time out.
+- A step never hides the work: every analysis has its own page, usable with or without a task.
+- The saved result is what the journal and reports point to, so the figures shown to the director never change afterwards.
 - Evidence (notes, photos, attendance) is stored and appears in reports.
 - A task without steps can be finished directly, with feedback.
 
@@ -472,13 +477,13 @@ In Oriachad 2 these become one **case** workspace. A case (student or group) hol
 
 ## Module 6 — Orientation: desires, analysis, orientation, councils, review cards
 
-All orientation work is grouped into one **Orientation centre** (مركز التوجيه), shown according to the school type. Each workflow has the same four steps: settings → data completeness → run → results and report.
+All orientation work is grouped into one **Orientation centre** (مركز التوجيه), shown according to the school type. Every analysis page has the same three blocks: readiness (what's missing, with a link to fix it) → summary → details, each result with its "why" line. There is no Run button and no waiting: the page calculates from the current data when it opens.
 
-The orientation workflows run in this order: stream fit (6.3) → educational organization (6.5) sets next year's classes per stream → stream distribution (6.4) fills them → class councils (6.6) use the applied distribution. Changing an applied organization marks the distribution and councils that used it as out of date.
+The orientation workflows follow this order: stream fit (6.3) → educational organization (6.5) sets next year's classes per stream → stream distribution (6.4) fills them → class councils (6.6) use the applied distribution. These four are **drafts**: generate → review and edit → finalize. A draft made before its inputs changed (grades, wishes, an applied organization) shows "the data changed since this was made → regenerate".
 
-The **Run centre** is the Orientation centre's tab that lists every analysis; each analysis can also be opened from its own entry.
+The Orientation centre lists every analysis; each analysis can also be opened from its own menu entry, from a task step, or from a card.
 
-Sections 6.1–6.7 describe what the adviser sees. The engine section after 6.7 lists, per analysis, what changes underneath: the bugs fixed and the rules. Where an analysis has a 6.x screen, its story is told there only.
+Sections 6.1–6.7 describe what the adviser sees. The analyses section after 6.7 lists, per analysis, what changes underneath: the bugs fixed and the rules. Where an analysis has a 6.x screen, its story is told there only.
 
 ### 6.1 Student desires (الرغبات)
 
@@ -499,57 +504,57 @@ Sections 6.1–6.7 describe what the adviser sees. The engine section after 6.7 
 
 ### 6.2 Results analysis (تحليل النتائج: TCE003–005)
 
-**Story.** After term 1 grades are validated, Amina opens "Term 1 analysis". The check shows 24/24 classes complete. She clicks Run, and a few minutes later she gets an interactive dashboard:
+**Story.** After term 1 grades are validated, Amina opens "Term 1 analysis". The readiness block shows 24/24 classes complete, and the interactive dashboard is already on screen:
 
 - establishment → level → class → student
 - grade bands, gender split, subject comparison, struggling students
 
-From the list of 37 students in difficulty she creates a guidance group, plans 5 interviews and generates review cards, all from the same screen. She prints the official report for the director.
+From the list of 37 students in difficulty she creates a guidance group, plans 5 interviews and generates review cards, all from the same screen. She clicks "Save result" and prints the official report for the director from it.
 
 **How the user does it.**
 
-1. Orientation centre → Run centre → Term analysis → term → check data → Run (runs in the background).
-2. Explore the dashboard, then print the report or export to Excel.
-3. Act on any list: group, interviews, review cards.
+1. Orientation centre → Term analysis → term. The readiness block lists anything missing.
+2. Explore the dashboard. "Save result" keeps a dated copy for the report and the journal.
+3. Print the report or export to Excel; act on any list: group, interviews, review cards.
 
 **What's improved.**
 
-- A Run button with a data check. Today the analysis is only reachable as a hidden step inside a task, and missing grades silently lower the counts.
+- Its own page with a data check, always current. Today the analysis is only reachable as a hidden step inside a task, and missing grades silently lower the counts.
 - An interactive dashboard plus the printed report.
 - Results become actions.
 - A term 3 / annual analysis and a year-over-year comparison are added.
 
 ### 6.3 Stream fit — pre-orientation (التوجيه المسبق: TCO001, TCO004)
 
-**Story.** For each 4AM student the app proposes a stream from their wishes and their averages in each stream's key subjects. For Sara it shows why: "علوم وتكنولوجيا: guidance-group average 13.4 ≥ threshold 12 ✓; wish 1 ✓". Samir overrides one proposal with a reason, and the report shows the override. Amina runs the same analysis for her 1AS students at the lycée.
+**Story.** For each 4AM student the app proposes a stream from their wishes and their averages in each stream's key subjects. For Sara it shows why: "علوم وتكنولوجيا: guidance-group average 13.4 ≥ threshold 12 ✓; wish 1 ✓". Samir overrides one proposal with a reason, and the report shows the override. Amina uses the same analysis for her 1AS students at the lycée.
 
 **How the user does it.**
 
 1. Orientation centre → Stream fit (pre-orientation; T1, or T1+T2):
    1. settings (pre-filled, editable)
-   2. checklist: grades ✓, wishes 38/40
-   3. run
+   2. readiness: grades ✓, wishes 38/40
+   3. generate the draft
    4. results table
 2. Click a student to see the rule, their value against the threshold, and the linked supports.
-3. Override with a reason, compare with the previous run, print the official minutes (محضر).
+3. Override with a reason, compare with the previous draft, finalize, print the official minutes (محضر).
 4. Go on to Stream distribution (6.4) for the allocation.
 
 **What's improved.**
 
 - Explainable results.
 - Overrides with an audit trail.
-- A diff between runs ("12 students changed proposal").
+- A diff between drafts ("12 students changed proposal").
 - The settings pages are part of the flow instead of hidden URLs.
 - The table-name collisions between scripts are fixed, so one script's results no longer overwrite another's.
 
 ### 6.4 Stream distribution (التوزيع على الشعب: TCO002–003)
 
-**Story.** After the stream fit, Samir knows what each 4AM student wants and suits, but the places for next year allow only 5 science classes. He opens Stream distribution. The capacities are already filled from the educational organization (classes × max per class, minus expected repeaters). He runs it: each stream is filled in wish order, best stream average first; when a stream is full, the weakest admitted student moves to their next wish. Per stream he sees the capacity, the admitted students, the waiting list and the cut-off average. Walid's line reads "wish 1 علوم full (cut-off 13.2 > 12.8) → wish 2 آداب admitted". He tries 6 science classes, compares the two scenarios, keeps the first and applies it.
+**Story.** After the stream fit, Samir knows what each 4AM student wants and suits, but the places for next year allow only 5 science classes. He opens Stream distribution. The capacities are already filled from the educational organization (classes × max per class, minus expected repeaters). He generates a draft: each stream is filled in wish order, best stream average first; when a stream is full, the weakest admitted student moves to their next wish. Per stream he sees the capacity, the admitted students, the waiting list and the cut-off average. Walid's line reads "wish 1 علوم full (cut-off 13.2 > 12.8) → wish 2 آداب admitted". He tries 6 science classes, compares the two scenarios, keeps the first and applies it.
 
 **How the user does it.**
 
 1. Orientation centre → Stream distribution → T1, or T1+T2.
-2. Readiness check: stream fit run ✓, educational organization applied ✓ (capacities), wishes complete (students without wishes are listed).
+2. Readiness check: stream fit finalized ✓, educational organization applied ✓ (capacities), wishes complete (students without wishes are listed).
 3. Simulate, compare scenarios, apply.
 4. Lists per stream (oriented, waiting, repeating, leaving), override a placement with a reason, print the minutes.
 
@@ -592,7 +597,7 @@ From the list of 37 students in difficulty she creates a guidance group, plans 5
 - Server-side protection. Today a re-run can wipe a closed council and all edited decisions.
 - Per-class sheets and minutes, appeals, parent letters.
 - Decisions flow to the student file and the next year.
-- Every run is kept as history.
+- Every edit, close and re-open is kept as history.
 
 ### 6.7 Review cards (بطاقات المراجعة)
 
@@ -612,16 +617,16 @@ From the list of 37 students in difficulty she creates a guidance group, plans 5
 - Clear messages when grades or the exam date are missing.
 - Impact is measured.
 
-## Module 6 (engine) — The analyses behind the Orientation centre
+## Module 6 (analyses) — The analyses behind the Orientation centre
 
-Oriachad 2 keeps today's 12 working scripts (the 13th, the `DepartmentalCouncilLYC` placeholder, is removed), reorganised into 7 parameterised **analyses**, each with a Run button, checks before running, explained results and a run history. The old codes (TCE002, TCO001…) are kept as names, so advisers and reference cards recognise them.
+Oriachad 2 keeps today's 12 working scripts (the 13th, the `DepartmentalCouncilLYC` placeholder, is removed), reorganised into 7 parameterised **analyses**, each with its own page, a readiness check, explained results and saved results. There is no generic script engine: each analysis is an ordinary feature module. The old codes (TCE002, TCO001…) are kept as names, so advisers and reference cards recognise them.
 
 
-| Today's code               | Oriachad 2 analysis                                      | Run with                         | School type       |
+| Today's code               | Oriachad 2 analysis                                      | Options                          | School type       |
 | -------------------------- | -------------------------------------------------------- | -------------------------------- | ----------------- |
 | TCE002                     | Past schooling (الماضي الدراسي)             | previous year                    | middle, secondary |
 | TCE003, TCE004, new TCE005 | Term analysis (تحليل النتائج)                | term 1, term 2, term 3 or annual | all               |
-| TCG001                     | Guidance pathway (مسار المتابعة)             | always live, no run              | all               |
+| TCG001                     | Guidance pathway (مسار المتابعة)             | none, always on the pages        | all               |
 | TCO001, TCO004             | Stream fit (التوجيه المسبق)                 | T1, or T1+T2                     | 4AM, 1AS          |
 | TCO002, TCO003             | Stream distribution (التوزيع على الشعب)   | T1, or T1+T2                     | 4AM, 1AS          |
 | TCO005, TCO006             | Educational organization (التنظيم التربوي) | T1, or T1+T2                     | middle, secondary |
@@ -629,36 +634,53 @@ Oriachad 2 keeps today's 12 working scripts (the 13th, the `DepartmentalCouncilL
 
 The `DepartmentalCouncilLYC` placeholder is removed; its settings check becomes step 1 of the 1AS council. Today the Ministry titles "pre-orientation" (التوجيه المسبق) and "progressive orientation" (التوجيه التدريجي) do not line up with the script codes; which title belongs to which algorithm is confirmed with the domain experts before release.
 
-### Run centre (مركز التشغيل)
+### How every analysis works (load → calculate → show)
 
-**Story.** Amina opens Orientation centre → "Term analysis" and picks term 1. Before anything runs she sees a checklist:
+**Story.** Amina opens Orientation centre → "Term analysis" and picks term 1. The page opens with its readiness block:
 
 - grades 24/24 classes ✓
-- 3 students have a missing Physics mark ⚠
+- 3 students have a missing Physics mark ⚠ → see the list
 - the conditions are set ✓
 
-She clicks Run. A progress bar runs in the background while she keeps working. A few minutes later a notification says "Term-1 analysis done: 945 students, 37 diagnosed, 2 groups proposed". The run history keeps every previous run, with its date, inputs and warnings.
+Below it, the summary ("945 students, 37 diagnosed") and the details are already there. She fixes the missing Physics mark in the grade grid, comes back, and the numbers have updated. She clicks "Save result"; the saved copy, dated, is what her report and journal show.
 
 **How the user does it.**
 
-1. Pick an analysis, a term and a level. Read the readiness checklist; each blocking item links to the screen that fixes it.
-2. Click Run (or let the task step run it). Watch the progress and get notified when it ends.
-3. Open the results. Each result has a "why" line. Compare it with the previous run.
+1. Pick an analysis, a term and a level. Read the readiness block; each problem links to the screen that fixes it.
+2. Read the results. Each result has a "why" line: the value, the rule and the threshold.
+3. Live analyses (past schooling, term analysis): "Save result" keeps a dated copy. Drafts (stream fit, organization, distribution, councils): generate → edit → finalize.
+
+**Two kinds of analysis.**
+
+| Kind | Analyses | What is stored | Out of date? |
+| --- | --- | --- | --- |
+| Live | Past schooling, term analysis, guidance pathway | Nothing until the adviser saves a result; each saved result is a dated copy (summary + findings) | Never: the page always reads the current data. A saved result made before the grades last changed shows a notice |
+| Draft | Stream fit, educational organization, stream distribution, class councils | The draft with its status (draft / final), when and by whom it was generated | When its inputs changed after it was generated: "the data changed since this was made → regenerate" |
+
+**How it is built.** Each analysis is a plain feature module with the same three parts:
+
+1. a **pure calculation function** in the shared package (data in → results, findings and warnings out; no database, no current user, no "today"), unit-tested against the golden fixture school;
+2. a **service** that loads the data in a few queries and calls the calculation;
+3. a **page** with the readiness, summary and details blocks.
+
+**Past years are history only.** Opening a past year shows what was saved that year (saved results and finalized drafts) and nothing else: no recalculation, no saving, no regenerating. So rules and the diagnosis catalogue are never needed for a past year, and each saved finding keeps its own copy of the diagnosis name and category, as interviews already do. Analyses of the current year may still read last year's data as an input (past schooling, year-over-year comparison, rollover); a student with no data last year shows "no data", never 0. Saved results hold only marks, findings and diagnoses, never sensitive data, so the yearly purge (decision 0.6) does not touch them.
+
+Its rules live in its own small rule table, scoped by school type and level. There is no registry of scripts, no run queue and no run status. If one analysis proves too slow for a large school, that analysis alone moves to a background job.
 
 **What's improved.**
 
-- Run any time. Today scripts run only as a hidden task step and can't be re-run.
+- Open any time, always current. Today scripts run only as a hidden task step and can't be re-run.
 - Readiness checks. Today scripts run on missing data and give wrong but believable results.
-- Runs in the background with history, instead of inside a web request with no record.
+- No waiting and nothing to go stale: results are calculated when the page opens, in a few hundred milliseconds for one school.
 - **Missing data is never counted as 0.** A missing mark makes the student "incomplete" for that stream, and the result says so.
-- **Repeats are imported** from the grade sheet's "الإعادة" column, and **age is taken at the official reference date**, not on the day of the run.
-- **A run only proposes.** Groups, interviews and review cards are created when the adviser accepts a proposal. A re-run replaces the run's own results and never touches what the adviser already created; those keep a link to the run they came from.
+- **Repeats are imported** from the grade sheet's "الإعادة" column, and **age is taken at the official reference date**, not on the day the page is opened.
+- **An analysis only proposes.** Groups, interviews and review cards are created when the adviser accepts a proposal. Regenerating a draft never touches what the adviser already created; those keep a link to the saved result or draft they came from.
 
 ### Past schooling — TCE002 (الماضي الدراسي)
 
-**Story.** In September, before any grades exist, Amina runs "Past schooling". It reads last year's results and lists the 2AS and 3AS students and classes that start the year weak in Arabic, French and Maths. 14 students are proposed as a group "دعم المواد الأساسية", and she plans their first interviews from the list.
+**Story.** In September, before any grades exist, Amina opens "Past schooling". It reads last year's results and lists the 2AS and 3AS students and classes that start the year weak in Arabic, French and Maths. 14 students are proposed as a group "دعم المواد الأساسية", and she plans their first interviews from the list.
 
-**How the user does it.** Run centre → Past schooling. The check shows the previous year and how many students have last-year data. Results per student, class, level, stream, subject and professor, each with its why line.
+**How the user does it.** Orientation centre → Past schooling. The readiness block shows the previous year and how many students have last-year data. Results per student, class, level, stream, subject and professor, each with its why line.
 
 **What's improved.**
 
@@ -669,14 +691,14 @@ She clicks Run. A progress bar runs in the background while she keeps working. A
 
 ### Term analysis — TCE003, TCE004, new TCE005 (تحليل النتائج)
 
-**Story.** After each term Amina runs one analysis and picks the term. Term 2 shows each student's T1 → T2 progress, with arrows. At year end she runs the annual version, which today doesn't exist, for her yearly report. The director gets the same official report as today, and she explores the numbers on screen from the school down to one student.
+**Story.** After each term Amina opens one analysis and picks the term. Term 2 shows each student's T1 → T2 progress, with arrows. At year end she opens the annual version, which today doesn't exist, for her yearly report. The director gets the same official report as today, and she explores the numbers on screen from the school down to one student.
 
-**How the user does it.** Run centre → Term analysis → term (1, 2, 3 or annual) → check → Run → dashboard and report. From any list she can create a group, plan interviews or generate review cards.
+**How the user does it.** Orientation centre → Term analysis → term (1, 2, 3 or annual) → readiness → dashboard → save result → report. From any list she can create a group, plan interviews or generate review cards.
 
 **What's improved.**
 
 - One analysis for all terms instead of separate copied scripts.
-- Term 2 no longer silently depends on term 1 having been run; it reads term 1 from the grades.
+- Term 2 no longer silently depends on term 1 having been run; it reads term 1 straight from the grades.
 - Mark comparison with last year. Today each subject shows 0% or 100%.
 - An interactive dashboard on top of the printed report.
 
@@ -740,8 +762,8 @@ Screen and story: see 6.6. Underneath, the proposal for each student (stream, re
 - Proposals respect capacity and stream averages.
 - No arbitrary fallback to "the first stream in the list".
 - Clear setting names: today the pass average is stored in a field called "success percentage".
-- History of runs and edits, plus per-class minutes, appeals and parent letters.
-- One council engine for both levels instead of two copies.
+- History of edits, plus per-class minutes, appeals and parent letters.
+- One council module for both levels instead of two copies.
 
 ## Module 7 — Student 360 and follow-up cards
 
@@ -809,7 +831,7 @@ She prints a summary for the father in one click.
 - They are sorted by margin over the threshold.
 - Programmes she misses by less than 0.5 point are shown separately.
 
-She types an expected BAC average of 13.5 to see what changes. Nour leaves with a printed list of her top 10 choices. In July, after the BAC, Amina enters the real average and re-runs.
+She types an expected BAC average of 13.5 to see what changes. Nour leaves with a printed list of her top 10 choices. In July, after the BAC, Amina enters the real average and the list updates.
 
 **How the user does it.** Post-school → University → student (or a whole class) → estimate source (term average, expected BAC or real BAC) → results → shortlist → print.
 
@@ -838,16 +860,16 @@ She types an expected BAC average of 13.5 to see what changes. Nour leaves with 
 
 ### 10.1 Documents centre (مركز الوثائق)
 
-**Story.** At the end of term 1 the directorate asks for the term report, the orientation minutes and the student statistics. Amina opens the Documents centre, filters "Term 1", and prints the three documents, saving them as PDF from the browser. They carry the right wilaya directorate, the lycée's name and stamp, and her name. A week later she reprints the same term report from the stored term-1 run.
+**Story.** At the end of term 1 the directorate asks for the term report, the orientation minutes and the student statistics. Amina opens the Documents centre, filters "Term 1", and prints the three documents, saving them as PDF from the browser. They carry the right wilaya directorate, the lycée's name and stamp, and her name. A week later she reprints the same term report from the saved term-1 result.
 
-**How the user does it.** Documents → category (programs, reports, minutes, statistics, student documents) → period and class → preview → print (or save as PDF) or export to Excel. Any document can be printed again from the stored data and runs.
+**How the user does it.** Documents → category (programs, reports, minutes, statistics, student documents) → period and class → preview → print (or save as PDF) or export to Excel. Any document can be printed again from the stored data, saved results and finalized drafts.
 
 **What's improved.**
 
 - Headers are filled from the school profile. Today several still show ...........
 - One shared print layout (Arabic RTL, A4, Ministry header) for every document, instead of a different print style on each screen.
 - One place for all documents, instead of print buttons scattered over many screens.
-- Past documents can be reprinted from stored runs and data.
+- Past documents can be reprinted from saved results and data.
 
 ### 10.2 Statistics (الإحصائيات)
 
@@ -937,14 +959,14 @@ She types an expected BAC average of 13.5 to see what changes. Nour leaves with 
 
 | Decision | Chosen | Rejected | Why rejected |
 | --- | --- | --- | --- |
-| Platform | A new app, written from scratch, reusing today's ideas and fixes but none of its code | Evolve today's code base in place | Today's code has no migrations, no tests, hard-coded secrets, about 6,000 duplicated script lines and the same bugs in pairs. Fixing it in place means migrating a schema built by `ddl-auto=update` and keeping the old screens alive beside the new ones. A clean build lets security, ownership, imports and the analysis engine be designed once. [Add cost or time estimate if you have one.] |
+| Platform | A new app, written from scratch, reusing today's ideas and fixes but none of its code | Evolve today's code base in place | Today's code has no migrations, no tests, hard-coded secrets, about 6,000 duplicated script lines and the same bugs in pairs. Fixing it in place means migrating a schema built by `ddl-auto=update` and keeping the old screens alive beside the new ones. A clean build lets security, ownership, imports and the analyses be designed once. [Add cost or time estimate if you have one.] |
 | Stack | TypeScript everywhere: Next.js (web), NestJS (API), PostgreSQL + Drizzle, pg-boss jobs [confirm] | (a) Spring Boot + MySQL + Next.js, as today. (b) Spring Boot + PostgreSQL + Next.js. | (a) MySQL has no transactional migrations and a weaker fit for the job queue and stored explanations. (b) Kept as the fallback if the backend team is much stronger in Java; it loses the validation rules shared between the import screens and the server. |
 | Old data | Start fresh: advisers re-import the Ministry files | One-time migration from today's database | Today's data carries the bugs being fixed (wrong diagnoses, overwritten groups, collided TCO tables, half-saved imports). The Ministry files rebuild students, classes and grades in minutes; a migration tool would cost more than it saves. |
 | Switch-over | Everyone moves at the start of a school year (September) | Release module by module while advisers use both apps | Two apps at once means two sets of students and grades to keep in step. A September start matches the yearly student import that rebuilds the data anyway. |
 | Adviser card steps (3.4) | Each copy owns its steps; a new template version brings a notice and "reset to reference" | (a) Shared steps. (b) Store only the adviser's changes on top of the template. (c) Automatic updates with side-by-side compare and picking changes. | (a) An admin edit breaks every running task. (b) Every card read must combine template and changes. (c) Costly; added later only if the usage counters show the need. |
-| Analyses (Module 6 engine) | 7 parameterised analyses with one rule table | One analysis per old script code | Today's copied scripts (TCE003/TCE004, TCO001/TCO004, TCO002/TCO003, TCO005/TCO006) carry the same bugs twice. The old codes stay as names only. |
-| Long runs | Background jobs from a queue in the database | (a) Run in the request, but store each run. (b) An external message broker. | (a) A large school's analysis or council can exceed a request time limit, and the adviser can't keep working while it runs. (b) Another service to run and monitor; the database queue is enough at this scale. |
-| Documents | Browser printing from one shared print layout, headers filled from the school profile | Server-side PDF from templates, with a per-year archive of every file | Server-side Arabic RTL templates for every document are a large, risky workstream, and an archive adds storage and retention rules. Stored runs already let any document be reprinted. |
+| Analyses (Module 6) | 7 parameterised analyses, each a plain feature module (pure calculation + service + page) with its own small rule table | (a) One analysis per old script code. (b) A generic analysis engine: registry, run queue, run status, one shared condition table. | (a) Today's copied scripts (TCE003/TCE004, TCO001/TCO004, TCO002/TCO003, TCO005/TCO006) carry the same bugs twice. (b) Harder to read and to explain to advisers ("run", "stale", "queued") for no gain at one-school scale; it was built in phase 1 and removed before any analysis used it. The old codes stay as names only. |
+| Running analyses | Calculated when the page opens; live analyses store a result only when the adviser saves it; orientation work is a draft (generate → edit → finalize) | (a) Background runs from a queue with progress and run history. (b) An external message broker. | (a) One school's grades take milliseconds to process, so a queue adds waiting, an "out of date" state and failure modes without benefit; a single slow analysis can still move to a background job. (b) Another service to run and monitor. |
+| Documents | Browser printing from one shared print layout, headers filled from the school profile | Server-side PDF from templates, with a per-year archive of every file | Server-side Arabic RTL templates for every document are a large, risky workstream, and an archive adds storage and retention rules. Saved results and finalized drafts already let any document be reprinted. |
 | Offline | Interview notes only (5.1) | Full offline mode; no offline | Full offline is costly and conflicts with term locking; none loses notes when the network drops. |
 | Student matching | Normalised name + birth date | Wait for a digitisation ID in grade sheets | The platform does not export the ID today (open question). Matching is needed now. |
 | Deleting | Archive only records with history | Archive everything; real delete everywhere | Archiving everything breaks unique rules and keeps sensitive data forever; real delete loses student history. |
@@ -963,7 +985,7 @@ Oriachad 2 is a new app, written from scratch on a modern, strictly-typed stack.
 | Web | Next.js (App Router), React, Tailwind (RTL) | RTL responsive shell, drawer for mobile/tablet, role- and school-type menu |
 | API | NestJS | Global default-deny access guards, route audit test, structured app error filter |
 | Database | PostgreSQL + Drizzle ORM | Versioned SQL migrations from day one; snake_case casing |
-| Jobs | pg-boss 10 | Background queue in PostgreSQL, worker auto-recovery on restart |
+| Jobs | pg-boss 10 | Background queue in PostgreSQL for mail, notifications and scheduled jobs; worker auto-recovery on restart |
 | Validation | Zod schemas in `@oriachad/shared` | Shared schemas used across web forms and API pipes |
 | Excel | ExcelJS | Cell text flattening, formula/richText handling, merged cell resolution |
 | Tests | Vitest + Playwright | Unit tests, e2e test suite, test harness with isolation tests |
@@ -994,10 +1016,9 @@ Oriachad 2 is a new app, written from scratch on a modern, strictly-typed stack.
    - All-or-nothing atomic transactional commit recorded in `import_batches`.
    - Normalised label alias system (`label_aliases`) with adviser-specific overrides and admin global promotion.
 
-5. **Run Store & Job Runner:**
-   - Calculation engine registry with partial unique index (`runs_one_active`) enforcing at most one active run per adviser, year, analysis, and term.
-   - Transactional execution: analysis results and notifications are committed in the same database transaction; unhandled throws roll back and record `FAILED`.
-   - Interrupted job recovery on boot (`recoverInterrupted`).
+5. **Job Queue:**
+   - pg-boss queue for mail, notifications and scheduled jobs, with recovery on restart.
+   - The phase-1 run store (`runs` table, analysis registry, `run.execute` worker) is removed: analyses are plain feature modules that calculate on request (see Module 6, "How every analysis works").
 
 6. **Print Engine:**
    - Shared A4 RTL print layout (`PrintLayout`, `print.css`) featuring official Algerian Ministry header formatting, repeat table headers across pages (`thead { display: table-header-group }`), and automatic shell/button hiding in `@media print`.
@@ -1017,9 +1038,9 @@ The releases follow the school calendar: each feature is live before the month a
 
 | Release | Live by | Delivers | Gate |
 | --- | --- | --- | --- |
-| 1 — Foundations | (completed) | Monorepo, CI, environments, database and migrations, auth, roles and ownership, app shell (RTL, menu by school type), print layout, job queue and run store, import pipeline, usage counters, golden fixture school | All security and isolation tests green; golden fixtures pass |
+| 1 — Foundations | (completed) | Monorepo, CI, environments, database and migrations, auth, roles and ownership, app shell (RTL, menu by school type), print layout, job queue, import pipeline, usage counters, golden fixture school | All security and isolation tests green; golden fixtures pass |
 | 2 — Launch | September [year] | Sign-up and admin queue, subscription, school years, school profile and staff, students, classes, professors, grades with term lock, reference and adviser cards, year and week program, tasks, journal, Today, setup wizard, diagnosis catalogue, interviews, follow-ups, groups | Pilot advisers complete setup on real Ministry sample files; [no open security issue] |
-| 3 — Term analysis | Before term 1 ends (December) | Rule table, calculators, readiness checks, Orientation and Run centre, term analysis, guidance pathway, results → actions; Should: follow-up cards, Student 360, review cards | [Term analysis run by X% of advisers before term 2] |
+| 3 — Term analysis | Before term 1 ends (December) | Rules, calculators, readiness checks, saved results, Orientation centre, term analysis, guidance pathway, results → actions; Should: follow-up cards, Student 360, review cards | [Term analysis saved by X% of advisers before term 2] |
 | 4 — Orientation | January–February | Desires, stream configs, stream fit, educational organization, stream distribution | Every analysis matches the expected results on the fixture school |
 | 5 — Councils and post-school | May | Class councils, year rollover (needed in the second September), university and vocational proposals | — |
 | 6 — Outputs and content | During the first year | Documents centre, statistics, admin usage dashboard, lesson plans and delivery, announcements, tickets, help centre and public site | — |
@@ -1042,11 +1063,11 @@ Must = needed for the release to ship. Should = planned in the release, and move
 
 | Features | Priority | Release |
 | --- | --- | --- |
-| Security, roles and ownership (1.2); import pipeline; job queue and run store; print layout; usage counters | Must | 1 |
+| Security, roles and ownership (1.2); import pipeline; job queue; print layout; usage counters | Must | 1 |
 | 1.1 sign-up; 1.3 setup wizard; 1.4 school profile and staff; 1.5 school years and terms; 1.6 subscription enforcement; 2.1–2.4 classes, students, professors, grades with term lock | Must | 2 |
 | 3.1–3.3 cards and programs; 3.4 adviser-owned card steps; 4.1–4.3 Today, tasks, journal; 5.1–5.4 case workspace; 11.1 members queue | Must | 2 |
 | 3.4 version notice and reset to reference; 5.1 offline interview notes; past schooling (TCE002) | Should | 2 |
-| Run centre; term analysis (6.2); guidance pathway | Must | 3 |
+| Orientation centre; term analysis (6.2); guidance pathway | Must | 3 |
 | 6.7 review cards; 7.1–7.2 Student 360 and follow-up cards | Should | 3 |
 | 6.1 desires; 6.3–6.5 stream fit, educational organization, stream distribution | Must | 4 |
 | 6.6 class councils; 1.5 year rollover assistant | Must | 5 |
@@ -1092,4 +1113,4 @@ Oriachad 2 does not reuse today's scripts, so these bugs are not fixed in place.
 | 19 | DepartmentalCouncilLYC | Duplicate placeholder entry | Have no placeholder analysis |
 | 20 | TCE003, TCE004 | Last-year comparison shows 0% or 100% per subject | Show the actual marks and the difference |
 | 21 | TCO002, TCO003 | Failed students also distributed | Never orient a repeater |
-| 22 | Engine | `@Transactional` on `run()` has no effect | Save each run's results in one transaction |
+| 22 | Engine | `@Transactional` on `run()` has no effect | Save each result or draft in one transaction |

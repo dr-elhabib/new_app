@@ -50,7 +50,7 @@
 | Header detection  | `packages/shared/src/imports/check.ts`                   | `locateHeader(grid, columns, scanRows = 15)`, `checkRows()`                                                                                                                                                                     |
 | Parsing           | `packages/shared/src/text/`                              | `normalizeArabic(s)`, `normalizeName(s)`, `parseDecimal(v)` (accepts `"14,75"`), `parseDmyDate(v)`, `cellText(v)`                                                                                                               |
 | Aliases           | `apps/api/src/aliases/aliases.service.ts`                | `resolve(adviserId, kind, raw)`, `resolveMany(adviserId, kind, raws)`                                                                                                                                                           |
-| Runs              | `apps/api/src/runs/`                                     | `AnalysisRegistry.register(analysis: Analysis<I, R>)`, `RunContext { runId, scope, term, inputs, tx, reportProgress }`, `RunsService.markStale(scope, term): Promise<number>` (sets `status = 'STALE'`)                         |
+| Runs (removed)    | `apps/api/src/runs/`                                     | **Removed in Task 0 (backlog 2.0, decision 0.14).** Do not build on `AnalysisRegistry`, `RunContext` or `markStale`; analyses are plain modules (see Task 24). |
 | Jobs              | `apps/api/src/jobs/jobs.service.ts`                      | `register<T>(queue, handler)`, `enqueue<T>(queue, data, opts)`                                                                                                                                                                  |
 | Notifications     | `apps/api/src/notifications/notifications.service.ts`    | `notify(userId, kind, payload?, tx?)`                                                                                                                                                                                           |
 | Mail              | `apps/api/src/mail/`                                     | `MailService.send(msg: MailMessage)`; templates are functions in `templates.ar.ts` returning `MailMessage`                                                                                                                      |
@@ -66,7 +66,7 @@
 1. **Ministry file variance.** Title rows above the header, blank rows, comma decimals (`"14,75"` → `14.75`), dates as `dd/mm/yyyy` strings or Excel serials, columns in any order. Header detection must use `locateHeader()`, never a fixed row. _Tests:_ Task 6 (`students import tolerates title rows and serial dates`), Task 9 (`grade import keeps 14,75 exactly`).
 2. **Twins and near-duplicate names.** Same normalized name, different birth dates → two students; twins (same birth date, spelling variant) → never auto-merged, adviser confirms, choice remembered for that year only. _Tests:_ Task 9 (`TWIN_A and TWIN_B are matched separately`, `confirmed match is reused in the same year and not the next`).
 3. **Offline resend.** A note saved offline and sent twice (retry, double click, two tabs) creates one interview. _Test:_ Task 22 (`replaying clientSubmissionId returns the first interview with 200`).
-4. **Term unlock.** Unlocking a term marks that term's `SUCCEEDED` runs `STALE` and nothing else (other terms, other advisers untouched). _Test:_ Task 10 (`unlock T1 stales only T1 runs of this adviser`).
+4. **Term unlock.** Unlocking a term changes nothing outside the lock itself (other terms, other advisers untouched). Saved results and drafts compare their date with the grades' last change instead of being marked stale (decision 0.14). _Test:_ Task 10 (`locking T1 blocks grid edits and imports`).
 5. **Card update vs. work in progress.** A new reference version notifies advisers whose copy differs; reset-to-reference refuses when any task from that card has started and never touches adviser-created cards. _Tests:_ Task 14 (`publishing v2 updates unmodified copies and notifies modified ones`, `own cards untouched by reset`), Task 15 (`reset-to-reference refused when a task is IN_PROGRESS`).
 
 ---
@@ -131,6 +131,7 @@ The order below fixes the original plan's forward references (purge, journal and
 
 | #   | Task                                         | Backlog    | Needs               |
 | --- | -------------------------------------------- | ---------- | ------------------- |
+| 0   | Remove the run store (decision 0.14)         | 2.0        | —                   |
 | 1   | Sign-up, attestation, status page            | 2.1        | —                   |
 | 2   | Admin members queue                          | 2.2        | 1                   |
 | 3   | Subscriptions and lapse rule                 | 2.3        | 2                   |
@@ -161,6 +162,24 @@ The order below fixes the original plan's forward references (purge, journal and
 ---
 
 ## Tasks
+
+### Task 0: Remove the Run Store (2.0, decision 0.14)
+
+Added 2026-11-13. Analyses become plain feature modules (pure calculation in `shared` + service + page), so the phase-1 run engine goes before anything builds on it. The job queue stays.
+
+**Files:**
+
+- Delete: `apps/api/src/runs/` (registry, controller, module, service), `apps/api/test/runs.e2e.test.ts`, `apps/api/test/support/test-analyses.ts`
+- Modify: `apps/api/src/app.module.ts` (drop `RunsModule`), `apps/api/src/grades/grades.module.ts` and `lock.service.ts` (drop `markStale`; `POST /api/grades/unlock` returns `204`), `apps/api/test/grades-lock.e2e.test.ts` (drop the stale test), `apps/api/test/support/app.ts` if it registers test analyses
+- Modify: `packages/shared` — remove `RunStatus`, `RunWarning` and run schemas if unused elsewhere; in `StepType` rename `RUN_ANALYSIS` → `OPEN_ANALYSIS` and add `CHECK`; replace the step's free-text `target` with a typed target list (`stepTargetSchema`) used by the card editor
+- Schema: drop the `runs` table, `db:generate`; migrate any `reference_card_steps.kind = 'RUN_ANALYSIS'` rows to `OPEN_ANALYSIS`
+
+- [ ] **Step 1:** Delete and modify the files above; fix the compile errors they reveal.
+- [ ] **Step 2:** `db:generate`; check the SQL drops only `runs` and renames the step kind.
+- [ ] **Step 3: Verify** — full typecheck, unit and e2e tests, `route-audit.test.ts` → PASS.
+- [ ] **Step 4: Commit** — `refactor(analyses): remove the run store; analyses become plain modules`.
+
+---
 
 ### Task 1: Sign-up, Attestation Upload & Status Page (2.1)
 
@@ -518,19 +537,19 @@ Students are adviser-owned identities that live across years; the class a studen
 
 **Interfaces:**
 
-- Consumes: `RunsService.markStale(scope, term)` (existing — do not add columns to `runs`).
+- Consumes: ~~`RunsService.markStale(scope, term)`~~ — removed by Task 0; unlock no longer marks anything stale.
 - Produces:
 
   - `term_locks { id, adviserId, schoolYearId, term, lockedAt, lockedByUserId }`, unique `(adviserId, schoolYearId, term)`; unlock deletes the row and writes `auditLog` `TERM_UNLOCKED` (the lock row itself is not history).
   - `completeness(expected: { classId; subjects: string[]; students: number }[], present: { classId; subjectCode; count }[]): ClassCompleteness[]` in `domain/grades.ts`, `ClassCompleteness { classId; subjectsComplete: number; subjectsTotal: number; percent: number; missingSubjects: string[] }`. A subject is complete for a class when every ACTIVE enrolled student has a mark or `isAbsent`. Expected subjects per class = subjects with a professor assignment for that class, or all subjects of that level seen in any grade row of the class when no assignment exists.
   - `GET /api/grades/completeness?term=` → `{ locked: boolean; classes: (ClassCompleteness & { classCode })[] }`.
   - `POST /api/grades/lock` `{ term }` → 204 (409 `TERM_LOCKED` if already locked).
-  - `POST /api/grades/unlock` `{ term }` → `{ staleRuns: number }` — calls `markStale(scope, term)` in the same request.
+  - `POST /api/grades/unlock` `{ term }` → `{ staleRuns: number }` — calls `markStale(scope, term)` in the same request. _(Superseded by Task 0: returns `204`, nothing marked stale.)_
   - `GradesService.assertUnlocked(scope, term)` now real: import commit and batch edit → 409 `TERM_LOCKED`.
 
 - [ ] **Step 1: Write the failing tests**
   - `grades.test.ts`: `class with one subject missing for one student is 8/9`, `absent counts as present`.
-  - `grades-lock.e2e.test.ts`: `locking T1 blocks grid edits and imports with 409 TERM_LOCKED`; `unlock T1 stales only T1 runs of this adviser` — seed `runs` rows: this adviser T1 `SUCCEEDED` (→ `STALE`), T2 `SUCCEEDED` (unchanged), other adviser T1 (unchanged); `{ staleRuns: 1 }`; `completeness board lists each class with percent`.
+  - `grades-lock.e2e.test.ts`: `locking T1 blocks grid edits and imports with 409 TERM_LOCKED`; _(stale test removed by Task 0)_ `unlock T1 stales only T1 runs of this adviser` — seed `runs` rows: this adviser T1 `SUCCEEDED` (→ `STALE`), T2 `SUCCEEDED` (unchanged), other adviser T1 (unchanged); `{ staleRuns: 1 }`; `completeness board lists each class with percent`.
 - [ ] **Step 2: Run to verify they fail** → FAIL.
 - [ ] **Step 3: Schema** — `term_locks`, `db:generate`.
 - [ ] **Step 4: Implement** lock service, completeness query, endpoints.
@@ -550,7 +569,7 @@ Students are adviser-owned identities that live across years; the class a studen
 
 - Produces (schema):
   - `reference_cards { id, code varchar(30) unique, titleAr, category varchar(40), audience: SchoolType | 'ALL', isPermanent boolean /* re-implemented each year, used by 5.2 */, defaultStartOffsetDays int, defaultDurationDays int, version int default 1, publishedVersion int null, changelog jsonb { version; noteAr; at }[] default [], archivedAt null, timestamps }`.
-  - `reference_card_steps { id, referenceCardId, position int, titleAr, kind: 'MANUAL' | 'SCREEN_LINK' | 'DOWNLOAD' | 'RUN_ANALYSIS' | 'LESSON_PLAN', target varchar(200) null /* route, file id, analysis code */, dependsOnPositions int[] default [] }`.
+  - `reference_card_steps { id, referenceCardId, position int, titleAr, kind: 'MANUAL' | 'SCREEN_LINK' | 'DOWNLOAD' | 'RUN_ANALYSIS' | 'LESSON_PLAN' /* Task 0: RUN_ANALYSIS → OPEN_ANALYSIS, + CHECK */, target varchar(200) null /* route, file id, analysis code; Task 0: typed target list */, dependsOnPositions int[] default [] }`.
   - `card_publications { id, referenceCardId, version, target: { kind: 'ALL' } | { kind: 'SCHOOL_TYPE'; schoolType } | { kind: 'ADVISERS'; userIds: number[] }, publishedAt, publishedByUserId, report jsonb { copied: number; notified: number; skipped: number } }`.
 - Produces (shared): `checkStepDependencies(steps: { position; dependsOnPositions }[]): { ok: true } | { ok: false; code: 'STEP_CYCLE' | 'STEP_UNKNOWN_DEPENDENCY'; position }`; `nextAvailableSteps(steps, done: Set<number>): number[]` (used by Task 16).
 - Produces (API, all `@Roles(ADMIN)`, audited `REFERENCE_CARD_*`):
@@ -716,7 +735,7 @@ Students are adviser-owned identities that live across years; the class a studen
 - [ ] **Step 2: Run to verify they fail** → FAIL.
 - [ ] **Step 3: Schema** — `task_step_snapshots`, `db:generate`.
 - [ ] **Step 4: Implement** service and controller.
-- [ ] **Step 5: Web** — task page: step list with lock icons for blocked steps, done dialog (date, note, attachment), progress bar, "إنهاء المهمة" and "إعادة فتح"; step kinds render as link (SCREEN_LINK), download (DOWNLOAD), "تشغيل التحليل" (RUN_ANALYSIS → run centre).
+- [ ] **Step 5: Web** — task page: step list with lock icons for blocked steps, done dialog (date, note, attachment), progress bar, "إنهاء المهمة" and "إعادة فتح"; step kinds render as: link (OPEN_SCREEN), download (DOWNLOAD_FILE), "فتح التحليل" (OPEN_ANALYSIS → the analysis page; done when the adviser saves the result or finalizes the draft), live check (CHECK → ticks itself). Step status comes from one plain map in `apps/api/src/tasks/step-status.ts` (`target key → (scope, params) => Promise<boolean>`), not from a registry.
 - [ ] **Step 6: Verify** → PASS. **Step 7: Commit** — `feat(tasks): start with step snapshot, dependent steps, done with feedback, reopen`.
 
 ---
@@ -914,31 +933,31 @@ The proposal: TCE002 runs in September **before any grades exist** and reads onl
 **Files:**
 
 - Create: `packages/shared/src/domain/tce002.ts`, `packages/shared/src/domain/tce002.test.ts`, `apps/api/src/analyses/analyses.module.ts`, `apps/api/src/analyses/tce002.analysis.ts`, `apps/api/src/analyses/tce002.conditions.ts`, `apps/api/test/tce002.e2e.test.ts`
-- Create: `apps/web/src/app/(app)/analyses/tce002/page.tsx` (run button, run history and result view; the full run centre is Phase 3)
+- Create: `apps/web/src/app/(app)/analyses/past-schooling/page.tsx` (readiness block, summary, result tabs; no run button)
 - Modify: `apps/api/src/app.module.ts`
 
 **Interfaces:**
 
-- Consumes: `AnalysisRegistry.register`, `RunContext`, `SchoolYearService.previousYearId()`, grades/enrollments/classes of the previous year, `ProfessorsService.assignmentsFor(scope, previousYearId)`, `GroupsService.upsertForRule` (Task 19), golden school `lastYearGrades`.
+- Consumes: `SchoolYearService.previousYearId()`, grades/enrollments/classes of the previous year, `ProfessorsService.assignmentsFor(scope, previousYearId)`, `GroupsService.upsertForRule` (Task 19), golden school `lastYearGrades`.
 - Produces (pure engine, `domain/tce002.ts`):
   - `runTce002(input: Tce002Input, conditions: Tce002Conditions): Tce002Result`.
   - `Tce002Input { students: { id; classId; level; stream | null; marks: Record<subject, number | null> }[]; classes: { id; code; level; stream }[]; professorClasses: { professorId; subjectCode; classIds: number[] }[] }` — every average is computed **from this input only**; the function has no ids for adviser or year, so bug 1 cannot recur.
   - `Tce002Conditions { weakBelow: number /* 10 */; coreSubjects: string[] /* ['AR','FR','MATH'] */; classWeakShare: number /* 0.5 */ }` — defaults in `tce002.conditions.ts`, editable later by admin (6.x).
   - `Tce002Result { students: Finding[]; classes: Finding[]; levels: Finding[]; streams: Finding[]; subjects: Finding[]; professors: Finding[]; proposedGroups: { ruleKey: string; nameAr: string; studentIds: number[] }[] }`, `Finding { targetId: number | string; ruleKey: string; why: string /* Arabic explanation, e.g. "معدل الرياضيات 7.50 أقل من 10" */ }`.
   - Professor findings use the average of **that professor's classes only** (bug 2).
-  - One proposed group per `ruleKey` (bug 3); the analysis calls `GroupsService.upsertForRule` only when the adviser accepts proposals (3.5) — in Phase 2 the run stores proposals in `results`, nothing is created automatically.
-- Produces (API): analysis `TCE002` registered, `inputSchema = z.object({})`, `term: null`; warnings `NO_PREVIOUS_YEAR`, `NO_LAST_YEAR_GRADES` (stops with empty results), `NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR` (professor section skipped), `STUDENTS_WITHOUT_LAST_YEAR_DATA` (count).
+  - One proposed group per `ruleKey` (bug 3); the analysis calls `GroupsService.upsertForRule` only when the adviser accepts proposals (3.5) — in Phase 2 proposals are only shown, nothing is created automatically.
+- Produces (API): plain module `PastSchoolingModule` — `GET /api/analyses/past-schooling` → `{ readiness, result }` calculated on request (no run, no queue); warnings `NO_PREVIOUS_YEAR`, `NO_LAST_YEAR_GRADES` (stops with empty results), `NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR` (professor section skipped), `STUDENTS_WITHOUT_LAST_YEAR_DATA` (count).
 
 - [ ] **Step 1: Write the failing engine tests** (`tce002.test.ts`, built from `goldenSchool.lastYearGrades`)
   - `bug 1: student, class, level and stream findings fire for weak students` — expect the exact student ids whose `lastYearGrades` core marks are < 10 (compute the expectation in the test from the fixture, then hard-code the resulting id list after first verifying it by hand).
   - `bug 2: two professors of MATH get different findings` — professor A teaches the weak class, B the strong one → only A has a finding.
   - `bug 3: two rules produce two proposed groups with distinct ruleKeys`.
   - `a student with no last-year marks is ignored, not counted as zero`.
-- [ ] **Step 2: Write the failing API test** (`tce002.e2e.test.ts`) — import golden last-year grades into the previous year through `POST /api/imports/GRADES/commit` with `x-school-year: pastId` and `options.term = 'ANNUAL'`, start the run, wait for `SUCCEEDED`, assert counts match the engine test; `run with no previous-year grades succeeds with warning NO_LAST_YEAR_GRADES`.
+- [ ] **Step 2: Write the failing API test** (`tce002.e2e.test.ts`) — import golden last-year grades into the previous year through `POST /api/imports/GRADES/commit` with `x-school-year: pastId` and `options.term = 'ANNUAL'`, call `GET /api/analyses/past-schooling`, assert counts match the engine test; `no previous-year grades returns 200 with warning NO_LAST_YEAR_GRADES`.
 - [ ] **Step 3: Run to verify they fail** → FAIL.
-- [ ] **Step 4: Implement** the engine, the loader that builds `Tce002Input` from the previous year, and registration.
+- [ ] **Step 4: Implement** the pure calculation, the service that builds `Tce002Input` from the previous year, and the controller.
 - [ ] **Step 5: Web** — result tabs (students / classes / levels / streams / subjects / professors), each row with its `why` line, proposed groups listed read-only with "سيتاح الإنشاء لاحقًا".
-- [ ] **Step 6: Verify** → PASS. **Step 7: Commit** — `feat(engine): TCE002 past schooling with golden tests for bugs 1, 2 and 3`.
+- [ ] **Step 6: Verify** → PASS. **Step 7: Commit** — `feat(analyses): past schooling (TCE002) with golden tests for bugs 1, 2 and 3`.
 
 ---
 

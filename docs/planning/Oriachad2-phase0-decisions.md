@@ -16,6 +16,7 @@ Tracks the Phase 0 tasks from `Oriachad2-subtasks.md`.
 | 0.10 | Old advisers' data | **Decided 2026-11-11:** start fresh. No data is moved; advisers re-import the Ministry files. | — |
 | 0.11 | Today's Oriachad during the build | **Decided 2026-11-11:** frozen, no changes. ⚠ Its known security holes (public `/users/**`, hard-coded secrets, password hash in responses) and the closed-council wipe stay live until the switch. | — |
 | 0.12 | How advisers move | **Decided 2026-11-11:** everyone switches at the start of a school year (September); the old app stays read-only for past years. | — |
+| 0.14 | Analysis engine or plain modules? | **Decided 2026-11-13:** plain feature modules, no run engine (see 0.14 below) | — |
 
 **Oriachad 2 is a new app** (decided 2026-11-11): new code, same ideas and fixes as the proposal. Nothing from today's code base is reused. The proposal's "Out of scope: rewriting the app", "Technical foundation" and "Data migration" sections no longer apply and need rewriting.
 
@@ -39,7 +40,23 @@ Tracks the Phase 0 tasks from `Oriachad2-subtasks.md`.
 
 ---
 
-## 0.2 — Script bugs in today's app → acceptance tests for the new engine
+## 0.14 — No generic analysis engine
+
+**Decided 2026-11-13.** The run store built in phase 1 (1.12: analysis registry, `runs` table, background `run.execute` worker, `STALE` status) is removed before any analysis uses it (backlog 2.0). Each analysis is an ordinary feature module:
+
+- a **pure calculation** in `packages/shared/src/domain/<analysis>/` (data in → results, findings with value/rule/threshold, warnings out), tested on the golden fixture school;
+- a **service** that loads the data in a few queries and calls it;
+- a **page** with three blocks: readiness → summary → details.
+
+Live analyses (past schooling, term analysis, guidance pathway) calculate on request; "Save result" stores a dated copy (`analysis_snapshots`) for reports and the journal. Orientation work (stream fit, organization, distribution, councils) is a draft: generate → edit → finalize, with a "data changed → regenerate" notice instead of a stale status. Task steps never run analyses: `OPEN_ANALYSIS` steps are done when the result is saved or the draft finalized, and `CHECK` steps tick themselves.
+
+**Why.** No analysis was registered yet, so removal is cheap. One school's data takes milliseconds to process, so a queue, run statuses and "stale" only add waiting and concepts advisers must learn. The import registry stays: it has three real users and a shared check → commit flow.
+
+**Past years (decided 2026-11-13).** A past year's analyses are history only: the page shows the results saved that year and the finalized drafts, never a recalculation with today's rules or code. Rule tables therefore need no year column. Current-year analyses may read last year's data as an input.
+
+**Fallback.** If one analysis proves too slow for a large school, that analysis alone moves to a pg-boss job.
+
+## 0.2 — Script bugs in today's app → acceptance tests for the new analyses
 
 Since the old app is frozen and its code is not reused, these bugs are not "fixed". Each one becomes a golden test the new analyses must pass (see the last section of `Oriachad2-subtasks.md`).
 

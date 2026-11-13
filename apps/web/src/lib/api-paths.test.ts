@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,9 +25,7 @@ describe('apiFetch paths', () => {
       .filter((path) => !path.endsWith('.test.ts') && !path.endsWith('lib/api.ts'))
       .flatMap((path) => {
         const text = readFileSync(path, 'utf8');
-        return /apiFetch[^;\n]*?\(\s*['"`]\/api\//.test(text)
-          ? [path.slice(SRC.length)]
-          : [];
+        return /apiFetch[^;\n]*?\(\s*['"`]\/api\//.test(text) ? [path.slice(SRC.length)] : [];
       });
     expect(offenders).toEqual([]);
   });

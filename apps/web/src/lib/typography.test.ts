@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 import config from '../../tailwind.config';
 
 const srcRoot = path.join(process.cwd(), 'src');
+
 interface ThemeExtend {
-  fontFamily: Record<string, string[]>;
-  fontSize: Record<string, [string, { lineHeight?: string }?]>;
+  fontFamily: { sans: string[]; display: string[]; arabic: string[] };
+  fontSize: Record<'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl', [string]>;
 }
 
-const theme = (config as { theme: { extend: ThemeExtend } }).theme.extend;
+const theme = (config as unknown as { theme: { extend: ThemeExtend } }).theme.extend;
 
 describe('typography', () => {
   it('maps body to IBM Plex Sans Arabic and display to Cairo', () => {

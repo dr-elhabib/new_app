@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type SchoolType, signupSchema } from '@oriachad/shared';
+import { AuthShell } from '@/components/auth/auth-shell';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/lib/api';
 
 interface EstablishmentOption {
@@ -11,6 +15,9 @@ interface EstablishmentOption {
   name: string;
   schoolType: SchoolType;
 }
+
+const selectClass =
+  'h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -29,6 +36,11 @@ export default function SignupPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   useEffect(() => {
     apiFetch<string[]>('/establishments/wilayas')
@@ -105,66 +117,76 @@ export default function SignupPage() {
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto max-w-md px-4 py-12">
-      <h1 className="mb-6 text-center text-2xl font-bold text-brand">إنشاء حساب جديد</h1>
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg bg-white p-6 shadow">
-        {error && <div className="rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+    <AuthShell title="إنشاء حساب جديد" subtitle="سجّل بياناتك ثم اختر مؤسستك التعليمية">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {error && (
+          <p
+            role="alert"
+            tabIndex={-1}
+            ref={errorRef}
+            className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {error}
+          </p>
+        )}
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">الاسم واللقب</label>
-          <input
+        <div className="space-y-1.5">
+          <Label htmlFor="fullName">الاسم واللقب</Label>
+          <Input
+            id="fullName"
             type="text"
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-slate-900"
           />
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">رقم الهاتف</label>
-          <input
+        <div className="space-y-1.5">
+          <Label htmlFor="phone">رقم الهاتف</Label>
+          <Input
+            id="phone"
             type="tel"
             required
             placeholder="0551234567"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-slate-900"
             dir="ltr"
           />
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">البريد الإلكتروني</label>
-          <input
+        <div className="space-y-1.5">
+          <Label htmlFor="signup-email">البريد الإلكتروني</Label>
+          <Input
+            id="signup-email"
             type="email"
             required
+            spellCheck={false}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-slate-900"
             dir="ltr"
           />
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">كلمة السر</label>
-          <input
+        <div className="space-y-1.5">
+          <Label htmlFor="signup-password">كلمة السر</Label>
+          <Input
+            id="signup-password"
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-slate-900"
             dir="ltr"
           />
-          <p className="mt-1 text-xs text-slate-500">8 أحرف على الأقل، تشمل حرفاً ورقماً</p>
+          <p className="mt-1 text-xs text-muted-foreground">8 أحرف على الأقل، تشمل حرفاً ورقماً</p>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">الولاية</label>
+        <div className="space-y-1.5">
+          <Label htmlFor="wilaya">الولاية</Label>
           <select
+            id="wilaya"
             value={selectedWilaya}
             onChange={(e) => setSelectedWilaya(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-slate-900"
+            className={selectClass}
           >
             <option value="">-- اختر الولاية --</option>
             {wilayas.map((w) => (
@@ -175,13 +197,14 @@ export default function SignupPage() {
           </select>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">البلدية</label>
+        <div className="space-y-1.5">
+          <Label htmlFor="commune">البلدية</Label>
           <select
+            id="commune"
             disabled={!selectedWilaya}
             value={selectedCommune}
             onChange={(e) => setSelectedCommune(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-slate-900 disabled:opacity-50"
+            className={selectClass}
           >
             <option value="">-- اختر البلدية --</option>
             {communes.map((c) => (
@@ -192,13 +215,14 @@ export default function SignupPage() {
           </select>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">المؤسسة التعليمية</label>
+        <div className="space-y-1.5">
+          <Label htmlFor="establishment">المؤسسة التعليمية</Label>
           <select
+            id="establishment"
             disabled={!selectedCommune}
             value={selectedEstablishmentId ?? ''}
             onChange={(e) => setSelectedEstablishmentId(Number(e.target.value) || null)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-slate-900 disabled:opacity-50"
+            className={selectClass}
           >
             <option value="">-- اختر المؤسسة --</option>
             {establishments.map((est) => (
@@ -209,21 +233,17 @@ export default function SignupPage() {
           </select>
         </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="mt-6 w-full rounded bg-brand py-2.5 font-medium text-white hover:bg-brand-dark disabled:opacity-50"
-        >
-          {loading ? 'جاري التسجيل...' : 'تسجيل حساب'}
-        </button>
+        <Button type="submit" className="mt-2 w-full" disabled={loading} aria-busy={loading}>
+          {loading ? 'جاري التسجيل…' : 'تسجيل حساب'}
+        </Button>
 
-        <p className="mt-4 text-center text-sm text-slate-600">
+        <p className="mt-4 text-center text-sm text-muted-foreground">
           لديك حساب بالفعل؟{' '}
-          <Link href="/login" className="text-brand underline">
+          <Link href="/login" className="text-primary underline underline-offset-4">
             تسجيل الدخول
           </Link>
         </p>
       </form>
-    </main>
+    </AuthShell>
   );
 }

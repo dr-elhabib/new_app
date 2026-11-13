@@ -18,8 +18,14 @@ describe('SkipLink', () => {
   it('is rendered first in the root layout and every auth page exposes the target', () => {
     const layout = readFileSync(path.join(appRoot, 'layout.tsx'), 'utf8');
     expect(layout).toContain('<SkipLink');
+    const shell = readFileSync(
+      path.join(process.cwd(), 'src/components/auth/auth-shell.tsx'),
+      'utf8',
+    );
+    expect(shell).toContain('id="main-content"');
     for (const page of ['login/page.tsx', 'signup/page.tsx', 'pending/page.tsx']) {
-      expect(readFileSync(path.join(appRoot, page), 'utf8')).toContain('id="main-content"');
+      const source = readFileSync(path.join(appRoot, page), 'utf8');
+      expect(source.includes('id="main-content"') || source.includes('<AuthShell')).toBe(true);
     }
   });
 });

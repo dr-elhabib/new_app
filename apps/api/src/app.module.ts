@@ -23,6 +23,7 @@ import { ProfessorsModule } from './professors/professors.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 import { StudentsModule } from './students/students.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { CardsModule } from './cards/cards.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 
 /**
@@ -46,6 +47,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     StudentsModule,
     ProfessorsModule,
     GradesModule,
+    CardsModule,
     CaseworkModule,
     HealthModule,
     ImportsModule,

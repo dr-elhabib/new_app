@@ -41,6 +41,8 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.READINESS_FAILED]: 'بعض الشروط غير مكتملة. راجع قائمة التحقق قبل التشغيل.',
   [ErrorCode.STEP_CYCLE]: 'يوجد تعارض دائري بين خطوات البطاقة.',
   [ErrorCode.STEP_UNKNOWN_DEPENDENCY]: 'إحدى خطوات البطاقة تعتمد على خطوة غير موجودة.',
+  [ErrorCode.CARD_TASK_STARTED]: 'لا يمكن إعادة تعيين البطاقة لأن هناك مهمة بدأت بالفعل.',
+  [ErrorCode.CARD_NOT_REFERENCE]: 'هذا الإجراء متاح فقط للبطاقات المرجعية.',
 };
 
 export function errorMessageAr(code: ErrorCode): string {

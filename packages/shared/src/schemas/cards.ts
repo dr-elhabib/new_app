@@ -193,3 +193,75 @@ export interface ReferenceCardDto {
   archivedAt: string | null;
   steps: ReferenceCardStepDto[];
 }
+
+// --- Technical cards (adviser copies) ---
+
+export type TechnicalCardOrigin = 'REFERENCE' | 'CLONE' | 'OWN';
+
+export const technicalCardStepSchema = z
+  .object({
+    position: z.number().int().min(1),
+    titleAr: z.string().min(1).max(255),
+    kind: cardStepKindSchema,
+    target: z.string().max(200).nullable().optional(),
+    dependsOnPositions: z.array(z.number().int().min(1)).default([]),
+  })
+  .superRefine(refineStepTarget);
+
+export const createTechnicalCardSchema = z.object({
+  titleAr: z.string().min(1).max(255),
+  category: z.string().min(1).max(40),
+  isPermanent: z.boolean().default(false),
+  plannedStart: z.string().nullable().optional(),
+  plannedEnd: z.string().nullable().optional(),
+  steps: z.array(technicalCardStepSchema).default([]),
+});
+export type CreateTechnicalCardInput = z.infer<typeof createTechnicalCardSchema>;
+
+export const updateTechnicalCardSchema = z.object({
+  titleAr: z.string().min(1).max(255),
+  steps: z.array(technicalCardStepSchema),
+  plannedStart: z.string().nullable().optional(),
+  plannedEnd: z.string().nullable().optional(),
+});
+export type UpdateTechnicalCardInput = z.infer<typeof updateTechnicalCardSchema>;
+
+export interface TechnicalCardStepDto {
+  id: number;
+  position: number;
+  titleAr: string;
+  kind: CardStepKind;
+  target: string | null;
+  dependsOnPositions: number[];
+  origin: 'REFERENCE' | 'OWN';
+}
+
+export interface TechnicalCardRow {
+  id: number;
+  titleAr: string;
+  category: string;
+  origin: TechnicalCardOrigin;
+  isModified: boolean;
+  updateAvailable: boolean;
+  stepsCount: number;
+}
+
+export interface TechnicalCardDetail {
+  id: number;
+  adviserId: number;
+  schoolYearId: number;
+  sourceCardId: number | null;
+  sourceVersion: number | null;
+  isModified: boolean;
+  origin: TechnicalCardOrigin;
+  titleAr: string;
+  category: string;
+  isPermanent: boolean;
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  steps: TechnicalCardStepDto[];
+  /** Source reference card has a newer published version (REFERENCE copies only). */
+  updateAvailable: boolean;
+  /** The source reference card's changelog, shown in the reset confirm; empty for own cards and clones. */
+  changelog: Array<{ version: number; noteAr: string; at: string }>;
+}

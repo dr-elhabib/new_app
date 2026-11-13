@@ -80,14 +80,87 @@ export const cardPublications = pgTable(
   (t) => [index('card_publications_card_idx').on(t.referenceCardId)],
 );
 
+export const technicalCards = pgTable(
+  'technical_cards',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id').notNull(),
+    sourceCardId: integer('source_card_id').references(() => referenceCards.id, {
+      onDelete: 'set null',
+    }),
+    sourceVersion: integer('source_version'),
+    isModified: boolean('is_modified').notNull().default(false),
+    origin: varchar('origin', { length: 20 })
+      .$type<'REFERENCE' | 'CLONE' | 'OWN'>()
+      .notNull(),
+    titleAr: varchar('title_ar', { length: 255 }).notNull(),
+    category: varchar('category', { length: 40 }).notNull(),
+    isPermanent: boolean('is_permanent').notNull().default(false),
+    plannedStart: varchar('planned_start', { length: 10 }),
+    plannedEnd: varchar('planned_end', { length: 10 }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('technical_cards_adviser_year_idx').on(t.adviserId, t.schoolYearId),
+    index('technical_cards_source_idx').on(t.sourceCardId),
+  ],
+);
+
+export const technicalCardSteps = pgTable(
+  'technical_card_steps',
+  {
+    id: serial('id').primaryKey(),
+    technicalCardId: integer('technical_card_id')
+      .notNull()
+      .references(() => technicalCards.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    titleAr: varchar('title_ar', { length: 255 }).notNull(),
+    kind: varchar('kind', { length: 30 }).notNull(),
+    target: varchar('target', { length: 200 }),
+    dependsOnPositions: jsonb('depends_on_positions').$type<number[]>().notNull().default([]),
+    origin: varchar('origin', { length: 20 })
+      .$type<'REFERENCE' | 'OWN'>()
+      .notNull()
+      .default('REFERENCE'),
+  },
+  (t) => [
+    unique('technical_card_steps_card_pos_idx').on(t.technicalCardId, t.position),
+    index('technical_card_steps_card_idx').on(t.technicalCardId),
+  ],
+);
+
 export const referenceCardsRelations = relations(referenceCards, ({ many }) => ({
   steps: many(referenceCardSteps),
   publications: many(cardPublications),
+  technicalCards: many(technicalCards),
 }));
 
 export const referenceCardStepsRelations = relations(referenceCardSteps, ({ one }) => ({
   card: one(referenceCards, {
     fields: [referenceCardSteps.referenceCardId],
     references: [referenceCards.id],
+  }),
+}));
+
+export const technicalCardsRelations = relations(technicalCards, ({ one, many }) => ({
+  adviser: one(users, {
+    fields: [technicalCards.adviserId],
+    references: [users.id],
+  }),
+  sourceCard: one(referenceCards, {
+    fields: [technicalCards.sourceCardId],
+    references: [referenceCards.id],
+  }),
+  steps: many(technicalCardSteps),
+}));
+
+export const technicalCardStepsRelations = relations(technicalCardSteps, ({ one }) => ({
+  card: one(technicalCards, {
+    fields: [technicalCardSteps.technicalCardId],
+    references: [technicalCards.id],
   }),
 }));

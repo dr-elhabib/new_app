@@ -57,6 +57,13 @@
       "when": 1794521832654,
       "tag": "0007_complete_tag",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794527740092,
+      "tag": "0008_lucky_black_queen",
+      "breakpoints": true
     }
   ]
 }

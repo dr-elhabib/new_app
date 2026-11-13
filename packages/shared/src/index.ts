@@ -6,6 +6,7 @@ export * from './schemas/auth';
 export * from './schemas/admin';
 export * from './schemas/subscriptions';
 export * from './schemas/school-years';
+export * from './schemas/profile';
 export * from './types';
 export * from './time';
 export * from './menu';

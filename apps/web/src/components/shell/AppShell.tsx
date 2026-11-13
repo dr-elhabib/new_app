@@ -1,6 +1,7 @@
 'use client';
 
 import { menuFor, type SessionInfo } from '@oriachad/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { getSelectedYearId, logout, useSession } from '@/lib/session';
@@ -20,7 +21,10 @@ function Header({ session, onMenu }: { session: SessionInfo; onMenu: () => void 
         >
           ☰
         </button>
-        <span className="font-semibold text-brand">{session.user.fullName}</span>
+        <Link href="/profile" className="font-semibold text-brand hover:underline">
+          {session.user.fullName}
+        </Link>
+
       </div>
       <div className="flex items-center gap-3">
         <NotificationBell />

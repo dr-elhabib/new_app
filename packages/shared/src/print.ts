@@ -4,4 +4,7 @@ export interface PrintHeader {
   schoolYearLabel: string;
   documentTitle: string;
   logoUrl?: string;
+  stampUrl?: string;
+  directorName?: string;
 }
+

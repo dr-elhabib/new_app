@@ -44,9 +44,19 @@ export function PrintLayout({ header, children }: PrintLayoutProps) {
         <p className="text-sm leading-tight">مديرية التربية لولاية {header.wilaya}</p>
 
         <div className="mt-4 flex items-center justify-between text-sm font-medium">
-          <span className="text-start">{header.establishmentName}</span>
+          <div className="flex items-center gap-3">
+            {header.logoUrl && (
+              <img
+                src={header.logoUrl}
+                alt="شعار المؤسسة"
+                className="h-12 w-12 object-contain"
+              />
+            )}
+            <span className="text-start">{header.establishmentName}</span>
+          </div>
           <span className="text-end">السنة الدراسية: {header.schoolYearLabel}</span>
         </div>
+
 
         <h1 className="mt-6 text-center text-lg font-bold underline underline-offset-4">
           {header.documentTitle}

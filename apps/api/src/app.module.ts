@@ -16,6 +16,7 @@ import { ImportsModule } from './imports/imports.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { ProfileModule } from './profile/profile.module';
 import { RunsModule } from './runs/runs.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
@@ -38,6 +39,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     MailModule,
     SubscriptionsModule,
     AuthModule,
+    ProfileModule,
     HealthModule,
     ImportsModule,
     FilesModule,
@@ -47,6 +49,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     SchoolYearsModule,
     TelemetryModule,
   ],
+
 
   providers: [
     { provide: APP_GUARD, useClass: AppThrottlerGuard },

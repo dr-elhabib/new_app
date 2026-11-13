@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AccessModule } from './access/access.module';
 import { AdminModule } from './admin/admin.module';
 import { AliasesModule } from './aliases/aliases.module';
+import { CaseworkModule } from './casework/casework.module';
 import { AuthGuard } from './access/auth.guard';
 import { CsrfGuard } from './access/csrf.guard';
 import { AppThrottlerGuard, RATE_LIMITS } from './access/throttler.guard';
@@ -46,6 +47,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     StudentsModule,
     ProfessorsModule,
     GradesModule,
+    CaseworkModule,
     HealthModule,
     ImportsModule,
     FilesModule,

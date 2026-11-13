@@ -13,8 +13,9 @@ test('the seeded admin signs in, sees the admin menu, and signs out', async ({
   await loginAsAdmin(page);
   if (isMobile) await page.getByRole('button', { name: 'فتح القائمة' }).click();
   await expect(page.getByRole('link', { name: /الأعضاء/ })).toBeVisible();
-  if (isMobile) await page.getByRole('button', { name: 'إغلاق القائمة' }).click();
-  await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
+  if (isMobile) await page.getByRole('button', { name: 'إغلاق' }).click();
+  await page.getByRole('button', { name: 'قائمة الحساب' }).click();
+  await page.getByRole('menuitem', { name: 'تسجيل الخروج' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 

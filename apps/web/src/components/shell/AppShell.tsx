@@ -1,9 +1,21 @@
 'use client';
 
 import { menuFor, type SessionInfo } from '@oriachad/shared';
+import { GraduationCap, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getSelectedYearId, logout, useSession } from '@/lib/session';
 import { HelpButton } from '../help/HelpButton';
 import { AboutDialog } from './AboutDialog';
@@ -11,34 +23,88 @@ import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './sidebar';
 import { YearSelector } from './YearSelector';
 
-function Header({ session, onMenu }: { session: SessionInfo; onMenu: () => void }) {
+function BrandMark() {
   return (
-    <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
-      <div className="flex items-center gap-3">
-        <button
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+      <GraduationCap aria-hidden="true" className="size-5" />
+    </span>
+  );
+}
+
+function Brand() {
+  return (
+    <Link
+      href="/"
+      className="flex items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <BrandMark />
+      <span translate="no" className="font-display text-lg font-semibold text-primary">
+        أوريٌاشاد
+      </span>
+    </Link>
+  );
+}
+
+function initialsOf(fullName: string): string {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join('');
+}
+
+function Header({
+  session,
+  onMenu,
+  menuButtonRef,
+}: {
+  session: SessionInfo;
+  onMenu: () => void;
+  menuButtonRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-2.5 shadow-sm backdrop-blur">
+      <div className="flex items-center gap-2">
+        <Button
+          ref={menuButtonRef}
           type="button"
-          onClick={onMenu}
+          variant="ghost"
+          size="icon"
           aria-label="فتح القائمة"
-          className="rounded-md border border-slate-300 px-2 py-1 lg:hidden"
+          className="lg:hidden"
+          onClick={onMenu}
         >
-          ☰
-        </button>
-        <Link href="/profile" className="font-semibold text-brand hover:underline">
-          {session.user.fullName}
-        </Link>
+          <Menu aria-hidden="true" className="size-5" />
+        </Button>
+        <Brand />
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <NotificationBell />
         <HelpButton />
         <YearSelector currentYearId={session.currentYearId} />
         <AboutDialog />
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="text-sm text-slate-600 underline"
-        >
-          تسجيل الخروج
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="قائمة الحساب"
+              className="rounded-full"
+            >
+              <span className="text-xs font-semibold">{initialsOf(session.user.fullName)}</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>{session.user.fullName}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/profile">الملف الشخصي</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void logout()}>تسجيل الخروج</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );
@@ -49,13 +115,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { session } = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (session && session.user.status !== 'ACTIVE') router.replace('/pending');
   }, [session, router]);
 
   if (!session || session.user.status !== 'ACTIVE') {
-    return <div className="p-8 text-center text-slate-500">...</div>;
+    return (
+      <div aria-live="polite" aria-busy="true" className="space-y-3 p-8">
+        <Skeleton className="h-9 w-48" />
+        <Skeleton className="h-56 w-full" />
+        <span className="sr-only">جارٍ التحميل…</span>
+      </div>
+    );
   }
 
   const items = menuFor(session.user.role, session.user.schoolType);
@@ -63,29 +136,41 @@ export function AppShell({ children }: { children: ReactNode }) {
   const readOnly = selectedYear !== null && selectedYear !== session.currentYearId;
 
   return (
-    <div className="min-h-screen bg-slate-50 lg:flex">
+    <div className="min-h-screen bg-background lg:flex">
       <aside
         data-shell
-        className="hidden w-60 shrink-0 border-e border-slate-200 bg-white p-4 lg:block"
+        className="hidden w-64 shrink-0 border-e border-border bg-card p-4 lg:block"
       >
+        <div className="mb-4 px-2">
+          <BrandMark />
+        </div>
         <Sidebar items={items} />
       </aside>
-      {drawerOpen && (
-        <div data-shell className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
-          <button
-            type="button"
-            aria-label="إغلاق القائمة"
-            className="absolute inset-0 bg-black/30"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="absolute inset-y-0 start-0 w-64 bg-white p-4 shadow-lg">
-            <Sidebar items={items} onNavigate={() => setDrawerOpen(false)} />
-          </aside>
-        </div>
-      )}
+
+      <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <DialogContent
+          side="start"
+          className="lg:hidden"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            menuButtonRef.current?.focus();
+          }}
+        >
+          <DialogTitle className="sr-only">القائمة الرئيسية</DialogTitle>
+          <div className="mb-4">
+            <BrandMark />
+          </div>
+          <Sidebar items={items} onNavigate={() => setDrawerOpen(false)} />
+        </DialogContent>
+      </Dialog>
+
       <div className="flex min-w-0 flex-1 flex-col">
         <div data-shell>
-          <Header session={session} onMenu={() => setDrawerOpen(true)} />
+          <Header
+            session={session}
+            onMenu={() => setDrawerOpen(true)}
+            menuButtonRef={menuButtonRef}
+          />
           {readOnly && (
             <p className="bg-amber-50 px-4 py-2 text-center text-sm text-amber-800">
               سنة سابقة — قراءة فقط
@@ -104,7 +189,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        <main className="flex-1 p-4 lg:p-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 lg:p-6">
+          {children}
+        </main>
       </div>
     </div>
   );

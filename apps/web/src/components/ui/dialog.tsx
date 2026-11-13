@@ -23,16 +23,28 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+export interface DialogContentProps
+  extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
+  /** `center` is a standard modal; `start` is a full-height edge drawer. */
+  side?: 'center' | 'start';
+}
+
+const centerClasses =
+  'left-1/2 top-1/2 max-h-[85vh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border p-6 motion-safe:data-[state=open]:zoom-in-95';
+const startClasses =
+  'inset-y-0 start-0 h-full w-72 max-w-[85vw] translate-x-0 translate-y-0 rounded-none border-e p-4 motion-safe:data-[state=open]:slide-in-from-right';
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  DialogContentProps
+>(({ className, children, side = 'center', ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-6 shadow-xl motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:zoom-in-95 motion-reduce:animate-none',
+        'fixed z-50 overflow-y-auto overscroll-contain border-border bg-card shadow-xl motion-safe:data-[state=open]:animate-in motion-reduce:animate-none',
+        side === 'start' ? startClasses : centerClasses,
         className,
       )}
       {...props}

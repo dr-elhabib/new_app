@@ -17,6 +17,7 @@ export * from './domain/classes';
 export * from './domain/calendar';
 export * from './domain/grades';
 export * from './domain/cards';
+export * from './domain/casework';
 export * from './imports/students';
 export * from './imports/professors';
 export * from './imports/grades';

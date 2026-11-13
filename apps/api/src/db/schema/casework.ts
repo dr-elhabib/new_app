@@ -1,17 +1,28 @@
 import { relations } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
+  uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import type { DiagnosisSupport } from '@oriachad/shared';
+import type {
+  DiagnosisSnapshot,
+  DiagnosisSupport,
+  InterviewKind,
+  InterviewOutcome,
+  InterviewStatus,
+} from '@oriachad/shared';
 import { timestamps } from './columns';
-import { users } from './core';
+import { schoolYears, users } from './core';
+import { students } from './students';
 
 export const diagnoses = pgTable(
   'diagnoses',
@@ -70,3 +81,108 @@ export const adviserSupportsRelations = relations(adviserSupports, ({ one }) => 
     references: [users.id],
   }),
 }));
+
+export const interviews = pgTable(
+  'interviews',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    kind: varchar('kind', { length: 20 })
+      .$type<InterviewKind>()
+      .notNull()
+      .default('INDIVIDUAL'),
+    studentId: integer('student_id').references(() => students.id, {
+      onDelete: 'set null',
+    }),
+    groupId: integer('group_id'),
+    scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+    conductedAt: timestamp('conducted_at', { withTimezone: true }),
+    status: varchar('status', { length: 20 })
+      .$type<InterviewStatus>()
+      .notNull()
+      .default('SCHEDULED'),
+    diagnosisSnapshot: jsonb('diagnosis_snapshot').$type<DiagnosisSnapshot>(),
+    tickedSupportKeys: jsonb('ticked_support_keys')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    notes: text('notes'),
+    confidentialNotes: text('confidential_notes'),
+    outcome: varchar('outcome', { length: 20 }).$type<InterviewOutcome>(),
+    nextStep: text('next_step'),
+    followUpId: integer('follow_up_id'),
+    clientSubmissionId: uuid('client_submission_id'),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('interviews_adviser_year_number_idx').on(
+      t.adviserId,
+      t.schoolYearId,
+      t.number,
+    ),
+    uniqueIndex('interviews_adviser_client_sub_idx').on(
+      t.adviserId,
+      t.clientSubmissionId,
+    ),
+    index('interviews_adviser_year_idx').on(t.adviserId, t.schoolYearId),
+    index('interviews_student_idx').on(t.studentId),
+    index('interviews_status_idx').on(t.status),
+  ],
+);
+
+export const interviewAttendance = pgTable(
+  'interview_attendance',
+  {
+    interviewId: integer('interview_id')
+      .notNull()
+      .references(() => interviews.id, { onDelete: 'cascade' }),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    present: boolean('present').notNull().default(true),
+  },
+  (t) => [
+    primaryKey({
+      columns: [t.interviewId, t.studentId],
+      name: 'interview_attendance_pkey',
+    }),
+  ],
+);
+
+export const interviewsRelations = relations(interviews, ({ one, many }) => ({
+  adviser: one(users, {
+    fields: [interviews.adviserId],
+    references: [users.id],
+  }),
+  schoolYear: one(schoolYears, {
+    fields: [interviews.schoolYearId],
+    references: [schoolYears.id],
+  }),
+  student: one(students, {
+    fields: [interviews.studentId],
+    references: [students.id],
+  }),
+  attendance: many(interviewAttendance),
+}));
+
+export const interviewAttendanceRelations = relations(
+  interviewAttendance,
+  ({ one }) => ({
+    interview: one(interviews, {
+      fields: [interviewAttendance.interviewId],
+      references: [interviews.id],
+    }),
+    student: one(students, {
+      fields: [interviewAttendance.studentId],
+      references: [students.id],
+    }),
+  }),
+);
+

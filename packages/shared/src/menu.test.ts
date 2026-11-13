@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { menuFor } from './menu';
 
 describe('menuFor', () => {
-  it('gives primary advisers the five primary items', () => {
+  it('gives primary advisers the five primary items and help', () => {
     expect(menuFor('ADVISER', 'PRIMARY').map((i) => i.labelAr)).toEqual([
       'الرئيسية',
       'التلاميذ',
       'تحليل النتائج',
       'مسار المتابعة',
       'الوثائق',
+      'المساعدة',
     ]);
   });
 
@@ -28,10 +29,12 @@ describe('menuFor', () => {
       'reference-cards',
       'diagnoses',
       'school-years',
+      'help',
     ]);
     expect(menuFor('ADVISER', 'PRIMARY').filter((i) => i.available).map((i) => i.key)).toEqual([
       'home',
       'students',
+      'help',
     ]);
     for (const menu of [menuFor('ADVISER', 'MIDDLE'), menuFor('ADVISER', 'SECONDARY')]) {
       expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual([
@@ -41,6 +44,7 @@ describe('menuFor', () => {
         'interviews',
         'journal',
         'orientation',
+        'help',
       ]);
     }
     for (const menu of [
@@ -62,6 +66,8 @@ describe('menuFor', () => {
     expect(href('ADVISER', 'orientation')).toBe('/analyses');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
+    expect(href('ADMIN', 'help')).toBe('/admin/help');
+    expect(href('ADVISER', 'help')).toBe('/help');
   });
 
   it('is empty for an adviser without a school type', () => {

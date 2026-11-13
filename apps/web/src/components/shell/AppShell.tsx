@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { getSelectedYearId, logout, useSession } from '@/lib/session';
+import { HelpButton } from '../help/HelpButton';
+import { AboutDialog } from './AboutDialog';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './Sidebar';
 import { YearSelector } from './YearSelector';
@@ -28,7 +30,9 @@ function Header({ session, onMenu }: { session: SessionInfo; onMenu: () => void 
       </div>
       <div className="flex items-center gap-3">
         <NotificationBell />
+        <HelpButton />
         <YearSelector currentYearId={session.currentYearId} />
+        <AboutDialog />
         <button
           type="button"
           onClick={() => void logout()}

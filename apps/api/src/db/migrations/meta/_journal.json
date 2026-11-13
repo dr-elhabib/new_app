@@ -183,6 +183,13 @@
       "when": 1794605216715,
       "tag": "0025_fixed_professor_monster",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794606262893,
+      "tag": "0026_lush_la_nuit",
+      "breakpoints": true
     }
   ]
 }

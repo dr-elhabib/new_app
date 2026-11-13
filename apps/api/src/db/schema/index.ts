@@ -17,3 +17,4 @@ export * from './casework';
 export * from './programs';
 export * from './journal';
 export * from './analyses';
+export * from './help';

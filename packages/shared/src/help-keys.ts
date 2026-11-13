@@ -1,0 +1,69 @@
+/**
+ * Contextual help (2.28): every app page maps to a screen key, and each key has
+ * one help article (seeded). The route patterns mirror the folders of apps/web.
+ */
+export const HELP_SCREENS: Record<string, string> = {
+  '/': 'home',
+  '/login': 'auth.login',
+  '/signup': 'auth.signup',
+  '/pending': 'auth.pending',
+  '/profile': 'profile',
+  '/help': 'help',
+  '/students': 'students.list',
+  '/students/[id]': 'students.detail',
+  '/classes': 'classes.list',
+  '/classes/[id]': 'classes.detail',
+  '/professors': 'professors',
+  '/grades': 'grades.board',
+  '/grades/grid': 'grades.grid',
+  '/grades/import': 'grades.import',
+  '/cards': 'cards.list',
+  '/cards/[id]': 'cards.detail',
+  '/program/year': 'program.year',
+  '/program/week': 'program.week',
+  '/program/tasks/[id]': 'program.task',
+  '/casework/interviews': 'interviews.list',
+  '/casework/interviews/[id]': 'interviews.detail',
+  '/casework/follow-ups': 'follow-ups.list',
+  '/casework/follow-ups/[id]': 'follow-ups.detail',
+  '/casework/groups': 'groups.list',
+  '/casework/groups/[id]': 'groups.detail',
+  '/casework/catalogue': 'catalogue',
+  '/journal': 'journal',
+  '/analyses': 'analyses.centre',
+  '/analyses/past-schooling': 'analyses.past-schooling',
+  '/admin/members': 'admin.members',
+  '/admin/school-years': 'admin.school-years',
+  '/admin/cards': 'admin.cards.list',
+  '/admin/cards/[id]': 'admin.cards.edit',
+  '/admin/diagnoses': 'admin.diagnoses',
+  '/admin/diagnoses/[id]/rules': 'admin.diagnoses.rules',
+  '/admin/help': 'admin.help',
+};
+
+/** Pages without help: the placeholder and the print-layout demo. Print sub-pages are skipped by path. */
+export const HELP_EXEMPT_ROUTES = ['/soon', '/print-demo'];
+
+const PATTERNS = Object.entries(HELP_SCREENS).map(([route, key]) => ({
+  key,
+  segments: route.split('/').filter(Boolean),
+}));
+
+/** The help key of a browser path, or null (unknown path, print page). */
+export function screenKeyFor(pathname: string): string | null {
+  const parts = pathname.split('?')[0]!.split('/').filter(Boolean);
+  if (parts.includes('print')) return null;
+  let best: { key: string; statics: number } | null = null;
+  for (const p of PATTERNS) {
+    if (p.segments.length !== parts.length) continue;
+    let statics = 0;
+    const ok = p.segments.every((seg, i) => {
+      if (seg.startsWith('[')) return true;
+      statics++;
+      return seg === parts[i];
+    });
+    // A static route beats a dynamic one (e.g. /grades/grid over a future /grades/[x]).
+    if (ok && (!best || statics > best.statics)) best = { key: p.key, statics };
+  }
+  return best?.key ?? null;
+}

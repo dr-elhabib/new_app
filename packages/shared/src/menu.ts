@@ -19,6 +19,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['term-analysis', 'تحليل النتائج'],
     ['guidance-pathway', 'مسار المتابعة'],
     ['documents', 'الوثائق'],
+    ['help', 'المساعدة'],
   ],
   [SchoolType.MIDDLE]: [
     HOME,
@@ -29,6 +30,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['orientation', 'مركز التوجيه'],
     ['councils', 'المجالس'],
     ['documents', 'الوثائق'],
+    ['help', 'المساعدة'],
   ],
   [SchoolType.SECONDARY]: [
     HOME,
@@ -40,6 +42,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['councils', 'المجالس'],
     ['university', 'التسجيلات الجامعية'],
     ['documents', 'الوثائق'],
+    ['help', 'المساعدة'],
   ],
 };
 
@@ -49,6 +52,7 @@ const ADMIN_MENU: Entry[] = [
   ['reference-cards', 'البطاقات المرجعية'],
   ['diagnoses', 'دليل التشخيص'],
   ['school-years', 'السنوات الدراسية'],
+  ['help', 'المساعدة'],
   ['settings', 'الإعدادات'],
   ['statistics', 'الإحصائيات'],
 ];
@@ -62,6 +66,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     interviews: '/casework/interviews',
     journal: '/journal',
     orientation: '/analyses',
+    help: '/help',
   },
   [UserRole.ADMIN]: {
     home: '/',
@@ -69,6 +74,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     'reference-cards': '/admin/cards',
     diagnoses: '/admin/diagnoses',
     'school-years': '/admin/school-years',
+    help: '/admin/help',
   },
 };
 

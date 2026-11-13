@@ -27,6 +27,7 @@ import { CardsModule } from './cards/cards.module';
 import { ProgramsModule } from './programs/programs.module';
 import { JournalModule } from './journal/journal.module';
 import { AnalysesModule } from './analyses/analyses.module';
+import { HelpModule } from './help/help.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 
@@ -55,6 +56,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     ProgramsModule,
     JournalModule,
     AnalysesModule,
+    HelpModule,
     DashboardModule,
     CaseworkModule,
     HealthModule,

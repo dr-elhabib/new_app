@@ -243,6 +243,40 @@ export default function InterviewDetailPage({
           </div>
         </div>
         <div className="flex gap-2">
+          {interview.followUpId ? (
+            <Link
+              href={`/casework/follow-ups/${interview.followUpId}`}
+              className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              عرض المتابعة
+            </Link>
+          ) : (
+            interview.studentId && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const titleAr = prompt('عنوان المتابعة:')?.trim();
+                  if (!titleAr) return;
+                  try {
+                    const fu = await apiFetch<{ id: number }>('/api/follow-ups', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        studentId: interview.studentId,
+                        titleAr,
+                        fromInterviewId: interview.id,
+                      }),
+                    });
+                    window.location.href = `/casework/follow-ups/${fu.id}`;
+                  } catch (e: unknown) {
+                    setMsg({ type: 'err', text: e instanceof Error ? e.message : 'تعذّر فتح المتابعة.' });
+                  }
+                }}
+                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                فتح متابعة
+              </button>
+            )
+          )}
           <button
             onClick={handlePrint}
             className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"

@@ -167,3 +167,50 @@ export interface InterviewView {
 
 export type InterviewExport = Omit<InterviewView, 'confidentialNotes'>;
 
+
+// --- Follow-ups (2.24) ---
+
+export const followUpCreateSchema = z.object({
+  studentId: z.number().int().positive(),
+  titleAr: z.string().trim().min(1).max(255),
+  /** Link an existing interview of the same student to the new follow-up. */
+  fromInterviewId: z.number().int().positive().optional(),
+});
+export type FollowUpCreateInput = z.infer<typeof followUpCreateSchema>;
+
+export const followUpCloseSchema = z.object({
+  status: z.enum(['RESOLVED', 'REFERRED']),
+  closeSummary: z.string().trim().min(10).max(4000),
+});
+export type FollowUpCloseInput = z.infer<typeof followUpCloseSchema>;
+
+export type FollowUpStatus = 'OPEN' | 'RESOLVED' | 'REFERRED';
+
+export interface FollowUpRow {
+  id: number;
+  studentId: number;
+  studentName: string;
+  titleAr: string;
+  status: FollowUpStatus;
+  openedOn: string;
+  closedOn: string | null;
+  lastActivityOn: string;
+  /** OPEN with no activity for 30 days or more (متوقفة). */
+  stale: boolean;
+}
+
+/** One line of a follow-up's timeline. Never carries confidential interview notes. */
+export type TimelineEntry =
+  | { kind: 'OPENED'; date: string; titleAr: string }
+  | { kind: 'CLOSED'; date: string; status: FollowUpStatus; summary: string }
+  | {
+      kind: 'INTERVIEW';
+      date: string;
+      interviewId: number;
+      number: number;
+      status: string;
+      outcome: string | null;
+      diagnosisTitle: string | null;
+    }
+  /** Unweighted mean of the term's present marks, two decimals; dated by the term's end when known. */
+  | { kind: 'TERM_AVERAGE'; date: string | null; term: string; average: number };

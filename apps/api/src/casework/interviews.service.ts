@@ -9,6 +9,7 @@ import {
   type InterviewStatus,
   type InterviewUpdateInput,
   type InterviewView,
+  todayInAlgiers,
 } from '@oriachad/shared';
 import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
@@ -16,6 +17,7 @@ import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  followUps,
   interviewAttendance,
   interviews,
   schoolYears,
@@ -58,6 +60,7 @@ export class InterviewsService {
   async create(
     scope: OwnerScope,
     input: InterviewCreateInput,
+    opts: { followUpId?: number } = {},
   ): Promise<InterviewView> {
     let diagnosisSnapshot = null;
     if (input.diagnosisId) {
@@ -101,6 +104,7 @@ export class InterviewsService {
             notes: input.notes ?? null,
             confidentialNotes: input.confidentialNotes ?? null,
             clientSubmissionId: input.clientSubmissionId ?? null,
+            followUpId: opts.followUpId ?? null,
           })
           .returning();
 
@@ -259,14 +263,21 @@ export class InterviewsService {
       throw new AppError(ErrorCode.NOT_FOUND);
     }
 
+    const conductedAt = input.conductedAt ? new Date(input.conductedAt) : new Date();
     await this.db.transaction(async (tx) => {
+      // A done interview is activity on its follow-up (2.24).
+      if (existing.followUpId) {
+        const day = todayInAlgiers(conductedAt);
+        await tx
+          .update(followUps)
+          .set({ lastActivityOn: sql`greatest(${followUps.lastActivityOn}, ${day}::date)` })
+          .where(eq(followUps.id, existing.followUpId));
+      }
       await tx
         .update(interviews)
         .set({
           status: 'DONE',
-          conductedAt: input.conductedAt
-            ? new Date(input.conductedAt)
-            : new Date(),
+          conductedAt,
           tickedSupportKeys: input.tickedSupportKeys ?? [],
           notes: input.notes !== undefined ? input.notes : existing.notes,
           confidentialNotes:

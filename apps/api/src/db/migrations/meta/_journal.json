@@ -148,6 +148,13 @@
       "when": 1794588806400,
       "tag": "0020_daily_the_hand",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794589359588,
+      "tag": "0021_loose_lady_deathstrike",
+      "breakpoints": true
     }
   ]
 }

@@ -96,6 +96,9 @@ export default function InterviewsListPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">سجل المقابلات وجلسات الإرشاد</h1>
+          <Link href="/casework/follow-ups" className="text-sm text-emerald-700 underline">
+            المتابعات
+          </Link>
           <p className="text-sm text-gray-500">
             توثيق المقابلات الفردية والجماعية وفق الترقيم السنوي التلقائي مع حماية الملاحظات السرية.
           </p>

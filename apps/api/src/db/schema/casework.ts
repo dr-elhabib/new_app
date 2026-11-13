@@ -1,6 +1,8 @@
 import { relations } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -82,6 +84,39 @@ export const adviserSupportsRelations = relations(adviserSupports, ({ one }) => 
   }),
 }));
 
+/** A student's guidance follow-up (2.24): interviews linked over time, closed with a summary. */
+export const followUps = pgTable(
+  'follow_ups',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    titleAr: varchar('title_ar', { length: 255 }).notNull(),
+    openedOn: date('opened_on').notNull(),
+    closedOn: date('closed_on'),
+    closeSummary: text('close_summary'),
+    status: varchar('status', { length: 12 })
+      .$type<'OPEN' | 'RESOLVED' | 'REFERRED'>()
+      .notNull()
+      .default('OPEN'),
+    lastActivityOn: date('last_activity_on').notNull(),
+    inactivityNotifiedOn: date('inactivity_notified_on'),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('follow_ups_adviser_year_idx').on(t.adviserId, t.schoolYearId),
+    index('follow_ups_student_idx').on(t.studentId),
+  ],
+);
+
 export const interviews = pgTable(
   'interviews',
   {
@@ -116,7 +151,9 @@ export const interviews = pgTable(
     confidentialNotes: text('confidential_notes'),
     outcome: varchar('outcome', { length: 20 }).$type<InterviewOutcome>(),
     nextStep: text('next_step'),
-    followUpId: integer('follow_up_id'),
+    followUpId: integer('follow_up_id').references((): AnyPgColumn => followUps.id, {
+      onDelete: 'set null',
+    }),
     clientSubmissionId: uuid('client_submission_id'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     ...timestamps,

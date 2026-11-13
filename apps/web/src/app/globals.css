@@ -3,6 +3,37 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
+
+  /* Palette (spec): ocean, ocean-light, sky, sand, ink, clay. HSL channels for Tailwind alpha. */
+  --ocean: 202 80% 24%;
+  --ocean-light: 204 94% 94%;
+  --sky: 199 89% 48%;
+  --sand: 37 39% 94%;
+  --ink: 24 10% 10%;
+  --clay: 25 5% 45%;
+
+  /* Semantic tokens — the codebase already references these names in 500+ places. */
+  --background: 37 39% 94%;
+  --foreground: 24 10% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 24 10% 10%;
+  --muted: 38 33% 91%;
+  --muted-foreground: 25 5% 45%;
+  --primary: 202 80% 24%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 204 94% 94%;
+  --secondary-foreground: 202 80% 24%;
+  --accent: 204 94% 94%;
+  --accent-foreground: 202 80% 24%;
+  --destructive: 3 71% 41%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 142 72% 29%;
+  --warning: 26 90% 37%;
+  --border: 38 28% 87%;
+  --input: 38 28% 87%;
+  --ring: 199 89% 48%;
+
   --font-arabic: 'Cairo', 'Tahoma', sans-serif;
 }
 
@@ -12,5 +43,28 @@ html {
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-background text-foreground antialiased;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: hsl(var(--ocean-light));
+    color: hsl(var(--ink));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

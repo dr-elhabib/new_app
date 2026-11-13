@@ -1,18 +1,29 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { TechnicalCardDetail, TechnicalCardRow } from '@oriachad/shared';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { FilterBar } from '@/components/ui/filter-bar';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
+import { useUrlParam } from '@/lib/use-url-param';
 import { originBadge } from './origin-badge';
 
-export default function AdviserCardsPage() {
+function CardsContent() {
   const router = useRouter();
   const [cards, setCards] = useState<TechnicalCardRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+
+  // URL-driven search
+  const [q, setQ] = useUrlParam('q');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -50,82 +61,131 @@ export default function AdviserCardsPage() {
     }
   };
 
+  const filteredCards = cards.filter(
+    (c) => !q.trim() || c.titleAr.toLowerCase().includes(q.trim().toLowerCase()),
+  );
+
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div className="flex items-center justify-between border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">البطاقات التقنية</h1>
-          <p className="text-sm text-muted-foreground mt-1">
+    <div className="space-y-6">
+      <PageHeader
+        title="البطاقات التقنية"
+        description={
+          <>
             نسخك من البطاقات المرجعية وبطاقاتك الخاصة لهذه السنة الدراسية ·{' '}
-            <Link href="/program/year" className="underline">
+            <Link href="/program/year" className="underline hover:text-primary">
               البرنامج السنوي
             </Link>
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={createOwn}
-          disabled={creating}
-          className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
-        >
-          + بطاقة خاصة
-        </button>
-      </div>
+          </>
+        }
+        actions={
+          <Button type="button" onClick={createOwn} disabled={creating}>
+            + بطاقة خاصة
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="p-4 rounded-md text-sm border bg-destructive/10 text-destructive border-destructive/20">
+        <div
+          role="alert"
+          className="p-4 rounded-xl text-sm border bg-destructive/10 text-destructive border-destructive/20"
+        >
           {error}
         </div>
       )}
 
-      {loading ? (
-        <div className="p-12 text-center text-muted-foreground text-sm">جاري تحميل البطاقات...</div>
-      ) : cards.length === 0 ? (
-        <div className="p-12 text-center text-sm text-muted-foreground border border-dashed rounded-md">
-          لا توجد بطاقات بعد. تُنسخ البطاقات المرجعية تلقائيًا عند تفعيل حسابك أو عند نشرها.
+      <FilterBar>
+        <div className="flex-1 max-w-sm space-y-1">
+          <Label htmlFor="card-search" className="text-xs font-medium">
+            بحث في البطاقات
+          </Label>
+          <Input
+            id="card-search"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="بحث بعنوان البطاقة…"
+            autoComplete="off"
+          />
         </div>
-      ) : (
-        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {cards.map((card) => {
-            const badge = originBadge(card);
-            return (
-              <li key={card.id} className="p-4 border rounded-lg bg-card space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
-                    {badge.label}
-                  </span>
-                  {card.updateAvailable && (
-                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-800">
-                      تحديث متوفر
+      </FilterBar>
+
+      <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Skeleton className="h-36 w-full rounded-xl" />
+            <Skeleton className="h-36 w-full rounded-xl" />
+            <Skeleton className="h-36 w-full rounded-xl" />
+          </div>
+        ) : filteredCards.length === 0 ? (
+          <EmptyState
+            title="لا توجد بطاقات بعد"
+            description="تُنسخ البطاقات المرجعية تلقائيًا عند تفعيل حسابك أو عند نشرها."
+            action={{ label: 'البرنامج السنوي', href: '/program/year' }}
+          />
+        ) : (
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredCards.map((card) => {
+              const badge = originBadge(card);
+              return (
+                <li
+                  key={card.id}
+                  className="p-4 border border-border rounded-xl bg-card space-y-3 shadow-sm hover:border-primary/40 transition-colors"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
+                      {badge.label}
                     </span>
-                  )}
-                </div>
-                <Link href={`/cards/${card.id}`} className="block font-semibold hover:underline">
-                  {card.titleAr}
-                </Link>
-                <p className="text-xs text-muted-foreground">
-                  {card.category} · {card.stepsCount} خطوات
-                </p>
-                <div className="flex gap-2 pt-1">
+                    {card.updateAvailable && (
+                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-800 border border-amber-500/20">
+                        تحديث متوفر
+                      </span>
+                    )}
+                  </div>
                   <Link
                     href={`/cards/${card.id}`}
-                    className="px-3 py-1 border rounded text-xs hover:bg-muted"
+                    className="block font-display font-semibold text-foreground hover:text-primary transition-colors"
                   >
-                    فتح
+                    {card.titleAr}
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => clone(card.id)}
-                    className="px-3 py-1 border rounded text-xs hover:bg-muted"
-                  >
-                    نسخ
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  <p className="text-xs text-muted-foreground">
+                    {card.category} · <span className="tabular-nums">{card.stepsCount}</span> خطوات
+                  </p>
+                  <div className="flex gap-2 pt-1">
+                    <Button asChild variant="outline" size="sm" className="h-7 text-xs">
+                      <Link href={`/cards/${card.id}`}>فتح</Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => clone(card.id)}
+                      className="h-7 text-xs"
+                    >
+                      نسخ
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
+  );
+}
+
+export default function AdviserCardsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <CardsContent />
+    </Suspense>
   );
 }

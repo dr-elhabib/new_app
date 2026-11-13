@@ -1,14 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { type ClassRow } from '@oriachad/shared';
+import type { ClassRow } from '@oriachad/shared';
+import { Button } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/ui/empty-state';
+import { FilterBar } from '@/components/ui/filter-bar';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
+import { useUrlParam } from '@/lib/use-url-param';
 
-export default function ClassesPage() {
+function ClassesContent() {
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // URL search
+  const [q, setQ] = useUrlParam('q');
 
   // Archive modal
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
@@ -19,7 +31,7 @@ export default function ClassesPage() {
   const loadClasses = () => {
     setLoading(true);
     apiFetch<ClassRow[]>('/classes')
-      .then((data) => setClassesList(data))
+      .then(setClassesList)
       .catch((err: unknown) => {
         setMsg({
           type: 'err',
@@ -59,154 +71,201 @@ export default function ClassesPage() {
     }
   };
 
+  const filteredClasses = classesList.filter(
+    (cls) =>
+      !q.trim() ||
+      cls.code.toLowerCase().includes(q.trim().toLowerCase()) ||
+      (cls.level && cls.level.toLowerCase().includes(q.trim().toLowerCase())) ||
+      (cls.stream && cls.stream.toLowerCase().includes(q.trim().toLowerCase())),
+  );
+
+  const columns: DataTableColumn<ClassRow>[] = [
+    {
+      key: 'code',
+      header: 'رمز القسم',
+      render: (cls) => (
+        <Link href={`/classes/${cls.id}`} className="font-bold hover:text-primary transition">
+          {cls.code}
+        </Link>
+      ),
+    },
+    {
+      key: 'level',
+      header: 'المستوى',
+      render: (cls) => <span className="text-muted-foreground">{cls.level}</span>,
+    },
+    {
+      key: 'stream',
+      header: 'الشعبة',
+      render: (cls) => <span className="text-muted-foreground">{cls.stream || '—'}</span>,
+    },
+    {
+      key: 'headcount',
+      header: 'التعداد الإجمالي',
+      className: 'text-center',
+      render: (cls) => (
+        <span className="inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold tabular-nums text-secondary-foreground">
+          {cls.headcount}
+        </span>
+      ),
+    },
+    {
+      key: 'boys',
+      header: 'ذكور',
+      className: 'text-center',
+      render: (cls) => (
+        <span className="text-xs font-semibold tabular-nums text-blue-700">{cls.boys}</span>
+      ),
+    },
+    {
+      key: 'girls',
+      header: 'إناث',
+      className: 'text-center',
+      render: (cls) => (
+        <span className="text-xs font-semibold tabular-nums text-pink-700">{cls.girls}</span>
+      ),
+    },
+    {
+      key: 'repeaters',
+      header: 'معيدين',
+      className: 'text-center',
+      render: (cls) => (
+        <span className="text-xs font-semibold tabular-nums text-amber-700">{cls.repeaters}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'إجراءات',
+      render: (cls) => (
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/classes/${cls.id}`}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            تفاصيل وفترات الراحة
+          </Link>
+          <span className="text-border">|</span>
+          <Link
+            href={`/students?classId=${cls.id}`}
+            className="text-xs font-medium text-muted-foreground hover:underline"
+          >
+            قائمة التلاميذ
+          </Link>
+          <span className="text-border">|</span>
+          <button
+            type="button"
+            onClick={() => {
+              setClassToArchive(cls);
+              setTargetClassId('');
+              setArchiveModalOpen(true);
+            }}
+            className="text-xs font-medium text-destructive hover:underline"
+          >
+            أرشفة
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">الأقسام التربوية</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            إدارة الأفواج التربوية وفترات الراحة الأسبوعية وتعيين الأساتذة والمسؤولين.
-          </p>
-        </div>
-        <div>
-          <Link
-            href="/professors"
-            className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white hover:bg-gray-50 transition"
-          >
-            الأساتذة والمواد
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="الأقسام التربوية"
+        description="إدارة الأفواج التربوية وفترات الراحة الأسبوعية وتعيين الأساتذة والمسؤولين."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/professors">الأساتذة والمواد</Link>
+          </Button>
+        }
+      />
 
       {msg && (
         <div
+          role="alert"
           className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
             msg.type === 'ok'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
           }`}
         >
           <span>{msg.text}</span>
-          <button onClick={() => setMsg(null)} className="font-bold">×</button>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      {/* Classes list */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <FilterBar>
+        <div className="flex-1 max-w-sm space-y-1">
+          <Label htmlFor="class-search" className="text-xs font-medium">
+            بحث في الأقسام
+          </Label>
+          <Input
+            id="class-search"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="بحث بالرمز أو المستوى…"
+            autoComplete="off"
+          />
+        </div>
+      </FilterBar>
+
+      <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
         {loading ? (
-          <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل الأقسام...</div>
-        ) : classesList.length === 0 ? (
-          <div className="py-12 text-center text-gray-500 text-sm space-y-2">
-            <p>لا توجد أقسام مسجلة لهذا الموسم.</p>
-            <p className="text-xs text-gray-400">
-              يتم إنشاء الأقسام تلقائيًا عند استيراد قائمة التلاميذ.
-            </p>
-            <Link
-              href="/students"
-              className="inline-block mt-2 text-xs font-semibold text-emerald-600 hover:underline"
-            >
-              الانتقال إلى صفحة التلاميذ لاستيراد ملف الرقمنة ←
-            </Link>
+          <div className="space-y-2 rounded-xl border border-border bg-card p-6">
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-sm">
-              <thead className="bg-gray-50 text-gray-700 font-medium border-b border-gray-200">
-                <tr>
-                  <th className="px-4 py-3">رمز القسم</th>
-                  <th className="px-4 py-3">المستوى</th>
-                  <th className="px-4 py-3">الشعبة</th>
-                  <th className="px-4 py-3 text-center">التعداد الإجمالي</th>
-                  <th className="px-4 py-3 text-center">ذكور</th>
-                  <th className="px-4 py-3 text-center">إناث</th>
-                  <th className="px-4 py-3 text-center">معيدين</th>
-                  <th className="px-4 py-3 text-left">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {classesList.map((cls) => (
-                  <tr key={cls.id} className="hover:bg-gray-50 transition">
-                    <td className="px-4 py-3.5 font-bold text-gray-900">
-                      <Link href={`/classes/${cls.id}`} className="hover:text-emerald-600">
-                        {cls.code}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3.5 text-gray-600">{cls.level}</td>
-                    <td className="px-4 py-3.5 text-gray-600">{cls.stream || '—'}</td>
-                    <td className="px-4 py-3.5 text-center font-bold text-gray-900">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-gray-100 text-xs">
-                        {cls.headcount}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-center text-blue-700 text-xs font-semibold">
-                      {cls.boys}
-                    </td>
-                    <td className="px-4 py-3.5 text-center text-pink-700 text-xs font-semibold">
-                      {cls.girls}
-                    </td>
-                    <td className="px-4 py-3.5 text-center text-amber-700 text-xs font-semibold">
-                      {cls.repeaters}
-                    </td>
-                    <td className="px-4 py-3.5 text-left space-x-2 space-x-reverse">
-                      <Link
-                        href={`/classes/${cls.id}`}
-                        className="text-xs text-emerald-600 hover:text-emerald-800 font-medium"
-                      >
-                        تفاصيل وفترات الراحة
-                      </Link>
-                      <span className="text-gray-300">|</span>
-                      <Link
-                        href={`/students?classId=${cls.id}`}
-                        className="text-xs text-gray-600 hover:text-gray-800 font-medium"
-                      >
-                        قائمة التلاميذ
-                      </Link>
-                      <span className="text-gray-300">|</span>
-                      <button
-                        onClick={() => {
-                          setClassToArchive(cls);
-                          setTargetClassId('');
-                          setArchiveModalOpen(true);
-                        }}
-                        className="text-xs text-rose-600 hover:text-rose-800 font-medium"
-                      >
-                        أرشفة
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={columns}
+            rows={filteredClasses}
+            rowKey={(cls) => cls.id}
+            caption="الأقسام التربوية"
+            empty={
+              <EmptyState
+                title="لا توجد أقسام مسجلة لهذا الموسم."
+                description="يتم إنشاء الأقسام تلقائيًا عند استيراد قائمة التلاميذ."
+                action={{
+                  label: 'الانتقال إلى صفحة التلاميذ لاستيراد ملف الرقمنة',
+                  href: '/students',
+                }}
+              />
+            }
+          />
         )}
       </div>
 
       {/* Archive Modal */}
       {archiveModalOpen && classToArchive && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100 space-y-4 text-right">
-            <h3 className="text-base font-bold text-rose-900">
+          <div className="bg-background rounded-2xl max-w-md w-full p-6 shadow-xl border border-border space-y-4 text-start">
+            <h3 className="text-base font-bold text-destructive">
               أرشفة القسم {classToArchive.code}
             </h3>
 
             {classToArchive.headcount > 0 ? (
               <div className="space-y-3">
-                <p className="text-xs text-amber-800 bg-amber-50 p-3 rounded-lg border border-amber-200">
-                  يضم هذا القسم حاليًا <strong>{classToArchive.headcount}</strong> تلميذ نشط. يجب نقلهم
-                  إلى قسم بديل قبل تأكيد الأرشفة.
+                <p className="text-xs text-amber-800 bg-amber-500/10 p-3 rounded-lg border border-amber-500/20">
+                  يضم هذا القسم حاليًا{' '}
+                  <strong className="tabular-nums">{classToArchive.headcount}</strong> تلميذ نشط.
+                  يجب نقلهم إلى قسم بديل قبل تأكيد الأرشفة.
                 </p>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                <div className="space-y-1">
+                  <Label htmlFor="target-class" className="text-xs font-semibold">
                     نقل التلاميذ إلى قسم بديل
-                  </label>
+                  </Label>
                   <select
+                    id="target-class"
                     value={targetClassId}
                     onChange={(e) => setTargetClassId(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
-                    <option value="">اختر القسم المستهدف...</option>
+                    <option value="">اختر القسم المستهدف…</option>
                     {classesList
                       .filter((c) => c.id !== classToArchive.id)
                       .map((c) => (
@@ -218,31 +277,49 @@ export default function ClassesPage() {
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-gray-600">
+              <p className="text-xs text-muted-foreground">
                 هل أنت متأكد من رغبتك في أرشفة هذا القسم؟ لن يظهر في القوائم النشطة بعد الآن.
               </p>
             )}
 
-            <div className="flex justify-end gap-2 pt-3 border-t">
-              <button
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setArchiveModalOpen(false)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50"
               >
                 إلغاء
-              </button>
-              <button
-                disabled={
-                  (classToArchive.headcount > 0 && !targetClassId) || archiving
-                }
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={(classToArchive.headcount > 0 && !targetClassId) || archiving}
                 onClick={handleArchive}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg text-xs font-medium"
               >
-                {archiving ? 'جاري الأرشفة...' : 'تأكيد الأرشفة'}
-              </button>
+                {archiving ? 'جاري الأرشفة…' : 'تأكيد الأرشفة'}
+              </Button>
             </div>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+export default function ClassesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <ClassesContent />
+    </Suspense>
   );
 }

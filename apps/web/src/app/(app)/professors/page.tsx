@@ -1,25 +1,29 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  type ClassRow,
-  type ImportReport,
-  type ProfessorRow,
-  type SchoolSlot,
-} from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
+import { Upload } from 'lucide-react';
+import type { ClassRow, ImportReport, ProfessorRow, SchoolSlot } from '@oriachad/shared';
 import { SlotGrid } from '@/components/SlotGrid';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { FilterBar } from '@/components/ui/filter-bar';
+import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { apiFetch } from '@/lib/api';
+import { useUrlParam } from '@/lib/use-url-param';
 
-export default function ProfessorsPage() {
+function ProfessorsContent() {
   const [professors, setProfessors] = useState<ProfessorRow[]>([]);
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Filters
-  const [selectedSubject, setSelectedSubject] = useState<string>('');
-  const [activeFilter, setActiveFilter] = useState<string>('ALL');
+  // URL-driven filters
+  const [selectedSubject, setSelectedSubject] = useUrlParam('subject');
+  const [activeFilter, setActiveFilter] = useUrlParam('active', 'ALL');
 
   // Import modal
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -142,31 +146,22 @@ export default function ProfessorsPage() {
     setSavingAssignments(true);
     setAssignError(null);
     try {
-      await apiFetch(`/professors/${assignModalProf.id}/assignments`, {
+      await apiFetch<ProfessorRow>(`/professors/${assignModalProf.id}/classes`, {
         method: 'PUT',
         body: JSON.stringify({ classIds: selectedClassIds }),
       });
       setAssignModalProf(null);
-      setMsg({ type: 'ok', text: 'تم تحديث إسناد الأقسام بنجاح.' });
+      setMsg({ type: 'ok', text: 'تم تحديث الإسناد التربوي بنجاح.' });
       loadData();
     } catch (err: unknown) {
-      const errorObj = err as { code?: string; details?: { classId?: number } };
-      if (errorObj?.code === 'CONFLICT') {
-        const conflictClassId = errorObj?.details?.classId;
-        const cls = classesList.find((c) => c.id === conflictClassId);
-        setAssignError(
-          `القسم ${cls ? cls.code : conflictClassId} مسند بالفعل لأستاذ آخر في نفس المادة لهذا الموسم.`,
-        );
-      } else {
-        setAssignError(err instanceof Error ? err.message : 'فشل تحديث إسناد الأقسام.');
-      }
+      setAssignError(err instanceof Error ? err.message : 'فشل حفظ الإسناد التربوي.');
     } finally {
       setSavingAssignments(false);
     }
   };
 
-  // Import flow
-  const handleUploadAndCheck = async () => {
+  // Import handlers
+  const handleCheckFile = async () => {
     if (!selectedFile) return;
     setUploading(true);
     setImportError(null);
@@ -228,327 +223,357 @@ export default function ProfessorsPage() {
   const uniqueSubjects = Array.from(subjectsMap.keys()).sort();
 
   return (
-    <div className="space-y-6 text-right">
-      {/* Title & Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">الأساتذة والمواد</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            إدارة الطاقم التربوي، منسقي المواد، الساعات الشاغرة والإسناد التربوي للموسم الحالي.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/classes"
-            className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white hover:bg-gray-50 transition"
-          >
-            الأقسام التربوية
-          </Link>
-          <button
-            onClick={() => {
-              setImportModalOpen(true);
-              setSelectedFile(null);
-              setCheckReport(null);
-              setImportError(null);
-            }}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition shadow-sm"
-          >
-            استيراد قائمة الأساتذة
-          </button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="الأساتذة والمواد"
+        description="إدارة الطاقم التربوي، منسقي المواد، الساعات الشاغرة والإسناد التربوي للموسم الحالي."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/classes">الأقسام التربوية</Link>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setImportModalOpen(true);
+                setSelectedFile(null);
+                setCheckReport(null);
+                setImportError(null);
+              }}
+              className="gap-2"
+            >
+              <Upload className="size-4" aria-hidden="true" />
+              استيراد قائمة الأساتذة
+            </Button>
+          </div>
+        }
+      />
 
-      {/* Messages */}
       {msg && (
         <div
-          className={`p-4 rounded-xl text-sm ${
-            msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+          role="alert"
+          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
+            msg.type === 'ok'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
           }`}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-wrap gap-4 items-center justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">المادة</label>
-            <select
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="">جميع المواد</option>
-              {uniqueSubjects.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">الحالة</label>
-            <select
-              value={activeFilter}
-              onChange={(e) => setActiveFilter(e.target.value)}
-              className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="ALL">الكل</option>
-              <option value="ACTIVE">النشطون فقط</option>
-              <option value="INACTIVE">غير النشطين</option>
-            </select>
-          </div>
+      <FilterBar
+        actions={
+          <span className="text-sm text-muted-foreground">
+            إجمالي الأساتذة:{' '}
+            <strong className="tabular-nums text-foreground">{professors.length}</strong>
+          </span>
+        }
+      >
+        <div className="w-56 space-y-1">
+          <Label htmlFor="subject-filter" className="text-xs font-medium">
+            المادة
+          </Label>
+          <select
+            id="subject-filter"
+            value={selectedSubject}
+            onChange={(e) => setSelectedSubject(e.target.value)}
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <option value="">جميع المواد</option>
+            {uniqueSubjects.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="text-sm text-gray-500">
-          إجمالي الأساتذة: <span className="font-semibold text-gray-800">{professors.length}</span>
+        <div className="w-48 space-y-1">
+          <Label htmlFor="active-filter" className="text-xs font-medium">
+            الحالة
+          </Label>
+          <select
+            id="active-filter"
+            value={activeFilter}
+            onChange={(e) => setActiveFilter(e.target.value)}
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <option value="ALL">الكل</option>
+            <option value="ACTIVE">النشطون فقط</option>
+            <option value="INACTIVE">غير النشطين</option>
+          </select>
         </div>
-      </div>
+      </FilterBar>
 
-      {/* Professors Grouped by Subject */}
-      {loading ? (
-        <div className="p-12 text-center text-gray-500">جاري تحميل قائمة الأساتذة...</div>
-      ) : uniqueSubjects.length === 0 ? (
-        <div className="p-12 text-center bg-white rounded-xl border border-gray-200 text-gray-500">
-          لا يوجد أساتذة مسجلين في هذا الموسم. يمكنك استيراد الأساتذة عبر ملف إكسل.
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {uniqueSubjects.map((subCode) => {
-            const profs = subjectsMap.get(subCode) ?? [];
-            return (
-              <div
-                key={subCode}
-                className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
-              >
-                <div className="bg-gray-50 px-5 py-3 border-b border-gray-200 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-gray-900 text-base">{subCode}</span>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
-                      {profs.length} أستاذ
-                    </span>
+      <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
+        {loading ? (
+          <div className="space-y-4 rounded-xl border border-border bg-card p-6">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : uniqueSubjects.length === 0 ? (
+          <EmptyState
+            title="لا يوجد أساتذة مسجلين في هذا الموسم."
+            description="يمكنك استيراد الأساتذة عبر ملف إكسل من منصة الرقمنة."
+            action={{ label: 'استيراد الأساتذة', href: '/professors' }}
+          />
+        ) : (
+          <div className="space-y-6">
+            {uniqueSubjects.map((subCode) => {
+              const profs = subjectsMap.get(subCode) ?? [];
+              return (
+                <div
+                  key={subCode}
+                  className="rounded-xl border border-border bg-card overflow-hidden"
+                >
+                  <div className="bg-muted/60 px-5 py-3 border-b border-border flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="font-display font-bold text-foreground text-base">
+                        {subCode}
+                      </span>
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground font-semibold tabular-nums">
+                        {profs.length} أستاذ
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-border text-sm">
+                      <thead className="bg-muted/30 text-muted-foreground text-xs font-medium">
+                        <tr>
+                          <th className="px-5 py-3 text-start">المنسق</th>
+                          <th className="px-5 py-3 text-start">الاسم واللقب</th>
+                          <th className="px-5 py-3 text-start">الأقسام المسندة</th>
+                          <th className="px-5 py-3 text-start">الساعات الشاغرة</th>
+                          <th className="px-5 py-3 text-start">الاتصال</th>
+                          <th className="px-5 py-3 text-start">الحالة</th>
+                          <th className="px-5 py-3 text-center">إجراءات</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {profs.map((prof) => (
+                          <tr key={prof.id} className="hover:bg-muted/40 transition-colors">
+                            <td className="px-5 py-3 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => toggleCoordinator(prof)}
+                                className={`text-xs px-2 py-0.5 rounded font-medium transition ${
+                                  prof.isCoordinator
+                                    ? 'bg-amber-500/10 text-amber-800 border border-amber-500/20'
+                                    : 'text-muted-foreground hover:bg-muted'
+                                }`}
+                              >
+                                {prof.isCoordinator ? 'منسق المادة ★' : 'تعيين كمنسق'}
+                              </button>
+                            </td>
+                            <td className="px-5 py-3 font-medium text-foreground whitespace-nowrap">
+                              {prof.fullName}
+                            </td>
+                            <td className="px-5 py-3">
+                              <div className="flex flex-wrap gap-1 max-w-xs">
+                                {prof.classCodes.length === 0 ? (
+                                  <span className="text-xs text-muted-foreground">غير مسند</span>
+                                ) : (
+                                  prof.classCodes.map((code) => (
+                                    <span
+                                      key={code}
+                                      className="text-xs px-2 py-0.5 bg-secondary text-secondary-foreground rounded font-medium"
+                                    >
+                                      {code}
+                                    </span>
+                                  ))
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-5 py-3 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => openSlotModal(prof)}
+                                className="text-xs text-primary hover:underline font-medium"
+                              >
+                                {prof.freeSlots && prof.freeSlots.length > 0 ? (
+                                  <span className="tabular-nums">
+                                    {prof.freeSlots.length} فترات شاغرة
+                                  </span>
+                                ) : (
+                                  'تحديد الساعات الشاغرة'
+                                )}
+                              </button>
+                            </td>
+                            <td className="px-5 py-3 whitespace-nowrap text-xs text-muted-foreground">
+                              {prof.phone || prof.email ? (
+                                <div>
+                                  {prof.phone && <div>{prof.phone}</div>}
+                                  {prof.email && <div>{prof.email}</div>}
+                                </div>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="px-5 py-3 whitespace-nowrap">
+                              <StatusBadge status={prof.isActive ? 'success' : 'muted'}>
+                                {prof.isActive ? 'نشط' : 'غير نشط'}
+                              </StatusBadge>
+                            </td>
+                            <td className="px-5 py-3 whitespace-nowrap text-center">
+                              <div className="flex items-center justify-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openAssignModal(prof)}
+                                  className="text-xs text-primary hover:text-primary"
+                                >
+                                  تعديل الإسناد
+                                </Button>
+                                <span className="text-border">|</span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => toggleActive(prof)}
+                                  className={`text-xs ${
+                                    prof.isActive
+                                      ? 'text-destructive hover:text-destructive'
+                                      : 'text-emerald-700 hover:text-emerald-800'
+                                  }`}
+                                >
+                                  {prof.isActive ? 'تعطيل' : 'تفعيل'}
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
-
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead className="bg-gray-50 text-gray-500 text-xs font-medium">
-                      <tr>
-                        <th className="px-5 py-3 text-right">المنسق</th>
-                        <th className="px-5 py-3 text-right">الاسم واللقب</th>
-                        <th className="px-5 py-3 text-right">الأقسام المسندة</th>
-                        <th className="px-5 py-3 text-right">الساعات الشاغرة</th>
-                        <th className="px-5 py-3 text-right">الاتصال</th>
-                        <th className="px-5 py-3 text-right">الحالة</th>
-                        <th className="px-5 py-3 text-center">إجراءات</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 bg-white">
-                      {profs.map((prof) => (
-                        <tr key={prof.id} className="hover:bg-gray-50/70 transition">
-                          <td className="px-5 py-3 whitespace-nowrap">
-                            <button
-                              onClick={() => toggleCoordinator(prof)}
-                              title={prof.isCoordinator ? 'منسق المادة (انقر للإلغاء)' : 'تعيين كمنسق مادة'}
-                              className={`text-lg transition ${
-                                prof.isCoordinator
-                                  ? 'text-amber-500 hover:text-amber-600 scale-110'
-                                  : 'text-gray-300 hover:text-gray-400'
-                              }`}
-                            >
-                              ★
-                            </button>
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap font-medium text-gray-900">
-                            {prof.fullName}
-                          </td>
-                          <td className="px-5 py-3">
-                            <div className="flex flex-wrap gap-1.5 items-center">
-                              {prof.classCodes.length > 0 ? (
-                                prof.classCodes.map((code) => (
-                                  <span
-                                    key={code}
-                                    className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200"
-                                  >
-                                    {code}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className="text-gray-400 text-xs">لا يوجد أقسام مسندة</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap text-xs text-gray-600">
-                            {prof.freeSlots?.length > 0 ? (
-                              <span className="text-amber-700 font-medium bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                {prof.freeSlots.length} فترة شاغرة
-                              </span>
-                            ) : (
-                              <span className="text-gray-400">غير محددة</span>
-                            )}
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap text-xs text-gray-500">
-                            <div>{prof.phone || '—'}</div>
-                            <div className="text-gray-400 text-[11px]">{prof.email || ''}</div>
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap">
-                            <button
-                              onClick={() => toggleActive(prof)}
-                              className={`px-2.5 py-1 rounded-full text-xs font-semibold transition ${
-                                prof.isActive
-                                  ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                              }`}
-                            >
-                              {prof.isActive ? 'نشط' : 'غير نشط'}
-                            </button>
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap text-center space-x-2 space-x-reverse">
-                            <button
-                              onClick={() => openAssignModal(prof)}
-                              className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded bg-blue-50 hover:bg-blue-100"
-                            >
-                              إسناد الأقسام
-                            </button>
-                            <button
-                              onClick={() => openSlotModal(prof)}
-                              className="text-xs text-amber-700 hover:text-amber-900 font-medium px-2 py-1 rounded bg-amber-50 hover:bg-amber-100"
-                            >
-                              الساعات الشاغرة
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Free Slots Modal */}
       {slotModalProf && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-6 text-right space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <h2 className="text-lg font-bold text-gray-900">
-                الساعات الشاغرة للأستاذ: {slotModalProf.fullName} ({slotModalProf.subjectCode})
-              </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-background rounded-2xl max-w-lg w-full p-6 shadow-xl border border-border space-y-4 text-start">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="font-display text-base font-bold text-foreground">
+                الساعات الشاغرة للأستاذ: {slotModalProf.fullName}
+              </h3>
               <button
+                type="button"
                 onClick={() => setSlotModalProf(null)}
-                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
+                className="text-muted-foreground hover:text-foreground text-xl font-bold"
               >
-                ✕
+                ×
               </button>
             </div>
-            <p className="text-xs text-gray-500">
-              حدد الفترات التي لا يدرس فيها الأستاذ أو يكون متاحًا فيها للاستقبال والمقابلات (فترات الشغور).
+
+            <p className="text-xs text-muted-foreground">
+              حدد الفترات الزمنية الأسبوعية التي يكون فيها الأستاذ متاحاً لمقابلات التوجيه أو
+              التنسيق.
             </p>
 
-            <SlotGrid
-              value={currentSlots}
-              onChange={setCurrentSlots}
-              activeLabel="فترة شاغرة"
-              inactiveLabel="فترة تدريس"
-            />
+            <div className="pt-2">
+              <SlotGrid value={currentSlots} onChange={setCurrentSlots} />
+            </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
-              <button
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setSlotModalProf(null)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
               >
                 إلغاء
-              </button>
-              <button
-                type="button"
-                onClick={saveFreeSlots}
-                disabled={savingSlots}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
-              >
-                {savingSlots ? 'جاري الحفظ...' : 'حفظ الساعات الشاغرة'}
-              </button>
+              </Button>
+              <Button type="button" size="sm" disabled={savingSlots} onClick={saveFreeSlots}>
+                {savingSlots ? 'جاري الحفظ…' : 'حفظ التغييرات'}
+              </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Class Assignment Modal */}
+      {/* Assignment Modal */}
       {assignModalProf && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 text-right space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <h2 className="text-lg font-bold text-gray-900">
-                إسناد الأقسام: {assignModalProf.fullName}
-              </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-background rounded-2xl max-w-md w-full p-6 shadow-xl border border-border space-y-4 text-start">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="font-display text-base font-bold text-foreground">
+                إسناد الأقسام للأستاذ: {assignModalProf.fullName}
+              </h3>
               <button
+                type="button"
                 onClick={() => setAssignModalProf(null)}
-                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
+                className="text-muted-foreground hover:text-foreground text-xl font-bold"
               >
-                ✕
+                ×
               </button>
             </div>
-            <p className="text-xs text-gray-500">
-              اختر الأقسام التي يقوم الأستاذ بتدريسها لمادة ({assignModalProf.subjectCode}) هذا الموسم.
+
+            <p className="text-xs text-muted-foreground">
+              المادة: <strong>{assignModalProf.subjectCode}</strong>. اختر الأقسام التي يدرّسها هذا
+              الأستاذ.
             </p>
 
             {assignError && (
-              <div className="p-3 rounded-lg text-xs bg-rose-50 border border-rose-200 text-rose-800">
+              <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-xs">
                 {assignError}
               </div>
             )}
 
-            <div className="max-h-60 overflow-y-auto space-y-2 border border-gray-200 rounded-xl p-3 bg-gray-50">
-              {classesList.length === 0 ? (
-                <div className="text-xs text-gray-500 text-center py-4">
-                  لا توجد أقسام مسجلة لهذا الموسم.
-                </div>
-              ) : (
-                classesList.map((cls) => {
-                  const checked = selectedClassIds.includes(cls.id);
-                  return (
-                    <label
-                      key={cls.id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 cursor-pointer text-sm"
-                    >
-                      <span className="font-semibold text-gray-800">{cls.code}</span>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedClassIds([...selectedClassIds, cls.id]);
-                          } else {
-                            setSelectedClassIds(selectedClassIds.filter((id) => id !== cls.id));
-                          }
-                        }}
-                        className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 h-4 w-4"
-                      />
-                    </label>
-                  );
-                })
-              )}
+            <div className="max-h-60 overflow-y-auto space-y-2 border border-border rounded-lg p-3">
+              {classesList.map((cls) => {
+                const checked = selectedClassIds.includes(cls.id);
+                return (
+                  <label
+                    key={cls.id}
+                    className="flex items-center gap-2 p-1.5 hover:bg-muted/50 rounded cursor-pointer text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedClassIds([...selectedClassIds, cls.id]);
+                        } else {
+                          setSelectedClassIds(selectedClassIds.filter((id) => id !== cls.id));
+                        }
+                      }}
+                      className="rounded border-input text-primary focus:ring-primary size-4"
+                    />
+                    <span className="font-medium text-foreground">{cls.code}</span>
+                    <span className="text-xs text-muted-foreground">({cls.headcount} تلميذ)</span>
+                  </label>
+                );
+              })}
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-200">
-              <button
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setAssignModalProf(null)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
               >
                 إلغاء
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                onClick={saveAssignments}
+                size="sm"
                 disabled={savingAssignments}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+                onClick={saveAssignments}
               >
-                {savingAssignments ? 'جاري الحفظ...' : 'حفظ الإسناد'}
-              </button>
+                {savingAssignments ? 'جاري الحفظ…' : 'حفظ الإسناد'}
+              </Button>
             </div>
           </div>
         </div>
@@ -556,98 +581,154 @@ export default function ProfessorsPage() {
 
       {/* Import Modal */}
       {importModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-xl w-full p-6 text-right space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <h2 className="text-lg font-bold text-gray-900">استيراد الأساتذة والإسناد</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-background rounded-2xl max-w-xl w-full p-6 shadow-xl border border-border space-y-4 text-start">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="font-display text-base font-bold text-foreground">
+                استيراد قائمة الأساتذة والإسناد
+              </h3>
               <button
+                type="button"
                 onClick={() => setImportModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
+                className="text-muted-foreground hover:text-foreground text-xl font-bold"
               >
-                ✕
+                ×
               </button>
             </div>
 
-            <p className="text-xs text-gray-600 leading-relaxed">
-              ارفع ملف إكسل يحتوي أعمدة: اللقب والاسم، المادة، الهاتف (اختياري)، البريد الإلكتروني (اختياري)، والأقسام (مفصولة بفواصل أو شرطات).
+            <p className="text-xs text-muted-foreground">
+              قم برفع ملف Excel (.xlsx) الخاص بقائمة الأساتذة والإسناد التربوي المستخرج من الرقمنة.
             </p>
 
-            <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center space-y-2 bg-gray-50">
-              <input
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                className="text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
-              />
-              {selectedFile && (
-                <div className="text-xs text-gray-500 font-medium">الملف المختار: {selectedFile.name}</div>
-              )}
-            </div>
-
             {importError && (
-              <div className="p-3 rounded-lg text-xs bg-rose-50 border border-rose-200 text-rose-800">
+              <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-xs">
                 {importError}
               </div>
             )}
 
-            {checkReport && (
-              <div className="space-y-3 p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs">
-                <div className="font-semibold text-gray-800">نتيجة الفحص الأولي:</div>
-                <div className="grid grid-cols-2 gap-2 text-gray-600">
-                  <div>إجمالي الأسطر: {checkReport.totalRows}</div>
-                  <div>الأسطر الصالحة: {checkReport.validRows}</div>
+            {!checkReport ? (
+              <div className="space-y-4">
+                <div className="border-2 border-dashed border-border rounded-xl p-8 text-center hover:border-primary transition">
+                  <input
+                    type="file"
+                    accept=".xlsx"
+                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                    className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-secondary file:text-secondary-foreground hover:file:bg-secondary/80 cursor-pointer"
+                  />
+                  {selectedFile && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      الملف المختار: {selectedFile.name}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setImportModalOpen(false)}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!selectedFile || uploading}
+                    onClick={handleCheckFile}
+                  >
+                    {uploading ? 'جاري الفحص…' : 'فحص الملف'}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="bg-muted/50 p-2.5 rounded-lg border border-border">
+                    <div className="text-xs text-muted-foreground">إجمالي الصفوف</div>
+                    <div className="text-base font-bold tabular-nums text-foreground">
+                      {checkReport.totalRows}
+                    </div>
+                  </div>
+                  <div className="bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+                    <div className="text-xs text-emerald-700">صالحة</div>
+                    <div className="text-base font-bold tabular-nums text-emerald-800">
+                      {checkReport.validRows}
+                    </div>
+                  </div>
+                  <div className="bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
+                    <div className="text-xs text-amber-700">ملاحظات</div>
+                    <div className="text-base font-bold tabular-nums text-amber-800">
+                      {checkReport.issues.length}
+                    </div>
+                  </div>
                 </div>
 
                 {checkReport.issues.length > 0 && (
-                  <div className="text-rose-700 space-y-1">
-                    <div className="font-semibold">تنبيهات وأخطاء ({checkReport.issues.length}):</div>
-                    <ul className="list-disc list-inside max-h-32 overflow-y-auto space-y-0.5">
-                      {checkReport.issues.slice(0, 5).map((iss, i) => (
-                        <li key={i}>
-                          سطر {iss.row}: {iss.code} ({iss.column} - {iss.value})
+                  <div className="p-3 bg-muted/60 border border-border rounded-lg text-xs max-h-32 overflow-y-auto space-y-1">
+                    <div className="font-semibold text-foreground">ملاحظات الفحص:</div>
+                    <ul className="list-disc list-inside space-y-0.5 text-muted-foreground">
+                      {checkReport.issues.map((i, idx) => (
+                        <li key={idx}>
+                          صف {i.row}: {i.code} {i.value ? `(${i.value})` : ''}
                         </li>
                       ))}
-                      {checkReport.issues.length > 5 && (
-                        <li>... و {checkReport.issues.length - 5} مشاكل أخرى</li>
-                      )}
                     </ul>
                   </div>
                 )}
+
+                <div className="flex justify-between items-center pt-3 border-t border-border">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckReport(null);
+                      setSelectedFile(null);
+                    }}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    ← ملف آخر
+                  </button>
+
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setImportModalOpen(false)}
+                    >
+                      إلغاء
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!checkReport.canCommit || committing}
+                      onClick={handleCommit}
+                    >
+                      {committing ? 'جاري الحفظ…' : 'تأكيد واستيراد'}
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-200">
-              <button
-                type="button"
-                onClick={() => setImportModalOpen(false)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
-              >
-                إلغاء
-              </button>
-
-              {!checkReport ? (
-                <button
-                  type="button"
-                  onClick={handleUploadAndCheck}
-                  disabled={!selectedFile || uploading}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
-                >
-                  {uploading ? 'جاري الفحص...' : 'فحص الملف'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleCommit}
-                  disabled={!checkReport.canCommit || committing}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
-                >
-                  {committing ? 'جاري الاستيراد...' : 'تأكيد الاستيراد'}
-                </button>
-              )}
-            </div>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+export default function ProfessorsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <ProfessorsContent />
+    </Suspense>
   );
 }

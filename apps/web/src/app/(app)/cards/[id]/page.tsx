@@ -189,7 +189,9 @@ export default function AdviserCardPage() {
           </div>
           <h1 className="text-2xl font-bold">{card.titleAr}</h1>
           {card.origin === 'REFERENCE' && card.sourceVersion !== null && (
-            <p className="text-sm text-muted-foreground">نسختك مبنية على الإصدار v{card.sourceVersion}</p>
+            <p className="text-sm text-muted-foreground">
+              نسختك مبنية على الإصدار v{card.sourceVersion}
+            </p>
           )}
         </div>
         <div className="flex gap-2">

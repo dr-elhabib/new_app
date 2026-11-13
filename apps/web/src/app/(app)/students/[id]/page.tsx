@@ -2,18 +2,10 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  type ClassRow,
-  type StudentDetail,
-  type UpdateStudentInput,
-} from '@oriachad/shared';
+import { type ClassRow, type StudentDetail, type UpdateStudentInput } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
-export default function StudentDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function StudentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const studentId = Number(resolvedParams.id);
 
@@ -167,7 +159,9 @@ export default function StudentDetailPage({
   };
 
   if (loading) {
-    return <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات التلميذ...</div>;
+    return (
+      <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات التلميذ...</div>
+    );
   }
 
   if (!student) {
@@ -203,7 +197,9 @@ export default function StudentDetailPage({
           }`}
         >
           <span>{msg.text}</span>
-          <button onClick={() => setMsg(null)} className="font-bold">×</button>
+          <button onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
@@ -218,19 +214,20 @@ export default function StudentDetailPage({
                   student.status === 'ACTIVE'
                     ? 'bg-emerald-100 text-emerald-800'
                     : student.status === 'TRANSFERRED'
-                    ? 'bg-purple-100 text-purple-800'
-                    : 'bg-rose-100 text-rose-800'
+                      ? 'bg-purple-100 text-purple-800'
+                      : 'bg-rose-100 text-rose-800'
                 }`}
               >
                 {student.status === 'ACTIVE'
                   ? 'نشط'
                   : student.status === 'TRANSFERRED'
-                  ? 'محول'
-                  : 'مشطوب'}
+                    ? 'محول'
+                    : 'مشطوب'}
               </span>
             </div>
             <p className="text-sm text-gray-500">
-              رقم التعريف الوطني: <span className="font-mono text-gray-700">{student.matricule || 'غير محدد'}</span>
+              رقم التعريف الوطني:{' '}
+              <span className="font-mono text-gray-700">{student.matricule || 'غير محدد'}</span>
             </p>
           </div>
 
@@ -330,7 +327,8 @@ export default function StudentDetailPage({
             <span>🔒</span> البيانات الاجتماعية والصحية (حساسة)
           </h2>
           <p className="text-xs text-gray-500 mt-1">
-            هذه البيانات محمية ومتاحة للمستشار فقط، وتخضع لسياسات حفظ البيانات وحذفها عند انتهاء الآجال القانونية.
+            هذه البيانات محمية ومتاحة للمستشار فقط، وتخضع لسياسات حفظ البيانات وحذفها عند انتهاء
+            الآجال القانونية.
           </p>
         </div>
 
@@ -462,7 +460,9 @@ export default function StudentDetailPage({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">نوع العملية</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  نوع العملية
+                </label>
                 <select
                   value={removeKind}
                   onChange={(e) => setRemoveKind(e.target.value as 'TRANSFERRED' | 'REMOVED')}

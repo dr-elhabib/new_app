@@ -2,19 +2,11 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  type ClassDetail,
-  type PatchClassInput,
-  type SchoolSlot,
-} from '@oriachad/shared';
+import { type ClassDetail, type PatchClassInput, type SchoolSlot } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { SlotGrid } from '@/components/SlotGrid';
 
-export default function ClassDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function ClassDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const classId = Number(resolvedParams.id);
 
@@ -69,7 +61,9 @@ export default function ClassDetailPage({
   };
 
   if (loading) {
-    return <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات القسم...</div>;
+    return (
+      <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات القسم...</div>
+    );
   }
 
   if (!cls) {
@@ -110,7 +104,9 @@ export default function ClassDetailPage({
           }`}
         >
           <span>{msg.text}</span>
-          <button onClick={() => setMsg(null)} className="font-bold">×</button>
+          <button onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
@@ -169,7 +165,8 @@ export default function ClassDetailPage({
           <div>
             <h2 className="text-lg font-bold text-gray-900">فترات الراحة الأسبوعية للقسم</h2>
             <p className="text-xs text-gray-500">
-              حدد الحصص التي لا يدرس فيها القسم (فترات فراغ / راحة أسبوعية) لتنظيم أنشطة التوجيه والمقابلات الجماعية.
+              حدد الحصص التي لا يدرس فيها القسم (فترات فراغ / راحة أسبوعية) لتنظيم أنشطة التوجيه
+              والمقابلات الجماعية.
             </p>
           </div>
 

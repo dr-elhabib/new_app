@@ -93,4 +93,17 @@ describe('goldenSchool fixture', () => {
       expect(matched).toHaveLength(1);
     }
   });
+
+  it('places every 4AM student in one of two last-year classes, each with its own MATH professor', () => {
+    const byClass = new Map<string, number[]>();
+    for (const e of goldenSchool.lastYearEnrollments) {
+      byClass.set(e.classCode, [...(byClass.get(e.classCode) ?? []), e.studentId]);
+    }
+    expect(byClass.get('3AM1')).toHaveLength(15);
+    expect(byClass.get('3AM2')).toHaveLength(15);
+    expect(goldenSchool.lastYearAssignments.map((a) => `${a.professorKey}:${a.classCode}`)).toEqual([
+      'MATH_A:3AM1',
+      'MATH_B:3AM2',
+    ]);
+  });
 });

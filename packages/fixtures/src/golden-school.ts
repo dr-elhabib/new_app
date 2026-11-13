@@ -27,6 +27,11 @@ export interface GoldenSchool {
   lastYearGrades: { studentId: number; subject: string; term: 'ANNUAL'; mark: number }[];
   streams: { code: 'SCI' | 'LET'; nameAr: string }[];
   wishes: { studentId: number; ranked: ('SCI' | 'LET')[] }[];
+  /** Last school year: the 4AM students (120..149) were in 3AM1 (120..134) and 3AM2 (135..149). */
+  lastYearClasses: { code: string; level: '3AM' }[];
+  lastYearEnrollments: { studentId: number; classCode: string }[];
+  /** Two MATH professors last year, one per class (MATH means 12.47 in 3AM1, 12.07 in 3AM2). */
+  lastYearAssignments: { professorKey: string; fullName: string; subject: string; classCode: string }[];
 }
 
 const subjects = [
@@ -172,7 +177,23 @@ function buildGoldenSchool(): GoldenSchool {
     });
   }
 
+  const lastYearClasses: GoldenSchool['lastYearClasses'] = [
+    { code: '3AM1', level: '3AM' },
+    { code: '3AM2', level: '3AM' },
+  ];
+  const lastYearEnrollments: GoldenSchool['lastYearEnrollments'] = [];
+  for (let id = 120; id <= 149; id++) {
+    lastYearEnrollments.push({ studentId: id, classCode: id <= 134 ? '3AM1' : '3AM2' });
+  }
+  const lastYearAssignments: GoldenSchool['lastYearAssignments'] = [
+    { professorKey: 'MATH_A', fullName: 'أستاذ الرياضيات أ', subject: 'MATH', classCode: '3AM1' },
+    { professorKey: 'MATH_B', fullName: 'أستاذ الرياضيات ب', subject: 'MATH', classCode: '3AM2' },
+  ];
+
   return {
+    lastYearClasses,
+    lastYearEnrollments,
+    lastYearAssignments,
     schoolType: 'MIDDLE',
     schoolYearLabel: '2026/2027',
     referenceDate: '2026-12-31',

@@ -142,6 +142,14 @@ export default function GradeImportPage() {
     }
   };
 
+  // Rows the adviser chose to leave out (bad marks, missing dates, a row that is not a student).
+  const [skipRows, setSkipRows] = useState<number[]>([]);
+  // A skipped row no longer blocks, but an unknown subject column (reported on row 1) must be mapped or ignored.
+  const blockingLeft = (checkReport?.issues ?? []).filter(
+    (iss) => iss.code === 'SUBJECT_UNKNOWN' || !skipRows.includes(iss.row),
+  );
+  const canConfirm = checkReport !== null && (checkReport.canCommit || blockingLeft.length === 0);
+
   const handleCommit = async () => {
     if (!checkReport) return;
     setCommitting(true);
@@ -152,6 +160,7 @@ export default function GradeImportPage() {
         method: 'POST',
         body: JSON.stringify({
           fileId: checkReport.fileId,
+          skipRows,
           options: { term, classCode: selectedClassCode },
         }),
       });
@@ -279,7 +288,7 @@ export default function GradeImportPage() {
                   : 'bg-amber-100 text-amber-800'
               }`}
             >
-              {checkReport.canCommit ? 'جاهز للتأكيد' : 'يتطلب معالجة المطابقات'}
+              {canConfirm ? 'جاهز للتأكيد' : 'يتطلب معالجة المطابقات'}
             </span>
           </div>
 
@@ -379,7 +388,20 @@ export default function GradeImportPage() {
                       key={i}
                       className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800"
                     >
-                      السطر {iss.row}: {iss.code} ({iss.column} - {iss.value})
+                      <div className="flex items-center justify-between gap-3">
+                        <span>
+                          السطر {iss.row}: {iss.code} ({iss.column} - {iss.value})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSkipRows((prev) => (prev.includes(iss.row) ? prev.filter((r) => r !== iss.row) : [...prev, iss.row]))
+                          }
+                          className="shrink-0 px-2 py-1 rounded border border-rose-300 bg-white hover:bg-rose-100"
+                        >
+                          {skipRows.includes(iss.row) ? 'إلغاء التخطي' : 'تخطي السطر'}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -392,7 +414,7 @@ export default function GradeImportPage() {
             <button
               type="button"
               onClick={handleCommit}
-              disabled={!checkReport.canCommit || committing}
+              disabled={!canConfirm || committing}
               className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition shadow-sm"
             >
               {committing ? 'جاري تأكيد الاستيراد...' : 'تأكيد وحفظ النقاط في قاعدة البيانات'}
@@ -417,6 +439,7 @@ export default function GradeImportPage() {
                 onChange={(e) => setAliasCanonical(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50"
               >
+                <option value="__IGNORE__">تجاهل هذا العمود (ليس مادة)</option>
                 <option value="MATH">الرياضيات (MATH)</option>
                 <option value="PHY">العلوم الفيزيائية والتكنولوجيا (PHY)</option>
                 <option value="SVT">علوم الطبيعة والحياة (SVT)</option>

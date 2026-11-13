@@ -205,8 +205,17 @@ export class ClassesService {
     };
   }
 
+  /** Reading a class of any year is fine; changing one needs it to belong to the selected (current) year. */
+  private async assertInSelectedYear(scope: OwnerScope, id: number): Promise<void> {
+    const [row] = await this.db
+      .select({ id: classes.id })
+      .from(classes)
+      .where(and(eq(classes.id, id), eq(classes.adviserId, scope.adviserId), eq(classes.schoolYearId, scope.yearId)));
+    if (!row) throw new AppError(ErrorCode.NOT_FOUND);
+  }
+
   async update(scope: OwnerScope, id: number, input: PatchClassInput): Promise<ClassDetail> {
-    await this.get(scope, id);
+    await this.assertInSelectedYear(scope, id);
 
     const updates: Record<string, unknown> = {};
     if (input.headTeacherProfessorId !== undefined) {
@@ -232,7 +241,7 @@ export class ClassesService {
   }
 
   async archive(scope: OwnerScope, id: number, input: ArchiveClassInput): Promise<{ ok: true }> {
-    await this.get(scope, id);
+    await this.assertInSelectedYear(scope, id);
 
     const activeEnrolled = await this.db
       .select({ enrollmentId: enrollments.id })

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { students } from '../src/db/schema/index';
+import { eq } from 'drizzle-orm';
+import { interviews, students } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 
@@ -288,6 +289,30 @@ describe('Interviews (2.22)', () => {
       expect([a.status, b.status].sort()).toEqual([200, 201]);
       expect(a.body.id).toBe(b.body.id);
       expect((await agent.get('/api/interviews')).body).toHaveLength(1);
+    });
+
+    it('a retry finishes a submission that was created but never conducted', async () => {
+      const { agent, studentId } = await setup();
+      const clientSubmissionId = 'd6ee489e-8bf9-4888-9912-ace4e6543005';
+      // What an interrupted first attempt leaves behind: the interview exists with the id, still scheduled.
+      const [row] = await t.db
+        .select({ adviserId: students.adviserId })
+        .from(students)
+        .where(eq(students.id, studentId));
+      await t.db.insert(interviews).values({
+        adviserId: row!.adviserId,
+        schoolYearId: currentId,
+        number: 1,
+        kind: 'INDIVIDUAL',
+        studentId,
+        status: 'SCHEDULED',
+        clientSubmissionId,
+      });
+      const res = await agent.post('/api/interviews/submit').send(body(studentId, clientSubmissionId));
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ status: 'DONE', outcome: 'CONTINUE', notes: 'كُتبت دون اتصال' });
+      // A third attempt is a plain replay.
+      expect((await agent.post('/api/interviews/submit').send(body(studentId, clientSubmissionId))).status).toBe(200);
     });
 
     it('a draft for an existing interview conducts it', async () => {

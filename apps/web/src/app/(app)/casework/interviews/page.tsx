@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { InterviewView } from '@oriachad/shared';
+import type { DiagnosisView, GroupRow, GroupView, InterviewView, StudentSearchResult } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 export default function InterviewsListPage() {
@@ -18,6 +18,14 @@ export default function InterviewsListPage() {
   const [newScheduledAt, setNewScheduledAt] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [creating, setCreating] = useState(false);
+  // Who the interview is with: a student (individual) or a guidance group (group sessions)
+  const [studentQuery, setStudentQuery] = useState('');
+  const [studentResults, setStudentResults] = useState<StudentSearchResult[]>([]);
+  const [newStudent, setNewStudent] = useState<StudentSearchResult | null>(null);
+  const [groups, setGroups] = useState<GroupRow[]>([]);
+  const [newGroupId, setNewGroupId] = useState<number | ''>('');
+  const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
+  const [newDiagnosisId, setNewDiagnosisId] = useState<number | ''>('');
 
   const loadInterviews = useCallback(() => {
     setLoading(true);
@@ -39,20 +47,60 @@ export default function InterviewsListPage() {
     loadInterviews();
   }, [loadInterviews]);
 
+  // Pickers load when the dialog opens.
+  useEffect(() => {
+    if (!newModalOpen) return;
+    apiFetch<DiagnosisView[]>('/diagnoses').then(setDiagnoses).catch(() => undefined);
+    apiFetch<GroupRow[]>('/groups').then(setGroups).catch(() => undefined);
+  }, [newModalOpen]);
+
+  useEffect(() => {
+    if (studentQuery.trim().length < 2) {
+      setStudentResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      apiFetch<StudentSearchResult[]>(`/students/search?q=${encodeURIComponent(studentQuery.trim())}`)
+        .then(setStudentResults)
+        .catch(() => setStudentResults([]));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [studentQuery]);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newKind === 'INDIVIDUAL' && !newStudent) {
+      setMsg({ type: 'err', text: 'اختر التلميذ أولًا.' });
+      return;
+    }
+    if (newKind === 'GROUP' && newGroupId === '') {
+      setMsg({ type: 'err', text: 'اختر الفوج أولًا.' });
+      return;
+    }
     setCreating(true);
     setMsg(null);
     try {
+      const members =
+        newKind === 'GROUP'
+          ? (await apiFetch<GroupView>(`/groups/${newGroupId}`)).members.map((m) => m.studentId)
+          : undefined;
       const created = await apiFetch<InterviewView>('/interviews', {
         method: 'POST',
         body: JSON.stringify({
           kind: newKind,
+          studentId: newKind === 'INDIVIDUAL' ? newStudent!.id : null,
+          groupId: newKind === 'GROUP' ? newGroupId : null,
+          studentIds: members,
+          diagnosisId: newDiagnosisId === '' ? null : newDiagnosisId,
           scheduledAt: newScheduledAt ? new Date(newScheduledAt).toISOString() : null,
           notes: newNotes.trim() || null,
         }),
       });
       setNewModalOpen(false);
+      setNewStudent(null);
+      setStudentQuery('');
+      setNewGroupId('');
+      setNewDiagnosisId('');
       setNewNotes('');
       setNewScheduledAt('');
       setMsg({ type: 'ok', text: `تم إنشاء المقابلة رقم ${created.number} بنجاح.` });
@@ -307,6 +355,82 @@ export default function InterviewsListPage() {
                     جماعية
                   </label>
                 </div>
+              </div>
+
+              {newKind === 'INDIVIDUAL' ? (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700">التلميذ</label>
+                  {newStudent ? (
+                    <div className="mt-1 flex items-center justify-between rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm">
+                      <span>
+                        {newStudent.fullName}
+                        {newStudent.classCode && <span className="text-gray-500"> · {newStudent.classCode}</span>}
+                      </span>
+                      <button type="button" onClick={() => setNewStudent(null)} className="text-xs text-gray-600 underline">
+                        تغيير
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        type="search"
+                        value={studentQuery}
+                        onChange={(e) => setStudentQuery(e.target.value)}
+                        placeholder="ابحث بالاسم (حرفان على الأقل)"
+                        className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                      />
+                      {studentResults.length > 0 && (
+                        <ul className="mt-1 max-h-40 divide-y overflow-y-auto rounded-md border border-gray-200 bg-white text-sm">
+                          {studentResults.map((st) => (
+                            <li key={st.id}>
+                              <button type="button" onClick={() => setNewStudent(st)} className="w-full px-3 py-2 text-start hover:bg-gray-50">
+                                {st.fullName}
+                                {st.classCode && <span className="text-gray-500"> · {st.classCode}</span>}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700">الفوج</label>
+                  <select
+                    value={newGroupId}
+                    onChange={(e) => setNewGroupId(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                  >
+                    <option value="">— اختر الفوج —</option>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.nameAr} ({g.membersCount})
+                      </option>
+                    ))}
+                  </select>
+                  {groups.length === 0 && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      لا توجد أفواج بعد: أنشئ فوجًا من <Link href="/casework/groups" className="underline">صفحة الأفواج</Link>.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-gray-700">التشخيص (اختياري)</label>
+                <select
+                  value={newDiagnosisId}
+                  onChange={(e) => setNewDiagnosisId(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="">— بلا تشخيص —</option>
+                  {diagnoses.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.categoryAr} — {d.titleAr}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>

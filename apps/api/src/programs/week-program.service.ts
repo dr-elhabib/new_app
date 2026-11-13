@@ -20,6 +20,7 @@ import { ownedBy, type OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { classes, holidays, programItems, schoolYears, weekSlots } from '../db/schema/index';
+import { assertClassesOwned } from '../access/owned-ids';
 
 type SlotRow = typeof weekSlots.$inferSelect;
 
@@ -110,6 +111,7 @@ export class WeekProgramService {
     input: PutWeekSlotInput,
   ): Promise<WeekSlotView> {
     assertCell(day, period);
+    await assertClassesOwned(this.db, scope.adviserId, [input.classId]);
     const target = await this.find(scope, week, day, period);
 
     if (input.moveFrom) {

@@ -15,7 +15,7 @@ import {
   adviserSupportUpdateSchema,
   type AdviserSupportUpdateInput,
 } from '@oriachad/shared';
-import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
+import { AdviserScoped, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DiagnosesService } from './diagnoses.service';
@@ -26,7 +26,6 @@ export class SupportsController {
   constructor(private readonly diagnosesService: DiagnosesService) {}
 
   @Post()
-  @AllowPreviousYear()
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Scope() scope: OwnerScope,
@@ -36,7 +35,6 @@ export class SupportsController {
   }
 
   @Patch(':id')
-  @AllowPreviousYear()
   async update(
     @Scope() scope: OwnerScope,
     @Param('id', ParseIntPipe) id: number,
@@ -46,7 +44,6 @@ export class SupportsController {
   }
 
   @Post(':id/archive')
-  @AllowPreviousYear()
   @HttpCode(HttpStatus.NO_CONTENT)
   async archive(
     @Scope() scope: OwnerScope,
@@ -56,7 +53,6 @@ export class SupportsController {
   }
 
   @Post(':id/suggest')
-  @AllowPreviousYear()
   @HttpCode(HttpStatus.OK)
   async suggest(
     @Scope() scope: OwnerScope,

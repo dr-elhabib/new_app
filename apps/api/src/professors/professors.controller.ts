@@ -48,7 +48,6 @@ export class ProfessorsController {
   }
 
   @Patch(':id')
-  @AllowPreviousYear()
   async update(
     @Scope() scope: OwnerScope,
     @Param('id', ParseIntPipe) id: number,

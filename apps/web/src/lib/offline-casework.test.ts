@@ -61,4 +61,14 @@ describe('OfflineCasework', () => {
     await store.saveDraft(draft(2));
     expect((await store.listUnsent()).map((d) => d.userId)).toEqual([7]);
   });
+
+  it('countAllUnsent counts unsent drafts of every account, so sign-out can warn', async () => {
+    await store.saveDraft(draft(1));
+    await store.saveDraft(draft(2, 8));
+    await store.saveDraft(draft(3));
+    await store.markSent(draft(3).clientSubmissionId, 55);
+    expect(await OfflineCasework.countAllUnsent()).toBe(2);
+    await store.wipe();
+    expect(await OfflineCasework.countAllUnsent()).toBe(0);
+  });
 });

@@ -10,6 +10,7 @@ import type {
   InterviewOutcome,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { escapeHtml } from '@/lib/escape-html';
 import { useSession } from '@/lib/session';
 import { OfflineCasework } from '@/lib/offline-casework';
 import { SyncPill } from '@/components/casework/SyncPill';
@@ -176,7 +177,7 @@ export default function InterviewDetailPage({
         <html lang="ar" dir="rtl">
         <head>
           <meta charset="utf-8" />
-          <title>طباعة المقابلة ${data.formattedNumber ?? data.number}</title>
+          <title>طباعة المقابلة ${escapeHtml(data.formattedNumber ?? data.number)}</title>
           <style>
             body { font-family: 'Tajawal', 'Arial', sans-serif; margin: 2cm; direction: rtl; }
             h1 { font-size: 18px; border-bottom: 2px solid #333; padding-bottom: 8px; }
@@ -189,19 +190,19 @@ export default function InterviewDetailPage({
           </style>
         </head>
         <body>
-          <h1>محضر المقابلة رقم ${data.formattedNumber ?? data.number}</h1>
+          <h1>محضر المقابلة رقم ${escapeHtml(data.formattedNumber ?? data.number)}</h1>
           <div class="field"><span class="label">النوع:</span> ${data.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}</div>
-          ${data.student ? `<div class="field"><span class="label">التلميذ:</span> ${data.student.fullName}</div>` : ''}
+          ${data.student ? `<div class="field"><span class="label">التلميذ:</span> ${escapeHtml(data.student.fullName)}</div>` : ''}
           ${data.conductedAt ? `<div class="field"><span class="label">تاريخ الإنجاز:</span> ${new Date(data.conductedAt).toLocaleDateString('ar-DZ')}</div>` : ''}
-          ${data.diagnosisSnapshot ? `<div class="field"><span class="label">التشخيص:</span> ${data.diagnosisSnapshot.titleAr} (${data.diagnosisSnapshot.categoryAr})</div>` : ''}
-          ${data.notes ? `<div class="field"><span class="label">الملاحظات:</span> ${data.notes}</div>` : ''}
+          ${data.diagnosisSnapshot ? `<div class="field"><span class="label">التشخيص:</span> ${escapeHtml(data.diagnosisSnapshot.titleAr)} (${escapeHtml(data.diagnosisSnapshot.categoryAr)})</div>` : ''}
+          ${data.notes ? `<div class="field"><span class="label">الملاحظات:</span> ${escapeHtml(data.notes)}</div>` : ''}
           ${data.outcome ? `<div class="field"><span class="label">النتيجة:</span> ${data.outcome === 'RESOLVED' ? 'تم الحل' : data.outcome === 'CONTINUE' ? 'متابعة' : 'تحويل'}</div>` : ''}
-          ${data.nextStep ? `<div class="field"><span class="label">الخطوة التالية:</span> ${data.nextStep}</div>` : ''}
+          ${data.nextStep ? `<div class="field"><span class="label">الخطوة التالية:</span> ${escapeHtml(data.nextStep)}</div>` : ''}
           ${data.attendance && data.attendance.length > 0 ? `
             <h2 style="margin-top:24px;font-size:15px;">سجل الحضور</h2>
             <table>
               <thead><tr><th>التلميذ</th><th>الحضور</th></tr></thead>
-              <tbody>${data.attendance.map((a) => `<tr><td>${a.fullName ?? a.studentId}</td><td>${a.present ? 'حاضر' : 'غائب'}</td></tr>`).join('')}</tbody>
+              <tbody>${data.attendance.map((a) => `<tr><td>${escapeHtml(a.fullName ?? a.studentId)}</td><td>${a.present ? 'حاضر' : 'غائب'}</td></tr>`).join('')}</tbody>
             </table>
           ` : ''}
         </body>

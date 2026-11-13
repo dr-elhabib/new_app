@@ -8,7 +8,7 @@ import {
   type StudentImportRow,
   studentRowSchema,
 } from '@oriachad/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { classes, enrollments, students } from '../db/schema/index';
@@ -45,6 +45,20 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
 
     const seenMissing = new Set<string>();
     const issues: RowIssue[] = [];
+
+    // Two rows that are the same name and birth date cannot be told apart unless both carry
+    // different Ministry ids: never merge them silently, ask the adviser to fix the file.
+    const seenByKey = new Map<string, Array<string | null>>();
+    for (const r of rows) {
+      const key = `${normalizeName(r.value.fullName)}|${r.value.birthDate}`;
+      const matricule = r.value.matricule?.trim() || null;
+      const earlier = seenByKey.get(key) ?? [];
+      const sameStudent = earlier.some((m) => !(m && matricule && m !== matricule));
+      if (sameStudent) {
+        issues.push({ row: r.row, column: 'fullName', code: 'DUPLICATE_STUDENT', value: r.value.fullName });
+      }
+      seenByKey.set(key, [...earlier, matricule]);
+    }
 
     for (const r of rows) {
       const rawLabel = r.value.classLabel;
@@ -117,6 +131,8 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
               eq(students.adviserId, ctx.scope.adviserId),
               eq(students.normalizedName, normalized),
               eq(students.birthDate, birthDate),
+              // Twins: a student with another Ministry id is somebody else.
+              matricule ? or(isNull(students.matricule), eq(students.matricule, matricule)) : undefined,
             ),
           );
         existingStudent = byNameBirth;
@@ -125,12 +141,11 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
       let studentId: number;
       if (existingStudent) {
         studentId = existingStudent.id;
-        if (matricule) {
-          await ctx.tx
-            .update(students)
-            .set({ matricule })
-            .where(eq(students.id, studentId));
-        }
+        // Listed again by the Ministry: the student is back (a removed or transferred one is active again).
+        await ctx.tx
+          .update(students)
+          .set({ ...(matricule ? { matricule } : {}), status: 'ACTIVE', leftOn: null })
+          .where(eq(students.id, studentId));
       } else {
         const [inserted] = await ctx.tx
           .insert(students)

@@ -49,6 +49,11 @@ const all = () => run<InterviewDraft[]>('readonly', (s) => s.getAll() as IDBRequ
 export class OfflineCasework {
   constructor(private readonly userId: number) {}
 
+  /** Unsent drafts of every account on this device: what a sign-out would destroy. */
+  static async countAllUnsent(): Promise<number> {
+    return (await all()).filter((d) => d.sentInterviewId === undefined).length;
+  }
+
   async saveDraft(d: InterviewDraft): Promise<void> {
     await run('readwrite', (s) => s.put(d));
   }

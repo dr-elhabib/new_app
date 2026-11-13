@@ -1,4 +1,4 @@
-import { normalizeArabic } from '@oriachad/shared';
+import { GRADE_IGNORE_COLUMN, normalizeArabic } from '@oriachad/shared';
 import type { AliasesService } from '../aliases/aliases.service';
 import type { Database } from '../db/client';
 import { DEFAULT_SUBJECTS, subjects } from '../db/schema/index';
@@ -129,6 +129,8 @@ export async function resolveSubject(
   if (aliases) {
     const alias = await aliases.resolve(adviserId, 'SUBJECT', clean, db);
     if (alias) {
+      // "Leave this column out" is stored as an alias too.
+      if (alias === GRADE_IGNORE_COLUMN) return GRADE_IGNORE_COLUMN;
       const aliasUpper = alias.toUpperCase();
       for (const s of DEFAULT_SUBJECTS) {
         if (s.code.toUpperCase() === aliasUpper) return s.code;

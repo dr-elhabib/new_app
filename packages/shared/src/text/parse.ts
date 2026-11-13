@@ -23,11 +23,12 @@ export function parseDecimal(v: unknown): number | null {
  * Parse date from Excel cell which may be a serial number (e.g. 39500),
  * an Algerian format string (DD/MM/YYYY), or a Date instance.
  */
+/** Excel's day 1 is 1900-01-01 but it counts a non-existent 29 Feb 1900, so serials after it count from 1899-12-30. */
 export function parseExcelDate(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null;
   if (v instanceof Date) return parseDmyDate(v);
   if (typeof v === 'number' && Number.isFinite(v) && v > 1000 && v < 150000) {
-    const epoch = new Date(Date.UTC(1899, 11, 31));
+    const epoch = new Date(Date.UTC(1899, 11, 30));
     const dt = new Date(epoch.getTime() + Math.round(v) * 86400000);
     const y = dt.getUTCFullYear();
     const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
@@ -39,7 +40,7 @@ export function parseExcelDate(v: unknown): string | null {
     if (/^\d{4,6}$/.test(s)) {
       const num = Number(s);
       if (num > 1000 && num < 150000) {
-        const epoch = new Date(Date.UTC(1899, 11, 31));
+        const epoch = new Date(Date.UTC(1899, 11, 30));
         const dt = new Date(epoch.getTime() + num * 86400000);
         const y = dt.getUTCFullYear();
         const m = String(dt.getUTCMonth() + 1).padStart(2, '0');

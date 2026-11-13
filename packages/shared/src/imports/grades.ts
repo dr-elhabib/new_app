@@ -85,6 +85,47 @@ export function parseGradeMark(v: unknown): GradeMarkParsed {
   return { mark: num, isAbsent: false };
 }
 
+/**
+ * Alias value that means "this column is not a subject; leave it out". An adviser
+ * sets it from the import screen for any extra column of the sheet.
+ */
+export const GRADE_IGNORE_COLUMN = '__IGNORE__';
+
+/** Columns Ministry sheets carry next to the subjects that are never subjects (compared after Arabic normalisation). */
+const NON_SUBJECT_HEADERS = new Set(
+  [
+    'المعدل',
+    'المعدل العام',
+    'معدل الفصل',
+    'معدل الفصل الاول',
+    'معدل الفصل الثاني',
+    'معدل الفصل الثالث',
+    'المعدل السنوي',
+    'مجموع',
+    'المجموع',
+    'الترتيب',
+    'الرتبة',
+    'الرقم',
+    'رقم',
+    'ملاحظة',
+    'ملاحظات',
+    'الملاحظة',
+    'الملاحظات',
+    'التقدير',
+    'القرار',
+    'الجنس',
+    'القسم',
+    'moy',
+    'moyenne',
+    'rang',
+    'obs',
+    'observation',
+    'observations',
+    'n°',
+    'no',
+  ].map((h) => normalizeArabic(h)),
+);
+
 export function extractSubjectColumns(
   headerRow: string[],
   columnIndex: Record<string, number>,
@@ -95,7 +136,7 @@ export function extractSubjectColumns(
   for (let c = 0; c < headerRow.length; c++) {
     if (matchedCols.has(c)) continue;
     const cell = headerRow[c];
-    if (cell && cell.trim() !== '') {
+    if (cell && cell.trim() !== '' && !NON_SUBJECT_HEADERS.has(normalizeArabic(cell))) {
       subjects.push({ colIndex: c, header: cell.trim() });
     }
   }
@@ -110,7 +151,8 @@ export const gradeRowSchema = z.object({
   }, z.string().nullable().optional().default(null)),
   fullName: z.preprocess((v) => String(v ?? '').trim(), z.string().min(1, 'MISSING_NAME')),
   birthDate: z.preprocess(
-    (v) => parseExcelDate(v),
+    // A missing date must fail the regex (INVALID_DATE), not the type check ("Expected string").
+    (v) => parseExcelDate(v) ?? '',
     z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'INVALID_DATE'),
   ),
   repeating: z.preprocess((v) => {
@@ -130,6 +172,8 @@ export const gradeRowSchema = z.object({
         mark: z.number().nullable(),
         isAbsent: z.boolean(),
         raw: z.unknown().optional(),
+        // Must be part of the schema: zod drops unknown keys, which hid bad marks from the check.
+        error: z.enum(['MARK_OUT_OF_RANGE', 'INVALID_MARK']).optional(),
       }),
     )
     .default({}),
@@ -141,15 +185,18 @@ export function extractGradeRowDynamic(
   row: string[],
   match: import('./types').HeaderMatch,
   headerRow: string[],
-): { marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown }> } {
+): { marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown; error?: 'MARK_OUT_OF_RANGE' | 'INVALID_MARK' }> } {
   const subjectCols = extractSubjectColumns(headerRow, match.columnIndex);
-  const marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown }> = {};
+  const marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown; error?: 'MARK_OUT_OF_RANGE' | 'INVALID_MARK' }> = {};
+  let anyCell = false;
   for (const sub of subjectCols) {
     const val = row[sub.colIndex];
+    if (val !== undefined && val !== null && String(val).trim() !== '') anyCell = true;
     const parsed = parseGradeMark(val);
     marks[sub.header] = { ...parsed, raw: val };
   }
-  return { marks };
+  // No mark cell filled: return nothing, so a blank sheet row is recognised as empty.
+  return anyCell ? { marks } : ({} as { marks: typeof marks });
 }
 
 export const gradeImportDef: import('./types').ImportDefinition<GradeImportRow> = {

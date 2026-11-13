@@ -36,7 +36,6 @@ export class InterviewsController {
   constructor(private readonly interviewsService: InterviewsService) {}
 
   @Post()
-  @AllowPreviousYear()
   async create(
     @Scope() scope: OwnerScope,
     @Body(new ZodValidationPipe(interviewCreateSchema))
@@ -93,7 +92,6 @@ export class InterviewsController {
   }
 
   @Patch(':id')
-  @AllowPreviousYear()
   async update(
     @Scope() scope: OwnerScope,
     @Param('id', ParseIntPipe) id: number,
@@ -105,7 +103,6 @@ export class InterviewsController {
 
   @Post(':id/conduct')
   @HttpCode(HttpStatus.OK)
-  @AllowPreviousYear()
   async conduct(
     @Scope() scope: OwnerScope,
     @Param('id', ParseIntPipe) id: number,
@@ -117,7 +114,6 @@ export class InterviewsController {
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @AllowPreviousYear()
   async cancel(
     @Scope() scope: OwnerScope,
     @Param('id', ParseIntPipe) id: number,

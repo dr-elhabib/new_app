@@ -280,4 +280,78 @@ describe('grades import, dynamic subject columns, identity matching & grid', () 
       .send({ fileId, options: { term: 'T1', classCode: '4AM1' } });
     expect(check2.body.canCommit).toBe(true);
   });
+
+  describe('Ministry sheets (review finding C3)', () => {
+    async function adviserWithGolden() {
+      const { user, password } = await createUser(t.db, { role: 'ADVISER', status: 'ACTIVE', establishmentId });
+      const agent = await loginAgent(t, user.email, password);
+      await seedGoldenStudents(t, agent);
+      return agent;
+    }
+    const upload = async (agent: any, rows: unknown[][]) => {
+      const res = await agent
+        .post('/api/files?kind=SPREADSHEET')
+        .set('x-oriachad', '1')
+        .attach('file', await makeXlsx(rows), 'ministry.xlsx');
+      return res.body.id as number;
+    };
+    const options = { term: 'T1', classCode: '4AM1' };
+
+    it('blank rows do not block; a mark that is not a number does, as INVALID_MARK', async () => {
+      const agent = await adviserWithGolden();
+      const fileId = await upload(agent, [
+        ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات'],
+        ['أحمد بن زهرة', '2011-04-01', '14'],
+        ['', '', ''],
+        ['تلميذ 123', '2011-04-04', '1O'],
+        ['تلميذ 124', '2011-04-05', '21'],
+        ['', '', ''],
+      ]);
+      const check = await agent.post('/api/imports/GRADES/check').set('x-oriachad', '1').send({ fileId, options });
+      expect(check.status).toBe(200);
+      const codes = check.body.issues.map((i: { code: string }) => i.code);
+      expect(codes).not.toContain('MISSING_NAME');
+      expect(check.body.issues).toContainEqual(expect.objectContaining({ code: 'INVALID_MARK', row: 4, value: '1O' }));
+      expect(check.body.issues).toContainEqual(expect.objectContaining({ code: 'MARK_OUT_OF_RANGE', row: 5, value: '21' }));
+      expect(check.body.canCommit).toBe(false);
+      const refused = await agent.post('/api/imports/GRADES/commit').set('x-oriachad', '1').send({ fileId, options });
+      expect(refused.status).toBe(400);
+    });
+
+    it('two rows that are the same name and birth date are flagged, never both given to one student', async () => {
+      const agent = await adviserWithGolden();
+      const fileId = await upload(agent, [
+        ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات'],
+        ['أحمد بن زهرة', '2011-04-01', '14'],
+        ['أحمد بن زهره', '2011-04-01', '9'],
+      ]);
+      const check = await agent.post('/api/imports/GRADES/check').set('x-oriachad', '1').send({ fileId, options });
+      expect(check.body.issues).toContainEqual(expect.objectContaining({ code: 'DUPLICATE_STUDENT', row: 3 }));
+      expect(check.body.canCommit).toBe(false);
+    });
+
+    it('an extra column can be ignored once; its marks are never stored', async () => {
+      const agent = await adviserWithGolden();
+      const fileId = await upload(agent, [
+        ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات', 'عمود إضافي'],
+        ['أحمد بن زهرة', '2011-04-01', '14', 'xx'],
+      ]);
+      const before = await agent.post('/api/imports/GRADES/check').set('x-oriachad', '1').send({ fileId, options });
+      expect(before.body.issues).toContainEqual(expect.objectContaining({ code: 'SUBJECT_UNKNOWN', value: 'عمود إضافي' }));
+      expect(before.body.canCommit).toBe(false);
+
+      const alias = await agent
+        .post('/api/aliases')
+        .set('x-oriachad', '1')
+        .send({ kind: 'SUBJECT', raw: 'عمود إضافي', canonical: '__IGNORE__' });
+      expect(alias.status).toBe(201);
+
+      const after = await agent.post('/api/imports/GRADES/check').set('x-oriachad', '1').send({ fileId, options });
+      expect(after.body.canCommit).toBe(true);
+      const commit = await agent.post('/api/imports/GRADES/commit').set('x-oriachad', '1').send({ fileId, options });
+      expect(commit.status).toBe(200);
+      const stored = await t.db.select().from(grades);
+      expect(stored.map((g) => g.subjectCode)).toEqual(['MATH']);
+    });
+  });
 });

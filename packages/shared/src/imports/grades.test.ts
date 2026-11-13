@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { checkRows, locateHeader } from './check';
 import {
   extractSubjectColumns,
+  gradeImportDef,
   parseGradeMark,
 } from './grades';
 
@@ -52,5 +54,41 @@ describe('grades import domain', () => {
       { colIndex: 4, header: 'الرياضيات' },
       { colIndex: 5, header: 'العلوم الفيزيائية' },
     ]);
+  });
+});
+
+describe('grade files as the Ministry exports them (review finding C3)', () => {
+  const grid: string[][] = [
+    ['وزارة التربية الوطنية'],
+    ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات', 'المعدل', 'ملاحظات'],
+    ['أحمد بن علي', '2008-02-01', '14', '13,5', ''],
+    ['', '', '', '', ''], // blank row inside the sheet
+    ['سارة بن عمر', '2008-03-02', 'abc', '', ''],
+    ['ياسين مرابط', '', '12', '', ''],
+    ['', '', '', '', ''], // trailing formatted row
+  ];
+  const header = () => locateHeader(grid, gradeImportDef.columns)!;
+
+  it('blank rows are ignored, not reported as missing names', () => {
+    const { rows, issues } = checkRows(grid, header(), gradeImportDef);
+    expect(rows.map((r) => r.value.fullName)).toEqual(['أحمد بن علي', 'سارة بن عمر']);
+    expect(issues.map((i) => i.code)).not.toContain('MISSING_NAME');
+  });
+
+  it('average and notes columns are not subjects', () => {
+    const h = header();
+    expect(extractSubjectColumns(grid[1]!, h.columnIndex).map((c) => c.header)).toEqual(['الرياضيات']);
+  });
+
+  it('a row without a date says INVALID_DATE, not a raw validation message', () => {
+    const { issues } = checkRows(grid, header(), gradeImportDef);
+    expect(issues).toContainEqual(expect.objectContaining({ row: 6, column: 'birthDate', code: 'INVALID_DATE' }));
+    expect(issues.every((i) => /^[A-Z_]+$/.test(i.code))).toBe(true);
+  });
+
+  it('a mark that is not a number is INVALID_MARK, not an empty mark', () => {
+    expect(parseGradeMark('abc').error).toBe('INVALID_MARK');
+    expect(parseGradeMark('1O').error).toBe('INVALID_MARK');
+    expect(parseGradeMark('').error).toBeUndefined();
   });
 });

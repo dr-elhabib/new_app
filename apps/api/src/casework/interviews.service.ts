@@ -13,7 +13,7 @@ import {
   todayInAlgiers,
 } from '@oriachad/shared';
 import { and, asc, desc, eq, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
-import type { OwnerScope } from '../access/scope';
+import { ownedBy, type OwnerScope } from '../access/scope';
 import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
@@ -26,6 +26,7 @@ import {
   users,
 } from '../db/schema/index';
 import { DiagnosesService } from './diagnoses.service';
+import { assertGroupOwned, assertStudentsOwned } from '../access/owned-ids';
 
 @Injectable()
 export class InterviewsService {
@@ -63,6 +64,8 @@ export class InterviewsService {
     input: InterviewCreateInput,
     opts: { followUpId?: number } = {},
   ): Promise<InterviewView> {
+    await assertStudentsOwned(this.db, scope.adviserId, [input.studentId, ...(input.studentIds ?? [])]);
+    await assertGroupOwned(this.db, scope.adviserId, input.groupId);
     let diagnosisSnapshot = null;
     if (input.diagnosisId) {
       diagnosisSnapshot = await this.diagnosesService.snapshot(
@@ -202,7 +205,7 @@ export class InterviewsService {
       .where(
         and(
           eq(interviews.id, id),
-          eq(interviews.adviserId, scope.adviserId),
+          ownedBy(interviews, scope),
           isNull(interviews.archivedAt),
         ),
       );
@@ -255,7 +258,7 @@ export class InterviewsService {
       .where(
         and(
           eq(interviews.id, id),
-          eq(interviews.adviserId, scope.adviserId),
+          ownedBy(interviews, scope),
           isNull(interviews.archivedAt),
         ),
       );
@@ -264,6 +267,7 @@ export class InterviewsService {
       throw new AppError(ErrorCode.NOT_FOUND);
     }
 
+    await assertStudentsOwned(this.db, scope.adviserId, (input.attendance ?? []).map((a) => a.studentId));
     const conductedAt = input.conductedAt ? new Date(input.conductedAt) : new Date();
     await this.db.transaction(async (tx) => {
       // A done interview is activity on its follow-up (2.24).
@@ -326,7 +330,16 @@ export class InterviewsService {
     input: InterviewSubmitInput,
   ): Promise<{ view: InterviewView; created: boolean }> {
     const previous = await this.bySubmission(scope, input.clientSubmissionId);
-    if (previous) return { view: await this.getById(scope, previous), created: false };
+    if (previous) {
+      const view = await this.getById(scope, previous);
+      // A first attempt that created the interview but stopped before conducting it: finish it now,
+      // otherwise the client would treat the retry as done and the notes would be lost.
+      if (view.status === 'SCHEDULED') {
+        const { clientSubmissionId: _c, interviewId: _i, studentId: _s, diagnosisId: _d, ...rest } = input;
+        return { view: await this.conduct(scope, previous, rest), created: true };
+      }
+      return { view, created: false };
+    }
 
     let id: number;
     try {
@@ -389,7 +402,7 @@ export class InterviewsService {
       .where(
         and(
           eq(interviews.id, id),
-          eq(interviews.adviserId, scope.adviserId),
+          ownedBy(interviews, scope),
           isNull(interviews.archivedAt),
         ),
       );

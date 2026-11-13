@@ -25,7 +25,7 @@ export class ProfessorImportDef implements ApiImportDefinition<ProfessorImportRo
   readonly kind = 'PROFESSORS';
   readonly columns: ImportColumn[] = professorImportColumns;
   readonly rowSchema = professorRowSchema;
-  readonly allowPreviousYear = false;
+  readonly allowPreviousYear = true;
 
   constructor(@Inject(DB) private readonly db: Database) {}
 

@@ -23,7 +23,7 @@ describe('students import', () => {
     expect(result.issues).toEqual([]);
     expect(result.rows).toHaveLength(2);
 
-    expect(result.rows[0]?.value.birthDate).toBe('2008-02-23');
+    expect(result.rows[0]?.value.birthDate).toBe('2008-02-22');
     expect(result.rows[0]?.value.sex).toBe('M');
     expect(result.rows[0]?.value.repeating).toBe(false);
 

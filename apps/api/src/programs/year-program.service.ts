@@ -23,6 +23,7 @@ import {
   taskStepSnapshots,
   technicalCardSteps,
 } from '../db/schema/index';
+import { assertClassesOwned } from '../access/owned-ids';
 
 /** Plan defaults for cards that come from no reference card (own cards, or a missing source). */
 const DEFAULT_OFFSET_DAYS = 0;
@@ -111,6 +112,7 @@ export class YearProgramService {
   }
 
   async create(scope: OwnerScope, input: CreateProgramItemInput): Promise<ProgramItemView> {
+    await assertClassesOwned(this.db, scope.adviserId, input.classIds);
     const [row] = await this.db
       .insert(programItems)
       .values({

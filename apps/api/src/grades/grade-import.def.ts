@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   extractGradeRowDynamic,
+  GRADE_IGNORE_COLUMN,
   gradeFixedColumns,
   gradeImportOptionsSchema,
   type GradeImportOptions,
   type GradeImportRow,
   gradeRowSchema,
   type ImportColumn,
+  normalizeName,
   type RowIssue,
 } from '@oriachad/shared';
 import { and, eq } from 'drizzle-orm';
@@ -67,7 +69,16 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
     // 2. Validate marks in each row
     for (const r of rows) {
       for (const [header, markData] of Object.entries(r.value.marks)) {
+        if (resolvedSubjects.get(header) === GRADE_IGNORE_COLUMN) continue;
         const error = (markData as { error?: string }).error;
+        if (error === 'INVALID_MARK') {
+          issues.push({
+            row: r.row,
+            column: header,
+            code: 'INVALID_MARK',
+            value: String((markData as { raw?: unknown }).raw ?? ''),
+          });
+        }
         if (error === 'MARK_OUT_OF_RANGE') {
           const raw = (markData as { raw?: unknown }).raw;
           issues.push({
@@ -78,6 +89,18 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
           });
         }
       }
+    }
+
+    // Two rows that are the same name and birth date would both land on one student: never silently.
+    const seenKeys = new Map<string, Array<string | null>>();
+    for (const r of rows) {
+      const key = `${normalizeName(r.value.fullName)}|${r.value.birthDate}`;
+      const matricule = r.value.matricule?.trim() || null;
+      const earlier = seenKeys.get(key) ?? [];
+      if (earlier.some((m) => !(m && matricule && m !== matricule))) {
+        issues.push({ row: r.row, column: 'fullName', code: 'DUPLICATE_STUDENT', value: r.value.fullName });
+      }
+      seenKeys.set(key, [...earlier, matricule]);
     }
 
     // 3. Student identity matching
@@ -167,7 +190,7 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
       // Upsert grades
       for (const [header, markData] of Object.entries(r.marks)) {
         const subjectCode = resolvedSubjects.get(header);
-        if (!subjectCode) continue;
+        if (!subjectCode || subjectCode === GRADE_IGNORE_COLUMN) continue;
 
         await ctx.tx
           .insert(grades)

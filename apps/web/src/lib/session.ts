@@ -51,6 +51,15 @@ export function useSession(): { session: SessionInfo | null; reload: () => Promi
 }
 
 export async function logout(): Promise<void> {
+  // Signing out wipes the offline drafts of this device: never do it silently.
+  try {
+    const unsent = await OfflineCasework.countAllUnsent();
+    if (unsent > 0 && !window.confirm(`لديك ${unsent} مسودة مقابلة غير مُرسَلة ستُحذف عند الخروج. هل تريد الخروج رغم ذلك؟`)) {
+      return;
+    }
+  } catch {
+    /* storage unavailable: nothing to lose */
+  }
   try {
     if (typeof window !== 'undefined') {
       try {

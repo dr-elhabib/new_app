@@ -42,6 +42,7 @@ describe('menuFor', () => {
         'students',
         'program',
         'interviews',
+        'catalogue',
         'journal',
         'orientation',
         'help',
@@ -62,6 +63,7 @@ describe('menuFor', () => {
       menuFor(role, role === 'ADMIN' ? null : 'SECONDARY').find((i) => i.key === key)?.href;
     expect(href('ADVISER', 'program')).toBe('/program/year');
     expect(href('ADVISER', 'interviews')).toBe('/casework/interviews');
+    expect(href('ADVISER', 'catalogue')).toBe('/casework/catalogue');
     expect(href('ADVISER', 'journal')).toBe('/journal');
     expect(href('ADVISER', 'orientation')).toBe('/analyses');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');

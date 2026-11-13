@@ -43,7 +43,8 @@ export const studentRowSchema = z.object({
   }, z.string().nullable().optional().default(null)),
   fullName: z.preprocess((v) => String(v ?? '').trim(), z.string().min(1, 'MISSING_NAME')),
   birthDate: z.preprocess(
-    (v) => parseExcelDate(v),
+    // A missing date must fail the regex (INVALID_DATE), not the type check ("Expected string").
+    (v) => parseExcelDate(v) ?? '',
     z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'INVALID_DATE'),
   ),
   sex: z.preprocess((v) => {

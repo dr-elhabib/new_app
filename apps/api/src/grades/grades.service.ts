@@ -21,6 +21,7 @@ import {
   subjects,
 } from '../db/schema/index';
 import { LockService } from './lock.service';
+import { assertClassesOwned, assertStudentsOwned } from '../access/owned-ids';
 
 @Injectable()
 export class GradesService {
@@ -37,6 +38,7 @@ export class GradesService {
   }
 
   async saveMatches(scope: OwnerScope, items: GradeMatchItem[]): Promise<void> {
+    await assertStudentsOwned(this.db, scope.adviserId, items.map((i) => i.studentId));
     for (const item of items) {
       const normName = normalizeName(item.rawName);
       await this.db
@@ -77,6 +79,7 @@ export class GradesService {
     if (!classId) {
       return { subjects: gridSubjects, rows: [] };
     }
+    await assertClassesOwned(this.db, scope.adviserId, [classId]);
 
     // Get active students enrolled in class
     const enrolled = await this.db
@@ -137,6 +140,7 @@ export class GradesService {
     userId?: number,
   ): Promise<{ updated: number }> {
     await this.assertUnlocked(scope, input.term);
+    await assertStudentsOwned(this.db, scope.adviserId, input.changes.map((c) => c.studentId));
 
     let count = 0;
     await this.db.transaction(async (tx) => {

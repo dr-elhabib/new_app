@@ -44,58 +44,58 @@ Each row lists its dependencies (`← …`). **M** = Must for that release, **S*
 What an adviser needs from the first day of the year.
 
 ### Clean-up
-| # | Task | Source | Dep. | P |
-|---|------|--------|------|---|
-| 2.0 | Remove the run store (`apps/api/src/runs/`, `runs` table migration, run e2e tests and test analyses, `markStale` on unlock); keep the job queue | Module 6 "How every analysis works" | 1.12 | M |
+| # | Task | Source | Dep. | P | Done |
+|---|------|--------|------|---|------|
+| 2.0 | Remove the run store (`apps/api/src/runs/`, `runs` table migration, run e2e tests and test analyses, `markStale` on unlock); keep the job queue | Module 6 "How every analysis works" | 1.12 | M | [x] |
 
 ### Accounts and setup
-| # | Task | Source | Dep. | P |
-|---|------|--------|------|---|
-| 2.1 | Sign-up: wilaya → commune → establishment, attestation upload, "under review" status page, Arabic emails | 1.1 | 1.6, 1.8 | M |
-| 2.2 | Admin members queue: inline attestation, bulk activate, reject with reason, audit log | 11.1 | 2.1 | M |
-| 2.3 | Subscription: plans, status on profile, reminder 15 days before, read-only on lapse | 1.6 | 2.2 | M |
-| 2.4 | School years, terms, exam dates, holidays (admin publishes); current year switches by itself; read-only past years | 1.5 | 1.4 | M |
-| 2.5 | School profile (contacts, regime, logo, stamp) + staff per year | 1.4 | 1.10 | M |
+| # | Task | Source | Dep. | P | Done |
+|---|------|--------|------|---|------|
+| 2.1 | Sign-up: wilaya → commune → establishment, attestation upload, "under review" status page, Arabic emails | 1.1 | 1.6, 1.8 | M | [x] |
+| 2.2 | Admin members queue: inline attestation, bulk activate, reject with reason, audit log | 11.1 | 2.1 | M | [x] |
+| 2.3 | Subscription: plans, status on profile, reminder 15 days before, read-only on lapse | 1.6 | 2.2 | M | [x] |
+| 2.4 | School years, terms, exam dates, holidays (admin publishes); current year switches by itself; read-only past years | 1.5 | 1.4 | M | [x] |
+| 2.5 | School profile (contacts, regime, logo, stamp) + staff per year | 1.4 | 1.10 | M | [x] |
 
 ### School data
-| # | Task | Source | Dep. | P |
-|---|------|--------|------|---|
-| 2.6 | Student import from the Ministry platform file: creates missing classes, reports them first; change class, remove (شطب), restore; archive not delete | 2.2 | 1.13 | M |
-| 2.7 | Classes: head teacher, break slots grid, headcount, quick links | 2.1 | 2.6 | M |
-| 2.8 | Professors: import, coordinator flag, optional contacts, active per year, class assignment, free slots | 2.3 | 1.13 | M |
-| 2.9 | Grade import: exact match (normalised name + birth date), other matches confirmed by adviser and remembered for the year, unknown subject headers mapped, "الإعادة" column, one transaction; spreadsheet grid for corrections | 2.4 | 1.13, 2.6 | M |
-| 2.10 | Grade completeness board + "validate the term" lock (saved results and drafts made before the last grade change show a "data changed" notice) | 2.4 | 2.9 | M |
-| 2.11 | Sensitive-data purge one school year after a student leaves | Decision 0.6 | 2.6 | M |
+| # | Task | Source | Dep. | P | Done |
+|---|------|--------|------|---|------|
+| 2.6 | Student import from the Ministry platform file: creates missing classes, reports them first; change class, remove (شطب), restore; archive not delete | 2.2 | 1.13 | M | [x] |
+| 2.7 | Classes: head teacher, break slots grid, headcount, quick links | 2.1 | 2.6 | M | [x] |
+| 2.8 | Professors: import, coordinator flag, optional contacts, active per year, class assignment, free slots | 2.3 | 1.13 | M | [x] |
+| 2.9 | Grade import: exact match (normalised name + birth date), other matches confirmed by adviser and remembered for the year, unknown subject headers mapped, "الإعادة" column, one transaction; spreadsheet grid for corrections | 2.4 | 1.13, 2.6 | M | [x] |
+| 2.10 | Grade completeness board + "validate the term" lock (saved results and drafts made before the last grade change show a "data changed" notice) | 2.4 | 2.9 | M | [x] |
+| 2.11 | Sensitive-data purge one school year after a student leaves | Decision 0.6 | 2.6 | M | [x] |
 
 ### Planning and doing
-| # | Task | Source | Dep. | P |
-|---|------|--------|------|---|
-| 2.12 | Reference cards (admin): editor, typed steps with dependencies (manual, open screen, open analysis, check, download, lesson; targets picked from a typed list, never free text), versions + changelog, publish to all / school type / selected advisers with report | 3.4, 11.2 | 1.7 | M |
-| 2.13 | Adviser cards: copy linked to its template (`source`, `version`, `modified`), own steps, clone, create, calendar dates; sign-up copies school-type **and** "all" cards | 3.1, 3.4 | 2.12 | M |
-| 2.14 | Version notice + "reset to reference" (tasks not started only); origin badge | 3.4 | 2.13 | S |
-| 2.15 | Year program: build from reference cards, timeline + list, drag, all statuses, overdue, progress bars | 3.2 | 2.13, 2.4 | M |
-| 2.16 | Tasks: step snapshot at start, explicit "done" with note/date/attachment, re-open, step-less tasks finish with feedback; step status from one plain map (check steps tick themselves, analysis steps are done on "save result" or "finalize") | 4.2 | 2.15 | M |
-| 2.17 | Week program: auto-fill from year program respecting breaks and holidays, drag, custom items, print, ICS | 3.3 | 2.15, 2.7 | M |
-| 2.18 | Activity journal: automatic + manual entries, views, monthly/term/annual reports | 4.3 | 2.16, 1.10 | M |
-| 2.19 | Today home: interviews today, tasks this week/overdue, stale follow-ups, grade import progress, student search | 4.1 | 2.16 | M |
-| 2.20 | Setup wizard checklist (profile → staff → students → classes → professors → year program) | 1.3 | 2.5–2.15 | M |
+| # | Task | Source | Dep. | P | Done |
+|---|------|--------|------|---|------|
+| 2.12 | Reference cards (admin): editor, typed steps with dependencies (manual, open screen, open analysis, check, download, lesson; targets picked from a typed list, never free text), versions + changelog, publish to all / school type / selected advisers with report | 3.4, 11.2 | 1.7 | M | [x] |
+| 2.13 | Adviser cards: copy linked to its template (`source`, `version`, `modified`), own steps, clone, create, calendar dates; sign-up copies school-type **and** "all" cards | 3.1, 3.4 | 2.12 | M | [x] |
+| 2.14 | Version notice + "reset to reference" (tasks not started only); origin badge | 3.4 | 2.13 | S | [x] |
+| 2.15 | Year program: build from reference cards, timeline + list, drag, all statuses, overdue, progress bars | 3.2 | 2.13, 2.4 | M | [x] |
+| 2.16 | Tasks: step snapshot at start, explicit "done" with note/date/attachment, re-open, step-less tasks finish with feedback; step status from one plain map (check steps tick themselves, analysis steps are done on "save result" or "finalize") | 4.2 | 2.15 | M | [x] |
+| 2.17 | Week program: auto-fill from year program respecting breaks and holidays, drag, custom items, print, ICS | 3.3 | 2.15, 2.7 | M | [x] |
+| 2.18 | Activity journal: automatic + manual entries, views, monthly/term/annual reports | 4.3 | 2.16, 1.10 | M | [x] |
+| 2.19 | Today home: interviews today, tasks this week/overdue, stale follow-ups, grade import progress, student search | 4.1 | 2.16 | M | [x] |
+| 2.20 | Setup wizard checklist (profile → staff → students → classes → professors → year program) | 1.3 | 2.5–2.15 | M | [x] |
 
 ### Casework
-| # | Task | Source | Dep. | P |
-|---|------|--------|------|---|
-| 2.21 | Diagnosis catalogue (admin) + adviser private supports + "suggest to admin"; inline previews | 5.4 | 1.8 | M |
-| 2.22 | Interviews: scheduled, individual or group, diagnosis → supports → notes → outcome + next step, attendance, per-year numbering, confidential notes hidden from exports, snapshot of catalogue used | 5.1 | 2.21 | M |
-| 2.23 | Offline interview notes (device storage, "not sent" marker, wipe at sign-out, no duplicate on resend) | 5.1 | 2.22 | S |
-| 2.24 | Follow-ups: timeline, new interview from timeline, close with summary, inactivity alerts | 5.2 | 2.22 | M |
-| 2.25 | Guidance groups: create from class/list/diagnosis, page with members, sessions, attendance | 5.3 | 2.22 | M |
-| 2.26 | Past schooling analysis — needs only last year's grades, imported by the adviser. Brings forward from phase 3: the shared condition model (average bands, AND/OR) and a small rule table where **every rule points to a diagnosis** of the catalogue; conditions edited from the admin diagnosis page; findings carry the diagnosis copy and become groups or interviews | Module 6 | 1.15, 2.9, 2.21, 2.22, 2.25 | S |
+| # | Task | Source | Dep. | P | Done |
+|---|------|--------|------|---|------|
+| 2.21 | Diagnosis catalogue (admin) + adviser private supports + "suggest to admin"; inline previews | 5.4 | 1.8 | M | [x] |
+| 2.22 | Interviews: scheduled, individual or group, diagnosis → supports → notes → outcome + next step, attendance, per-year numbering, confidential notes hidden from exports, snapshot of catalogue used | 5.1 | 2.21 | M | [x] |
+| 2.23 | Offline interview notes (device storage, "not sent" marker, wipe at sign-out, no duplicate on resend) | 5.1 | 2.22 | S | [x] |
+| 2.24 | Follow-ups: timeline, new interview from timeline, close with summary, inactivity alerts | 5.2 | 2.22 | M | [x] |
+| 2.25 | Guidance groups: create from class/list/diagnosis, page with members, sessions, attendance | 5.3 | 2.22 | M | [x] |
+| 2.26 | Past schooling analysis — needs only last year's grades, imported by the adviser. Brings forward from phase 3: the shared condition model (average bands, AND/OR) and a small rule table where **every rule points to a diagnosis** of the catalogue; conditions edited from the admin diagnosis page; findings carry the diagnosis copy and become groups or interviews | Module 6 | 1.15, 2.9, 2.21, 2.22, 2.25 | S | [x] |
 
 ### Launch
-| # | Task | Dep. | P |
-|---|------|------|---|
-| 2.27 | Pilot with a few advisers on the previous year's files (spring/summer) | all M above | M |
-| 2.28 | Help articles for every launch screen; contextual "?" | — | M |
-| 2.29 | Launch in September; announce the switch; old app stays read-only for past years | 2.27 | M |
+| # | Task | Dep. | P | Done |
+|---|------|------|---|------|
+| 2.27 | Pilot with a few advisers on the previous year's files (spring/summer) | all M above | M | [ ] |
+| 2.28 | Help articles for every launch screen; contextual "?" | — | M | [x] |
+| 2.29 | Launch in September; announce the switch; old app stays read-only for past years | 2.27 | M | [ ] |
 
 ---
 

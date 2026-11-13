@@ -11,4 +11,5 @@ export * from './students';
 export * from './subjects';
 export * from './professors';
 export * from './grades';
+export * from './cards';
 

@@ -46,6 +46,8 @@ export const ErrorCode = {
   COUNCIL_CLOSED: 'COUNCIL_CLOSED',
   RUN_IN_PROGRESS: 'RUN_IN_PROGRESS',
   READINESS_FAILED: 'READINESS_FAILED',
+  STEP_CYCLE: 'STEP_CYCLE',
+  STEP_UNKNOWN_DEPENDENCY: 'STEP_UNKNOWN_DEPENDENCY',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -94,6 +96,8 @@ function defaultStatusFor(code: ErrorCode): number {
     case ErrorCode.UPLOAD_TOO_LARGE:
     case ErrorCode.UPLOAD_TYPE_NOT_ALLOWED:
     case ErrorCode.READINESS_FAILED:
+    case ErrorCode.STEP_CYCLE:
+    case ErrorCode.STEP_UNKNOWN_DEPENDENCY:
     case ErrorCode.CODE_INVALID:
     case ErrorCode.CODE_EXPIRED:
     case ErrorCode.CODE_TOO_MANY_ATTEMPTS:

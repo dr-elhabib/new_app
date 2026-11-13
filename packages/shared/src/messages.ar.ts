@@ -39,6 +39,8 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.COUNCIL_CLOSED]: 'المجلس مُغلق ومحمي. أعد فتحه مع ذكر السبب للتعديل.',
   [ErrorCode.RUN_IN_PROGRESS]: 'هناك تحليل قيد التنفيذ. انتظر انتهاءه.',
   [ErrorCode.READINESS_FAILED]: 'بعض الشروط غير مكتملة. راجع قائمة التحقق قبل التشغيل.',
+  [ErrorCode.STEP_CYCLE]: 'يوجد تعارض دائري بين خطوات البطاقة.',
+  [ErrorCode.STEP_UNKNOWN_DEPENDENCY]: 'إحدى خطوات البطاقة تعتمد على خطوة غير موجودة.',
 };
 
 export function errorMessageAr(code: ErrorCode): string {

@@ -1,15 +1,28 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { CommonModule } from '../common/common.module';
 import { MembersController } from './members.controller';
 import { MembersService } from './members.service';
+import { ReferenceCardsController } from './reference-cards.controller';
+import { CARD_DISTRIBUTOR, ReferenceCardsService } from './reference-cards.service';
 import { SchoolYearsAdminController } from './school-years.controller';
 import { SchoolYearsAdminService } from './school-years.service';
 
 @Module({
-  imports: [AuthModule],
-  controllers: [MembersController, SchoolYearsAdminController],
-  providers: [MembersService, SchoolYearsAdminService],
-  exports: [MembersService, SchoolYearsAdminService],
+  imports: [AuthModule, CommonModule],
+  controllers: [MembersController, SchoolYearsAdminController, ReferenceCardsController],
+  providers: [
+    MembersService,
+    SchoolYearsAdminService,
+    ReferenceCardsService,
+    {
+      provide: CARD_DISTRIBUTOR,
+      useValue: {
+        distribute: async () => ({ copied: 0, notified: 0, skipped: 0 }),
+      },
+    },
+  ],
+  exports: [MembersService, SchoolYearsAdminService, ReferenceCardsService, CARD_DISTRIBUTOR],
 })
 export class AdminModule {}
 

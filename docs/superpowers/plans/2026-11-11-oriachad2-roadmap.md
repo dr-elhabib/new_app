@@ -70,11 +70,12 @@ items and dates do not move. No release ships during term-end import weeks or Ju
 6. **Documents to rewrite** (decisions file says so): the proposal's "Technical foundation" and
    switch-over sections. Done as the last task of P1, once the foundations are real.
 7. **No analysis engine (2026-11-13).** The P1 run store (registry, `runs` table, run queue) is removed
-   in task 2.0 before any analysis uses it. Each analysis is a plain feature module: a pure calculation
+   in task 2.0 (done: `f33259a`) before any analysis used it. Each analysis is a plain feature module: a pure calculation
    in `packages/shared/src/domain`, a service that loads data and calls it, and a page (readiness →
    summary → details). Live analyses calculate on request and store a dated result only on "Save result";
    orientation work is a draft (generate → edit → finalize). Task steps link to analyses and never run
-   them. See the proposal, Module 6 "How every analysis works" and 4.2.
+   them. Past years are history only: saved results and finalized drafts, never recalculated. See the
+   proposal, Module 6 "How every analysis works" and 4.2.
 
 ## 4. Open decisions that block a unit
 

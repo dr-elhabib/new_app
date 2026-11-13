@@ -4,7 +4,7 @@
 
 **Goal:** Build the Phase 2 launch scope (backlog 2.1–2.29): accounts and subscriptions, school profile and staff, students/classes/professors, grade imports with completeness and term lock, activity cards and year/week programs with tasks and journal, casework (catalogue, interviews, offline notes, follow-ups, groups), past schooling analysis (TCE002), help, and the launch gate.
 
-**Architecture:** NestJS API (`apps/api`) with one module per domain; every route carries `@Public()`, `@Roles(...)` or `@AdviserScoped()` and every owned query goes through `ownedBy(table, scope)`. Shared Zod schemas, parsers and pure domain logic live in `packages/shared` so the web form and the API validate identically. Next.js (`apps/web`) renders Arabic RTL pages; print pages reuse `PrintLayout`.
+**Architecture:** NestJS API (`apps/api`) with one module per domain; every route carries `@Public()`, `@Roles(...)` or `@AdviserScoped()` and every owned query goes through `ownedBy(table, scope)`. Shared Zod schemas, parsers and pure domain logic live in `packages/shared` so the web form and the API validate identically. Analyses follow decision 0.14: a pure calculation + `readiness()` in `packages/shared/src/domain/<analysis>/`, a plain Nest module that loads data and calls it on request, and a page with readiness → summary → details. No registry, no run queue, no stale status; past years show saved history only. Next.js (`apps/web`) renders Arabic RTL pages; print pages reuse `PrintLayout`.
 
 **Tech Stack:** TypeScript strict, Next.js 15 / React 19 / Tailwind 3, NestJS 10, Drizzle ORM 0.38 + PostgreSQL 17, pg-boss 10, Zod 3, ExcelJS 4, Vitest 2, Playwright.
 
@@ -55,7 +55,7 @@
 | Notifications     | `apps/api/src/notifications/notifications.service.ts`    | `notify(userId, kind, payload?, tx?)`                                                                                                                                                                                           |
 | Mail              | `apps/api/src/mail/`                                     | `MailService.send(msg: MailMessage)`; templates are functions in `templates.ar.ts` returning `MailMessage`                                                                                                                      |
 | Audit             | `apps/api/src/db/schema/core.ts`                         | `auditLog { actorUserId, action, targetType, targetId, meta, at }`                                                                                                                                                              |
-| Domain enums      | `packages/shared/src/domain/enums.ts`                    | `SchoolType` (`PRIMARY                                                                                                                                                                                                          | MIDDLE | SECONDARY`), `AccountStatus`, `Term` (`T1 | T2                                     | T3  | ANNUAL`), `Level`, `TaskStatus` (`PLANNED | IN_PROGRESS | PAUSED | DONE | CANCELLED | NOT_COMPLETED`), `RunStatus`, `FileKind` |
+| Domain enums      | `packages/shared/src/domain/enums.ts`                    | `SchoolType` (`PRIMARY                                                                                                                                                                                                          | MIDDLE | SECONDARY`), `AccountStatus`, `Term` (`T1 | T2                                     | T3  | ANNUAL`), `Level`, `TaskStatus` (`PLANNED | IN_PROGRESS | PAUSED | DONE | CANCELLED | NOT_COMPLETED`), `FileKind` |
 | Test helpers      | `apps/api/test/support/`                                 | `createTestApp()`, `createUser(db, overrides)`, `createEstablishment(db)`, `createCurrentYear(t) → { currentId, pastId }`, `loginAgent(t, email, password)`, `expectOwnerIsolation(t, spec)`, `makeXlsx(rows, opts)`            |
 | Golden school     | `packages/fixtures/src/golden-school.ts`                 | `goldenSchool` (MIDDLE, 4 classes, 60 students incl. `TWIN_A`/`TWIN_B`/`ALEF_VARIANT`/`LEAVER`, `grades`, `lastYearGrades`)                                                                                                     |
 
@@ -104,14 +104,14 @@ apps/api/src/
   journal/                      (new)
   dashboard/                    (new)
   casework/                     (new: diagnoses, interviews, follow-ups, groups)
-  analyses/                     (new: tce002)
+  analyses/past-schooling/      (new: plain module, calculated on request)
   help/                         (new)
 
 packages/shared/src/
   schemas/      auth.ts (mod), subscriptions.ts, profile.ts, students.ts, classes.ts, professors.ts,
                 grades.ts, cards.ts, programs.ts, journal.ts, casework.ts, help.ts, school-years.ts
   domain/       calendar.ts (SchoolDay, schoolWeekOf, addSchoolDays), grades.ts (completeness),
-                cards.ts (step dependency check), casework.ts (interview numbering), tce002.ts (pure engine)
+                cards.ts (step dependency check), casework.ts (interview numbering), past-schooling/ (pure calculation + readiness)
   imports/      students.ts, professors.ts, grades.ts (column definitions + row schemas)
   calendar/     ics.ts
   errors.ts, messages.ar.ts (mod)
@@ -174,10 +174,10 @@ Added 2026-11-13. Analyses become plain feature modules (pure calculation in `sh
 - Modify: `packages/shared` — remove `RunStatus`, `RunWarning` and run schemas if unused elsewhere; in `StepType` rename `RUN_ANALYSIS` → `OPEN_ANALYSIS` and add `CHECK`; replace the step's free-text `target` with a typed target list (`stepTargetSchema`) used by the card editor
 - Schema: drop the `runs` table, `db:generate`; migrate any `reference_card_steps.kind = 'RUN_ANALYSIS'` rows to `OPEN_ANALYSIS`
 
-- [ ] **Step 1:** Delete and modify the files above; fix the compile errors they reveal.
-- [ ] **Step 2:** `db:generate`; check the SQL drops only `runs` and renames the step kind.
-- [ ] **Step 3: Verify** — full typecheck, unit and e2e tests, `route-audit.test.ts` → PASS.
-- [ ] **Step 4: Commit** — `refactor(analyses): remove the run store; analyses become plain modules`.
+- [x] **Step 1:** Delete and modify the files above; fix the compile errors they reveal.
+- [x] **Step 2:** `db:generate`; check the SQL drops only `runs` and renames the step kind.
+- [ ] **Step 3: Verify** — full typecheck, unit and e2e tests, `route-audit.test.ts` → PASS. _(Step-target unit tests pass; full suite not yet confirmed.)_
+- [x] **Step 4: Commit** — `refactor(analyses): remove the run store; analyses become plain modules` (`f33259a`). Note: the step kinds are `MANUAL`, `SCREEN_LINK`, `DOWNLOAD`, `OPEN_ANALYSIS`, `CHECK`, `LESSON_PLAN`; check targets come from `StepCheck` (`grades.complete`). The `runs` drop landed in migration `0016_mean_skin.sql`, committed with `fa8f982`.
 
 ---
 
@@ -553,7 +553,7 @@ Students are adviser-owned identities that live across years; the class a studen
 - [ ] **Step 2: Run to verify they fail** → FAIL.
 - [ ] **Step 3: Schema** — `term_locks`, `db:generate`.
 - [ ] **Step 4: Implement** lock service, completeness query, endpoints.
-- [ ] **Step 5: Web** — `grades/page.tsx`: term tabs, class cards with progress bars and missing subjects, "اعتماد الفصل" / "إلغاء الاعتماد" with a confirm that states how many analysis results will be marked out of date.
+- [ ] **Step 5: Web** — `grades/page.tsx`: term tabs, class cards with progress bars and missing subjects, "اعتماد الفصل" / "إلغاء الاعتماد" with a confirm (unlocking marks nothing stale: saved results and drafts compare their date with the grades' last change, decision 0.14).
 - [ ] **Step 6: Verify** → PASS. **Step 7: Commit** — `feat(grades): completeness board and term lock that marks dependent runs stale`.
 
 ---
@@ -735,7 +735,7 @@ Students are adviser-owned identities that live across years; the class a studen
 - [ ] **Step 2: Run to verify they fail** → FAIL.
 - [ ] **Step 3: Schema** — `task_step_snapshots`, `db:generate`.
 - [ ] **Step 4: Implement** service and controller.
-- [ ] **Step 5: Web** — task page: step list with lock icons for blocked steps, done dialog (date, note, attachment), progress bar, "إنهاء المهمة" and "إعادة فتح"; step kinds render as: link (OPEN_SCREEN), download (DOWNLOAD_FILE), "فتح التحليل" (OPEN_ANALYSIS → the analysis page; done when the adviser saves the result or finalizes the draft), live check (CHECK → ticks itself). Step status comes from one plain map in `apps/api/src/tasks/step-status.ts` (`target key → (scope, params) => Promise<boolean>`), not from a registry.
+- [ ] **Step 5: Web** — task page: step list with lock icons for blocked steps, done dialog (date, note, attachment), progress bar, "إنهاء المهمة" and "إعادة فتح"; step kinds render as: link (SCREEN_LINK), download (DOWNLOAD), "فتح التحليل" (OPEN_ANALYSIS → the analysis page; done when the adviser saves the result or finalizes the draft), live check (CHECK → ticks itself; target from `StepCheck`, e.g. `grades.complete?term=T1`). Targets are parsed with `parseStepTarget` from `@oriachad/shared`. Step status comes from one plain map in `apps/api/src/tasks/step-status.ts` (`target key → (scope, params) => Promise<boolean>`), not from a registry.
 - [ ] **Step 6: Verify** → PASS. **Step 7: Commit** — `feat(tasks): start with step snapshot, dependent steps, done with feedback, reopen`.
 
 ---
@@ -928,35 +928,36 @@ Students are adviser-owned identities that live across years; the class a studen
 
 ### Task 24: Past Schooling Analysis — TCE002 (2.26, bugs 1–3)
 
-The proposal: TCE002 runs in September **before any grades exist** and reads only **last year's** annual results, which the adviser imports into the previous year (Task 4 exception + Task 9 import with `term: 'ANNUAL'`).
+The proposal: past schooling (TCE002) is opened in September **before any grades exist** and reads only **last year's** annual results, which the adviser imports into the previous year (Task 4 exception + Task 9 import with `term: 'ANNUAL'`).
 
 **Files:**
 
-- Create: `packages/shared/src/domain/tce002.ts`, `packages/shared/src/domain/tce002.test.ts`, `apps/api/src/analyses/analyses.module.ts`, `apps/api/src/analyses/tce002.analysis.ts`, `apps/api/src/analyses/tce002.conditions.ts`, `apps/api/test/tce002.e2e.test.ts`
+- Create: `packages/shared/src/domain/past-schooling/{calculate.ts,calculate.test.ts,readiness.ts}`, `apps/api/src/analyses/past-schooling/{past-schooling.module.ts,past-schooling.service.ts,past-schooling.controller.ts,rules.ts}`, `apps/api/test/past-schooling.e2e.test.ts`
 - Create: `apps/web/src/app/(app)/analyses/past-schooling/page.tsx` (readiness block, summary, result tabs; no run button)
 - Modify: `apps/api/src/app.module.ts`
 
 **Interfaces:**
 
 - Consumes: `SchoolYearService.previousYearId()`, grades/enrollments/classes of the previous year, `ProfessorsService.assignmentsFor(scope, previousYearId)`, `GroupsService.upsertForRule` (Task 19), golden school `lastYearGrades`.
-- Produces (pure engine, `domain/tce002.ts`):
-  - `runTce002(input: Tce002Input, conditions: Tce002Conditions): Tce002Result`.
+- Produces (pure calculation, `domain/past-schooling/calculate.ts`; no database, no current user, no "today"):
+  - `calculatePastSchooling(input: Tce002Input, conditions: Tce002Conditions): Tce002Result`.
+  - `pastSchoolingReadiness(counts): ReadinessItem[]` in `readiness.ts` — previous year exists, last-year grades present, professor assignments present; each item links to its fix screen.
   - `Tce002Input { students: { id; classId; level; stream | null; marks: Record<subject, number | null> }[]; classes: { id; code; level; stream }[]; professorClasses: { professorId; subjectCode; classIds: number[] }[] }` — every average is computed **from this input only**; the function has no ids for adviser or year, so bug 1 cannot recur.
-  - `Tce002Conditions { weakBelow: number /* 10 */; coreSubjects: string[] /* ['AR','FR','MATH'] */; classWeakShare: number /* 0.5 */ }` — defaults in `tce002.conditions.ts`, editable later by admin (6.x).
+  - `Tce002Conditions { weakBelow: number /* 10 */; coreSubjects: string[] /* ['AR','FR','MATH'] */; classWeakShare: number /* 0.5 */ }` — defaults in `rules.ts`, editable later by admin in its own small rule table (3.1).
   - `Tce002Result { students: Finding[]; classes: Finding[]; levels: Finding[]; streams: Finding[]; subjects: Finding[]; professors: Finding[]; proposedGroups: { ruleKey: string; nameAr: string; studentIds: number[] }[] }`, `Finding { targetId: number | string; ruleKey: string; why: string /* Arabic explanation, e.g. "معدل الرياضيات 7.50 أقل من 10" */ }`.
   - Professor findings use the average of **that professor's classes only** (bug 2).
   - One proposed group per `ruleKey` (bug 3); the analysis calls `GroupsService.upsertForRule` only when the adviser accepts proposals (3.5) — in Phase 2 proposals are only shown, nothing is created automatically.
-- Produces (API): plain module `PastSchoolingModule` — `GET /api/analyses/past-schooling` → `{ readiness, result }` calculated on request (no run, no queue); warnings `NO_PREVIOUS_YEAR`, `NO_LAST_YEAR_GRADES` (stops with empty results), `NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR` (professor section skipped), `STUDENTS_WITHOUT_LAST_YEAR_DATA` (count).
+- Produces (API): plain module `PastSchoolingModule` — `GET /api/analyses/past-schooling` → `{ readiness, result }` calculated on request (no run, no queue). The scope stays on the current year; the service loads last year's data read-only with `previousYearId()` and passes it as input. Past years are history only: on a past-year scope the endpoint returns readiness `PAST_YEAR_HISTORY_ONLY` and no recalculation (saved results arrive with 3.4). warnings `NO_PREVIOUS_YEAR`, `NO_LAST_YEAR_GRADES` (stops with empty results), `NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR` (professor section skipped), `STUDENTS_WITHOUT_LAST_YEAR_DATA` (count).
 
-- [ ] **Step 1: Write the failing engine tests** (`tce002.test.ts`, built from `goldenSchool.lastYearGrades`)
+- [ ] **Step 1: Write the failing calculation tests** (`calculate.test.ts`, built from `goldenSchool.lastYearGrades`)
   - `bug 1: student, class, level and stream findings fire for weak students` — expect the exact student ids whose `lastYearGrades` core marks are < 10 (compute the expectation in the test from the fixture, then hard-code the resulting id list after first verifying it by hand).
   - `bug 2: two professors of MATH get different findings` — professor A teaches the weak class, B the strong one → only A has a finding.
   - `bug 3: two rules produce two proposed groups with distinct ruleKeys`.
   - `a student with no last-year marks is ignored, not counted as zero`.
-- [ ] **Step 2: Write the failing API test** (`tce002.e2e.test.ts`) — import golden last-year grades into the previous year through `POST /api/imports/GRADES/commit` with `x-school-year: pastId` and `options.term = 'ANNUAL'`, call `GET /api/analyses/past-schooling`, assert counts match the engine test; `no previous-year grades returns 200 with warning NO_LAST_YEAR_GRADES`.
+- [ ] **Step 2: Write the failing API test** (`past-schooling.e2e.test.ts`) — import golden last-year grades into the previous year through `POST /api/imports/GRADES/commit` with `x-school-year: pastId` and `options.term = 'ANNUAL'`, call `GET /api/analyses/past-schooling`, assert counts match the calculation test; `x-school-year: pastId` → no recalculation; `no previous-year grades returns 200 with warning NO_LAST_YEAR_GRADES`.
 - [ ] **Step 3: Run to verify they fail** → FAIL.
-- [ ] **Step 4: Implement** the pure calculation, the service that builds `Tce002Input` from the previous year, and the controller.
-- [ ] **Step 5: Web** — result tabs (students / classes / levels / streams / subjects / professors), each row with its `why` line, proposed groups listed read-only with "سيتاح الإنشاء لاحقًا".
+- [ ] **Step 4: Implement** the pure calculation and readiness, the service that builds `Tce002Input` from the previous year, and the controller.
+- [ ] **Step 5: Web** — readiness block on top (each problem links to its fix screen), summary, then result tabs (students / classes / levels / streams / subjects / professors), each row with its `why` line, proposed groups listed read-only with "سيتاح الإنشاء لاحقًا".
 - [ ] **Step 6: Verify** → PASS. **Step 7: Commit** — `feat(analyses): past schooling (TCE002) with golden tests for bugs 1, 2 and 3`.
 
 ---

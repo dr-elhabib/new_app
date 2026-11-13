@@ -1,5 +1,7 @@
 # Oriachad 2 — P1 Foundations Implementation Plan
 
+> **Update 2026-11-13 (decision 0.14).** Phase 1 is complete. Its run store (Task 11: `runs` table, `AnalysisRegistry`, `RunsService`, `run.execute` worker) was later removed by phase 2 Task 0: analyses are plain feature modules (pure calculation in `packages/shared` + service + page) computed on request, with saved results instead of runs. Task 11 below is kept as history only; do not build on it. The job queue (Task 10) stays.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Turn the current skeleton into the Release 1 foundation (backlog tasks 1.1–1.15). That means a running, tested monorepo with auth, ownership scope, storage, app shell, print layout, jobs, run store, import pipeline, telemetry and a golden fixture school, which every later unit builds on.
@@ -415,7 +417,9 @@ Guard behaviour the tests pin:
 
 ---
 
-### Task 11: Run store (1.12)
+### Task 11: Run store (1.12) — superseded
+
+> Removed in phase 2 Task 0 (decision 0.14). Kept for history.
 
 **Files:**
 
@@ -737,10 +741,10 @@ type SpecialTag =
 - An id outside the scope → 404, and `NOT_OWNER` is removed.
 - `PENDING`/`REJECTED` users can sign in and reach only `/auth/me`, `/auth/logout`, file upload and client errors.
 - Aliases are per adviser across years, not per year.
-- Import check runs synchronously; runs and other heavy work use jobs.
+- Import check runs synchronously; mail, notifications and scheduled work use jobs. (Analyses no longer use jobs: decision 0.14.)
 - No Postgres row-level security in P1; ownership is enforced in the app and proved by tests. It can be added later.
 - Fixture coefficients and marks are made up, not official.
 - The Arabic error texts added here are drafts; they need a review by a native-speaking adviser.
 - Brand spelling: `layout.tsx` and `page.tsx` read `أوريٌاشاد`, with a stray `ٌ`. Confirm the intended spelling before changing it.
 - Hosting for staging and production is not chosen; Task 3 stops at images and tested backups.
-- "A run waits while a grade import for that term is in progress" (proposal, Long jobs) needs the grade import, so it moves to P2b. There it becomes a check in `RunsService.start` against an in-progress grade import for the same scope and term.
+- ~~"A run waits while a grade import for that term is in progress"~~ — dropped with the run store (decision 0.14). Grade imports commit in one transaction, so an analysis calculated on request never sees a half-imported file.

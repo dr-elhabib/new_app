@@ -3,6 +3,7 @@
 import type { SessionInfo } from '@oriachad/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
+import { OfflineCasework } from './offline-casework';
 
 const YEAR_KEY = 'oa_year';
 
@@ -30,7 +31,16 @@ export function setSelectedYearId(id: number | null): void {
 export function useSession(): { session: SessionInfo | null; reload: () => Promise<void> } {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const reload = useCallback(async () => {
-    setSession(await apiFetch<SessionInfo>('/auth/me'));
+    const data = await apiFetch<SessionInfo>('/auth/me');
+    setSession(data);
+    if (data?.user?.id && typeof window !== 'undefined') {
+      try {
+        const store = new OfflineCasework(data.user.id);
+        await store.forgetOthers();
+      } catch {
+        /* storage unavailable */
+      }
+    }
   }, []);
   useEffect(() => {
     reload().catch(() => {
@@ -42,6 +52,14 @@ export function useSession(): { session: SessionInfo | null; reload: () => Promi
 
 export async function logout(): Promise<void> {
   try {
+    if (typeof window !== 'undefined') {
+      try {
+        const store = new OfflineCasework(0);
+        await store.wipe();
+      } catch {
+        /* storage unavailable */
+      }
+    }
     await apiFetch('/auth/logout', { method: 'POST' });
   } finally {
     setSelectedYearId(null);

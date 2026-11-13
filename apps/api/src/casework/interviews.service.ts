@@ -7,6 +7,7 @@ import {
   type InterviewCreateInput,
   type InterviewExport,
   type InterviewStatus,
+  type InterviewSubmitInput,
   type InterviewUpdateInput,
   type InterviewView,
   todayInAlgiers,
@@ -315,6 +316,72 @@ export class InterviewsService {
     return this.getById(scope, id);
   }
 
+  /**
+   * Idempotent offline submit (2.23): a repeat of `clientSubmissionId` returns the
+   * first interview unchanged (`created: false`); the unique index on
+   * (adviser, clientSubmissionId) settles concurrent repeats.
+   */
+  async submit(
+    scope: OwnerScope,
+    input: InterviewSubmitInput,
+  ): Promise<{ view: InterviewView; created: boolean }> {
+    const previous = await this.bySubmission(scope, input.clientSubmissionId);
+    if (previous) return { view: await this.getById(scope, previous), created: false };
+
+    let id: number;
+    try {
+      if (input.interviewId) {
+        const [claimed] = await this.db
+          .update(interviews)
+          .set({ clientSubmissionId: input.clientSubmissionId })
+          .where(
+            and(
+              eq(interviews.id, input.interviewId),
+              eq(interviews.adviserId, scope.adviserId),
+              isNull(interviews.clientSubmissionId),
+            ),
+          )
+          .returning();
+        if (!claimed) {
+          const again = await this.bySubmission(scope, input.clientSubmissionId);
+          if (again) return { view: await this.getById(scope, again), created: false };
+          throw new AppError(ErrorCode.NOT_FOUND);
+        }
+        id = claimed.id;
+      } else {
+        id = (
+          await this.create(scope, {
+            kind: 'INDIVIDUAL',
+            studentId: input.studentId,
+            diagnosisId: input.diagnosisId ?? null,
+            clientSubmissionId: input.clientSubmissionId,
+          })
+        ).id;
+      }
+    } catch (err: unknown) {
+      if (!isUniqueViolation(err)) throw err;
+      const winner = await this.bySubmission(scope, input.clientSubmissionId);
+      if (!winner) throw err;
+      return { view: await this.getById(scope, winner), created: false };
+    }
+
+    const { clientSubmissionId: _c, interviewId: _i, studentId: _s, diagnosisId: _d, ...conduct } = input;
+    return { view: await this.conduct(scope, id, conduct), created: true };
+  }
+
+  private async bySubmission(scope: OwnerScope, clientSubmissionId: string): Promise<number | null> {
+    const [row] = await this.db
+      .select({ id: interviews.id })
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.adviserId, scope.adviserId),
+          eq(interviews.clientSubmissionId, clientSubmissionId),
+        ),
+      );
+    return row?.id ?? null;
+  }
+
   async cancel(scope: OwnerScope, id: number): Promise<InterviewView> {
     const [existing] = await this.db
       .select({ id: interviews.id })
@@ -419,4 +486,9 @@ export class InterviewsService {
       updatedAt: row.updatedAt.toISOString(),
     };
   }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string }; message?: string } | null;
+  return e?.code === '23505' || e?.cause?.code === '23505' || /unique/i.test(e?.message ?? '');
 }

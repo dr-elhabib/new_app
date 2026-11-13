@@ -10,6 +10,9 @@ import type {
   InterviewOutcome,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { OfflineCasework } from '@/lib/offline-casework';
+import { SyncPill } from '@/components/casework/SyncPill';
 
 export default function InterviewDetailPage({
   params,
@@ -18,6 +21,7 @@ export default function InterviewDetailPage({
 }) {
   const resolvedParams = use(params);
   const interviewId = Number(resolvedParams.id);
+  const { session } = useSession();
 
   const [interview, setInterview] = useState<InterviewView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,6 +82,34 @@ export default function InterviewDetailPage({
       setConductOpen(false);
       setMsg({ type: 'ok', text: 'تم تسجيل إنجاز المقابلة بنجاح.' });
     } catch (err: unknown) {
+      if (!navigator.onLine || err instanceof TypeError) {
+        if (session?.user?.id && interview?.studentId) {
+          try {
+            const store = new OfflineCasework(session.user.id);
+            await store.saveDraft({
+              conductedAt: new Date().toISOString(),
+              tickedSupportKeys: conductTickedKeys,
+              notes: conductNotes.trim() || null,
+              confidentialNotes: conductConfidential.trim() || null,
+              outcome: conductOutcome,
+              nextStep: conductNextStep.trim() || null,
+              clientSubmissionId: crypto.randomUUID(),
+              interviewId,
+              studentId: interview.studentId,
+              savedAt: new Date().toISOString(),
+              userId: session.user.id,
+            });
+            setConductOpen(false);
+            setMsg({
+              type: 'ok',
+              text: 'تم حفظ المسودة دون اتصال (غير مُرسَل). ستُرسل تلقائياً عند الاتصال بالشبكة.',
+            });
+            return;
+          } catch {
+            /* ignore fallback to error */
+          }
+        }
+      }
       setMsg({
         type: 'err',
         text: err instanceof Error ? err.message : 'فشل تسجيل إنجاز المقابلة.',
@@ -240,6 +272,7 @@ export default function InterviewDetailPage({
             }`}>
               {interview.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
             </span>
+            <SyncPill onSynced={loadInterview} />
           </div>
         </div>
         <div className="flex gap-2">

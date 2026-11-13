@@ -151,12 +151,18 @@ importers:
       autoprefixer:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.4.49)
+      fake-indexeddb:
+        specifier: 6.0.0
+        version: 6.0.0
       postcss:
         specifier: 8.4.49
         version: 8.4.49
       tailwindcss:
         specifier: 3.4.17
         version: 3.4.17
+      vitest:
+        specifier: 2.1.8
+        version: 2.1.8(@types/node@22.10.5)(terser@5.51.2)
 
   packages/fixtures:
     dependencies:
@@ -2381,6 +2387,10 @@ packages:
   external-editor@3.1.0:
     resolution: {integrity: sha512-hMQ4CX1p1izmuLYyZqLMO/qGNw10wSv9QDCPfzXfyFrOaCSSoRfqE1Kf1s5an66J5JZC62NewG+mK49jOCtQew==}
     engines: {node: '>=4'}
+
+  fake-indexeddb@6.0.0:
+    resolution: {integrity: sha512-YEboHE5VfopUclOck7LncgIqskAqnv4q0EWbYCaxKKjAvO93c+TJIaBuGy8CBFdbg9nKdpN3AuPRwVBJ4k7NrQ==}
+    engines: {node: '>=18'}
 
   fast-csv@4.3.6:
     resolution: {integrity: sha512-2RNSpuwwsJGP0frGsOmTb9oUF+VkFSM4SyLTDgwf2ciHWTarN0lQTC+F2f/t5J9QjW+c65VFIAAu85GsvMIusw==}
@@ -6261,6 +6271,8 @@ snapshots:
       chardet: 0.7.0
       iconv-lite: 0.4.24
       tmp: 0.0.33
+
+  fake-indexeddb@6.0.0: {}
 
   fast-csv@4.3.6:
     dependencies:

@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   interviewConductSchema,
@@ -17,10 +18,13 @@ import {
   type InterviewCreateInput,
   type InterviewExport,
   type InterviewStatus,
+  type InterviewSubmitInput,
   type InterviewUpdateInput,
   type InterviewView,
+  interviewSubmitSchema,
   interviewUpdateSchema,
 } from '@oriachad/shared';
+import type { Response } from 'express';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -39,6 +43,18 @@ export class InterviewsController {
     body: InterviewCreateInput,
   ): Promise<InterviewView> {
     return this.interviewsService.create(scope, body);
+  }
+
+  /** Offline notes (2.23): 201 when new, 200 with the first interview on a repeat. */
+  @Post('submit')
+  async submit(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(interviewSubmitSchema)) body: InterviewSubmitInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<InterviewView> {
+    const { view, created } = await this.interviewsService.submit(scope, body);
+    res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
+    return view;
   }
 
   @Get()

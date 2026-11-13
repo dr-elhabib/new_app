@@ -244,4 +244,60 @@ describe('Interviews (2.22)', () => {
     const res = await agent2.get(`/api/interviews/${intId}`);
     expect(res.status).toBe(404);
   });
+
+  describe('offline submit (2.23)', () => {
+    async function setup() {
+      const { user, password } = await createUser(t.db, { role: 'ADVISER', status: 'ACTIVE', establishmentId });
+      const agent = await loginAgent(t, user.email, password);
+      const [s] = await t.db
+        .insert(students)
+        .values({ adviserId: user.id, fullName: 'سارة', normalizedName: 'ساره', birthDate: '2009-01-01', sex: 'F', status: 'ACTIVE' })
+        .returning();
+      return { agent, studentId: s!.id };
+    }
+
+    const body = (studentId: number, clientSubmissionId: string) => ({
+      clientSubmissionId,
+      studentId,
+      conductedAt: '2026-01-12T09:00:00.000Z',
+      outcome: 'CONTINUE',
+      notes: 'كُتبت دون اتصال',
+    });
+
+    it('replaying clientSubmissionId returns the first interview with 200', async () => {
+      const { agent, studentId } = await setup();
+      const id = 'a3bb189e-8bf9-4888-9912-ace4e6543002';
+      const first = await agent.post('/api/interviews/submit').send(body(studentId, id));
+      expect(first.status).toBe(201);
+      expect(first.body).toMatchObject({ status: 'DONE', studentId, outcome: 'CONTINUE' });
+
+      const replay = await agent.post('/api/interviews/submit').send({ ...body(studentId, id), notes: 'تغيّر' });
+      expect(replay.status).toBe(200);
+      expect(replay.body.id).toBe(first.body.id);
+      expect(replay.body.notes).toBe('كُتبت دون اتصال');
+      expect((await agent.get('/api/interviews')).body).toHaveLength(1);
+    });
+
+    it('two concurrent submits with the same id create one interview', async () => {
+      const { agent, studentId } = await setup();
+      const id = 'b4cc289e-8bf9-4888-9912-ace4e6543003';
+      const [a, b] = await Promise.all([
+        agent.post('/api/interviews/submit').send(body(studentId, id)),
+        agent.post('/api/interviews/submit').send(body(studentId, id)),
+      ]);
+      expect([a.status, b.status].sort()).toEqual([200, 201]);
+      expect(a.body.id).toBe(b.body.id);
+      expect((await agent.get('/api/interviews')).body).toHaveLength(1);
+    });
+
+    it('a draft for an existing interview conducts it', async () => {
+      const { agent, studentId } = await setup();
+      const planned = await agent.post('/api/interviews').send({ studentId });
+      const res = await agent
+        .post('/api/interviews/submit')
+        .send({ ...body(studentId, 'c5dd389e-8bf9-4888-9912-ace4e6543004'), interviewId: planned.body.id });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ id: planned.body.id, status: 'DONE' });
+    });
+  });
 });

@@ -254,3 +254,17 @@ export interface GroupView extends GroupRow {
     attendance: Array<{ studentId: number; present: boolean }>;
   }>;
 }
+
+// --- Offline submit (2.23) ---
+
+/**
+ * An interview note written offline: conduct `interviewId`, or create one for
+ * `studentId` and conduct it. `clientSubmissionId` makes a resend a no-op.
+ */
+export const interviewSubmitSchema = interviewConductSchema.extend({
+  clientSubmissionId: z.string().uuid(),
+  interviewId: z.number().int().positive().optional(),
+  studentId: z.number().int().positive().optional(),
+  diagnosisId: z.number().int().positive().nullable().optional(),
+}).refine((v) => v.interviewId || v.studentId, { path: ['studentId'], message: 'REQUIRED' });
+export type InterviewSubmitInput = z.infer<typeof interviewSubmitSchema>;

@@ -1,5 +1,6 @@
 import { Cairo, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import type { Metadata } from 'next';
+import { SkipLink } from '@/components/a11y/skip-link';
 import './globals.css';
 
 const bodyFont = IBM_Plex_Sans_Arabic({
@@ -25,7 +26,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className={`${bodyFont.variable} ${displayFont.variable}`}>
-      <body className="font-sans">{children}</body>
+      <body className="font-sans">
+        <SkipLink />
+        {children}
+      </body>
     </html>
   );
 }

@@ -63,7 +63,7 @@ export default function PendingPage() {
   const needsAttestation = !statusView?.hasAttestation || isRejected;
 
   return (
-    <main className="mx-auto max-w-lg px-4 py-16 text-center">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-lg px-4 py-16 text-center">
       <h1 className="mb-4 text-2xl font-bold text-brand">حالة الحساب</h1>
 
       {statusView && (
@@ -92,7 +92,9 @@ export default function PendingPage() {
           {needsAttestation && (
             <div className="mt-6 border-t pt-4 text-start">
               <label className="mb-2 block text-sm font-medium text-slate-700">
-                {isRejected ? 'إعادة رفع شهادة العمل (PDF أو صورة)' : 'رفع شهادة العمل (PDF أو صورة)'}
+                {isRejected
+                  ? 'إعادة رفع شهادة العمل (PDF أو صورة)'
+                  : 'رفع شهادة العمل (PDF أو صورة)'}
               </label>
               <input
                 type="file"

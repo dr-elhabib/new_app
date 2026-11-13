@@ -105,7 +105,7 @@ export default function SignupPage() {
   };
 
   return (
-    <main className="mx-auto max-w-md px-4 py-12">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-md px-4 py-12">
       <h1 className="mb-6 text-center text-2xl font-bold text-brand">إنشاء حساب جديد</h1>
       <form onSubmit={handleSubmit} className="space-y-4 rounded-lg bg-white p-6 shadow">
         {error && <div className="rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}

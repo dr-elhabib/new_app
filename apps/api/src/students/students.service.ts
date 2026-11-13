@@ -5,6 +5,7 @@ import {
   normalizeName,
   type RemoveStudentInput,
   type StudentDetail,
+  type StudentSearchResult,
   type StudentStatus,
   type UpdateStudentInput,
 } from '@oriachad/shared';
@@ -108,8 +109,45 @@ export class StudentsService {
     };
   }
 
-  async get(scope: OwnerScope, id: number): Promise<StudentDetail> {
-    const [student] = await this.db
+  /** Quick search for the home page: 2+ characters, normalized name or matricule, 10 rows. */
+  async search(scope: OwnerScope, q: string): Promise<StudentSearchResult[]> {
+    const term = q.trim();
+    if (term.length < 2) return [];
+    const normalized = normalizeName(term);
+    const rows = await this.db
+      .select({
+        id: students.id,
+        fullName: students.fullName,
+        matricule: students.matricule,
+        classId: enrollments.classId,
+        classCode: classes.code,
+        status: students.status,
+      })
+      .from(students)
+      .leftJoin(
+        enrollments,
+        and(
+          eq(enrollments.studentId, students.id),
+          eq(enrollments.schoolYearId, scope.yearId),
+        ),
+      )
+      .leftJoin(classes, eq(classes.id, enrollments.classId))
+      .where(
+        and(
+          eq(students.adviserId, scope.adviserId),
+          or(
+            ilike(students.normalizedName, `%${normalized}%`),
+            ilike(students.fullName, `%${term}%`),
+            ilike(students.matricule, `%${term}%`),
+          ),
+        ),
+      )
+      .orderBy(students.fullName)
+      .limit(10);
+    return rows;
+  }
+
+  async get(scope: OwnerScope, id: number): Promise<StudentDetail> {    const [student] = await this.db
       .select()
       .from(students)
       .where(

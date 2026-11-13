@@ -15,6 +15,7 @@ import {
   removeStudentSchema,
   type RemoveStudentInput,
   type StudentDetail,
+  type StudentSearchResult,
   updateStudentSchema,
   type UpdateStudentInput,
 } from '@oriachad/shared';
@@ -44,6 +45,14 @@ export class StudentsController {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });
+  }
+
+  @Get('search')
+  async search(
+    @Scope() scope: OwnerScope,
+    @Query('q') q?: string,
+  ): Promise<StudentSearchResult[]> {
+    return this.studentsService.search(scope, q ?? '');
   }
 
   @Get(':id')

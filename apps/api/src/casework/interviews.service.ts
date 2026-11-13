@@ -12,7 +12,7 @@ import {
   type InterviewView,
   todayInAlgiers,
 } from '@oriachad/shared';
-import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
@@ -448,6 +448,35 @@ export class InterviewsService {
     return rows.map((r) =>
       this.toInterviewView(r, year?.label ?? '', undefined),
     );
+  }
+
+  /** Interviews scheduled or conducted on one Algeria day (Today home, 2.19). */
+  async listOnDate(scope: OwnerScope, date: string): Promise<InterviewView[]> {
+    const start = new Date(`${date}T00:00:00+01:00`);
+    const end = new Date(start.getTime() + 86400000);
+    const rows = await this.db
+      .select()
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.adviserId, scope.adviserId),
+          eq(interviews.schoolYearId, scope.yearId),
+          isNull(interviews.archivedAt),
+          ne(interviews.status, 'CANCELLED'),
+          or(
+            and(gte(interviews.scheduledAt, start), lt(interviews.scheduledAt, end)),
+            and(gte(interviews.conductedAt, start), lt(interviews.conductedAt, end)),
+          ),
+        ),
+      )
+      .orderBy(asc(interviews.scheduledAt), asc(interviews.id));
+
+    const [year] = await this.db
+      .select({ label: schoolYears.label })
+      .from(schoolYears)
+      .where(eq(schoolYears.id, scope.yearId));
+
+    return rows.map((r) => this.toInterviewView(r, year?.label ?? '', undefined));
   }
 
   private toInterviewView(

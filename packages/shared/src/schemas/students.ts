@@ -60,5 +60,15 @@ export const removeStudentSchema = z.object({
 });
 export type RemoveStudentInput = z.infer<typeof removeStudentSchema>;
 
+/** One row of the home page's quick search (`GET /api/students/search`). */
+export interface StudentSearchResult {
+  id: number;
+  fullName: string;
+  matricule: string | null;
+  classId: number | null;
+  classCode: string | null;
+  status: StudentStatus;
+}
+
 export const restoreStudentSchema = z.object({});
 export type RestoreStudentInput = z.infer<typeof restoreStudentSchema>;

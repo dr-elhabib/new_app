@@ -676,11 +676,11 @@ Its rules live in its own small rule table, scoped by school type and level. The
 - **Repeats are imported** from the grade sheet's "الإعادة" column, and **age is taken at the official reference date**, not on the day the page is opened.
 - **An analysis only proposes.** Groups, interviews and review cards are created when the adviser accepts a proposal. Regenerating a draft never touches what the adviser already created; those keep a link to the saved result or draft they came from.
 
-### Past schooling — TCE002 (الماضي الدراسي)
+### Past schooling (الماضي الدراسي)
 
 **Story.** In September, before any grades exist, Amina opens "Past schooling". It reads last year's results and lists the 2AS and 3AS students and classes that start the year weak in Arabic, French and Maths. 14 students are proposed as a group "دعم المواد الأساسية", and she plans their first interviews from the list.
 
-**How the user does it.** Orientation centre → Past schooling. The readiness block shows the previous year and how many students have last-year data. Results per student, class, level, stream, subject and professor, each with its why line.
+**How the user does it.** Orientation centre → Past schooling. The readiness block shows the previous year and how many students have last-year data. Results are grouped by diagnosis (with its supports), then listed per student, class, level, stream, subject and professor, each with its why line; a proposed group or an interview is one click away.
 
 **What's improved.**
 
@@ -688,6 +688,8 @@ Its rules live in its own small rule table, scoped by school type and level. The
 - Professor diagnoses use each professor's own classes.
 - New students without last-year data are shown as "no data", not as an average of 0.
 - One group per group rule; today several rules overwrite each other in one group.
+- **Conditions are average bands, linked to diagnoses.** The admin writes conditions such as `10 < MATH ≤ 14 OR 10 < AR ≤ 14` (any subject or the general average, either bound optional, combined with AND or OR) and attaches each rule to an entry of the diagnosis catalogue, from that diagnosis's page. A match shows that diagnosis with its supports and procedures, and can become a group or an interview with the diagnosis already filled in. A missing mark makes a condition "no data", never 0.
+- Class, level and stream results use this year's classes, the ones the adviser works with now.
 
 ### Term analysis — TCE003, TCE004, new TCE005 (تحليل النتائج)
 

@@ -155,7 +155,7 @@ The order below fixes the original plan's forward references (purge, journal and
 | 21  | Sensitive-data purge                         | 2.11       | 6, 13               |
 | 22  | Offline interview notes                      | 2.23       | 13                  |
 | 23  | Today home and setup wizard                  | 2.19, 2.20 | 5–9, 13, 15, 16, 18 |
-| 24  | TCE002 past schooling                        | 2.26       | 4, 8, 9, 19         |
+| 24  | Past schooling, conditions → diagnoses       | 2.26       | 4, 8, 9, 12, 13, 19 |
 | 25  | Help, contextual "?", About                  | 2.28       | all screens         |
 | 26  | Pilot dry-run test and launch checklist      | 2.27, 2.29 | all                 |
 
@@ -926,41 +926,108 @@ Students are adviser-owned identities that live across years; the class a studen
 
 ---
 
-### Task 24: Past Schooling Analysis — TCE002 (2.26, bugs 1–3)
+### Task 24: Past Schooling Analysis — Conditions Linked to Diagnoses (2.26, bugs 1–3)
 
-The proposal: past schooling (TCE002) is opened in September **before any grades exist** and reads only **last year's** annual results, which the adviser imports into the previous year (Task 4 exception + Task 9 import with `term: 'ANNUAL'`).
+Rewritten 2026-11-13. The analysis is opened in September, **before any grades exist this year**, and reads **last year's** annual results, which the adviser imports into the previous year (Task 4 exception + Task 9 import with `term: 'ANNUAL'`). It shows which students, classes, levels, streams, subjects and professors match the admin's conditions, and **every condition leads to an entry of the diagnosis catalogue** (Task 12), so a match carries that diagnosis's supports, procedures and directions and can become a group or an interview. The old script code is not used anywhere: the module, routes, files and step targets say `past-schooling` / `PAST_SCHOOLING`.
 
-**Files:**
+Built as decision 0.14 describes: a pure calculation in `shared`, a plain module that loads data and calls it on request, a page with readiness → summary → details. Past years are history only.
 
-- Create: `packages/shared/src/domain/past-schooling/{calculate.ts,calculate.test.ts,readiness.ts}`, `apps/api/src/analyses/past-schooling/{past-schooling.module.ts,past-schooling.service.ts,past-schooling.controller.ts,rules.ts}`, `apps/api/test/past-schooling.e2e.test.ts`
-- Create: `apps/web/src/app/(app)/analyses/past-schooling/page.tsx` (readiness block, summary, result tabs; no run button)
-- Modify: `apps/api/src/app.module.ts`
+#### 24.1 Concepts
 
-**Interfaces:**
+- **Condition** — one average band on one metric: `{ metric, min?, max? }`, each bound `{ value, inclusive }`. Example: `10 < MATH ≤ 14` = `{ metric: SUBJECT_AVERAGE MATH, min: { 10, false }, max: { 14, true } }`. Either bound may be absent (`MATH < 10`, `GENERAL ≥ 15`). No fixed words such as "weak": bands only.
+- **Metric** — `SUBJECT_AVERAGE(subject)` or `GENERAL_AVERAGE` (unweighted mean of the present marks; coefficients arrive with the stream configs of phase 4).
+- **Rule** — `{ target, combine: 'AND' | 'OR', conditions[], diagnosisId, proposeGroup }`. One level of AND/OR; (A AND B) OR C is written as two rules. Example: `10 < MATH ≤ 14 OR 10 < AR ≤ 14` → diagnosis "صعوبات متوسطة في المواد الأساسية".
+- **Diagnosis link (required)** — a rule has no name of its own; its title is its diagnosis's category + title. Several rules may point to one diagnosis. A rule without a diagnosis cannot be saved; a diagnosis used by a rule cannot be archived.
+- **Target** — what the rule is evaluated on:
 
-- Consumes: `SchoolYearService.previousYearId()`, grades/enrollments/classes of the previous year, `ProfessorsService.assignmentsFor(scope, previousYearId)`, `GroupsService.upsertForRule` (Task 19), golden school `lastYearGrades`.
-- Produces (pure calculation, `domain/past-schooling/calculate.ts`; no database, no current user, no "today"):
-  - `calculatePastSchooling(input: Tce002Input, conditions: Tce002Conditions): Tce002Result`.
-  - `pastSchoolingReadiness(counts): ReadinessItem[]` in `readiness.ts` — previous year exists, last-year grades present, professor assignments present; each item links to its fix screen.
-  - `Tce002Input { students: { id; classId; level; stream | null; marks: Record<subject, number | null> }[]; classes: { id; code; level; stream }[]; professorClasses: { professorId; subjectCode; classIds: number[] }[] }` — every average is computed **from this input only**; the function has no ids for adviser or year, so bug 1 cannot recur.
-  - `Tce002Conditions { weakBelow: number /* 10 */; coreSubjects: string[] /* ['AR','FR','MATH'] */; classWeakShare: number /* 0.5 */ }` — defaults in `rules.ts`, editable later by admin in its own small rule table (3.1).
-  - `Tce002Result { students: Finding[]; classes: Finding[]; levels: Finding[]; streams: Finding[]; subjects: Finding[]; professors: Finding[]; proposedGroups: { ruleKey: string; nameAr: string; studentIds: number[] }[] }`, `Finding { targetId: number | string; ruleKey: string; why: string /* Arabic explanation, e.g. "معدل الرياضيات 7.50 أقل من 10" */ }`.
-  - Professor findings use the average of **that professor's classes only** (bug 2).
-  - One proposed group per `ruleKey` (bug 3); the analysis calls `GroupsService.upsertForRule` only when the adviser accepts proposals (3.5) — in Phase 2 proposals are only shown, nothing is created automatically.
-- Produces (API): plain module `PastSchoolingModule` — `GET /api/analyses/past-schooling` → `{ readiness, result }` calculated on request (no run, no queue). The scope stays on the current year; the service loads last year's data read-only with `previousYearId()` and passes it as input. Past years are history only: on a past-year scope the endpoint returns readiness `PAST_YEAR_HISTORY_ONLY` and no recalculation (saved results arrive with 3.4). warnings `NO_PREVIOUS_YEAR`, `NO_LAST_YEAR_GRADES` (stops with empty results), `NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR` (professor section skipped), `STUDENTS_WITHOUT_LAST_YEAR_DATA` (count).
+  | Target | Metric value |
+  |---|---|
+  | `STUDENT` | the student's last-year mark (or general average) |
+  | `CLASS`, `LEVEL`, `STREAM` | mean of that group's students — grouped by **this year's** class, level and stream (the ones the adviser works with now) |
+  | `SUBJECT` | school-wide mean of the subject |
+  | `PROFESSOR` | mean of **that professor's own** last-year classes in their subject (bug 2) |
 
-- [ ] **Step 1: Write the failing calculation tests** (`calculate.test.ts`, built from `goldenSchool.lastYearGrades`)
-  - `bug 1: student, class, level and stream findings fire for weak students` — expect the exact student ids whose `lastYearGrades` core marks are < 10 (compute the expectation in the test from the fixture, then hard-code the resulting id list after first verifying it by hand).
-  - `bug 2: two professors of MATH get different findings` — professor A teaches the weak class, B the strong one → only A has a finding.
-  - `bug 3: two rules produce two proposed groups with distinct ruleKeys`.
-  - `a student with no last-year marks is ignored, not counted as zero`.
-- [ ] **Step 2: Write the failing API test** (`past-schooling.e2e.test.ts`) — import golden last-year grades into the previous year through `POST /api/imports/GRADES/commit` with `x-school-year: pastId` and `options.term = 'ANNUAL'`, call `GET /api/analyses/past-schooling`, assert counts match the calculation test; `x-school-year: pastId` → no recalculation; `no previous-year grades returns 200 with warning NO_LAST_YEAR_GRADES`.
-- [ ] **Step 3: Run to verify they fail** → FAIL.
-- [ ] **Step 4: Implement** the pure calculation and readiness, the service that builds `Tce002Input` from the previous year, and the controller.
-- [ ] **Step 5: Web** — readiness block on top (each problem links to its fix screen), summary, then result tabs (students / classes / levels / streams / subjects / professors), each row with its `why` line, proposed groups listed read-only with "سيتاح الإنشاء لاحقًا".
-- [ ] **Step 6: Verify** → PASS. **Step 7: Commit** — `feat(analyses): past schooling (TCE002) with golden tests for bugs 1, 2 and 3`.
+- **Missing data is never 0.** A condition whose mark is missing is *unknown*. `OR`: matches if any known condition is true; else "no data" if any is unknown. `AND`: does not match if any known condition is false; else "no data" if any is unknown. A student with no last-year marks at all is listed as "no data" and counted apart.
+- **Finding** — one match: `{ target: { kind, id, labelAr }, ruleId, diagnosis: DiagnosisSnapshot, values: { metricAr, value, inBand }[], whyAr }`. The diagnosis is **copied** (the snapshot interviews already use), so a saved result (3.4) and past-year history never change when the catalogue is edited. `whyAr` example: `الرياضيات 12.50 ∈ ]10، 14] أو العربية 9.00 ∉ ]10، 14]`.
+- **Proposed group** — for a `STUDENT` rule with `proposeGroup`, the matched students, one proposal per rule (bug 3).
 
----
+#### 24.2 Files
+
+- Create (shared): `packages/shared/src/domain/conditions.ts` + `conditions.test.ts` (condition model, evaluation, three-valued AND/OR, text form `10 < MATH ≤ 14 OR …`; reused by term analysis in phase 3); `packages/shared/src/domain/past-schooling/{calculate.ts,calculate.test.ts,readiness.ts,default-rules.ts}`; `packages/shared/src/schemas/analysis-rules.ts` (zod for rules); `packages/shared/src/schemas/past-schooling.ts` (result, finding, readiness types).
+- Create (API): `apps/api/src/db/schema/analyses.ts` (`analysis_rules`), `apps/api/src/analyses/analyses.module.ts`, `analyses/rules.service.ts`, `analyses/rules.controller.ts` (admin), `analyses/past-schooling/{past-schooling.service.ts,past-schooling.controller.ts}`, `apps/api/src/db/seed/analysis-rules.ts` (defaults), `apps/api/test/analysis-rules.e2e.test.ts`, `apps/api/test/past-schooling.e2e.test.ts`.
+- Create (web): `apps/web/src/app/(app)/analyses/page.tsx` (orientation centre: list of analyses, only past schooling for now), `apps/web/src/app/(app)/analyses/past-schooling/page.tsx`, `apps/web/src/components/analyses/ReadinessBlock.tsx`, `apps/web/src/components/analyses/ConditionEditor.tsx`.
+- Modify: `packages/shared/src/domain/enums.ts` (`AnalysisCode` values), `packages/shared/src/schemas/cards.ts` + its test (step targets), `packages/shared/src/menu.ts` + test (`orientation` live → `/analyses`, middle and secondary), `packages/fixtures/src/golden-school.ts` (last-year classes, enrollments and professor assignments), `apps/api/src/admin/diagnoses.service.ts` (refuse archiving a used diagnosis), `apps/web/src/app/(app)/admin/diagnoses/page.tsx` (conditions section), `apps/web/src/app/(app)/program/tasks/[id]/page.tsx` (`ANALYSIS_ROUTES` key), `apps/api/src/app.module.ts`.
+
+#### 24.3 Interfaces
+
+- Consumes: `SchoolYearService.previousYearId()`; `grades` (`term = 'ANNUAL'`, previous year); `enrollments` (current and previous year); `classes` (level, stream); `professor_assignments` (previous year); `diagnoses` + `DiagnosesService.snapshot(id)` (Task 12); `GroupsService.upsertForRule` (Task 19); `InterviewsService.create` (Task 13).
+- Produces (schema): `analysis_rules { id, analysis varchar(30) /* 'PAST_SCHOOLING' */, schoolType SchoolType | 'ALL', target varchar(12), combine 'AND' | 'OR', conditions jsonb Condition[], diagnosisId int not null → diagnoses (on delete restrict), proposeGroup boolean default false, position int, archivedAt null, timestamps }`, index `(analysis, schoolType)`. Seeded with default rules for middle and secondary, linked to seeded catalogue entries (seed adds those entries when missing).
+- Produces (shared):
+  - `evaluateCondition(c, values): boolean | null` and `evaluateRule(rule, values): { match: boolean | null; values }` — `null` = no data.
+  - `formatRule(rule, subjectNamesAr): string` (the text form shown to admins and advisers).
+  - `calculatePastSchooling(input: PastSchoolingInput, rules: ResolvedRule[]): PastSchoolingResult` — `PastSchoolingInput { students: { id; nameAr; classId; level; stream | null; marks: Record<subject, number | null> }[]; classes: { id; code; level; stream }[]; professorClasses: { professorId; nameAr; subjectCode; studentIds: number[] }[] }`; `ResolvedRule` = rule + its `DiagnosisSnapshot`. Output: `{ findings: Finding[]; byDiagnosis: { diagnosis; findings }[]; proposedGroups: { ruleId; nameAr; diagnosisId; studentIds }[]; noData: { studentIds: number[] } }`. No adviser id, year id or "today" in the input, so bug 1 cannot recur.
+  - `pastSchoolingReadiness(counts): ReadinessItem[]` — `ReadinessItem { code; level: 'BLOCKING' | 'WARNING' | 'OK'; count?; fixHref? }`.
+- Produces (API):
+  - Admin (`@Roles(ADMIN)`, audited `ANALYSIS_RULE_*`): `GET /api/admin/analysis-rules?analysis=&diagnosisId=`, `POST`, `PUT /:id`, `POST /:id/archive`, `POST /preview` (evaluates a draft rule against the golden school, so the admin sees how many would match). Validation: `diagnosisId` required (400 `VALIDATION`, field `diagnosisId`); each condition has at least one bound; `min ≤ max`.
+  - `POST /api/admin/diagnoses/:id/archive` → 409 `DIAGNOSIS_IN_USE` (new error code) while an active rule points to it; body lists the rules.
+  - `GET /api/analyses/past-schooling` (`@AdviserScoped`, `@AllowPreviousYear`) → `{ readiness: ReadinessItem[]; result: PastSchoolingResult | null }`, calculated on request. Rules used: active ones of `PAST_SCHOOLING` whose `schoolType` is the adviser's or `ALL`. Readiness:
+
+    | Code | Level | Fix link |
+    |---|---|---|
+    | `NO_PREVIOUS_YEAR` | blocking | — |
+    | `NO_CURRENT_ENROLLMENTS` | blocking | student import |
+    | `NO_LAST_YEAR_GRADES` | blocking | grade import, previous year, annual |
+    | `NO_RULES` | blocking | (admin) |
+    | `STUDENTS_WITHOUT_LAST_YEAR_DATA` (count) | warning | — |
+    | `NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR` | warning (professor section skipped) | professors |
+
+    On a past-year scope: `readiness: [{ code: 'PAST_YEAR_HISTORY_ONLY' }]`, `result: null` (saved results arrive with 3.4).
+  - `POST /api/analyses/past-schooling/groups` `{ ruleId }` → recalculates, then `GroupsService.upsertForRule(tx, scope, { sourceRef: 'PAST_SCHOOLING:<yearId>', ruleKey: String(ruleId), nameAr, studentIds })` and sets the group's `diagnosisId`; accepting twice returns the same group. 404 for a rule that proposes no group.
+  - `POST /api/analyses/past-schooling/interviews` `{ studentId, ruleId }` → `InterviewsService.create` with the rule's `diagnosisId` (snapshot and supports come along).
+- `AnalysisCode` values become readable keys (`PAST_SCHOOLING`, `TERM_ANALYSIS`, `GUIDANCE_PATHWAY`, `STREAM_FIT`, `STREAM_DISTRIBUTION`, `EDUCATIONAL_ORGANIZATION`, `CLASS_COUNCIL`); a migration rewrites existing `OPEN_ANALYSIS` step targets in `reference_card_steps` and `technical_card_steps` and keeps any `?term=` suffix.
+
+#### 24.4 Steps
+
+- [ ] **Step 1: Rename analysis codes** — failing tests first in `cards.test.ts` (`PAST_SCHOOLING` accepted, old code rejected); change `AnalysisCode`; migration for stored step targets; task page `ANALYSIS_ROUTES`. Commit `refactor(analyses): readable analysis keys for step targets`.
+- [ ] **Step 2: Condition model** — failing tests in `conditions.test.ts`:
+  - `10 is outside "10 <", 14 is inside "≤ 14", 14.01 is outside`;
+  - `a bound may be missing on either side`;
+  - `OR matches when one subject is in the band`; `AND needs every subject in the band`;
+  - `a missing mark is unknown, not 0: OR with a known match still matches; AND with a known miss does not match; otherwise no data`;
+  - `formatRule prints 10 < الرياضيات ≤ 14 أو 10 < العربية ≤ 14`.
+  Implement `conditions.ts`.
+- [ ] **Step 3: Fixture** — add to the golden school: last-year classes (two 3AM classes), last-year enrollments, two MATH professors (A teaches the weaker class, B the stronger), one student with no last-year marks. Existing fixture tests stay green.
+- [ ] **Step 4: Calculation** — failing tests in `past-schooling/calculate.test.ts` (golden school, hand-checked expectations):
+  - `bug 1: student, class, level and stream findings fire` — exact student ids for a band rule, checked by hand first;
+  - `bug 2: two MATH professors get different findings`;
+  - `bug 3: two rules propose two groups; one rule never merges with another`;
+  - `every finding carries its diagnosis snapshot and why line`;
+  - `two rules on one diagnosis list the student once under it, with both why lines`;
+  - `a student with no last-year marks is "no data", never 0`;
+  - `class rules use this year's classes`.
+  Implement `calculate.ts`, `readiness.ts`, `default-rules.ts`.
+- [ ] **Step 5: Rules table and admin API** — failing `analysis-rules.e2e.test.ts`: `rule without diagnosis → 400 field diagnosisId`; `min greater than max → 400`; `preview counts matches`; `archiving a diagnosis used by a rule → 409 DIAGNOSIS_IN_USE`; `advisers cannot reach admin rules` (route audit). Schema `analysis_rules`, `db:generate`, seed, service, controller.
+- [ ] **Step 6: Adviser API** — failing `past-schooling.e2e.test.ts`:
+  - import golden last-year grades into the previous year (`x-school-year: pastId`, `options.term = 'ANNUAL'`), `GET` → counts equal the calculation test;
+  - `no last-year grades → 200 with NO_LAST_YEAR_GRADES blocking and result null`;
+  - `past-year scope → PAST_YEAR_HISTORY_ONLY, no recalculation`;
+  - `accepting a proposed group twice returns the same group, with diagnosisId set`;
+  - `planning an interview from a finding pre-fills the diagnosis snapshot`;
+  - `a middle-school adviser never gets secondary-only rules`;
+  - owner isolation (another adviser's students never appear; accept → 404).
+  Implement service (few queries: students + marks, classes, assignments, rules + snapshots) and controller.
+- [ ] **Step 7: Web**
+  - `/analyses` (orientation centre): card per analysis, only past schooling active; menu `مركز التوجيه` live for middle and secondary.
+  - `/analyses/past-schooling`: `ReadinessBlock` (each problem links to its fix); summary (students matched per diagnosis, "no data" count, classes matched); results **grouped by diagnosis** (category, title, supports), then tabs students / classes / levels / streams / subjects / professors, each row with its why line; per proposed group "إنشاء الفوج"; per student "تخطيط مقابلة".
+  - Admin diagnosis page: section "متى يُقترح هذا التشخيص" listing its rules as text, with `ConditionEditor` (target, AND/OR, rows of subject + `<`/`≤` bounds, propose-group switch) and a live preview count.
+- [ ] **Step 8: Verify** — typecheck, lint, the whole suite, route audit → PASS. **Commit** — `feat(analyses): past schooling with conditions linked to diagnoses, groups and interviews from findings`.
+
+#### 24.5 Out of scope here
+
+- "Save result" (`analysis_snapshots`) and the diff with the previous saved result — 3.4.
+- Weighted averages with coefficients — phase 4 stream configs.
+- Nested AND/OR inside one rule — write two rules.
+- Printing the official report — with the documents centre (6.1).
 
 ### Task 25: Help, Contextual "?" & About (2.28)
 

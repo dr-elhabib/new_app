@@ -88,7 +88,7 @@ What an adviser needs from the first day of the year.
 | 2.23 | Offline interview notes (device storage, "not sent" marker, wipe at sign-out, no duplicate on resend) | 5.1 | 2.22 | S |
 | 2.24 | Follow-ups: timeline, new interview from timeline, close with summary, inactivity alerts | 5.2 | 2.22 | M |
 | 2.25 | Guidance groups: create from class/list/diagnosis, page with members, sessions, attendance | 5.3 | 2.22 | M |
-| 2.26 | Past schooling analysis (TCE002) — needs only last year's grades, imported by the adviser | Module 6 | 3.1, 3.2, 1.15, 2.9 | S |
+| 2.26 | Past schooling analysis — needs only last year's grades, imported by the adviser. Brings forward from phase 3: the shared condition model (average bands, AND/OR) and a small rule table where **every rule points to a diagnosis** of the catalogue; conditions edited from the admin diagnosis page; findings carry the diagnosis copy and become groups or interviews | Module 6 | 1.15, 2.9, 2.21, 2.22, 2.25 | S |
 
 ### Launch
 | # | Task | Dep. | P |
@@ -103,7 +103,7 @@ What an adviser needs from the first day of the year.
 
 | # | Task | Source | Dep. | P |
 |---|------|--------|------|---|
-| 3.1 | Rule tables, one small table per analysis (metric, operator, threshold, diagnosis, scoped by school type and level) + admin screen with preview | Module 6 | 2.21 | M |
+| 3.1 | Extend the `analysis_rules` table and condition model from 2.26 to term analysis (rules per analysis, scoped by school type and level, each linked to a diagnosis) | Module 6 | 2.26 | M |
 | 3.2 | Shared calculators as pure functions in `packages/shared/src/domain`: averages with coefficients (missing mark → incomplete, never 0), rates, ranks, age at reference date | Module 6 | 1.15 | M |
 | 3.3 | Readiness checks: one pure `readiness()` per analysis + a shared readiness block on the page (each problem links to its fix screen) | Module 6 | 3.2 | M |
 | 3.4 | Orientation centre shell; shared page layout (readiness → summary → details), "why" line on every result; saved results (`analysis_snapshots`: summary + findings with a copy of each diagnosis, dated) and diff with the previous saved result; past years show saved results only (no recalculation) | 6 | 3.3 | M |

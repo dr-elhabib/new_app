@@ -11,10 +11,11 @@ import {
   type TechnicalCardStepDto,
   type UpdateTechnicalCardInput,
 } from '@oriachad/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  programItems,
   referenceCards,
   referenceCardSteps,
   technicalCards,
@@ -496,7 +497,13 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       .where(eq(technicalCards.id, id));
   }
 
-  async hasStarted(_cardId: number): Promise<boolean> {
-    return false;
+  /** A task from this card has moved past PLANNED (2.15): reset-to-reference is then refused. */
+  async hasStarted(cardId: number): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: programItems.id })
+      .from(programItems)
+      .where(and(eq(programItems.technicalCardId, cardId), ne(programItems.status, 'PLANNED')))
+      .limit(1);
+    return row !== undefined;
   }
 }

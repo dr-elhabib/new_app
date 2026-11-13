@@ -1,0 +1,194 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AppError,
+  type BuildProgramReport,
+  type CreateProgramItemInput,
+  defaultItemDates,
+  ErrorCode,
+  isOverdue,
+  type ProgramItemView,
+  type TaskStatus,
+  type UpdateProgramItemInput,
+} from '@oriachad/shared';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { ownedBy, type OwnerScope } from '../access/scope';
+import type { Database } from '../db/client';
+import { DB } from '../db/db.module';
+import {
+  holidays,
+  programItems,
+  referenceCards,
+  schoolYears,
+  technicalCards,
+  technicalCardSteps,
+} from '../db/schema/index';
+
+/** Plan defaults for cards that come from no reference card (own cards, or a missing source). */
+const DEFAULT_OFFSET_DAYS = 0;
+const DEFAULT_DURATION_DAYS = 7;
+
+type ItemRow = typeof programItems.$inferSelect;
+
+@Injectable()
+export class YearProgramService {
+  constructor(@Inject(DB) private readonly db: Database) {}
+
+  /** One item per non-archived technical card that has none yet this year. Idempotent. */
+  async build(scope: OwnerScope): Promise<BuildProgramReport> {
+    const [year] = await this.db
+      .select({ startsOn: schoolYears.startsOn })
+      .from(schoolYears)
+      .where(eq(schoolYears.id, scope.yearId));
+    if (!year) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const yearHolidays = await this.db
+      .select({ startsOn: holidays.startsOn, endsOn: holidays.endsOn })
+      .from(holidays)
+      .where(eq(holidays.schoolYearId, scope.yearId));
+
+    const cards = await this.db
+      .select({
+        id: technicalCards.id,
+        titleAr: technicalCards.titleAr,
+        plannedStart: technicalCards.plannedStart,
+        plannedEnd: technicalCards.plannedEnd,
+        offset: referenceCards.defaultStartOffsetDays,
+        duration: referenceCards.defaultDurationDays,
+      })
+      .from(technicalCards)
+      .leftJoin(referenceCards, eq(referenceCards.id, technicalCards.sourceCardId))
+      .where(and(ownedBy(technicalCards, scope), isNull(technicalCards.archivedAt)));
+
+    const existing = await this.db
+      .select({ cardId: programItems.technicalCardId })
+      .from(programItems)
+      .where(ownedBy(programItems, scope));
+    const planned = new Set(existing.map((e) => e.cardId));
+
+    const toCreate = cards.filter((c) => !planned.has(c.id));
+    if (toCreate.length > 0) {
+      await this.db
+        .insert(programItems)
+        .values(
+          toCreate.map((c) => {
+            const dates =
+              c.plannedStart && c.plannedEnd
+                ? { plannedStart: c.plannedStart, plannedEnd: c.plannedEnd }
+                : defaultItemDates(
+                    year.startsOn,
+                    c.offset ?? DEFAULT_OFFSET_DAYS,
+                    c.duration ?? DEFAULT_DURATION_DAYS,
+                    yearHolidays,
+                  );
+            return {
+              adviserId: scope.adviserId,
+              schoolYearId: scope.yearId,
+              technicalCardId: c.id,
+              titleAr: c.titleAr,
+              ...dates,
+            };
+          }),
+        )
+        .onConflictDoNothing();
+    }
+    return { created: toCreate.length, skipped: cards.length - toCreate.length };
+  }
+
+  async list(scope: OwnerScope, status?: TaskStatus): Promise<ProgramItemView[]> {
+    const rows = await this.db
+      .select()
+      .from(programItems)
+      .where(
+        and(
+          ownedBy(programItems, scope),
+          isNull(programItems.archivedAt),
+          status ? eq(programItems.status, status) : undefined,
+        ),
+      )
+      .orderBy(programItems.plannedStart, programItems.id);
+    return this.toViews(rows);
+  }
+
+  async create(scope: OwnerScope, input: CreateProgramItemInput): Promise<ProgramItemView> {
+    const [row] = await this.db
+      .insert(programItems)
+      .values({
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        technicalCardId: null,
+        titleAr: input.titleAr,
+        classIds: input.classIds,
+        plannedStart: input.plannedStart,
+        plannedEnd: input.plannedEnd,
+      })
+      .returning();
+    return (await this.toViews([row!]))[0]!;
+  }
+
+  async update(
+    scope: OwnerScope,
+    id: number,
+    input: UpdateProgramItemInput,
+  ): Promise<ProgramItemView> {
+    const current = await this.findOwned(scope, id);
+    const plannedStart = input.plannedStart ?? current.plannedStart;
+    const plannedEnd = input.plannedEnd ?? current.plannedEnd;
+    if (plannedEnd < plannedStart) {
+      throw new AppError(ErrorCode.VALIDATION, { field: 'plannedEnd' });
+    }
+    const status = input.status ?? current.status;
+    const [row] = await this.db
+      .update(programItems)
+      .set({
+        plannedStart,
+        plannedEnd,
+        status,
+        statusReason: input.status ? (input.statusReason ?? null) : current.statusReason,
+        startedAt:
+          status === 'IN_PROGRESS' && !current.startedAt ? new Date() : current.startedAt,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(programItems.id, id))
+      .returning();
+    return (await this.toViews([row!]))[0]!;
+  }
+
+  private async findOwned(scope: OwnerScope, id: number): Promise<ItemRow> {
+    const [row] = await this.db
+      .select()
+      .from(programItems)
+      .where(and(eq(programItems.id, id), ownedBy(programItems, scope)));
+    if (!row) throw new AppError(ErrorCode.NOT_FOUND);
+    return row;
+  }
+
+  private async toViews(rows: ItemRow[]): Promise<ProgramItemView[]> {
+    const cardIds = rows.map((r) => r.technicalCardId).filter((x): x is number => x !== null);
+    const counts = cardIds.length
+      ? await this.db
+          .select({
+            cardId: technicalCardSteps.technicalCardId,
+            total: sql<number>`count(*)::int`,
+          })
+          .from(technicalCardSteps)
+          .where(inArray(technicalCardSteps.technicalCardId, cardIds))
+          .groupBy(technicalCardSteps.technicalCardId)
+      : [];
+    const totals = new Map(counts.map((c) => [c.cardId, c.total]));
+    const now = new Date();
+    return rows.map((r) => ({
+      id: r.id,
+      technicalCardId: r.technicalCardId,
+      titleAr: r.titleAr,
+      classIds: r.classIds,
+      plannedStart: r.plannedStart,
+      plannedEnd: r.plannedEnd,
+      status: r.status,
+      statusReason: r.statusReason,
+      startedAt: r.startedAt?.toISOString() ?? null,
+      doneAt: r.doneAt?.toISOString() ?? null,
+      overdue: isOverdue(r, now),
+      progress: { done: 0, total: r.technicalCardId ? (totals.get(r.technicalCardId) ?? 0) : 0 },
+    }));
+  }
+}

@@ -24,6 +24,7 @@ import { SchoolYearsModule } from './school-years/school-years.module';
 import { StudentsModule } from './students/students.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { CardsModule } from './cards/cards.module';
+import { ProgramsModule } from './programs/programs.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 
 /**
@@ -48,6 +49,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     ProfessorsModule,
     GradesModule,
     CardsModule,
+    ProgramsModule,
     CaseworkModule,
     HealthModule,
     ImportsModule,

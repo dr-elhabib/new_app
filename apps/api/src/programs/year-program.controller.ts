@@ -1,0 +1,67 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  type BuildProgramReport,
+  type CreateProgramItemInput,
+  createProgramItemSchema,
+  type ProgramItemView,
+  TaskStatus,
+  type UpdateProgramItemInput,
+  updateProgramItemSchema,
+} from '@oriachad/shared';
+import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
+import type { OwnerScope } from '../access/scope';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { YearProgramService } from './year-program.service';
+
+const STATUSES = new Set<string>(Object.values(TaskStatus));
+
+@AdviserScoped()
+@Controller('program/year')
+export class YearProgramController {
+  constructor(private readonly program: YearProgramService) {}
+
+  /** `view` (timeline | list) is a display choice; both get the same items. */
+  @Get()
+  @AllowPreviousYear()
+  list(@Scope() scope: OwnerScope, @Query('status') status?: string): Promise<ProgramItemView[]> {
+    return this.program.list(
+      scope,
+      status && STATUSES.has(status) ? (status as TaskStatus) : undefined,
+    );
+  }
+
+  @Post('build')
+  @HttpCode(HttpStatus.OK)
+  build(@Scope() scope: OwnerScope): Promise<BuildProgramReport> {
+    return this.program.build(scope);
+  }
+
+  @Post('items')
+  @HttpCode(HttpStatus.CREATED)
+  create(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(createProgramItemSchema)) body: CreateProgramItemInput,
+  ): Promise<ProgramItemView> {
+    return this.program.create(scope, body);
+  }
+
+  @Patch('items/:id')
+  update(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateProgramItemSchema)) body: UpdateProgramItemInput,
+  ): Promise<ProgramItemView> {
+    return this.program.update(scope, id, body);
+  }
+}

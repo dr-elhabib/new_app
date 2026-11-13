@@ -169,6 +169,13 @@
       "when": 1794590153100,
       "tag": "0023_crazy_vin_gonzales",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794604862074,
+      "tag": "0024_analysis_keys",
+      "breakpoints": true
     }
   ]
 }

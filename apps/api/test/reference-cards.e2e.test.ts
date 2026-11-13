@@ -54,7 +54,7 @@ describe('Reference Cards Editor & Publishing (2.12)', () => {
           position: 3,
           titleAr: 'الخطوة الثالثة: فتح تحليل الرغبات',
           kind: 'OPEN_ANALYSIS',
-          target: 'TCG001',
+          target: 'GUIDANCE_PATHWAY',
           dependsOnPositions: [1, 2],
         },
       ],

@@ -414,7 +414,7 @@ export default function CardEditorPage() {
                       </label>
                       <input
                         type="text"
-                        placeholder="مثال: /grades أو TCE003?term=T1 أو grades.complete أو template-form.pdf"
+                        placeholder="مثال: /grades أو TERM_ANALYSIS?term=T1 أو grades.complete أو template-form.pdf"
                         value={step.target ?? ''}
                         onChange={(e) => updateStepField(idx, 'target', e.target.value)}
                         className="w-full mt-1 border rounded p-1.5 text-sm bg-background font-mono"

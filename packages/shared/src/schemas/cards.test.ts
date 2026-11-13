@@ -10,21 +10,21 @@ const step = (kind: string, target: string | null) => ({
 
 describe('parseStepTarget', () => {
   it('accepts an analysis code, with or without a term', () => {
-    expect(parseStepTarget('OPEN_ANALYSIS', 'TCE003')).toEqual({
+    expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS')).toEqual({
       kind: 'OPEN_ANALYSIS',
-      analysis: 'TCE003',
+      analysis: 'TERM_ANALYSIS',
     });
-    expect(parseStepTarget('OPEN_ANALYSIS', 'TCE003?term=ANNUAL')).toEqual({
+    expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?term=ANNUAL')).toEqual({
       kind: 'OPEN_ANALYSIS',
-      analysis: 'TCE003',
+      analysis: 'TERM_ANALYSIS',
       term: 'ANNUAL',
     });
   });
 
   it('rejects unknown analyses, bad terms and missing targets', () => {
     expect(parseStepTarget('OPEN_ANALYSIS', 'ORIENT_ANALYZE')).toBeNull();
-    expect(parseStepTarget('OPEN_ANALYSIS', 'TCE003?term=T4')).toBeNull();
-    expect(parseStepTarget('OPEN_ANALYSIS', 'TCE003?year=1')).toBeNull();
+    expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?term=T4')).toBeNull();
+    expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?year=1')).toBeNull();
     expect(parseStepTarget('OPEN_ANALYSIS', null)).toBeNull();
     expect(parseStepTarget('OPEN_ANALYSIS', '')).toBeNull();
   });
@@ -56,7 +56,7 @@ describe('parseStepTarget', () => {
 
   it('round-trips through formatStepTarget', () => {
     for (const [kind, target] of [
-      ['OPEN_ANALYSIS', 'TCO001?term=T3'],
+      ['OPEN_ANALYSIS', 'STREAM_FIT?term=T3'],
       ['CHECK', 'grades.complete'],
       ['SCREEN_LINK', '/students'],
     ] as const) {
@@ -76,9 +76,11 @@ describe('card step schemas', () => {
   });
 
   it('cardStepSchema validates the target per kind', () => {
-    expect(cardStepSchema.safeParse(step('OPEN_ANALYSIS', 'TCG001')).success).toBe(true);
-    expect(cardStepSchema.safeParse(step('OPEN_ANALYSIS', 'TCG999')).success).toBe(false);
-    expect(cardStepSchema.safeParse(step('RUN_ANALYSIS', 'TCG001')).success).toBe(false);
+    expect(cardStepSchema.safeParse(step('OPEN_ANALYSIS', 'GUIDANCE_PATHWAY')).success).toBe(true);
+    // Old script codes are not analysis keys.
+    expect(cardStepSchema.safeParse(step('OPEN_ANALYSIS', 'TCE002')).success).toBe(false);
+    expect(cardStepSchema.safeParse(step('OPEN_ANALYSIS', 'PAST_SCHOOLINGX')).success).toBe(false);
+    expect(cardStepSchema.safeParse(step('RUN_ANALYSIS', 'GUIDANCE_PATHWAY')).success).toBe(false);
     expect(cardStepSchema.safeParse(step('MANUAL', null)).success).toBe(true);
   });
 });

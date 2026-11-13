@@ -98,15 +98,15 @@ export const CardOrigin = {
 } as const;
 export type CardOrigin = (typeof CardOrigin)[keyof typeof CardOrigin];
 
-/** Analysis codes kept from the old app as names only. */
+/** Analysis keys (decision 0.14). Old script codes are not used; mapping kept in docs only. */
 export const AnalysisCode = {
-  PAST_SCHOOLING: 'TCE002',
-  TERM_ANALYSIS: 'TCE003', // parameterised across T1/T2/T3/annual
-  GUIDANCE_PATHWAY: 'TCG001',
-  STREAM_FIT: 'TCO001',
-  STREAM_DISTRIBUTION: 'TCO002',
-  EDUCATIONAL_ORGANIZATION: 'TCO005',
-  CLASS_COUNCIL: 'TCO013',
+  PAST_SCHOOLING: 'PAST_SCHOOLING',
+  TERM_ANALYSIS: 'TERM_ANALYSIS', // parameterised across T1/T2/T3/annual
+  GUIDANCE_PATHWAY: 'GUIDANCE_PATHWAY',
+  STREAM_FIT: 'STREAM_FIT',
+  STREAM_DISTRIBUTION: 'STREAM_DISTRIBUTION',
+  EDUCATIONAL_ORGANIZATION: 'EDUCATIONAL_ORGANIZATION',
+  CLASS_COUNCIL: 'CLASS_COUNCIL',
 } as const;
 export type AnalysisCode = (typeof AnalysisCode)[keyof typeof AnalysisCode];
 

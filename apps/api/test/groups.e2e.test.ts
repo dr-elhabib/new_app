@@ -127,11 +127,11 @@ describe('Guidance groups (2.25)', () => {
     const scope = { adviserId: id, yearId, readOnly: false };
     const svc = t.app.get(GroupsService);
 
-    const g1 = await svc.upsertForRule(t.db, scope, { sourceRef: 'TCE002', ruleKey: 'WEAK_MATH', nameAr: 'رياضيات', studentIds: [a] });
-    const g2 = await svc.upsertForRule(t.db, scope, { sourceRef: 'TCE002', ruleKey: 'WEAK_AR', nameAr: 'عربية', studentIds: [b] });
+    const g1 = await svc.upsertForRule(t.db, scope, { sourceRef: 'PAST_SCHOOLING', ruleKey: 'WEAK_MATH', nameAr: 'رياضيات', studentIds: [a] });
+    const g2 = await svc.upsertForRule(t.db, scope, { sourceRef: 'PAST_SCHOOLING', ruleKey: 'WEAK_AR', nameAr: 'عربية', studentIds: [b] });
     expect(g1).not.toBe(g2);
 
-    const again = await svc.upsertForRule(t.db, scope, { sourceRef: 'TCE002', ruleKey: 'WEAK_MATH', nameAr: 'رياضيات', studentIds: [a, b] });
+    const again = await svc.upsertForRule(t.db, scope, { sourceRef: 'PAST_SCHOOLING', ruleKey: 'WEAK_MATH', nameAr: 'رياضيات', studentIds: [a, b] });
     expect(again).toBe(g1);
     const detail = await svc.get(scope, g1);
     expect(detail.members.map((m) => m.studentId).sort((x, y) => x - y)).toEqual([a, b].sort((x, y) => x - y));

@@ -14,7 +14,7 @@ import {
 import { apiFetch } from '@/lib/api';
 
 const ANALYSIS_ROUTES: Record<string, string> = {
-  TCE002: '/analyses/past-schooling',
+  PAST_SCHOOLING: '/analyses/past-schooling',
 };
 
 /** Where a step's action leads, or null when the step is done by hand only. */

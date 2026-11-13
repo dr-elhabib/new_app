@@ -352,7 +352,7 @@ export default function AdviserCardPage() {
               {step.kind !== 'MANUAL' && (
                 <input
                   aria-label="الهدف"
-                  placeholder="/grades أو TCE003?term=T1 أو grades.complete"
+                  placeholder="/grades أو TERM_ANALYSIS?term=T1 أو grades.complete"
                   value={step.target ?? ''}
                   onChange={(e) => updateStep(idx, { target: e.target.value })}
                   className="w-full border rounded p-1.5 text-sm bg-background font-mono"

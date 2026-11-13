@@ -1,12 +1,46 @@
 import { SchoolType, UserRole } from './domain/enums';
 
+export type MenuGroup = 'main' | 'school' | 'planning' | 'casework' | 'admin' | 'support';
+
+export const MENU_GROUP_LABELS: Record<MenuGroup, string> = {
+  main: 'الرئيسية',
+  school: 'بيانات المدرسة',
+  planning: 'التخطيط والمتابعة',
+  casework: 'الحالات والإرشاد',
+  admin: 'الإدارة',
+  support: 'الدعم',
+};
+
 export interface MenuItem {
   key: string;
   labelAr: string;
   href: string;
   /** False until the module ships; the item then links to the "قريبًا" page. */
   available: boolean;
+  group: MenuGroup;
 }
+
+const GROUP_OF: Record<string, MenuGroup> = {
+  home: 'main',
+  students: 'school',
+  documents: 'school',
+  'term-analysis': 'school',
+  'guidance-pathway': 'school',
+  program: 'planning',
+  journal: 'planning',
+  interviews: 'casework',
+  catalogue: 'casework',
+  orientation: 'casework',
+  councils: 'casework',
+  university: 'casework',
+  members: 'admin',
+  'reference-cards': 'admin',
+  diagnoses: 'admin',
+  'school-years': 'admin',
+  settings: 'admin',
+  statistics: 'admin',
+  help: 'support',
+};
 
 type Entry = [key: string, labelAr: string];
 
@@ -84,7 +118,13 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
 function toItemWithRole(role: UserRole) {
   return ([key, labelAr]: Entry): MenuItem => {
     const route = ROUTES[role][key];
-    return { key, labelAr, href: route ?? '/soon', available: route !== undefined };
+    return {
+      key,
+      labelAr,
+      href: route ?? '/soon',
+      available: route !== undefined,
+      group: GROUP_OF[key] ?? 'support',
+    };
   };
 }
 
@@ -93,4 +133,25 @@ export function menuFor(role: UserRole, schoolType: SchoolType | null): MenuItem
   if (role === UserRole.ADMIN) return ADMIN_MENU.map(toItemWithRole(role));
   if (!schoolType) return [];
   return ADVISER_MENUS[schoolType].map(toItemWithRole(role));
+}
+
+export interface MenuSection {
+  group: MenuGroup;
+  labelAr: string;
+  items: MenuItem[];
+}
+
+/** Splits a menu into labelled sections, preserving item order and omitting empty groups. */
+export function groupMenu(items: MenuItem[]): MenuSection[] {
+  const sections = new Map<MenuGroup, MenuSection>();
+  for (const item of items) {
+    const section = sections.get(item.group) ?? {
+      group: item.group,
+      labelAr: MENU_GROUP_LABELS[item.group],
+      items: [],
+    };
+    section.items.push(item);
+    sections.set(item.group, section);
+  }
+  return [...sections.values()];
 }

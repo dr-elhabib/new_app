@@ -8,7 +8,7 @@ import { getSelectedYearId, logout, useSession } from '@/lib/session';
 import { HelpButton } from '../help/HelpButton';
 import { AboutDialog } from './AboutDialog';
 import { NotificationBell } from './NotificationBell';
-import { Sidebar } from './Sidebar';
+import { Sidebar } from './sidebar';
 import { YearSelector } from './YearSelector';
 
 function Header({ session, onMenu }: { session: SessionInfo; onMenu: () => void }) {
@@ -26,7 +26,6 @@ function Header({ session, onMenu }: { session: SessionInfo; onMenu: () => void 
         <Link href="/profile" className="font-semibold text-brand hover:underline">
           {session.user.fullName}
         </Link>
-
       </div>
       <div className="flex items-center gap-3">
         <NotificationBell />
@@ -94,7 +93,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           {session.subscription?.state === 'EXPIRING' && (
             <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-800">
-              تنبيه: سينتهي اشتراكك خلال {session.subscription.daysLeft} يوم. يرجى تجديد الاشتراك لضمان استمرار الخدمة.
+              تنبيه: سينتهي اشتراكك خلال {session.subscription.daysLeft} يوم. يرجى تجديد الاشتراك
+              لضمان استمرار الخدمة.
             </p>
           )}
           {session.subscription?.state === 'EXPIRED' && (

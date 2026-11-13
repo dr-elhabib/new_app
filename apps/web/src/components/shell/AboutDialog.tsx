@@ -10,7 +10,10 @@ export function AboutDialog() {
   const [about, setAbout] = useState<AboutInfo | null>(null);
 
   useEffect(() => {
-    if (open && !about) apiFetch<AboutInfo>('/about').then(setAbout).catch(() => undefined);
+    if (open && !about)
+      apiFetch<AboutInfo>('/about')
+        .then(setAbout)
+        .catch(() => undefined);
   }, [open, about]);
 
   useEffect(() => {
@@ -22,15 +25,29 @@ export function AboutDialog() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="text-sm text-slate-600 underline">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-sm text-slate-600 underline"
+      >
         عن التطبيق
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-label="عن التطبيق">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="عن التطبيق"
+        >
           <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between">
               <h2 className="text-lg font-bold">أوريّاشاد 2</h2>
-              <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="text-slate-500 hover:text-slate-900">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="إغلاق"
+                className="text-slate-500 hover:text-slate-900"
+              >
                 ×
               </button>
             </div>

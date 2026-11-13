@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuFor } from './menu';
+import { groupMenu, MENU_GROUP_LABELS, menuFor } from './menu';
 
 describe('menuFor', () => {
   it('gives primary advisers the five primary items and help', () => {
@@ -23,19 +23,16 @@ describe('menuFor', () => {
   });
 
   it('marks available items in menus', () => {
-    expect(menuFor('ADMIN', null).filter((i) => i.available).map((i) => i.key)).toEqual([
-      'home',
-      'members',
-      'reference-cards',
-      'diagnoses',
-      'school-years',
-      'help',
-    ]);
-    expect(menuFor('ADVISER', 'PRIMARY').filter((i) => i.available).map((i) => i.key)).toEqual([
-      'home',
-      'students',
-      'help',
-    ]);
+    expect(
+      menuFor('ADMIN', null)
+        .filter((i) => i.available)
+        .map((i) => i.key),
+    ).toEqual(['home', 'members', 'reference-cards', 'diagnoses', 'school-years', 'help']);
+    expect(
+      menuFor('ADVISER', 'PRIMARY')
+        .filter((i) => i.available)
+        .map((i) => i.key),
+    ).toEqual(['home', 'students', 'help']);
     for (const menu of [menuFor('ADVISER', 'MIDDLE'), menuFor('ADVISER', 'SECONDARY')]) {
       expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual([
         'home',
@@ -74,5 +71,42 @@ describe('menuFor', () => {
 
   it('is empty for an adviser without a school type', () => {
     expect(menuFor('ADVISER', null)).toEqual([]);
+  });
+});
+
+describe('menu groups', () => {
+  it('gives every item a group with an Arabic label', () => {
+    for (const item of [...menuFor('ADMIN', null), ...menuFor('ADVISER', 'SECONDARY')]) {
+      expect(Object.keys(MENU_GROUP_LABELS)).toContain(item.group);
+    }
+  });
+
+  it('groups items in first-seen order and drops empty groups', () => {
+    const menu = menuFor('ADVISER', 'MIDDLE');
+    const groups = groupMenu(menu);
+    expect(groups.map((g) => g.group)).toEqual([
+      'main',
+      'school',
+      'planning',
+      'casework',
+      'support',
+    ]);
+    for (const group of groups) {
+      expect(group.items.length).toBeGreaterThan(0);
+      expect(group.items.map((i) => i.key)).toEqual(
+        menu.filter((i) => i.group === group.group).map((i) => i.key),
+      );
+    }
+    expect(groups.flatMap((g) => g.items.map((i) => i.key)).sort()).toEqual(
+      menu.map((i) => i.key).sort(),
+    );
+  });
+
+  it('puts casework routes together for the secondary adviser', () => {
+    const groups = groupMenu(menuFor('ADVISER', 'SECONDARY'));
+    const casework = groups.find((g) => g.group === 'casework');
+    expect(casework?.items.map((i) => i.key)).toEqual(
+      expect.arrayContaining(['interviews', 'catalogue', 'orientation']),
+    );
   });
 });

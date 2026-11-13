@@ -23,10 +23,10 @@ function Report() {
 
   useEffect(() => {
     const yearId = getSelectedYearId();
-    apiFetch<JournalReport>(`/api/journal/reports/${report}${period ? `?period=${encodeURIComponent(period)}` : ''}`)
+    apiFetch<JournalReport>(`/journal/reports/${report}${period ? `?period=${encodeURIComponent(period)}` : ''}`)
       .then(setData)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'تعذّر إعداد التقرير.'));
-    apiFetch<PrintHeader>(`/api/profile/print-header${yearId ? `?yearId=${yearId}` : ''}`)
+    apiFetch<PrintHeader>(`/profile/print-header${yearId ? `?yearId=${yearId}` : ''}`)
       .then(setHeader)
       .catch(() => undefined);
   }, [report, period]);

@@ -18,7 +18,7 @@ export default function ClassesPage() {
 
   const loadClasses = () => {
     setLoading(true);
-    apiFetch<ClassRow[]>('/api/classes')
+    apiFetch<ClassRow[]>('/classes')
       .then((data) => setClassesList(data))
       .catch((err: unknown) => {
         setMsg({
@@ -38,7 +38,7 @@ export default function ClassesPage() {
     setArchiving(true);
     setMsg(null);
     try {
-      await apiFetch(`/api/classes/${classToArchive.id}/archive`, {
+      await apiFetch(`/classes/${classToArchive.id}/archive`, {
         method: 'POST',
         body: JSON.stringify({
           moveStudentsTo: targetClassId ? Number(targetClassId) : null,

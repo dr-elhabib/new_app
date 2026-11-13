@@ -72,7 +72,7 @@ export default function YearProgramPage() {
 
   const load = useCallback(() => {
     const q = statusFilter ? `?status=${statusFilter}` : '';
-    apiFetch<ProgramItemView[]>(`/api/program/year${q}`)
+    apiFetch<ProgramItemView[]>(`/program/year${q}`)
       .then(setItems)
       .catch((e: unknown) => setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }));
   }, [statusFilter]);
@@ -81,7 +81,7 @@ export default function YearProgramPage() {
 
   useEffect(() => {
     if (!yearId) return;
-    apiFetch<SchoolYearDto[]>('/api/school-years')
+    apiFetch<SchoolYearDto[]>('/school-years')
       .then((ys) => setYear(ys.find((y) => y.id === yearId) ?? null))
       .catch(() => undefined);
     apiFetch<{ holidays: Array<{ startsOn: string; endsOn: string }> }>(
@@ -117,7 +117,7 @@ export default function YearProgramPage() {
 
   const build = async () => {
     try {
-      const r = await apiFetch<BuildProgramReport>('/api/program/year/build', { method: 'POST' });
+      const r = await apiFetch<BuildProgramReport>('/program/year/build', { method: 'POST' });
       setMsg({ type: 'ok', text: `أُضيفت ${r.created} بطاقة إلى البرنامج (${r.skipped} موجودة).` });
       load();
     } catch (e: unknown) {
@@ -127,7 +127,7 @@ export default function YearProgramPage() {
 
   const patch = async (id: number, body: Record<string, unknown>) => {
     try {
-      const updated = await apiFetch<ProgramItemView>(`/api/program/year/items/${id}`, {
+      const updated = await apiFetch<ProgramItemView>(`/program/year/items/${id}`, {
         method: 'PATCH',
         body: JSON.stringify(body),
       });

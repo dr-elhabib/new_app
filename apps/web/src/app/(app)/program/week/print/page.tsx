@@ -17,8 +17,8 @@ function WeekPrint() {
 
   useEffect(() => {
     const yearId = getSelectedYearId();
-    apiFetch<WeekView>(`/api/program/week/${week}`).then(setData).catch(() => undefined);
-    apiFetch<PrintHeader>(`/api/profile/print-header${yearId ? `?yearId=${yearId}` : ''}`)
+    apiFetch<WeekView>(`/program/week/${week}`).then(setData).catch(() => undefined);
+    apiFetch<PrintHeader>(`/profile/print-header${yearId ? `?yearId=${yearId}` : ''}`)
       .then(setHeader)
       .catch(() => undefined);
   }, [week]);

@@ -35,7 +35,7 @@ export default function GradeImportPage() {
   const [aliasCanonical, setAliasCanonical] = useState('MATH');
 
   useEffect(() => {
-    apiFetch<ClassRow[]>('/api/classes')
+    apiFetch<ClassRow[]>('/classes')
       .then((data) => {
         setClassesList(data);
         if (data.length > 0 && !selectedClassCode) {
@@ -56,12 +56,12 @@ export default function GradeImportPage() {
     formData.append('file', selectedFile);
 
     try {
-      const uploadRes = await apiFetch<{ id: string }>('/api/files?kind=SPREADSHEET', {
+      const uploadRes = await apiFetch<{ id: string }>('/files?kind=SPREADSHEET', {
         method: 'POST',
         body: formData,
       });
 
-      const report = await apiFetch<ImportReport>('/api/imports/GRADES/check', {
+      const report = await apiFetch<ImportReport>('/imports/GRADES/check', {
         method: 'POST',
         body: JSON.stringify({
           fileId: uploadRes.id,
@@ -81,7 +81,7 @@ export default function GradeImportPage() {
     if (!checkReport) return;
     setUploading(true);
     try {
-      const report = await apiFetch<ImportReport>('/api/imports/GRADES/check', {
+      const report = await apiFetch<ImportReport>('/imports/GRADES/check', {
         method: 'POST',
         body: JSON.stringify({
           fileId: checkReport.fileId,
@@ -105,7 +105,7 @@ export default function GradeImportPage() {
     const birthDate = previewRow?.birthDate || '';
 
     try {
-      await apiFetch('/api/grades/matches', {
+      await apiFetch('/grades/matches', {
         method: 'POST',
         body: JSON.stringify({
           items: [
@@ -127,7 +127,7 @@ export default function GradeImportPage() {
 
   const handleSaveAlias = async () => {
     try {
-      await apiFetch('/api/aliases', {
+      await apiFetch('/aliases', {
         method: 'POST',
         body: JSON.stringify({
           kind: 'SUBJECT',
@@ -148,7 +148,7 @@ export default function GradeImportPage() {
     setErrorMsg(null);
 
     try {
-      await apiFetch('/api/imports/GRADES/commit', {
+      await apiFetch('/imports/GRADES/commit', {
         method: 'POST',
         body: JSON.stringify({
           fileId: checkReport.fileId,

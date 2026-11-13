@@ -13,7 +13,7 @@ export default function GroupPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    apiFetch<GroupView>(`/api/groups/${id}`)
+    apiFetch<GroupView>(`/groups/${id}`)
       .then(setGroup)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
   }, [id]);
@@ -22,7 +22,7 @@ export default function GroupPage() {
 
   const newSession = async () => {
     try {
-      const iv = await apiFetch<InterviewView>(`/api/groups/${id}/sessions`, { method: 'POST' });
+      const iv = await apiFetch<InterviewView>(`/groups/${id}/sessions`, { method: 'POST' });
       router.push(`/casework/interviews/${iv.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'تعذّر إنشاء الحصة.');
@@ -32,7 +32,7 @@ export default function GroupPage() {
   const removeMember = async (studentId: number) => {
     if (!group || !confirm('إخراج التلميذ من الفوج؟')) return;
     try {
-      const g = await apiFetch<GroupView>(`/api/groups/${id}/members`, {
+      const g = await apiFetch<GroupView>(`/groups/${id}/members`, {
         method: 'PUT',
         body: JSON.stringify({ studentIds: group.members.map((m) => m.studentId).filter((s) => s !== studentId) }),
       });
@@ -44,7 +44,7 @@ export default function GroupPage() {
 
   const archive = async () => {
     if (!confirm('أرشفة هذا الفوج؟')) return;
-    await apiFetch(`/api/groups/${id}/archive`, { method: 'POST' });
+    await apiFetch(`/groups/${id}/archive`, { method: 'POST' });
     router.push('/casework/groups');
   };
 

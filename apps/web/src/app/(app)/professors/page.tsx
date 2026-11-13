@@ -48,8 +48,8 @@ export default function ProfessorsPage() {
     if (activeFilter === 'INACTIVE') params.set('active', 'false');
 
     Promise.all([
-      apiFetch<ProfessorRow[]>(`/api/professors?${params.toString()}`),
-      apiFetch<ClassRow[]>('/api/classes').catch(() => [] as ClassRow[]),
+      apiFetch<ProfessorRow[]>(`/professors?${params.toString()}`),
+      apiFetch<ClassRow[]>('/classes').catch(() => [] as ClassRow[]),
     ])
       .then(([profs, cls]) => {
         setProfessors(profs);
@@ -71,7 +71,7 @@ export default function ProfessorsPage() {
   // Toggle coordinator
   const toggleCoordinator = async (prof: ProfessorRow) => {
     try {
-      await apiFetch<ProfessorRow>(`/api/professors/${prof.id}`, {
+      await apiFetch<ProfessorRow>(`/professors/${prof.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ isCoordinator: !prof.isCoordinator }),
       });
@@ -87,7 +87,7 @@ export default function ProfessorsPage() {
   // Toggle active status
   const toggleActive = async (prof: ProfessorRow) => {
     try {
-      await apiFetch<ProfessorRow>(`/api/professors/${prof.id}`, {
+      await apiFetch<ProfessorRow>(`/professors/${prof.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive: !prof.isActive }),
       });
@@ -110,7 +110,7 @@ export default function ProfessorsPage() {
     if (!slotModalProf) return;
     setSavingSlots(true);
     try {
-      await apiFetch<ProfessorRow>(`/api/professors/${slotModalProf.id}`, {
+      await apiFetch<ProfessorRow>(`/professors/${slotModalProf.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ freeSlots: currentSlots }),
       });
@@ -142,7 +142,7 @@ export default function ProfessorsPage() {
     setSavingAssignments(true);
     setAssignError(null);
     try {
-      await apiFetch(`/api/professors/${assignModalProf.id}/assignments`, {
+      await apiFetch(`/professors/${assignModalProf.id}/assignments`, {
         method: 'PUT',
         body: JSON.stringify({ classIds: selectedClassIds }),
       });
@@ -176,12 +176,12 @@ export default function ProfessorsPage() {
     formData.append('file', selectedFile);
 
     try {
-      const uploadRes = await apiFetch<{ id: string }>('/api/files?kind=SPREADSHEET', {
+      const uploadRes = await apiFetch<{ id: string }>('/files?kind=SPREADSHEET', {
         method: 'POST',
         body: formData,
       });
 
-      const report = await apiFetch<ImportReport>('/api/imports/PROFESSORS/check', {
+      const report = await apiFetch<ImportReport>('/imports/PROFESSORS/check', {
         method: 'POST',
         body: JSON.stringify({ fileId: uploadRes.id }),
       });
@@ -200,7 +200,7 @@ export default function ProfessorsPage() {
     setImportError(null);
 
     try {
-      await apiFetch('/api/imports/PROFESSORS/commit', {
+      await apiFetch('/imports/PROFESSORS/commit', {
         method: 'POST',
         body: JSON.stringify({ fileId: checkReport.fileId }),
       });

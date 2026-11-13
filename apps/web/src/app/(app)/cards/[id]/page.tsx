@@ -60,7 +60,7 @@ export default function AdviserCardPage() {
   };
 
   const load = useCallback(() => {
-    apiFetch<TechnicalCardDetail>(`/api/cards/${id}`)
+    apiFetch<TechnicalCardDetail>(`/cards/${id}`)
       .then(apply)
       .catch((err: unknown) =>
         setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشل تحميل البطاقة.' }),
@@ -124,7 +124,7 @@ export default function AdviserCardPage() {
     }
     setSaving(true);
     try {
-      const updated = await apiFetch<TechnicalCardDetail>(`/api/cards/${id}`, {
+      const updated = await apiFetch<TechnicalCardDetail>(`/cards/${id}`, {
         method: 'PUT',
         body: JSON.stringify({
           titleAr,
@@ -145,7 +145,7 @@ export default function AdviserCardPage() {
   const reset = async () => {
     setShowReset(false);
     try {
-      await apiFetch(`/api/cards/${id}/reset-to-reference`, { method: 'POST' });
+      await apiFetch(`/cards/${id}/reset-to-reference`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'أُعيدت البطاقة إلى النسخة المرجعية.' });
       load();
     } catch (err: unknown) {
@@ -156,7 +156,7 @@ export default function AdviserCardPage() {
   const archive = async () => {
     if (!confirm('أرشفة هذه البطاقة؟')) return;
     try {
-      await apiFetch(`/api/cards/${id}/archive`, { method: 'POST' });
+      await apiFetch(`/cards/${id}/archive`, { method: 'POST' });
       router.push('/cards');
     } catch (err: unknown) {
       setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشلت الأرشفة.' });

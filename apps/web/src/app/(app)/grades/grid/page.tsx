@@ -29,7 +29,7 @@ export default function GradeGridPage() {
 
   // Load classes
   useEffect(() => {
-    apiFetch<ClassRow[]>('/api/classes')
+    apiFetch<ClassRow[]>('/classes')
       .then((data) => {
         setClassesList(data);
         if (data.length > 0 && selectedClassId === '') {
@@ -46,7 +46,7 @@ export default function GradeGridPage() {
     setMsg(null);
     setDirtyMarks(new Map());
 
-    apiFetch<GradeGrid>(`/api/grades?classId=${selectedClassId}&term=${selectedTerm}`)
+    apiFetch<GradeGrid>(`/grades?classId=${selectedClassId}&term=${selectedTerm}`)
       .then((data) => setGridData(data))
       .catch((err: unknown) => {
         setMsg({
@@ -98,7 +98,7 @@ export default function GradeGridPage() {
 
     const changes: BatchGradeChange[] = Array.from(dirtyMarks.values());
     try {
-      await apiFetch<{ updated: number }>('/api/grades/batch', {
+      await apiFetch<{ updated: number }>('/grades/batch', {
         method: 'PUT',
         body: JSON.stringify({
           term: selectedTerm,

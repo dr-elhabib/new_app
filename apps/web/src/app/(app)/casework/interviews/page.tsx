@@ -24,7 +24,7 @@ export default function InterviewsListPage() {
     const params = new URLSearchParams();
     if (statusFilter !== 'ALL') params.set('status', statusFilter);
 
-    apiFetch<InterviewView[]>(`/api/interviews?${params.toString()}`)
+    apiFetch<InterviewView[]>(`/interviews?${params.toString()}`)
       .then((data) => setInterviews(data))
       .catch((err: unknown) => {
         setMsg({
@@ -44,7 +44,7 @@ export default function InterviewsListPage() {
     setCreating(true);
     setMsg(null);
     try {
-      const created = await apiFetch<InterviewView>('/api/interviews', {
+      const created = await apiFetch<InterviewView>('/interviews', {
         method: 'POST',
         body: JSON.stringify({
           kind: newKind,
@@ -70,7 +70,7 @@ export default function InterviewsListPage() {
   const handleCancel = async (id: number) => {
     if (!confirm('هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟')) return;
     try {
-      await apiFetch(`/api/interviews/${id}/cancel`, { method: 'POST' });
+      await apiFetch(`/interviews/${id}/cancel`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تم إلغاء المقابلة بنجاح.' });
       loadInterviews();
     } catch (err: unknown) {

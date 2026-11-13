@@ -28,7 +28,7 @@ export default function WeekProgramPage() {
   // Start on the school week that contains today.
   useEffect(() => {
     if (!yearId || week !== null) return;
-    apiFetch<Array<{ id: number; startsOn: string }>>('/api/school-years')
+    apiFetch<Array<{ id: number; startsOn: string }>>('/school-years')
       .then((ys) => {
         const y = ys.find((x) => x.id === yearId);
         setWeek(y ? Math.max(1, schoolWeekOf(todayInAlgiers(), y.startsOn)) : 1);
@@ -38,7 +38,7 @@ export default function WeekProgramPage() {
 
   const load = useCallback(() => {
     if (week === null) return;
-    apiFetch<WeekView>(`/api/program/week/${week}`)
+    apiFetch<WeekView>(`/program/week/${week}`)
       .then(setData)
       .catch((e: unknown) => setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }));
   }, [week]);
@@ -47,7 +47,7 @@ export default function WeekProgramPage() {
 
   const act = async (path: string, init: RequestInit) => {
     try {
-      await apiFetch(`/api/program/week/${week}${path}`, init);
+      await apiFetch(`/program/week/${week}${path}`, init);
       load();
       return true;
     } catch (e: unknown) {
@@ -58,7 +58,7 @@ export default function WeekProgramPage() {
 
   const fill = async () => {
     try {
-      const r = await apiFetch<AutoFillReport>(`/api/program/week/${week}/auto-fill`, { method: 'POST' });
+      const r = await apiFetch<AutoFillReport>(`/program/week/${week}/auto-fill`, { method: 'POST' });
       setMsg({
         type: r.unplaced.length ? 'err' : 'ok',
         text:

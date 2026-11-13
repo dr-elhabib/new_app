@@ -48,7 +48,7 @@ export default function CardEditorPage() {
   useEffect(() => {
     if (isNew) return;
     setLoading(true);
-    apiFetch<ReferenceCardDto>(`/api/admin/cards/${idParam}`)
+    apiFetch<ReferenceCardDto>(`/admin/cards/${idParam}`)
       .then((card) => {
         setCode(card.code);
         setTitleAr(card.titleAr);
@@ -152,7 +152,7 @@ export default function CardEditorPage() {
     setSaving(true);
     try {
       if (isNew) {
-        await apiFetch('/api/admin/cards', {
+        await apiFetch('/admin/cards', {
           method: 'POST',
           body: JSON.stringify({
             code,
@@ -167,7 +167,7 @@ export default function CardEditorPage() {
         });
         router.push('/admin/cards');
       } else {
-        await apiFetch(`/api/admin/cards/${idParam}`, {
+        await apiFetch(`/admin/cards/${idParam}`, {
           method: 'PUT',
           body: JSON.stringify({
             titleAr,

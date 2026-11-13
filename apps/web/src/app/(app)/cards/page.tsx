@@ -16,7 +16,7 @@ export default function AdviserCardsPage() {
 
   const load = useCallback(() => {
     setLoading(true);
-    apiFetch<TechnicalCardRow[]>('/api/cards')
+    apiFetch<TechnicalCardRow[]>('/cards')
       .then(setCards)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : 'فشل تحميل البطاقات.'))
       .finally(() => setLoading(false));
@@ -29,7 +29,7 @@ export default function AdviserCardsPage() {
     if (!titleAr?.trim()) return;
     setCreating(true);
     try {
-      const card = await apiFetch<TechnicalCardDetail>('/api/cards', {
+      const card = await apiFetch<TechnicalCardDetail>('/cards', {
         method: 'POST',
         body: JSON.stringify({ titleAr: titleAr.trim(), category: 'OTHER', steps: [] }),
       });
@@ -43,7 +43,7 @@ export default function AdviserCardsPage() {
 
   const clone = async (id: number) => {
     try {
-      const card = await apiFetch<TechnicalCardDetail>(`/api/cards/${id}/clone`, { method: 'POST' });
+      const card = await apiFetch<TechnicalCardDetail>(`/cards/${id}/clone`, { method: 'POST' });
       router.push(`/cards/${card.id}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل نسخ البطاقة.');

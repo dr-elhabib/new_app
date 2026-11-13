@@ -41,7 +41,7 @@ export default function AdminReferenceCardsPage() {
     if (audienceFilter) params.set('audience', audienceFilter);
     if (categoryFilter) params.set('category', categoryFilter);
 
-    apiFetch<ReferenceCardDto[]>(`/api/admin/cards?${params.toString()}`)
+    apiFetch<ReferenceCardDto[]>(`/admin/cards?${params.toString()}`)
       .then((data) => setCards(data))
       .catch((err: unknown) => {
         setMsg({
@@ -59,7 +59,7 @@ export default function AdminReferenceCardsPage() {
   const handleArchive = async (id: number) => {
     if (!confirm('هل أنت متأكد من أرشفة هذه البطاقة؟')) return;
     try {
-      await apiFetch(`/api/admin/cards/${id}/archive`, { method: 'POST' });
+      await apiFetch(`/admin/cards/${id}/archive`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تمت أرشفة البطاقة بنجاح.' });
       loadCards();
     } catch (err: unknown) {
@@ -89,7 +89,7 @@ export default function AdminReferenceCardsPage() {
 
     setPublishing(true);
     try {
-      const rep = await apiFetch<PublishReport>(`/api/admin/cards/${publishCard.id}/publish`, {
+      const rep = await apiFetch<PublishReport>(`/admin/cards/${publishCard.id}/publish`, {
         method: 'POST',
         body: JSON.stringify({ noteAr: publishNote, target }),
       });

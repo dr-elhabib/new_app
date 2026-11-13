@@ -26,7 +26,7 @@ export default function ClassDetailPage({
 
   const loadClass = () => {
     setLoading(true);
-    apiFetch<ClassDetail>(`/api/classes/${classId}`)
+    apiFetch<ClassDetail>(`/classes/${classId}`)
       .then((data) => {
         setCls(data);
         setBreakSlots(data.breakSlots || []);
@@ -51,7 +51,7 @@ export default function ClassDetailPage({
       const payload: PatchClassInput = {
         breakSlots,
       };
-      const updated = await apiFetch<ClassDetail>(`/api/classes/${classId}`, {
+      const updated = await apiFetch<ClassDetail>(`/classes/${classId}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });

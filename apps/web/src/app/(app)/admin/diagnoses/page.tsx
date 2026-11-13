@@ -40,7 +40,7 @@ export default function AdminDiagnosesPage() {
 
   const loadDiagnoses = useCallback(() => {
     setLoading(true);
-    apiFetch<DiagnosisView[]>('/api/admin/diagnoses')
+    apiFetch<DiagnosisView[]>('/admin/diagnoses')
       .then((data) => setDiagnoses(data))
       .catch((err: unknown) => {
         setMsg({
@@ -53,7 +53,7 @@ export default function AdminDiagnosesPage() {
 
   const loadSuggestions = useCallback(() => {
     setLoadingSuggestions(true);
-    apiFetch<AdviserSupportDto[]>('/api/admin/supports/suggestions')
+    apiFetch<AdviserSupportDto[]>('/admin/supports/suggestions')
       .then((data) => setSuggestions(data))
       .catch((err: unknown) => {
         setMsg({
@@ -113,13 +113,13 @@ export default function AdminDiagnosesPage() {
       };
 
       if (editingId) {
-        await apiFetch(`/api/admin/diagnoses/${editingId}`, {
+        await apiFetch(`/admin/diagnoses/${editingId}`, {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
         setMsg({ type: 'ok', text: 'تم تحديث التشخيص وزيادة رقم الإصدار بنجاح.' });
       } else {
-        await apiFetch('/api/admin/diagnoses', {
+        await apiFetch('/admin/diagnoses', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
@@ -138,7 +138,7 @@ export default function AdminDiagnosesPage() {
   const handleArchiveDiag = async (id: number) => {
     if (!confirm('هل أنت متأكد من أرشفة هذا التشخيص؟')) return;
     try {
-      await apiFetch(`/api/admin/diagnoses/${id}/archive`, { method: 'POST' });
+      await apiFetch(`/admin/diagnoses/${id}/archive`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تمت أرشفة التشخيص بنجاح.' });
       loadDiagnoses();
     } catch (err: unknown) {
@@ -148,7 +148,7 @@ export default function AdminDiagnosesPage() {
 
   const handleAcceptSuggestion = async (id: number) => {
     try {
-      await apiFetch(`/api/admin/supports/${id}/accept`, { method: 'POST' });
+      await apiFetch(`/admin/supports/${id}/accept`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تم قبول المقترح وإدراجه ضمن الدليل الرسمي وإشعار المستشار.' });
       loadSuggestions();
     } catch (err: unknown) {
@@ -159,7 +159,7 @@ export default function AdminDiagnosesPage() {
   const handleDeclineSuggestion = async (id: number) => {
     if (!confirm('هل أنت متأكد من رفض هذا المقترح؟')) return;
     try {
-      await apiFetch(`/api/admin/supports/${id}/decline`, { method: 'POST' });
+      await apiFetch(`/admin/supports/${id}/decline`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تم رفض المقترح وإشعار المستشار.' });
       loadSuggestions();
     } catch (err: unknown) {

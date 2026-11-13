@@ -39,7 +39,7 @@ export default function JournalPage() {
   const { from, to, last, firstDow } = monthBounds(month);
 
   const load = useCallback(() => {
-    apiFetch<JournalEntryView[]>(`/api/journal?from=${from}&to=${to}${type ? `&type=${type}` : ''}`)
+    apiFetch<JournalEntryView[]>(`/journal?from=${from}&to=${to}${type ? `&type=${type}` : ''}`)
       .then(setEntries)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
   }, [from, to, type]);
@@ -55,7 +55,7 @@ export default function JournalPage() {
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/api/journal', {
+      await apiFetch('/journal', {
         method: 'POST',
         body: JSON.stringify({ ...form, audience: form.audience || null, notes: form.notes || null }),
       });
@@ -70,7 +70,7 @@ export default function JournalPage() {
   const remove = async (id: number) => {
     if (!confirm('حذف هذا القيد؟')) return;
     try {
-      await apiFetch(`/api/journal/${id}`, { method: 'DELETE' });
+      await apiFetch(`/journal/${id}`, { method: 'DELETE' });
       load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'تعذّر الحذف.');

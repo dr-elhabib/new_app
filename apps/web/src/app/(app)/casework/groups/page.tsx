@@ -31,17 +31,17 @@ export default function GroupsPage() {
   const [q, setQ] = useState('');
 
   useEffect(() => {
-    apiFetch<GroupRow[]>('/api/groups')
+    apiFetch<GroupRow[]>('/groups')
       .then(setGroups)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
   }, []);
 
   useEffect(() => {
     if (!creating) return;
-    if (mode === 'CLASS') apiFetch<ClassRow[]>('/api/classes').then(setClasses).catch(() => undefined);
-    if (mode === 'DIAGNOSIS') apiFetch<DiagnosisView[]>('/api/diagnoses').then(setDiagnoses).catch(() => undefined);
+    if (mode === 'CLASS') apiFetch<ClassRow[]>('/classes').then(setClasses).catch(() => undefined);
+    if (mode === 'DIAGNOSIS') apiFetch<DiagnosisView[]>('/diagnoses').then(setDiagnoses).catch(() => undefined);
     if (mode === 'LIST') {
-      apiFetch<{ items: StudentRow[] }>(`/api/students?status=ACTIVE&limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+      apiFetch<{ items: StudentRow[] }>(`/students?status=ACTIVE&limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`)
         .then((r) => setStudentsList(r.items))
         .catch(() => undefined);
     }
@@ -59,7 +59,7 @@ export default function GroupsPage() {
           ? { source: mode, nameAr, studentIds }
           : { source: mode, nameAr, diagnosisId };
     try {
-      const g = await apiFetch<GroupView>('/api/groups', { method: 'POST', body: JSON.stringify(body) });
+      const g = await apiFetch<GroupView>('/groups', { method: 'POST', body: JSON.stringify(body) });
       router.push(`/casework/groups/${g.id}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'تعذّر إنشاء الفوج.');

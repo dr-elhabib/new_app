@@ -44,7 +44,7 @@ export default function TaskPage() {
   const call = useCallback(
     async (path: string, body?: unknown) => {
       try {
-        const t = await apiFetch<TaskView>(`/api/tasks/${id}${path}`, {
+        const t = await apiFetch<TaskView>(`/tasks/${id}${path}`, {
           method: path ? 'POST' : 'GET',
           body: body === undefined ? undefined : JSON.stringify(body),
         });
@@ -71,7 +71,7 @@ export default function TaskPage() {
       form.append('file', file);
       try {
         attachmentFileId = (
-          await apiFetch<StoredFile>('/api/files?kind=ATTACHMENT', { method: 'POST', body: form })
+          await apiFetch<StoredFile>('/files?kind=ATTACHMENT', { method: 'POST', body: form })
         ).id;
       } catch (err: unknown) {
         setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشل رفع المرفق.' });

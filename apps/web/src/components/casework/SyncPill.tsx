@@ -28,7 +28,7 @@ export function SyncPill({ onSynced }: { onSynced?: () => void }) {
     try {
       const store = new OfflineCasework(userId);
       const res = await store.syncAll(async (draft) => {
-        return apiFetch<{ id: number }>('/api/interviews/submit', {
+        return apiFetch<{ id: number }>('/interviews/submit', {
           method: 'POST',
           body: JSON.stringify(draft),
         });

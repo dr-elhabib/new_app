@@ -48,8 +48,8 @@ export default function StudentDetailPage({
   const loadData = () => {
     setLoading(true);
     Promise.all([
-      apiFetch<StudentDetail>(`/api/students/${studentId}`),
-      apiFetch<ClassRow[]>('/api/classes').catch(() => []),
+      apiFetch<StudentDetail>(`/students/${studentId}`),
+      apiFetch<ClassRow[]>('/classes').catch(() => []),
     ])
       .then(([stdData, clsData]) => {
         setStudent(stdData);
@@ -81,7 +81,7 @@ export default function StudentDetailPage({
         healthNotes: healthNotes.trim() || null,
         isOrphan,
       };
-      const updated = await apiFetch<StudentDetail>(`/api/students/${studentId}`, {
+      const updated = await apiFetch<StudentDetail>(`/students/${studentId}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
@@ -103,7 +103,7 @@ export default function StudentDetailPage({
     setChangingClass(true);
     setMsg(null);
     try {
-      await apiFetch(`/api/students/${studentId}/change-class`, {
+      await apiFetch(`/students/${studentId}/change-class`, {
         method: 'POST',
         body: JSON.stringify({ classId: Number(targetClassId) }),
       });
@@ -125,7 +125,7 @@ export default function StudentDetailPage({
     setRemoving(true);
     setMsg(null);
     try {
-      await apiFetch(`/api/students/${studentId}/remove`, {
+      await apiFetch(`/students/${studentId}/remove`, {
         method: 'POST',
         body: JSON.stringify({ kind: removeKind, leftOn }),
       });
@@ -150,7 +150,7 @@ export default function StudentDetailPage({
     setRestoring(true);
     setMsg(null);
     try {
-      await apiFetch(`/api/students/${studentId}/restore`, {
+      await apiFetch(`/students/${studentId}/restore`, {
         method: 'POST',
         body: JSON.stringify({}),
       });

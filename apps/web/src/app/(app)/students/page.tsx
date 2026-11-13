@@ -35,7 +35,7 @@ export default function StudentsPage() {
 
   // Load classes
   useEffect(() => {
-    apiFetch<ClassRow[]>('/api/classes')
+    apiFetch<ClassRow[]>('/classes')
       .then((data) => setClassesList(data))
       .catch(() => {});
   }, []);
@@ -50,7 +50,7 @@ export default function StudentsPage() {
     params.set('page', String(page));
     params.set('limit', String(limit));
 
-    apiFetch<{ items: StudentRow[]; total: number }>(`/api/students?${params.toString()}`)
+    apiFetch<{ items: StudentRow[]; total: number }>(`/students?${params.toString()}`)
       .then((res) => {
         setStudents(res.items);
         setTotal(res.total);
@@ -78,13 +78,13 @@ export default function StudentsPage() {
       formData.append('file', selectedFile);
 
       // 1. Upload file
-      const uploaded = await apiFetch<{ id: number }>('/api/files?kind=SPREADSHEET', {
+      const uploaded = await apiFetch<{ id: number }>('/files?kind=SPREADSHEET', {
         method: 'POST',
         body: formData,
       });
 
       // 2. Check import
-      const report = await apiFetch<ImportReport>('/api/imports/STUDENTS/check', {
+      const report = await apiFetch<ImportReport>('/imports/STUDENTS/check', {
         method: 'POST',
         body: JSON.stringify({ fileId: uploaded.id }),
       });
@@ -106,7 +106,7 @@ export default function StudentsPage() {
     setImportError(null);
 
     try {
-      const res = await apiFetch<{ committed: number }>('/api/imports/STUDENTS/commit', {
+      const res = await apiFetch<{ committed: number }>('/imports/STUDENTS/commit', {
         method: 'POST',
         body: JSON.stringify({ fileId: checkReport.fileId }),
       });
@@ -116,7 +116,7 @@ export default function StudentsPage() {
       setSelectedFile(null);
       loadStudents();
       // Reload classes
-      apiFetch<ClassRow[]>('/api/classes').then(setClassesList).catch(() => {});
+      apiFetch<ClassRow[]>('/classes').then(setClassesList).catch(() => {});
     } catch (err: unknown) {
       setImportError(err instanceof Error ? err.message : 'فشل حفظ الاستيراد.');
     } finally {

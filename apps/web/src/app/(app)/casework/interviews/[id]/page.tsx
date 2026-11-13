@@ -46,7 +46,7 @@ export default function InterviewDetailPage({
 
   const loadInterview = useCallback(() => {
     setLoading(true);
-    apiFetch<InterviewView>(`/api/interviews/${interviewId}`)
+    apiFetch<InterviewView>(`/interviews/${interviewId}`)
       .then((data) => setInterview(data))
       .catch((err: unknown) => {
         setMsg({
@@ -75,7 +75,7 @@ export default function InterviewDetailPage({
         nextStep: conductNextStep.trim() || null,
       };
       const updated = await apiFetch<InterviewView>(
-        `/api/interviews/${interviewId}/conduct`,
+        `/interviews/${interviewId}/conduct`,
         { method: 'POST', body: JSON.stringify(body) },
       );
       setInterview(updated);
@@ -131,7 +131,7 @@ export default function InterviewDetailPage({
         nextStep: editNextStep.trim() || null,
       };
       const updated = await apiFetch<InterviewView>(
-        `/api/interviews/${interviewId}`,
+        `/interviews/${interviewId}`,
         { method: 'PATCH', body: JSON.stringify(body) },
       );
       setInterview(updated);
@@ -151,7 +151,7 @@ export default function InterviewDetailPage({
     if (!confirm('هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟')) return;
     try {
       const updated = await apiFetch<InterviewView>(
-        `/api/interviews/${interviewId}/cancel`,
+        `/interviews/${interviewId}/cancel`,
         { method: 'POST' },
       );
       setInterview(updated);
@@ -167,7 +167,7 @@ export default function InterviewDetailPage({
   const handlePrint = async () => {
     try {
       const data = await apiFetch<InterviewExport>(
-        `/api/interviews/${interviewId}/print`,
+        `/interviews/${interviewId}/print`,
       );
       const printWindow = window.open('', '_blank');
       if (!printWindow) return;
@@ -291,7 +291,7 @@ export default function InterviewDetailPage({
                   const titleAr = prompt('عنوان المتابعة:')?.trim();
                   if (!titleAr) return;
                   try {
-                    const fu = await apiFetch<{ id: number }>('/api/follow-ups', {
+                    const fu = await apiFetch<{ id: number }>('/follow-ups', {
                       method: 'POST',
                       body: JSON.stringify({
                         studentId: interview.studentId,

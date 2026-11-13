@@ -17,7 +17,7 @@ export default function FollowUpsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<FollowUpRow[]>('/api/follow-ups')
+    apiFetch<FollowUpRow[]>('/follow-ups')
       .then(setRows)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
   }, []);

@@ -21,7 +21,7 @@ export default function GradesCompletenessPage() {
   const loadData = useCallback(() => {
     setLoading(true);
     setMsg(null);
-    apiFetch<CompletenessResponse>(`/api/grades/completeness?term=${selectedTerm}`)
+    apiFetch<CompletenessResponse>(`/grades/completeness?term=${selectedTerm}`)
       .then((res) => setData(res))
       .catch((err: unknown) => {
         setMsg({
@@ -40,7 +40,7 @@ export default function GradesCompletenessPage() {
     setActionLoading(true);
     setMsg(null);
     try {
-      await apiFetch('/api/grades/lock', {
+      await apiFetch('/grades/lock', {
         method: 'POST',
         body: JSON.stringify({ term: selectedTerm }),
       });
@@ -61,7 +61,7 @@ export default function GradesCompletenessPage() {
     setActionLoading(true);
     setMsg(null);
     try {
-      await apiFetch('/api/grades/unlock', {
+      await apiFetch('/grades/unlock', {
         method: 'POST',
         body: JSON.stringify({ term: selectedTerm }),
       });

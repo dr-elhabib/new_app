@@ -43,10 +43,10 @@ export default function FollowUpPage() {
   const [summary, setSummary] = useState('');
 
   const load = useCallback(() => {
-    apiFetch<FollowUpRow[]>('/api/follow-ups')
+    apiFetch<FollowUpRow[]>('/follow-ups')
       .then((rows) => setRow(rows.find((r) => r.id === Number(id)) ?? null))
       .catch(() => undefined);
-    apiFetch<TimelineEntry[]>(`/api/follow-ups/${id}/timeline`)
+    apiFetch<TimelineEntry[]>(`/follow-ups/${id}/timeline`)
       .then(setTimeline)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
   }, [id]);
@@ -55,7 +55,7 @@ export default function FollowUpPage() {
 
   const newInterview = async () => {
     try {
-      const iv = await apiFetch<InterviewView>(`/api/follow-ups/${id}/interviews`, { method: 'POST' });
+      const iv = await apiFetch<InterviewView>(`/follow-ups/${id}/interviews`, { method: 'POST' });
       router.push(`/casework/interviews/${iv.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'تعذّر إنشاء المقابلة.');
@@ -65,7 +65,7 @@ export default function FollowUpPage() {
   const close = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch(`/api/follow-ups/${id}/close`, {
+      await apiFetch(`/follow-ups/${id}/close`, {
         method: 'POST',
         body: JSON.stringify({ status, closeSummary: summary }),
       });

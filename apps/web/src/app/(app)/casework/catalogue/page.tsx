@@ -26,7 +26,7 @@ export default function CaseworkCataloguePage() {
     if (search) params.set('q', search);
     if (categoryFilter) params.set('category', categoryFilter);
 
-    apiFetch<DiagnosisView[]>(`/api/diagnoses?${params.toString()}`)
+    apiFetch<DiagnosisView[]>(`/diagnoses?${params.toString()}`)
       .then((data) => {
         setDiagnoses(data);
         if (selectedDiag) {
@@ -55,7 +55,7 @@ export default function CaseworkCataloguePage() {
     if (!selectedDiag) return;
     setSavingSupport(true);
     try {
-      await apiFetch('/api/supports', {
+      await apiFetch('/supports', {
         method: 'POST',
         body: JSON.stringify({
           diagnosisId: selectedDiag.id,
@@ -77,7 +77,7 @@ export default function CaseworkCataloguePage() {
 
   const handleSuggest = async (supportId: number) => {
     try {
-      await apiFetch(`/api/supports/${supportId}/suggest`, { method: 'POST' });
+      await apiFetch(`/supports/${supportId}/suggest`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تم إرسال المقترح إلى الإدارة للمراجعة.' });
       loadCatalogue();
     } catch (err: unknown) {

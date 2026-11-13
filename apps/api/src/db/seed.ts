@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { loadEnv } from '../config/env';
 import { closeDb, createDb } from './client';
 import { DEFAULT_SUBJECTS, establishments, holidays, schoolYears, subjects, terms, users } from './schema/index';
+import { seedAnalysisRules } from './seeds/analysis-rules';
 import { seedDiagnoses } from './seeds/diagnoses';
 
 /**
@@ -112,6 +113,7 @@ async function main() {
 
   await db.insert(subjects).values(DEFAULT_SUBJECTS).onConflictDoNothing();
   await seedDiagnoses(db);
+  await seedAnalysisRules(db);
 
   console.log(`Seeded admin ${adminEmail}, demo establishment and school year 2026/2027.`);
   await closeDb();

@@ -176,6 +176,13 @@
       "when": 1794604862074,
       "tag": "0024_analysis_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794605216715,
+      "tag": "0025_fixed_professor_monster",
+      "breakpoints": true
     }
   ]
 }

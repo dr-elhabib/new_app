@@ -1,0 +1,134 @@
+import type { Agent } from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { analysisRules, diagnoses } from '../src/db/schema/index';
+import { seedAnalysisRules } from '../src/db/seeds/analysis-rules';
+import { createTestApp, type TestApp } from './support/app';
+import { createEstablishment, createUser, loginAgent } from './support/users';
+
+describe('Analysis rules (admin, 2.26)', () => {
+  let t: TestApp;
+  let establishmentId: number;
+  let diagnosisId: number;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+  beforeEach(async () => {
+    await t.reset();
+    establishmentId = await createEstablishment(t.db);
+    const [d] = await t.db
+      .insert(diagnoses)
+      .values({ categoryAr: 'دراسي', titleAr: 'تحصيل متوسط في المواد الأساسية' })
+      .returning();
+    diagnosisId = d!.id;
+  });
+
+  async function as(role: 'ADMIN' | 'ADVISER'): Promise<Agent> {
+    const { user, password } = await createUser(t.db, {
+      role,
+      status: 'ACTIVE',
+      establishmentId,
+      ...(role === 'ADVISER' ? { schoolType: 'SECONDARY' as const } : {}),
+    });
+    return loginAgent(t, user.email, password);
+  }
+
+  const band = (subject: string) => ({
+    metric: { kind: 'SUBJECT_AVERAGE', subject },
+    min: { value: 10, inclusive: false },
+    max: { value: 14, inclusive: true },
+  });
+  const ruleBody = (over: Record<string, unknown> = {}) => ({
+    analysis: 'PAST_SCHOOLING',
+    schoolType: 'ALL',
+    target: 'STUDENT',
+    combine: 'OR',
+    conditions: [band('MATH'), band('AR')],
+    diagnosisId,
+    proposeGroup: true,
+    ...over,
+  });
+
+  it('creates a rule linked to a diagnosis and shows it as text', async () => {
+    const admin = await as('ADMIN');
+    const res = await admin.post('/api/admin/analysis-rules').send(ruleBody());
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      diagnosisId,
+      diagnosisTitleAr: 'تحصيل متوسط في المواد الأساسية',
+      textAr: '10 < الرياضيات ≤ 14 أو 10 < اللغة العربية ≤ 14',
+    });
+    const byDiagnosis = await admin.get(`/api/admin/analysis-rules?diagnosisId=${diagnosisId}`);
+    expect(byDiagnosis.body).toHaveLength(1);
+  });
+
+  it('rule without diagnosis → 400 field diagnosisId', async () => {
+    const admin = await as('ADMIN');
+    const { diagnosisId: _omit, ...noDiagnosis } = ruleBody();
+    const res = await admin.post('/api/admin/analysis-rules').send(noDiagnosis);
+    expect(res.status).toBe(400);
+    expect(res.body.field).toBe('diagnosisId');
+    const unknown = await admin.post('/api/admin/analysis-rules').send(ruleBody({ diagnosisId: 999999 }));
+    expect(unknown.status).toBe(404);
+  });
+
+  it('min greater than max → 400; a condition needs a bound', async () => {
+    const admin = await as('ADMIN');
+    const inverted = await admin.post('/api/admin/analysis-rules').send(
+      ruleBody({
+        conditions: [{ metric: { kind: 'GENERAL_AVERAGE' }, min: { value: 14, inclusive: true }, max: { value: 10, inclusive: true } }],
+      }),
+    );
+    expect(inverted.status).toBe(400);
+    const unbounded = await admin
+      .post('/api/admin/analysis-rules')
+      .send(ruleBody({ conditions: [{ metric: { kind: 'GENERAL_AVERAGE' } }] }));
+    expect(unbounded.status).toBe(400);
+  });
+
+  it('preview returns the text form without saving', async () => {
+    const admin = await as('ADMIN');
+    const res = await admin.post('/api/admin/analysis-rules/preview').send(ruleBody({ combine: 'AND' }));
+    expect(res.status).toBe(200);
+    expect(res.body.textAr).toBe('10 < الرياضيات ≤ 14 و 10 < اللغة العربية ≤ 14');
+    expect((await admin.get('/api/admin/analysis-rules')).body).toEqual([]);
+  });
+
+  it('archiving a diagnosis used by a rule → 409 DIAGNOSIS_IN_USE; after archiving the rule it works', async () => {
+    const admin = await as('ADMIN');
+    const rule = await admin.post('/api/admin/analysis-rules').send(ruleBody());
+    const blocked = await admin.post(`/api/admin/diagnoses/${diagnosisId}/archive`);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.code).toBe('DIAGNOSIS_IN_USE');
+
+    expect((await admin.post(`/api/admin/analysis-rules/${rule.body.id}/archive`)).status).toBe(204);
+    expect((await admin.post(`/api/admin/diagnoses/${diagnosisId}/archive`)).status).toBe(204);
+  });
+
+  it('updates a rule; advisers cannot reach admin rules', async () => {
+    const admin = await as('ADMIN');
+    const rule = await admin.post('/api/admin/analysis-rules').send(ruleBody());
+    const updated = await admin
+      .put(`/api/admin/analysis-rules/${rule.body.id}`)
+      .send(ruleBody({ combine: 'AND', proposeGroup: false }));
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({ combine: 'AND', proposeGroup: false });
+
+    const adviser = await as('ADVISER');
+    expect((await adviser.get('/api/admin/analysis-rules')).status).toBe(403);
+  });
+
+  it('the seed adds default past-schooling rules, each linked to a diagnosis, once', async () => {
+    await seedAnalysisRules(t.db);
+    await seedAnalysisRules(t.db);
+    const rules = await t.db.select().from(analysisRules);
+    expect(rules.length).toBeGreaterThanOrEqual(3);
+    expect(rules.every((r) => r.analysis === 'PAST_SCHOOLING' && r.diagnosisId > 0)).toBe(true);
+    const admin = await as('ADMIN');
+    const views = (await admin.get('/api/admin/analysis-rules?analysis=PAST_SCHOOLING')).body;
+    expect(views.every((v: { diagnosisTitleAr: string }) => v.diagnosisTitleAr.length > 0)).toBe(true);
+  });
+});

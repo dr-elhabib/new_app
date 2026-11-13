@@ -52,6 +52,7 @@ export const ErrorCode = {
   CARD_NOT_REFERENCE: 'CARD_NOT_REFERENCE',
   STEP_BLOCKED: 'STEP_BLOCKED',
   STEPS_PENDING: 'STEPS_PENDING',
+  DIAGNOSIS_IN_USE: 'DIAGNOSIS_IN_USE',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -129,6 +130,7 @@ function defaultStatusFor(code: ErrorCode): number {
     case ErrorCode.CARD_TASK_STARTED:
     case ErrorCode.STEP_BLOCKED:
     case ErrorCode.STEPS_PENDING:
+    case ErrorCode.DIAGNOSIS_IN_USE:
       return 409;
     case ErrorCode.CARD_NOT_REFERENCE:
       return 400;

@@ -44,6 +44,7 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.CARD_TASK_STARTED]: 'لا يمكن إعادة تعيين البطاقة لأن هناك مهمة بدأت بالفعل.',
   [ErrorCode.CARD_NOT_REFERENCE]: 'هذا الإجراء متاح فقط للبطاقات المرجعية.',
   [ErrorCode.STEP_BLOCKED]: 'لا يمكن إنجاز هذه الخطوة بعد: أنجز الخطوات التي تعتمد عليها أولًا.',
+  [ErrorCode.DIAGNOSIS_IN_USE]: 'هذا التشخيص مرتبط بشروط تحليل نشطة: أرشف الشروط أو غيّرها أولًا.',
   [ErrorCode.STEPS_PENDING]: 'لا يمكن إنهاء المهمة: بعض الخطوات لم تُنجز بعد.',
 };
 

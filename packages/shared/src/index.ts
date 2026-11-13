@@ -15,6 +15,7 @@ export * from './schemas/cards';
 export * from './schemas/casework';
 export * from './schemas/programs';
 export * from './schemas/journal';
+export * from './schemas/analysis-rules';
 export * from './schemas/dashboard';
 export * from './domain/classes';
 export * from './domain/calendar';

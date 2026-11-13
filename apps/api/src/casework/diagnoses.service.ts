@@ -20,6 +20,7 @@ import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
   adviserSupports,
+  analysisRules,
   auditLog,
   diagnoses,
 } from '../db/schema/index';
@@ -339,6 +340,15 @@ export class DiagnosesService {
 
     if (!existing) {
       throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    // A diagnosis that analysis rules lead to cannot disappear from under them (2.26).
+    const usedBy = await this.db
+      .select({ id: analysisRules.id, analysis: analysisRules.analysis })
+      .from(analysisRules)
+      .where(and(eq(analysisRules.diagnosisId, id), isNull(analysisRules.archivedAt)));
+    if (usedBy.length > 0) {
+      throw new AppError(ErrorCode.DIAGNOSIS_IN_USE, { details: { rules: usedBy } });
     }
 
     await this.db

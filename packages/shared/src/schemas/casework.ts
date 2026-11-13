@@ -214,3 +214,43 @@ export type TimelineEntry =
     }
   /** Unweighted mean of the term's present marks, two decimals; dated by the term's end when known. */
   | { kind: 'TERM_AVERAGE'; date: string | null; term: string; average: number };
+
+// --- Guidance groups (2.25) ---
+
+const ids = z.array(z.number().int().positive());
+
+export const groupCreateSchema = z.discriminatedUnion('source', [
+  z.object({ source: z.literal('CLASS'), nameAr: z.string().trim().min(1).max(255), classIds: ids.min(1) }),
+  z.object({ source: z.literal('LIST'), nameAr: z.string().trim().min(1).max(255), studentIds: ids.min(1) }),
+  z.object({
+    source: z.literal('DIAGNOSIS'),
+    nameAr: z.string().trim().min(1).max(255),
+    diagnosisId: z.number().int().positive(),
+  }),
+]);
+export type GroupCreateInput = z.infer<typeof groupCreateSchema>;
+
+export const groupMembersSchema = z.object({ studentIds: ids });
+export type GroupMembersInput = z.infer<typeof groupMembersSchema>;
+
+export type GroupSource = 'CLASS' | 'LIST' | 'DIAGNOSIS' | 'ANALYSIS';
+
+export interface GroupRow {
+  id: number;
+  nameAr: string;
+  source: GroupSource;
+  membersCount: number;
+  sessionsCount: number;
+}
+
+export interface GroupView extends GroupRow {
+  diagnosisId: number | null;
+  members: Array<{ studentId: number; fullName: string }>;
+  sessions: Array<{
+    interviewId: number;
+    number: number;
+    status: string;
+    date: string | null;
+    attendance: Array<{ studentId: number; present: boolean }>;
+  }>;
+}

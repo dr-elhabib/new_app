@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
@@ -84,6 +84,51 @@ export const adviserSupportsRelations = relations(adviserSupports, ({ one }) => 
   }),
 }));
 
+/** A guidance group (2.25). `sourceRef` + `sourceRuleKey` keep one group per analysis rule (bug 3). */
+export const guidanceGroups = pgTable(
+  'guidance_groups',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    nameAr: varchar('name_ar', { length: 255 }).notNull(),
+    diagnosisId: integer('diagnosis_id').references(() => diagnoses.id, { onDelete: 'set null' }),
+    source: varchar('source', { length: 12 })
+      .$type<'CLASS' | 'LIST' | 'DIAGNOSIS' | 'ANALYSIS'>()
+      .notNull(),
+    /** Which analysis result proposed it, e.g. "TCE002" or "TCE002:<snapshot id>" (3.5). */
+    sourceRef: varchar('source_ref', { length: 60 }),
+    sourceRuleKey: varchar('source_rule_key', { length: 60 }),
+    description: text('description'),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('guidance_groups_adviser_year_idx').on(t.adviserId, t.schoolYearId),
+    uniqueIndex('guidance_groups_one_per_rule')
+      .on(t.adviserId, t.schoolYearId, t.sourceRef, t.sourceRuleKey)
+      .where(sql`${t.sourceRef} is not null`),
+  ],
+);
+
+export const guidanceGroupMembers = pgTable(
+  'guidance_group_members',
+  {
+    groupId: integer('group_id')
+      .notNull()
+      .references(() => guidanceGroups.id, { onDelete: 'cascade' }),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.studentId] })],
+);
+
 /** A student's guidance follow-up (2.24): interviews linked over time, closed with a summary. */
 export const followUps = pgTable(
   'follow_ups',
@@ -135,7 +180,9 @@ export const interviews = pgTable(
     studentId: integer('student_id').references(() => students.id, {
       onDelete: 'set null',
     }),
-    groupId: integer('group_id'),
+    groupId: integer('group_id').references((): AnyPgColumn => guidanceGroups.id, {
+      onDelete: 'set null',
+    }),
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
     conductedAt: timestamp('conducted_at', { withTimezone: true }),
     status: varchar('status', { length: 20 })

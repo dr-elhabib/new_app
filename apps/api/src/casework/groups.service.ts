@@ -1,0 +1,264 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AppError,
+  ErrorCode,
+  type GroupCreateInput,
+  type GroupRow,
+  type GroupView,
+  type InterviewView,
+  todayInAlgiers,
+} from '@oriachad/shared';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { ownedBy, type OwnerScope } from '../access/scope';
+import type { Database } from '../db/client';
+import { DB } from '../db/db.module';
+import {
+  classes,
+  enrollments,
+  guidanceGroupMembers,
+  guidanceGroups,
+  interviewAttendance,
+  interviews,
+  students,
+} from '../db/schema/index';
+import { InterviewsService } from './interviews.service';
+
+type Group = typeof guidanceGroups.$inferSelect;
+
+@Injectable()
+export class GroupsService {
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    private readonly interviewsService: InterviewsService,
+  ) {}
+
+  async list(scope: OwnerScope): Promise<GroupRow[]> {
+    const groups = await this.db
+      .select()
+      .from(guidanceGroups)
+      .where(and(ownedBy(guidanceGroups, scope), isNull(guidanceGroups.archivedAt)))
+      .orderBy(desc(guidanceGroups.id));
+    return Promise.all(groups.map((g) => this.row(g)));
+  }
+
+  async create(scope: OwnerScope, input: GroupCreateInput): Promise<GroupView> {
+    let studentIds: number[];
+    if (input.source === 'LIST') {
+      studentIds = await this.ownedStudents(scope, input.studentIds);
+    } else if (input.source === 'CLASS') {
+      const owned = await this.db
+        .select({ id: classes.id })
+        .from(classes)
+        .where(and(ownedBy(classes, scope), inArray(classes.id, input.classIds)));
+      if (owned.length !== new Set(input.classIds).size) throw new AppError(ErrorCode.NOT_FOUND);
+      const rows = await this.db
+        .select({ id: students.id })
+        .from(enrollments)
+        .innerJoin(students, eq(students.id, enrollments.studentId))
+        .where(
+          and(
+            inArray(enrollments.classId, input.classIds),
+            eq(enrollments.schoolYearId, scope.yearId),
+            eq(students.status, 'ACTIVE'),
+          ),
+        );
+      studentIds = rows.map((r) => r.id);
+    } else {
+      studentIds = await this.studentsWithLatestDiagnosis(scope, input.diagnosisId);
+    }
+
+    const [group] = await this.db
+      .insert(guidanceGroups)
+      .values({
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        nameAr: input.nameAr,
+        source: input.source,
+        diagnosisId: input.source === 'DIAGNOSIS' ? input.diagnosisId : null,
+      })
+      .returning();
+    await this.addMembers(this.db, group!.id, studentIds);
+    return this.get(scope, group!.id);
+  }
+
+  /**
+   * Find-or-create the group an analysis rule proposes, keyed by (sourceRef, ruleKey),
+   * so two rules never share one group (bug 3); missing members are added.
+   */
+  async upsertForRule(
+    tx: Database,
+    scope: OwnerScope,
+    input: { sourceRef: string; ruleKey: string; nameAr: string; studentIds: number[] },
+  ): Promise<number> {
+    await tx
+      .insert(guidanceGroups)
+      .values({
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        nameAr: input.nameAr,
+        source: 'ANALYSIS',
+        sourceRef: input.sourceRef,
+        sourceRuleKey: input.ruleKey,
+      })
+      .onConflictDoNothing();
+    const [group] = await tx
+      .select({ id: guidanceGroups.id })
+      .from(guidanceGroups)
+      .where(
+        and(
+          ownedBy(guidanceGroups, scope),
+          eq(guidanceGroups.sourceRef, input.sourceRef),
+          eq(guidanceGroups.sourceRuleKey, input.ruleKey),
+        ),
+      );
+    await this.addMembers(tx, group!.id, input.studentIds);
+    return group!.id;
+  }
+
+  async get(scope: OwnerScope, id: number): Promise<GroupView> {
+    const group = await this.findOwned(scope, id);
+    const members = await this.db
+      .select({ studentId: students.id, fullName: students.fullName })
+      .from(guidanceGroupMembers)
+      .innerJoin(students, eq(students.id, guidanceGroupMembers.studentId))
+      .where(eq(guidanceGroupMembers.groupId, id))
+      .orderBy(asc(students.fullName));
+    const sessionRows = await this.db
+      .select({
+        id: interviews.id,
+        number: interviews.number,
+        status: interviews.status,
+        conductedAt: interviews.conductedAt,
+        scheduledAt: interviews.scheduledAt,
+      })
+      .from(interviews)
+      .where(and(eq(interviews.groupId, id), isNull(interviews.archivedAt)))
+      .orderBy(desc(interviews.id));
+    const attendance = sessionRows.length
+      ? await this.db
+          .select()
+          .from(interviewAttendance)
+          .where(
+            inArray(
+              interviewAttendance.interviewId,
+              sessionRows.map((s) => s.id),
+            ),
+          )
+      : [];
+    return {
+      ...(await this.row(group)),
+      diagnosisId: group.diagnosisId,
+      members,
+      sessions: sessionRows.map((s) => {
+        const at = s.conductedAt ?? s.scheduledAt;
+        return {
+          interviewId: s.id,
+          number: s.number,
+          status: s.status,
+          date: at ? todayInAlgiers(at) : null,
+          attendance: attendance
+            .filter((a) => a.interviewId === s.id)
+            .map((a) => ({ studentId: a.studentId, present: a.present })),
+        };
+      }),
+    };
+  }
+
+  async setMembers(scope: OwnerScope, id: number, studentIds: number[]): Promise<GroupView> {
+    await this.findOwned(scope, id);
+    const owned = await this.ownedStudents(scope, studentIds);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(guidanceGroupMembers).where(eq(guidanceGroupMembers.groupId, id));
+      await this.addMembers(tx, id, owned);
+    });
+    return this.get(scope, id);
+  }
+
+  /** A GROUP interview for every current member; attendance is recorded when it is conducted. */
+  async newSession(scope: OwnerScope, id: number): Promise<InterviewView> {
+    await this.findOwned(scope, id);
+    const members = await this.db
+      .select({ studentId: guidanceGroupMembers.studentId })
+      .from(guidanceGroupMembers)
+      .where(eq(guidanceGroupMembers.groupId, id));
+    return this.interviewsService.create(scope, {
+      kind: 'GROUP',
+      groupId: id,
+      studentIds: members.map((m) => m.studentId),
+    });
+  }
+
+  async archive(scope: OwnerScope, id: number): Promise<void> {
+    await this.findOwned(scope, id);
+    await this.db
+      .update(guidanceGroups)
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .where(eq(guidanceGroups.id, id));
+  }
+
+  private async row(g: Group): Promise<GroupRow> {
+    const [counts] = await this.db
+      .select({
+        members: sql<number>`(select count(*)::int from ${guidanceGroupMembers} where ${guidanceGroupMembers.groupId} = ${g.id})`,
+        sessions: sql<number>`(select count(*)::int from ${interviews} where ${interviews.groupId} = ${g.id} and ${interviews.archivedAt} is null)`,
+      })
+      .from(guidanceGroups)
+      .where(eq(guidanceGroups.id, g.id));
+    return {
+      id: g.id,
+      nameAr: g.nameAr,
+      source: g.source,
+      membersCount: counts?.members ?? 0,
+      sessionsCount: counts?.sessions ?? 0,
+    };
+  }
+
+  private async findOwned(scope: OwnerScope, id: number): Promise<Group> {
+    const [g] = await this.db
+      .select()
+      .from(guidanceGroups)
+      .where(and(eq(guidanceGroups.id, id), ownedBy(guidanceGroups, scope)));
+    if (!g) throw new AppError(ErrorCode.NOT_FOUND);
+    return g;
+  }
+
+  /** The given ids, all owned by the adviser; any foreign id → 404. */
+  private async ownedStudents(scope: OwnerScope, ids: number[]): Promise<number[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const rows = await this.db
+      .select({ id: students.id })
+      .from(students)
+      .where(and(eq(students.adviserId, scope.adviserId), inArray(students.id, unique)));
+    if (rows.length !== unique.length) throw new AppError(ErrorCode.NOT_FOUND);
+    return unique;
+  }
+
+  /** Students whose latest DONE interview this year carries the diagnosis. */
+  private async studentsWithLatestDiagnosis(scope: OwnerScope, diagnosisId: number): Promise<number[]> {
+    const done = await this.db
+      .select({
+        studentId: interviews.studentId,
+        diagnosis: interviews.diagnosisSnapshot,
+        conductedAt: interviews.conductedAt,
+        id: interviews.id,
+      })
+      .from(interviews)
+      .where(and(ownedBy(interviews, scope), eq(interviews.status, 'DONE'), isNull(interviews.archivedAt)))
+      .orderBy(desc(interviews.conductedAt), desc(interviews.id));
+    const latest = new Map<number, number | null>();
+    for (const i of done) {
+      if (i.studentId === null || latest.has(i.studentId)) continue;
+      latest.set(i.studentId, i.diagnosis?.id ?? null);
+    }
+    return [...latest].filter(([, d]) => d === diagnosisId).map(([s]) => s);
+  }
+
+  private async addMembers(tx: Database, groupId: number, studentIds: number[]): Promise<void> {
+    if (studentIds.length === 0) return;
+    await tx
+      .insert(guidanceGroupMembers)
+      .values(studentIds.map((studentId) => ({ groupId, studentId })))
+      .onConflictDoNothing();
+  }
+}

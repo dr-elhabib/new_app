@@ -29,6 +29,7 @@ export async function createTestApp(): Promise<TestApp> {
   const app = moduleRef.createNestApplication({ logger: ['error'] });
   configureApp(app, loadEnv());
   await app.init();
+  await app.listen(0);
   const db = app.get<Database>(DB);
   const reset = async () => {
     await resetDb(db);

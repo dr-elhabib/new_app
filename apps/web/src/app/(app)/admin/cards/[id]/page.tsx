@@ -17,7 +17,8 @@ const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
   { value: 'MANUAL', label: 'إجراء يدوي (MANUAL)' },
   { value: 'SCREEN_LINK', label: 'رابط شاشة داخلية (SCREEN_LINK)' },
   { value: 'DOWNLOAD', label: 'تحميل ملف / استمارة (DOWNLOAD)' },
-  { value: 'RUN_ANALYSIS', label: 'تشغيل تحليل آلي (RUN_ANALYSIS)' },
+  { value: 'OPEN_ANALYSIS', label: 'فتح التحليل (OPEN_ANALYSIS)' },
+  { value: 'CHECK', label: 'تحقق تلقائي (CHECK)' },
   { value: 'LESSON_PLAN', label: 'مخطط حصة إعلامية (LESSON_PLAN)' },
 ];
 
@@ -409,11 +410,11 @@ export default function CardEditorPage() {
                   {step.kind !== 'MANUAL' && (
                     <div>
                       <label className="text-xs font-medium">
-                        الهدف / المعرّف المستهدف (مسار الرابط، رمز التحليل، أو معرّف الملف):
+                        الهدف / المعرّف المستهدف (مسار الرابط، رمز التحليل، رمز التحقق، أو معرّف الملف):
                       </label>
                       <input
                         type="text"
-                        placeholder="مثال: /grades/grid أو ORIENT_ANALYZE أو template-form.pdf"
+                        placeholder="مثال: /grades أو TCE003?term=T1 أو grades.complete أو template-form.pdf"
                         value={step.target ?? ''}
                         onChange={(e) => updateStepField(idx, 'target', e.target.value)}
                         className="w-full mt-1 border rounded p-1.5 text-sm bg-background font-mono"

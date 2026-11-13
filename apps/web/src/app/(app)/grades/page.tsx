@@ -61,13 +61,13 @@ export default function GradesCompletenessPage() {
     setActionLoading(true);
     setMsg(null);
     try {
-      const res = await apiFetch<{ staleRuns: number }>('/api/grades/unlock', {
+      await apiFetch('/api/grades/unlock', {
         method: 'POST',
         body: JSON.stringify({ term: selectedTerm }),
       });
       setMsg({
         type: 'ok',
-        text: `تم إلغاء اعتماد الفصل. تم تعليم ${res.staleRuns} من نتائج التحليلات كغير محدثة.`,
+        text: 'تم إلغاء اعتماد الفصل.',
       });
       loadData();
     } catch (err: unknown) {
@@ -188,8 +188,6 @@ export default function GradesCompletenessPage() {
             <h3 className="text-lg font-bold text-destructive">تأكيد إلغاء اعتماد الفصل</h3>
             <p className="text-sm text-muted-foreground leading-relaxed">
               عند إلغاء الاعتماد، سيُتاح تعديل كشف النقاط واستيراد ملفات جديدة لهذا الفصل.
-              <br />
-              <strong>تنبيه:</strong> سيتم تعليم كافة نتائج التحليلات المحسوبة مسبقاً لهذا الفصل كغير محدثة (STALE) لإعادة معالجتها.
             </p>
             <div className="flex justify-end gap-3 pt-2">
               <button

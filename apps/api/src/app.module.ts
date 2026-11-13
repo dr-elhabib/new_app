@@ -20,7 +20,6 @@ import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ProfileModule } from './profile/profile.module';
 import { ProfessorsModule } from './professors/professors.module';
-import { RunsModule } from './runs/runs.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 import { StudentsModule } from './students/students.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
@@ -53,7 +52,6 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     FilesModule,
     JobsModule,
     NotificationsModule,
-    RunsModule,
     SchoolYearsModule,
     TelemetryModule,
   ],

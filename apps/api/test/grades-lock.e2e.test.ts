@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
-import { classes, enrollments, grades, professors, professorAssignments, runs, students } from '../src/db/schema/index';
+import { classes, enrollments, grades, professors, professorAssignments, students } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { makeXlsx } from './support/make-xlsx';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
@@ -241,77 +240,21 @@ describe('Grade Completeness Board & Term Lock (2.10)', () => {
     expect(commitRes.body.code).toBe('TERM_LOCKED');
   });
 
-  it('unlock T1 stales only T1 runs of this adviser', async () => {
-    const { user: u1, password: p1 } = await createUser(t.db, {
+  it('unlock T1 returns 204 and lifts the lock', async () => {
+    const { user, password } = await createUser(t.db, {
       role: 'ADVISER',
       status: 'ACTIVE',
       establishmentId,
     });
-    const { user: u2 } = await createUser(t.db, {
-      role: 'ADVISER',
-      status: 'ACTIVE',
-      establishmentId,
-    });
-    const agent1 = await loginAgent(t, u1.email, p1);
+    const agent = await loginAgent(t, user.email, password);
 
-    // Seed runs:
-    // u1 T1 SUCCEEDED
-    const [r1] = await t.db
-      .insert(runs)
-      .values({
-        adviserId: u1.id,
-        schoolYearId: currentId,
-        analysisCode: 'TEST_A',
-        term: 'T1',
-        status: 'SUCCEEDED',
-        progress: 100,
-        inputs: {},
-      })
-      .returning();
+    await agent.post('/api/grades/lock').send({ term: 'T1' });
 
-    // u1 T2 SUCCEEDED
-    const [r2] = await t.db
-      .insert(runs)
-      .values({
-        adviserId: u1.id,
-        schoolYearId: currentId,
-        analysisCode: 'TEST_B',
-        term: 'T2',
-        status: 'SUCCEEDED',
-        progress: 100,
-        inputs: {},
-      })
-      .returning();
+    const unlockRes = await agent.post('/api/grades/unlock').send({ term: 'T1' });
+    expect(unlockRes.status).toBe(204);
+    expect(unlockRes.text).toBe('');
 
-    // u2 T1 SUCCEEDED
-    const [r3] = await t.db
-      .insert(runs)
-      .values({
-        adviserId: u2.id,
-        schoolYearId: currentId,
-        analysisCode: 'TEST_A',
-        term: 'T1',
-        status: 'SUCCEEDED',
-        progress: 100,
-        inputs: {},
-      })
-      .returning();
-
-    // Lock T1 first
-    await agent1.post('/api/grades/lock').send({ term: 'T1' });
-
-    // Unlock T1
-    const unlockRes = await agent1.post('/api/grades/unlock').send({ term: 'T1' });
-    expect(unlockRes.status).toBe(200);
-    expect(unlockRes.body).toEqual({ staleRuns: 1 });
-
-    // Check status in DB
-    const [dbR1] = await t.db.select().from(runs).where(eq(runs.id, r1!.id));
-    const [dbR2] = await t.db.select().from(runs).where(eq(runs.id, r2!.id));
-    const [dbR3] = await t.db.select().from(runs).where(eq(runs.id, r3!.id));
-
-    expect(dbR1!.status).toBe('STALE');
-    expect(dbR2!.status).toBe('SUCCEEDED');
-    expect(dbR3!.status).toBe('SUCCEEDED');
+    const compRes = await agent.get('/api/grades/completeness?term=T1');
+    expect(compRes.body.locked).toBe(false);
   });
 });

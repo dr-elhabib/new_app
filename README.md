@@ -94,7 +94,7 @@ Configured in `.env` (copy from `.env.example`):
 - **E2E & Integration tests:** Run via `pnpm test:e2e`. These tests use `global-setup.ts` to automatically spin up a dedicated `oriachad2_test` database and apply all migrations before executing.
 - **Access control & Isolation:**
   - Route audit (`apps/api/test/route-audit.test.ts`) verifies that every single endpoint carries an explicit decorator (`@Public()`, `@Roles()`, or `@AdviserScoped()`).
-  - Owner isolation tests (`expectOwnerIsolation`) verify that resources belonging to Adviser A return 404 (never 403) to Adviser B across files, notifications, runs, aliases, and imports.
+  - Owner isolation tests (`expectOwnerIsolation`) verify that resources belonging to Adviser A return 404 (never 403) to Adviser B across files, notifications, aliases, and imports.
 
 ## Release plan
 

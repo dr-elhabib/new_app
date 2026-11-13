@@ -53,13 +53,13 @@ export class GradesController {
   }
 
   @Post('unlock')
-  @HttpCode(HttpStatus.OK)
+  @HttpCode(HttpStatus.NO_CONTENT)
   async unlock(
     @Scope() scope: OwnerScope,
     @CurrentUser() user: AuthPrincipal,
     @Body(new ZodValidationPipe(lockTermSchema)) body: LockTermInput,
-  ): Promise<{ staleRuns: number }> {
-    return this.lockService.unlock(scope, body.term, user.userId);
+  ): Promise<void> {
+    await this.lockService.unlock(scope, body.term, user.userId);
   }
 
   @Post('matches')

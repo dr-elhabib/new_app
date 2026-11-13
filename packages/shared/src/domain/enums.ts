@@ -71,16 +71,6 @@ export const TaskStatus = {
 } as const;
 export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
 
-/** Lifecycle of a background analysis run. */
-export const RunStatus = {
-  QUEUED: 'QUEUED',
-  RUNNING: 'RUNNING',
-  SUCCEEDED: 'SUCCEEDED',
-  FAILED: 'FAILED',
-  STALE: 'STALE', // inputs changed after the run (e.g. term unlocked)
-} as const;
-export type RunStatus = (typeof RunStatus)[keyof typeof RunStatus];
-
 /** How an interview/follow-up was closed. */
 export const CaseOutcome = {
   RESOLVED: 'RESOLVED',
@@ -94,7 +84,8 @@ export const StepType = {
   MANUAL: 'MANUAL',
   OPEN_SCREEN: 'OPEN_SCREEN',
   DOWNLOAD_FILE: 'DOWNLOAD_FILE',
-  RUN_ANALYSIS: 'RUN_ANALYSIS',
+  OPEN_ANALYSIS: 'OPEN_ANALYSIS', // done when the result is saved / draft finalized (0.14)
+  CHECK: 'CHECK', // ticks itself when its check passes
   DELIVER_LESSON: 'DELIVER_LESSON',
 } as const;
 export type StepType = (typeof StepType)[keyof typeof StepType];

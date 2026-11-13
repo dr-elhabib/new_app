@@ -1,14 +1,100 @@
 import { z } from 'zod';
-import { SchoolType } from '../domain/enums';
+import { AnalysisCode, SchoolType, Term } from '../domain/enums';
 
 export const cardStepKindSchema = z.enum([
   'MANUAL',
   'SCREEN_LINK',
   'DOWNLOAD',
-  'RUN_ANALYSIS',
+  'OPEN_ANALYSIS',
+  'CHECK',
   'LESSON_PLAN',
 ]);
 export type CardStepKind = z.infer<typeof cardStepKindSchema>;
+
+/** Automatic checks a CHECK step can point at; the step ticks itself when it passes. */
+export const StepCheck = {
+  GRADES_COMPLETE: 'grades.complete',
+} as const;
+export type StepCheck = (typeof StepCheck)[keyof typeof StepCheck];
+
+/** A step target, parsed. MANUAL / DOWNLOAD / LESSON_PLAN keep free text. */
+export type StepTarget =
+  | { kind: 'OPEN_ANALYSIS'; analysis: AnalysisCode; term?: Term }
+  | { kind: 'CHECK'; check: StepCheck; term?: Term }
+  | { kind: 'SCREEN_LINK'; route: string }
+  | { kind: 'MANUAL' | 'DOWNLOAD' | 'LESSON_PLAN'; text: string | null };
+
+const TERMS: readonly string[] = Object.values(Term);
+const ANALYSIS_CODES: readonly string[] = Object.values(AnalysisCode);
+const STEP_CHECKS: readonly string[] = Object.values(StepCheck);
+
+/** Splits `CODE` or `CODE?term=T1` into its parts; null when the suffix is not a valid term. */
+function splitTerm(target: string): { head: string; term?: Term } | null {
+  const [head = '', query, ...rest] = target.split('?');
+  if (query === undefined) return { head };
+  const m = /^term=(.+)$/.exec(query);
+  if (rest.length > 0 || !m || !TERMS.includes(m[1]!)) return null;
+  return { head, term: m[1] as Term };
+}
+
+/** Parses a step's `target` for its kind; returns null when it is not valid. */
+export function parseStepTarget(
+  kind: CardStepKind,
+  target: string | null | undefined,
+): StepTarget | null {
+  const t = target?.trim() || null;
+  switch (kind) {
+    case 'OPEN_ANALYSIS': {
+      const p = t ? splitTerm(t) : null;
+      if (!p || !ANALYSIS_CODES.includes(p.head)) return null;
+      return { kind, analysis: p.head as AnalysisCode, ...(p.term ? { term: p.term } : {}) };
+    }
+    case 'CHECK': {
+      const p = t ? splitTerm(t) : null;
+      if (!p || !STEP_CHECKS.includes(p.head)) return null;
+      return { kind, check: p.head as StepCheck, ...(p.term ? { term: p.term } : {}) };
+    }
+    case 'SCREEN_LINK':
+      return t && t.startsWith('/') && !/\s/.test(t) ? { kind, route: t } : null;
+    default:
+      return { kind, text: t };
+  }
+}
+
+/** Formats a parsed target back to the stored string. */
+export function formatStepTarget(target: StepTarget): string | null {
+  switch (target.kind) {
+    case 'OPEN_ANALYSIS':
+      return target.term ? `${target.analysis}?term=${target.term}` : target.analysis;
+    case 'CHECK':
+      return target.term ? `${target.check}?term=${target.term}` : target.check;
+    case 'SCREEN_LINK':
+      return target.route;
+    default:
+      return target.text;
+  }
+}
+
+function refineStepTarget(
+  val: { kind: CardStepKind; target?: string | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (parseStepTarget(val.kind, val.target) === null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['target'],
+      message: 'الهدف غير صالح لنوع هذه الخطوة',
+    });
+  }
+}
+
+/** Validates `target` against `kind`; the card step schema applies the same check. */
+export const stepTargetSchema = z
+  .object({
+    kind: cardStepKindSchema,
+    target: z.string().max(200).nullable().optional(),
+  })
+  .superRefine(refineStepTarget);
 
 export const schoolTypeOrAllSchema = z.enum([
   SchoolType.PRIMARY,
@@ -37,13 +123,15 @@ export interface CardChangelogEntry {
   at: string;
 }
 
-export const cardStepSchema = z.object({
-  position: z.number().int().min(1),
-  titleAr: z.string().min(1).max(255),
-  kind: cardStepKindSchema,
-  target: z.string().max(200).nullable().optional(),
-  dependsOnPositions: z.array(z.number().int().min(1)).default([]),
-});
+export const cardStepSchema = z
+  .object({
+    position: z.number().int().min(1),
+    titleAr: z.string().min(1).max(255),
+    kind: cardStepKindSchema,
+    target: z.string().max(200).nullable().optional(),
+    dependsOnPositions: z.array(z.number().int().min(1)).default([]),
+  })
+  .superRefine(refineStepTarget);
 
 export type CardStepInput = z.infer<typeof cardStepSchema>;
 

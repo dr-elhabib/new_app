@@ -4,7 +4,6 @@ import {
   completeness,
   ErrorCode,
   AppError,
-  type Term,
 } from '@oriachad/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
@@ -19,14 +18,10 @@ import {
   students,
   termLocks,
 } from '../db/schema/index';
-import { RunsService } from '../runs/runs.service';
 
 @Injectable()
 export class LockService {
-  constructor(
-    @Inject(DB) private readonly db: Database,
-    private readonly runsService: RunsService,
-  ) {}
+  constructor(@Inject(DB) private readonly db: Database) {}
 
   async isLocked(scope: OwnerScope, term: string, db: Database = this.db): Promise<boolean> {
     const [row] = await db
@@ -56,7 +51,7 @@ export class LockService {
     });
   }
 
-  async unlock(scope: OwnerScope, term: string, userId?: number): Promise<{ staleRuns: number }> {
+  async unlock(scope: OwnerScope, term: string, userId?: number): Promise<void> {
     await this.db
       .delete(termLocks)
       .where(
@@ -74,9 +69,6 @@ export class LockService {
       targetId: `${scope.yearId}:${term}`,
       meta: JSON.stringify({ adviserId: scope.adviserId, schoolYearId: scope.yearId, term }),
     });
-
-    const staleRuns = await this.runsService.markStale(scope, term as Term);
-    return { staleRuns };
   }
 
   async getCompleteness(

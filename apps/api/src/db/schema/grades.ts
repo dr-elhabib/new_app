@@ -1,4 +1,15 @@
-import { boolean, index, integer, numeric, pgTable, serial, unique, varchar } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  serial,
+  timestamp,
+  unique,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
 import { importBatches } from './imports';
@@ -70,5 +81,29 @@ export const gradeMatches = pgTable(
       t.birthDate,
     ),
     index('grade_matches_adviser_year_idx').on(t.adviserId, t.schoolYearId),
+  ],
+);
+
+export const termLocks = pgTable(
+  'term_locks',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    term: varchar('term', { length: 10 }).notNull(),
+    lockedAt: timestamp('locked_at', { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+    lockedByUserId: integer('locked_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    unique('term_locks_adviser_year_term_idx').on(t.adviserId, t.schoolYearId, t.term),
+    index('term_locks_adviser_year_idx').on(t.adviserId, t.schoolYearId),
   ],
 );

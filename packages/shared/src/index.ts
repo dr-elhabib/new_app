@@ -13,6 +13,7 @@ export * from './schemas/professors';
 export * from './schemas/grades';
 export * from './domain/classes';
 export * from './domain/calendar';
+export * from './domain/grades';
 export * from './imports/students';
 export * from './imports/professors';
 export * from './imports/grades';

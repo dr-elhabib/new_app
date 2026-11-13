@@ -103,7 +103,7 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
     ctx: ImportContext<GradeImportOptions> & { tx: Database },
   ): Promise<{ committed: number }> {
     const options = ctx.options!;
-    await this.gradesService.assertUnlocked(ctx.scope, options.term);
+    await this.gradesService.assertUnlocked(ctx.scope, options.term, ctx.tx);
 
     // Ensure class exists
     const classMap = await this.classesService.ensureClasses(ctx.tx, ctx.scope, [

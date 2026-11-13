@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  AppError,
   type BatchGradeInput,
+  ErrorCode,
   type GradeGrid,
   type GradeGridRow,
   type GradeGridSubject,
@@ -18,14 +20,20 @@ import {
   students,
   subjects,
 } from '../db/schema/index';
+import { LockService } from './lock.service';
 
 @Injectable()
 export class GradesService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    private readonly lockService: LockService,
+  ) {}
 
-  // Task 10 adds the lock table; until then no-op
-  async assertUnlocked(_scope: OwnerScope, _term: string): Promise<void> {
-    // No-op until Task 10
+  async assertUnlocked(scope: OwnerScope, term: string, db: Database = this.db): Promise<void> {
+    const locked = await this.lockService.isLocked(scope, term, db);
+    if (locked) {
+      throw new AppError(ErrorCode.TERM_LOCKED);
+    }
   }
 
   async saveMatches(scope: OwnerScope, items: GradeMatchItem[]): Promise<void> {

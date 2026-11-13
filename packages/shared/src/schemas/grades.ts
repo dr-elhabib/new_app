@@ -45,3 +45,8 @@ export const saveGradeMatchesSchema = z.object({
   items: z.array(gradeMatchItemSchema),
 });
 export type SaveGradeMatchesInput = z.infer<typeof saveGradeMatchesSchema>;
+
+export const lockTermSchema = z.object({
+  term: gradeTermSchema,
+});
+export type LockTermInput = z.infer<typeof lockTermSchema>;

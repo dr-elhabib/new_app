@@ -1,14 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type {
-  ProgramItemView,
-  StudentSearchResult,
-  TodayView,
-} from '@oriachad/shared';
+import { AlertTriangle } from 'lucide-react';
+import type { ProgramItemView, StudentSearchResult, TodayView } from '@oriachad/shared';
 import { SetupWizard } from '@/components/home/SetupWizard';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { apiFetch } from '@/lib/api';
+import { formatDateRangeAr, formatDayAr } from '@/lib/dashboard-format';
+import { useUrlParam } from '@/lib/use-url-param';
 
 const TERM_AR: Record<string, string> = {
   T1: 'الفصل الأول',
@@ -35,29 +40,56 @@ function TaskRow({ item }: { item: ProgramItemView }) {
       >
         <span className="text-sm font-medium">{item.titleAr}</span>
         <span className="text-xs text-muted-foreground" dir="ltr">
-          {item.plannedStart} → {item.plannedEnd}
+          {formatDateRangeAr(item.plannedStart, item.plannedEnd)}
         </span>
         {item.progress.total > 0 && (
-          <span className="text-xs text-muted-foreground">{pct}%</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{pct}%</span>
         )}
       </Link>
     </li>
   );
 }
 
-export default function HomePage() {
+function DashboardLoading() {
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 p-6" aria-live="polite" aria-busy="true">
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-32" />
+      </div>
+      <Skeleton className="h-24 w-full" />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Skeleton className="h-48 w-full" />
+            <Skeleton className="h-48 w-full" />
+          </div>
+        </div>
+        <div className="space-y-4">
+          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DashboardContent() {
   const [data, setData] = useState<TodayView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useUrlParam('q');
   const [results, setResults] = useState<StudentSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    apiFetch<TodayView>('/dashboard/today')
+    const controller = new AbortController();
+    apiFetch<TodayView>('/dashboard/today', { signal: controller.signal })
       .then(setData)
-      .catch((e: unknown) =>
-        setError(e instanceof Error ? e.message : 'فشل تحميل صفحة اليوم.'),
-      );
+      .catch((e: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(e instanceof Error ? e.message : 'فشل تحميل صفحة اليوم.');
+      });
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -69,9 +101,7 @@ export default function HomePage() {
     }
     setSearching(true);
     const timer = setTimeout(() => {
-      apiFetch<StudentSearchResult[]>(
-        `/students/search?q=${encodeURIComponent(term)}`,
-      )
+      apiFetch<StudentSearchResult[]>(`/students/search?q=${encodeURIComponent(term)}`)
         .then(setResults)
         .catch(() => setResults([]))
         .finally(() => setSearching(false));
@@ -81,8 +111,11 @@ export default function HomePage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-5xl p-6">
-        <div className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+      <div className="mx-auto max-w-6xl p-6">
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+        >
           {error}
         </div>
       </div>
@@ -90,155 +123,200 @@ export default function HomePage() {
   }
 
   if (!data) {
-    return (
-      <div className="p-12 text-center text-sm text-muted-foreground">جاري التحميل...</div>
-    );
+    return <DashboardLoading />;
   }
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-brand">اليوم</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{data.today}</p>
-        </div>
-        <Link href="/program/year" className="text-sm underline">
-          برنامج السنة
-        </Link>
-      </div>
+      <PageHeader
+        title="اليوم"
+        description={formatDayAr(data.today)}
+        actions={
+          <Link href="/program/year" className="text-sm underline hover:text-primary">
+            برنامج السنة
+          </Link>
+        }
+      />
 
       <SetupWizard setup={data.setup} />
 
-      <section className="rounded-xl border bg-card p-4">
-        <label htmlFor="student-search" className="text-sm font-semibold">
+      <section className="rounded-xl border border-border bg-card p-4">
+        <Label htmlFor="student-search" className="font-display text-sm font-semibold">
           البحث عن تلميذ
-        </label>
-        <input
+        </Label>
+        <Input
           id="student-search"
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="الاسم أو رقم التعريف (حرفان على الأقل)"
-          className="mt-2 w-full rounded-md border px-3 py-2 text-sm"
+          autoComplete="off"
+          className="mt-2 w-full"
         />
-        {searching && <p className="mt-2 text-xs text-muted-foreground">جاري البحث...</p>}
-        {!searching && q.trim().length >= 2 && results.length === 0 && (
-          <p className="mt-2 text-xs text-muted-foreground">لا توجد نتائج.</p>
-        )}
-        {results.length > 0 && (
-          <ul className="mt-2 divide-y">
-            {results.map((s) => (
-              <li key={s.id}>
-                <Link
-                  href={`/students/${s.id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 p-2 text-sm hover:bg-muted/50"
-                >
-                  <span className="font-medium">{s.fullName}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {s.classCode ?? 'بدون قسم'}
-                    {s.matricule ? ` · ${s.matricule}` : ''}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div aria-live="polite" className="mt-2">
+          {searching && <p className="text-xs text-muted-foreground">جاري البحث…</p>}
+          {!searching && q.trim().length >= 2 && results.length === 0 && (
+            <p className="text-xs text-muted-foreground">لا توجد نتائج.</p>
+          )}
+          {results.length > 0 && (
+            <ul className="divide-y divide-border">
+              {results.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={`/students/${s.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md p-2 text-sm hover:bg-muted/50"
+                  >
+                    <span className="font-medium">{s.fullName}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {s.classCode ?? 'بدون قسم'}
+                      {s.matricule ? ` · ${s.matricule}` : ''}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">مقابلات اليوم</h2>
-            <span className="text-sm text-muted-foreground">{data.interviewsToday.length}</span>
-          </div>
-          {data.interviewsToday.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">لا توجد مقابلات اليوم.</p>
-          ) : (
-            <ul className="mt-2 divide-y">
-              {data.interviewsToday.map((i) => (
-                <li key={i.id}>
-                  <Link
-                    href={`/casework/interviews/${i.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2 text-sm hover:bg-muted/50"
-                  >
-                    <span>{i.formattedNumber ?? `مقابلة ${i.number}`}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {INTERVIEW_STATUS_AR[i.status] ?? i.status}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <section className="rounded-xl border border-destructive/20 bg-destructive/10 p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="size-4 text-destructive" aria-hidden="true" />
+                  <h2 className="font-display font-semibold text-destructive">مهام متأخرة</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge status="danger">متأخر</StatusBadge>
+                  <span className="text-sm font-semibold tabular-nums text-destructive">
+                    {data.overdueTasks.length}
+                  </span>
+                </div>
+              </div>
+              {data.overdueTasks.length === 0 ? (
+                <div className="mt-3">
+                  <EmptyState
+                    title="لا توجد مهام متأخرة"
+                    description="جميع المهام تسير وفق الخطة الزمنية"
+                    action={{ label: 'برنامج الأسبوع', href: '/program/week' }}
+                  />
+                </div>
+              ) : (
+                <ul className="mt-2 divide-y divide-destructive/20">
+                  {data.overdueTasks.map((i) => (
+                    <TaskRow key={i.id} item={i} />
+                  ))}
+                </ul>
+              )}
+            </section>
 
-        <section className="rounded-xl border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">مهام هذا الأسبوع</h2>
-            <span className="text-sm text-muted-foreground">{data.tasksThisWeek.length}</span>
+            <section className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-semibold">مقابلات اليوم</h2>
+                <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                  {data.interviewsToday.length}
+                </span>
+              </div>
+              {data.interviewsToday.length === 0 ? (
+                <div className="mt-3">
+                  <EmptyState
+                    title="لا توجد مقابلات اليوم"
+                    description="ابدأ بجدولة مقابلة جديدة"
+                    action={{ label: 'جدولة مقابلة', href: '/casework/interviews' }}
+                  />
+                </div>
+              ) : (
+                <ul className="mt-2 divide-y divide-border">
+                  {data.interviewsToday.map((i) => (
+                    <li key={i.id}>
+                      <Link
+                        href={`/casework/interviews/${i.id}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md p-2 text-sm hover:bg-muted/50"
+                      >
+                        <span>{i.formattedNumber ?? `مقابلة ${i.number}`}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {INTERVIEW_STATUS_AR[i.status] ?? i.status}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
-          {data.tasksThisWeek.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">لا توجد مهام مبرمجة هذا الأسبوع.</p>
-          ) : (
-            <ul className="mt-2 divide-y">
-              {data.tasksThisWeek.map((i) => (
-                <TaskRow key={i.id} item={i} />
-              ))}
-            </ul>
-          )}
-        </section>
+        </div>
 
-        <section className="rounded-xl border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-rose-700">مهام متأخرة</h2>
-            <span className="text-sm text-muted-foreground">{data.overdueTasks.length}</span>
-          </div>
-          {data.overdueTasks.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">لا توجد مهام متأخرة.</p>
-          ) : (
-            <ul className="mt-2 divide-y">
-              {data.overdueTasks.map((i) => (
-                <TaskRow key={i.id} item={i} />
-              ))}
-            </ul>
-          )}
-        </section>
+        <div className="space-y-4">
+          <section className="rounded-xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-semibold">متابعات متوقفة</h2>
+              <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                {data.staleFollowUps.length}
+              </span>
+            </div>
+            {data.staleFollowUps.length === 0 ? (
+              <div className="mt-3">
+                <EmptyState
+                  title="لا توجد متابعات متوقفة"
+                  description="جميع المتابعات تم تحديثها مؤخراً"
+                  action={{ label: 'المتابعات الفردية', href: '/casework/follow-ups' }}
+                />
+              </div>
+            ) : (
+              <ul className="mt-2 divide-y divide-border">
+                {data.staleFollowUps.map((f) => (
+                  <li key={f.id}>
+                    <Link
+                      href={`/casework/follow-ups/${f.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md p-2 text-sm hover:bg-muted/50"
+                    >
+                      <span>
+                        <span className="font-medium">{f.studentName}</span>
+                        <span className="text-muted-foreground"> · {f.titleAr}</span>
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        آخر نشاط {f.lastActivityOn}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-        <section className="rounded-xl border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">متابعات متوقفة</h2>
-            <span className="text-sm text-muted-foreground">{data.staleFollowUps.length}</span>
-          </div>
-          {data.staleFollowUps.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">لا توجد متابعات متوقفة.</p>
-          ) : (
-            <ul className="mt-2 divide-y">
-              {data.staleFollowUps.map((f) => (
-                <li key={f.id}>
-                  <Link
-                    href={`/casework/follow-ups/${f.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2 text-sm hover:bg-muted/50"
-                  >
-                    <span>
-                      <span className="font-medium">{f.studentName}</span>
-                      <span className="text-muted-foreground"> · {f.titleAr}</span>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      آخر نشاط {f.lastActivityOn}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <section className="rounded-xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-semibold">مهام هذا الأسبوع</h2>
+              <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                {data.tasksThisWeek.length}
+              </span>
+            </div>
+            {data.tasksThisWeek.length === 0 ? (
+              <div className="mt-3">
+                <EmptyState
+                  title="لا توجد مهام مبرمجة هذا الأسبوع"
+                  description="يمكنك الاطلاع على برنامج السنة وإضافة مهام"
+                  action={{ label: 'برنامج الأسبوع', href: '/program/week' }}
+                />
+              </div>
+            ) : (
+              <ul className="mt-2 divide-y divide-border">
+                {data.tasksThisWeek.map((i) => (
+                  <TaskRow key={i.id} item={i} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
 
-      <section className="rounded-xl border bg-card p-4">
+      <section className="rounded-xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">اكتمال النقاط</h2>
+          <h2 className="font-display font-semibold">اكتمال النقاط</h2>
           {data.gradeProgress ? (
-            <Link href="/grades" className="text-sm underline">
+            <Link href="/grades" className="text-sm underline hover:text-primary">
               {TERM_AR[data.gradeProgress.term] ?? data.gradeProgress.term}
               {data.gradeProgress.locked ? ' · معتمد ومقفل' : ''}
             </Link>
@@ -251,21 +329,30 @@ export default function HomePage() {
             <div
               className="h-3 w-full overflow-hidden rounded-full bg-muted"
               role="progressbar"
+              aria-label="اكتمال النقاط"
               aria-valuenow={data.gradeProgress.percent}
               aria-valuemin={0}
               aria-valuemax={100}
             >
               <div
-                className="h-full rounded-full bg-emerald-600"
+                className="h-full rounded-full bg-emerald-600 transition-none"
                 style={{ width: `${data.gradeProgress.percent}%` }}
               />
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              {data.gradeProgress.percent}% مكتمل
+              <span className="tabular-nums">{data.gradeProgress.percent}%</span> مكتمل
             </p>
           </div>
         )}
       </section>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<DashboardLoading />}>
+      <DashboardContent />
+    </Suspense>
   );
 }

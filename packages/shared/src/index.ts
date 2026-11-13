@@ -10,6 +10,7 @@ export * from './schemas/profile';
 export * from './schemas/students';
 export * from './schemas/classes';
 export * from './domain/classes';
+export * from './domain/calendar';
 export * from './imports/students';
 export * from './types';
 export * from './time';

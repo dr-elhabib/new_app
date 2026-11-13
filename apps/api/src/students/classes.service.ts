@@ -1,5 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError, type ClassRow, ErrorCode, parseClassCode } from '@oriachad/shared';
+import {
+  type ArchiveClassInput,
+  type ClassDetail,
+  type ClassRow,
+  ErrorCode,
+  parseClassCode,
+  type PatchClassInput,
+  type SchoolSlot,
+} from '@oriachad/shared';
+import { AppError } from '@oriachad/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
@@ -108,7 +117,7 @@ export class ClassesService {
     return result;
   }
 
-  async get(scope: OwnerScope, id: number) {
+  async get(scope: OwnerScope, id: number): Promise<ClassDetail> {
     const [cls] = await this.db
       .select()
       .from(classes)
@@ -123,6 +132,124 @@ export class ClassesService {
       throw new AppError(ErrorCode.NOT_FOUND);
     }
 
-    return cls;
+    const enrolledStudents = await this.db
+      .select({
+        sex: students.sex,
+        repeating: enrollments.repeating,
+      })
+      .from(enrollments)
+      .innerJoin(students, eq(students.id, enrollments.studentId))
+      .where(
+        and(
+          eq(enrollments.classId, cls.id),
+          eq(enrollments.schoolYearId, scope.yearId),
+          eq(students.status, 'ACTIVE'),
+        ),
+      );
+
+    const headcount = enrolledStudents.length;
+    const boys = enrolledStudents.filter((s) => s.sex === 'M').length;
+    const girls = enrolledStudents.filter((s) => s.sex === 'F').length;
+    const repeaters = enrolledStudents.filter((s) => s.repeating).length;
+
+    return {
+      id: cls.id,
+      code: cls.code,
+      level: cls.level,
+      stream: cls.stream,
+      headcount,
+      boys,
+      girls,
+      repeaters,
+      breakSlots: (cls.breakSlots as SchoolSlot[]) || [],
+      headTeacher: null,
+      professors: [],
+    };
+  }
+
+  async update(scope: OwnerScope, id: number, input: PatchClassInput): Promise<ClassDetail> {
+    await this.get(scope, id);
+
+    const updates: Record<string, unknown> = {};
+    if (input.headTeacherProfessorId !== undefined) {
+      updates.headTeacherProfessorId = input.headTeacherProfessorId;
+    }
+    if (input.breakSlots !== undefined) {
+      updates.breakSlots = input.breakSlots;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await this.db
+        .update(classes)
+        .set(updates)
+        .where(
+          and(
+            eq(classes.id, id),
+            eq(classes.adviserId, scope.adviserId),
+          ),
+        );
+    }
+
+    return this.get(scope, id);
+  }
+
+  async archive(scope: OwnerScope, id: number, input: ArchiveClassInput): Promise<{ ok: true }> {
+    await this.get(scope, id);
+
+    const activeEnrolled = await this.db
+      .select({ enrollmentId: enrollments.id })
+      .from(enrollments)
+      .innerJoin(students, eq(students.id, enrollments.studentId))
+      .where(
+        and(
+          eq(enrollments.classId, id),
+          eq(enrollments.schoolYearId, scope.yearId),
+          eq(students.status, 'ACTIVE'),
+        ),
+      );
+
+    if (activeEnrolled.length > 0) {
+      if (!input.moveStudentsTo) {
+        throw new AppError(ErrorCode.CLASS_HAS_STUDENTS);
+      }
+
+      const [destCls] = await this.db
+        .select({ id: classes.id })
+        .from(classes)
+        .where(
+          and(
+            eq(classes.id, input.moveStudentsTo),
+            eq(classes.adviserId, scope.adviserId),
+            eq(classes.schoolYearId, scope.yearId),
+            isNull(classes.archivedAt),
+          ),
+        );
+
+      if (!destCls) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+
+      await this.db
+        .update(enrollments)
+        .set({ classId: destCls.id })
+        .where(
+          and(
+            eq(enrollments.classId, id),
+            eq(enrollments.schoolYearId, scope.yearId),
+          ),
+        );
+    }
+
+    await this.db
+      .update(classes)
+      .set({ archivedAt: new Date() })
+      .where(
+        and(
+          eq(classes.id, id),
+          eq(classes.adviserId, scope.adviserId),
+        ),
+      );
+
+    return { ok: true };
   }
 }

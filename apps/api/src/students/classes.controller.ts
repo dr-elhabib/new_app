@@ -1,7 +1,24 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
-import type { ClassRow } from '@oriachad/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  archiveClassSchema,
+  type ArchiveClassInput,
+  type ClassDetail,
+  type ClassRow,
+  patchClassSchema,
+  type PatchClassInput,
+} from '@oriachad/shared';
 import { AdviserScoped, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ClassesService } from './classes.service';
 
 @AdviserScoped()
@@ -15,7 +32,29 @@ export class ClassesController {
   }
 
   @Get(':id')
-  async get(@Scope() scope: OwnerScope, @Param('id', ParseIntPipe) id: number) {
+  async get(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ClassDetail> {
     return this.classesService.get(scope, id);
+  }
+
+  @Patch(':id')
+  async update(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(patchClassSchema)) body: PatchClassInput,
+  ): Promise<ClassDetail> {
+    return this.classesService.update(scope, id, body);
+  }
+
+  @Post(':id/archive')
+  @HttpCode(200)
+  async archive(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(archiveClassSchema)) body: ArchiveClassInput,
+  ): Promise<{ ok: true }> {
+    return this.classesService.archive(scope, id, body);
   }
 }

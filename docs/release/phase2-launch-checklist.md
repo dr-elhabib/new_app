@@ -90,6 +90,24 @@ Fill the **Owner** and **Date** columns as you go. A row is done only when the *
 | 5.4 | The web pages `/login`, `/signup`, `/pending` have help articles but no "؟" button (they sit outside the app shell) | New users cannot open help before signing in | | |
 | 5.5 | "Save result" for analyses (`analysis_snapshots`) and weighted averages are not built (phase 3 and 4); analysis steps in a task are ticked by hand | Advisers can tick an analysis step without opening it | | |
 
+### Deferred from the final code review
+
+Fixed before merge: foreign ids in request bodies, Excel serial dates, Ministry grade sheets, past-year writes, twins, returning
+students, offline sign-out, the new-interview pickers, print escaping, previous-year professors, the catalogue menu entry. Left for
+after the pilot (none loses or leaks data):
+
+| # | Item | Owner | Date |
+|---|---|---|---|
+| 5.6 | Two tabs that write the same interview offline: the second draft is refused for good and the sync pill never clears | | |
+| 5.7 | `PUT /auth/attestation` sends an ACTIVE adviser back to PENDING; the plan allows it only while PENDING or REJECTED | | |
+| 5.8 | The purge job leaves the confidential notes of group interviews of departed students; a CANCELLED interview can still be conducted; cancelling a DONE interview leaves its journal entry | | |
+| 5.9 | Confidential notes are returned by the interview list and the Today payload (the plan keeps them to the single interview) | | |
+| 5.10 | Interview list date filter excludes the "to" day (UTC midnight) | | |
+| 5.11 | A concurrent term lock or sign-up with the same e-mail answers 500 instead of 409; school-year update and card distribution are not in one transaction; `technical_cards.school_year_id` has no foreign key | | |
+| 5.12 | The grade import keeps an existing enrollment in another class but writes the grades with the import's class (completeness and class views can disagree) | | |
+| 5.13 | Hand-rolled dialogs lack `role="dialog"`, Escape and a focus trap; a few physical left/right classes in RTL pages | | |
+| 5.14 | The student import has no "skip row" screen: a duplicate row means editing the file | | |
+
 ## 6. Rollback plan
 
 Decide **before** launch who can say "stop", and rehearse the steps once on staging.

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { InterviewStatus, InterviewView } from '@oriachad/shared';
+import type { InterviewView } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 export default function InterviewsListPage() {

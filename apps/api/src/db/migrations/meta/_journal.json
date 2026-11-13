@@ -162,6 +162,13 @@
       "when": 1794589784449,
       "tag": "0022_stormy_silver_fox",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794590153100,
+      "tag": "0023_crazy_vin_gonzales",
+      "breakpoints": true
     }
   ]
 }

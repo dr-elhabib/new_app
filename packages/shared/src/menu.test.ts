@@ -39,6 +39,7 @@ describe('menuFor', () => {
         'students',
         'program',
         'interviews',
+        'journal',
       ]);
     }
     for (const menu of [
@@ -56,6 +57,7 @@ describe('menuFor', () => {
       menuFor(role, role === 'ADMIN' ? null : 'SECONDARY').find((i) => i.key === key)?.href;
     expect(href('ADVISER', 'program')).toBe('/program/year');
     expect(href('ADVISER', 'interviews')).toBe('/casework/interviews');
+    expect(href('ADVISER', 'journal')).toBe('/journal');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
   });

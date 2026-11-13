@@ -15,3 +15,4 @@ export * from './cards';
 export * from './casework';
 
 export * from './programs';
+export * from './journal';

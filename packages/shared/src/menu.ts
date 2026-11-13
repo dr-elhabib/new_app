@@ -25,6 +25,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['students', 'التلاميذ'],
     ['program', 'البرنامج'],
     ['interviews', 'المقابلات'],
+    ['journal', 'سجل النشاطات'],
     ['orientation', 'مركز التوجيه'],
     ['councils', 'المجالس'],
     ['documents', 'الوثائق'],
@@ -34,6 +35,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['students', 'التلاميذ'],
     ['program', 'البرنامج'],
     ['interviews', 'المقابلات'],
+    ['journal', 'سجل النشاطات'],
     ['orientation', 'مركز التوجيه'],
     ['councils', 'المجالس'],
     ['university', 'التسجيلات الجامعية'],
@@ -58,6 +60,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     students: '/students',
     program: '/program/year',
     interviews: '/casework/interviews',
+    journal: '/journal',
   },
   [UserRole.ADMIN]: {
     home: '/',

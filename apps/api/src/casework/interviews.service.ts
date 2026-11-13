@@ -306,7 +306,7 @@ export class InterviewsService {
       }
     });
 
-    this.events.emit('interview.done', {
+    await this.events.emitAsync('interview.done', {
       interviewId: id,
       adviserId: scope.adviserId,
       schoolYearId: existing.schoolYearId,

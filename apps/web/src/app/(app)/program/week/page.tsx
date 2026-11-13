@@ -96,6 +96,15 @@ export default function WeekProgramPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <div>
           <h1 className="text-2xl font-bold">البرنامج الأسبوعي</h1>
+          <p className="text-sm mt-1">
+            <Link href="/program/year" className="underline">
+              البرنامج السنوي
+            </Link>{' '}
+            ·{' '}
+            <Link href="/cards" className="underline">
+              البطاقات التقنية
+            </Link>
+          </p>
           {data && (
             <p className="text-sm text-muted-foreground mt-1">
               الأسبوع {data.week}: {data.dates[0]} → {data.dates[4]}

@@ -25,16 +25,39 @@ describe('menuFor', () => {
     expect(menuFor('ADMIN', null).filter((i) => i.available).map((i) => i.key)).toEqual([
       'home',
       'members',
+      'reference-cards',
+      'diagnoses',
       'school-years',
     ]);
+    expect(menuFor('ADVISER', 'PRIMARY').filter((i) => i.available).map((i) => i.key)).toEqual([
+      'home',
+      'students',
+    ]);
+    for (const menu of [menuFor('ADVISER', 'MIDDLE'), menuFor('ADVISER', 'SECONDARY')]) {
+      expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual([
+        'home',
+        'students',
+        'program',
+        'interviews',
+      ]);
+    }
     for (const menu of [
+      menuFor('ADMIN', null),
       menuFor('ADVISER', 'PRIMARY'),
       menuFor('ADVISER', 'MIDDLE'),
       menuFor('ADVISER', 'SECONDARY'),
     ]) {
-      expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual(['home', 'students']);
       expect(menu.filter((i) => !i.available).every((i) => i.href === '/soon')).toBe(true);
     }
+  });
+
+  it('links each shipped module to its page', () => {
+    const href = (role: 'ADMIN' | 'ADVISER', key: string) =>
+      menuFor(role, role === 'ADMIN' ? null : 'SECONDARY').find((i) => i.key === key)?.href;
+    expect(href('ADVISER', 'program')).toBe('/program/year');
+    expect(href('ADVISER', 'interviews')).toBe('/casework/interviews');
+    expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
+    expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
   });
 
   it('is empty for an adviser without a school type', () => {

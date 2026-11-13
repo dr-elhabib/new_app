@@ -45,33 +45,35 @@ const ADMIN_MENU: Entry[] = [
   HOME,
   ['members', 'الأعضاء'],
   ['reference-cards', 'البطاقات المرجعية'],
+  ['diagnoses', 'دليل التشخيص'],
   ['school-years', 'السنوات الدراسية'],
   ['settings', 'الإعدادات'],
   ['statistics', 'الإحصائيات'],
 ];
 
-/** Keys of modules that exist today. Each release adds its own. */
-const AVAILABLE = new Set(['home', 'students']);
+/** Pages of modules that exist today, per role. Each release adds its own. */
+const ROUTES: Record<UserRole, Record<string, string>> = {
+  [UserRole.ADVISER]: {
+    home: '/',
+    students: '/students',
+    program: '/program/year',
+    interviews: '/casework/interviews',
+  },
+  [UserRole.ADMIN]: {
+    home: '/',
+    members: '/admin/members',
+    'reference-cards': '/admin/cards',
+    diagnoses: '/admin/diagnoses',
+    'school-years': '/admin/school-years',
+  },
+};
 
 function toItemWithRole(role: UserRole) {
   return ([key, labelAr]: Entry): MenuItem => {
-    const isMemberAdmin = role === UserRole.ADMIN && key === 'members';
-    const isSchoolYearsAdmin = role === UserRole.ADMIN && key === 'school-years';
-    const available = AVAILABLE.has(key) || isMemberAdmin || isSchoolYearsAdmin;
-    const href =
-      key === 'home'
-        ? '/'
-        : isMemberAdmin
-        ? '/admin/members'
-        : isSchoolYearsAdmin
-        ? '/admin/school-years'
-        : available
-        ? `/${key}`
-        : '/soon';
-    return { key, labelAr, href, available };
+    const route = ROUTES[role][key];
+    return { key, labelAr, href: route ?? '/soon', available: route !== undefined };
   };
 }
-
 
 /** The one menu of the app, driven by role and school type. */
 export function menuFor(role: UserRole, schoolType: SchoolType | null): MenuItem[] {

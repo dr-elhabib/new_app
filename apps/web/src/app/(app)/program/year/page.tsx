@@ -207,6 +207,10 @@ export default function YearProgramPage() {
             {year ? `السنة الدراسية ${year.label}` : ''} ·{' '}
             <Link href="/cards" className="underline">
               البطاقات التقنية
+            </Link>{' '}
+            ·{' '}
+            <Link href="/program/week" className="underline">
+              البرنامج الأسبوعي
             </Link>
           </p>
         </div>

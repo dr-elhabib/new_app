@@ -131,4 +131,11 @@ describe('Analysis rules (admin, 2.26)', () => {
     const views = (await admin.get('/api/admin/analysis-rules?analysis=PAST_SCHOOLING')).body;
     expect(views.every((v: { diagnosisTitleAr: string }) => v.diagnosisTitleAr.length > 0)).toBe(true);
   });
+
+  it('lists subjects for the condition editor', async () => {
+    const admin = await as('ADMIN');
+    const res = await admin.get('/api/admin/analysis-rules/subjects');
+    expect(res.status).toBe(200);
+    expect(res.body).toContainEqual({ code: 'MATH', nameAr: 'الرياضيات' });
+  });
 });

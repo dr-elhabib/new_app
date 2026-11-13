@@ -61,6 +61,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     program: '/program/year',
     interviews: '/casework/interviews',
     journal: '/journal',
+    orientation: '/analyses',
   },
   [UserRole.ADMIN]: {
     home: '/',

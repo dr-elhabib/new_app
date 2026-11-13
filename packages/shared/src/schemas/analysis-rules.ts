@@ -40,3 +40,19 @@ export interface AnalysisRuleView {
   /** e.g. "10 < الرياضيات ≤ 14 أو 10 < اللغة العربية ≤ 14" */
   textAr: string;
 }
+
+// --- Past schooling (2.26) ---
+
+export const pastSchoolingGroupSchema = z.object({ ruleId: z.number().int().positive() });
+export const pastSchoolingInterviewSchema = z.object({
+  ruleId: z.number().int().positive(),
+  studentId: z.number().int().positive(),
+});
+
+export interface PastSchoolingResponse {
+  readiness: import('../domain/past-schooling/readiness').ReadinessItem[];
+  /** null while a blocking readiness item is open, and on past years (history only). */
+  result: import('../domain/past-schooling/calculate').PastSchoolingResult | null;
+  /** Rules in force, as text, for the "why" panel. */
+  rules?: Array<{ id: number; target: RuleTarget; textAr: string; diagnosisId: number; proposeGroup: boolean }>;
+}

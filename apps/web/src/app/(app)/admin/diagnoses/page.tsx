@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import type {
   AdviserSupportDto,
   CreateDiagnosisInput,
@@ -264,6 +265,12 @@ export default function AdminDiagnosesPage() {
                       <td className="p-3 font-mono">v{d.version}</td>
                       <td className="p-3 text-left">
                         <div className="flex items-center justify-end gap-2">
+                          <Link
+                            href={`/admin/diagnoses/${d.id}/rules`}
+                            className="px-2.5 py-1 border rounded text-xs hover:bg-muted transition"
+                          >
+                            شروط الاقتراح
+                          </Link>
                           <button
                             type="button"
                             onClick={() => openEditModal(d)}

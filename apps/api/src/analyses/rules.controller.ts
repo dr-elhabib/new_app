@@ -34,6 +34,13 @@ export class RulesController {
     return this.rules.list({ analysis, diagnosisId: diagnosisId ? Number(diagnosisId) : undefined });
   }
 
+  /** Subjects the condition editor offers. */
+  @Get('subjects')
+  async subjects(): Promise<Array<{ code: string; nameAr: string }>> {
+    const names = await this.rules.subjectNamesAr();
+    return Object.entries(names).map(([code, nameAr]) => ({ code, nameAr }));
+  }
+
   @Post('preview')
   @HttpCode(HttpStatus.OK)
   preview(

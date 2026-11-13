@@ -40,6 +40,7 @@ describe('menuFor', () => {
         'program',
         'interviews',
         'journal',
+        'orientation',
       ]);
     }
     for (const menu of [
@@ -58,6 +59,7 @@ describe('menuFor', () => {
     expect(href('ADVISER', 'program')).toBe('/program/year');
     expect(href('ADVISER', 'interviews')).toBe('/casework/interviews');
     expect(href('ADVISER', 'journal')).toBe('/journal');
+    expect(href('ADVISER', 'orientation')).toBe('/analyses');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
   });

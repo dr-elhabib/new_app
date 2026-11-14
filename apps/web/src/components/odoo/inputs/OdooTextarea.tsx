@@ -21,13 +21,17 @@ export const OdooTextarea = React.forwardRef<HTMLTextAreaElement, OdooTextareaPr
       [ref],
     );
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: resize whenever value changes
-    React.useEffect(() => {
+    const resize = React.useCallback(() => {
       const el = innerRef.current;
       if (!el) return;
       el.style.height = 'auto';
       el.style.height = `${el.scrollHeight}px`;
-    }, [value]);
+    }, []);
+
+    // biome-ignore lint/correctness/useExhaustiveDependencies: resize whenever value changes
+    React.useEffect(() => {
+      resize();
+    }, [value, resize]);
 
     const hasValue = value !== undefined && value !== null && String(value).length > 0;
     const showClear = Boolean(onClear) && hasValue && !props.disabled && !props.readOnly;
@@ -52,6 +56,10 @@ export const OdooTextarea = React.forwardRef<HTMLTextAreaElement, OdooTextareaPr
             className,
           )}
           {...props}
+          onInput={(e) => {
+            resize();
+            props.onInput?.(e);
+          }}
         />
         {showClear ? (
           <button

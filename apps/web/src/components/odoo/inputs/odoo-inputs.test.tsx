@@ -49,8 +49,12 @@ describe('OdooTextarea', () => {
 
   it('auto-resizes height on input', async () => {
     const { OdooTextarea } = await import('./index');
+    const user = userEvent.setup();
     const { container } = render(<OdooTextarea />);
     const textarea = container.querySelector('textarea')!;
     expect(textarea.style.overflow).toBe('hidden');
+    Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 120 });
+    await user.type(textarea, 'سطر');
+    expect(textarea.style.height).toBe('120px');
   });
 });

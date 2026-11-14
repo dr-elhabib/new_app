@@ -24,3 +24,5 @@ export { OdooEmail, type OdooEmailProps } from './OdooEmail';
 export { OdooUrl, type OdooUrlProps } from './OdooUrl';
 export { OdooSelection, type OdooSelectionProps, type OdooSelectionOption } from './OdooSelection';
 export { OdooMany2ManyCheckboxes, type OdooMany2ManyCheckboxesProps, type OdooM2MOption } from './OdooMany2ManyCheckboxes';
+export { OdooBinaryFile, type OdooBinaryFileProps } from './OdooBinaryFile';
+export { OdooTimePicker, type OdooTimePickerProps } from './OdooTimePicker';

@@ -67,6 +67,11 @@ export class AppErrorFilter implements ExceptionFilter {
     }
 
     if (exception instanceof HttpException) {
+      // The upload middleware rejects an oversized file itself (413): answer like the service does.
+      if (exception.getStatus() === 413) {
+        res.status(400).json({ code: ErrorCode.UPLOAD_TOO_LARGE } satisfies ApiErrorBody);
+        return;
+      }
       const status = exception.getStatus();
       const code = status === 401 ? ErrorCode.UNAUTHENTICATED : mapStatus(status);
 

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { loadEnv } from '../src/config/env';
 import { createTestApp, type TestApp } from './support/app';
 import { expectOwnerIsolation } from './support/isolation';
 import { createEstablishment, createUser, loginAgent } from './support/users';
@@ -75,24 +76,21 @@ describe('files (uploads and owner-scoped downloads)', () => {
   });
 
   it('MAX_UPLOAD_BYTES+1 bytes → UPLOAD_TOO_LARGE', async () => {
-    const prevMax = process.env.MAX_UPLOAD_BYTES;
-    process.env.MAX_UPLOAD_BYTES = '1024';
+    // The limit is read once at start-up, so the test sends one byte more than the configured limit
+    // (it used to change process.env after the app had loaded, which changed nothing).
+    const limit = loadEnv().MAX_UPLOAD_BYTES;
+    const { user, password } = await createUser(t.db);
+    const agent = await loginAgent(t, user.email, password);
 
-    try {
-      const { user, password } = await createUser(t.db);
-      const agent = await loginAgent(t, user.email, password);
+    const tooLarge = Buffer.concat([Buffer.from('%PDF-1.4\n', 'latin1'), Buffer.alloc(limit + 1 - 9)]);
+    expect(tooLarge.length).toBe(limit + 1);
+    const res = await agent
+      .post('/api/files?kind=ATTESTATION')
+      .set('x-oriachad', '1')
+      .attach('file', tooLarge, 'test.pdf');
 
-      const largeBuffer = Buffer.alloc(1025);
-      const res = await agent
-        .post('/api/files?kind=ATTESTATION')
-        .set('x-oriachad', '1')
-        .attach('file', largeBuffer, 'test.pdf');
-
-      expect(res.status).toBe(400);
-      expect(res.body.code).toBe('UPLOAD_TOO_LARGE');
-    } finally {
-      process.env.MAX_UPLOAD_BYTES = prevMax;
-    }
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('UPLOAD_TOO_LARGE');
   });
 
   it('file named شهادة.pdf → originalName === "شهادة.pdf"', async () => {

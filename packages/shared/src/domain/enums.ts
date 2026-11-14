@@ -60,6 +60,24 @@ export const LEVELS_BY_SCHOOL_TYPE: Record<SchoolType, readonly Level[]> = {
   [SchoolType.SECONDARY]: [Level.AS1, Level.AS2, Level.AS3],
 };
 
+export const Stream = {
+  ST: 'ST',
+  L: 'L',
+  SE: 'SE',
+  M: 'M',
+  TM: 'TM',
+  GE: 'GE',
+  LP: 'LP',
+  LE: 'LE',
+} as const;
+export type Stream = (typeof Stream)[keyof typeof Stream];
+
+export const STREAMS_BY_LEVEL: Partial<Record<Level, readonly Stream[]>> = {
+  [Level.AS1]: [Stream.ST, Stream.L],
+  [Level.AS2]: [Stream.SE, Stream.M, Stream.TM, Stream.GE, Stream.LP, Stream.LE],
+  [Level.AS3]: [Stream.SE, Stream.M, Stream.TM, Stream.GE, Stream.LP, Stream.LE],
+};
+
 /** Status of a planned activity/task on the year program. */
 export const TaskStatus = {
   PLANNED: 'PLANNED',

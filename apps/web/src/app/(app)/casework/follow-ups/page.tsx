@@ -6,6 +6,7 @@ import type { FollowUpRow } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { KanbanPipeline } from '@/components/odoo/KanbanPipeline';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import {
   OdooBadgeSelect,
   type OdooBadgeSelectOption,
@@ -26,6 +27,8 @@ const FILTER_BADGE_OPTIONS: OdooBadgeSelectOption[] = [
   { value: 'stale', label: 'متوقفة وبحاجة تدخل' },
   { value: 'closed', label: 'مكتملة ومحالة' },
 ];
+
+type FollowUpListItem = Omit<FollowUpRow, 'id'> & { id: string };
 
 export default function FollowUpsPage() {
   const [rows, setRows] = useState<FollowUpRow[]>([]);
@@ -70,6 +73,85 @@ export default function FollowUpsPage() {
   const totalCount = rows.length;
   const closedCount = rows.filter((r) => r.status !== 'OPEN').length;
   const closedRatio = totalCount > 0 ? Math.round((closedCount / totalCount) * 100) : 0;
+
+  const columns: OdooListColumn<FollowUpListItem>[] = [
+    {
+      key: 'titleAr',
+      label: 'عنوان المتابعة',
+      sortable: true,
+      render: (_val, r) => (
+        <div>
+          <Link
+            href={`/casework/follow-ups/${r.id}`}
+            className="font-bold text-sm text-foreground hover:text-primary transition-colors block"
+          >
+            {r.titleAr}
+          </Link>
+          <span className="text-xs text-muted-foreground">{r.studentName}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'studentName',
+      label: 'التلميذ',
+      sortable: true,
+      render: (_val, r) => (
+        <Link
+          href={`/students/${r.studentId}`}
+          className="text-xs font-medium text-foreground hover:underline"
+        >
+          {r.studentName}
+        </Link>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'الحالة',
+      sortable: true,
+      render: (_val, r) => (
+        <div className="flex items-center gap-1.5">
+          <span className="rounded bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
+            {STATUS_AR[r.status]}
+          </span>
+          {r.stale && (
+            <span className="rounded bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-800">
+              متوقفة
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'openedOn',
+      label: 'تاريخ الفتح',
+      sortable: true,
+      render: (_val, r) => (
+        <span className="text-xs text-muted-foreground tabular-nums">{r.openedOn}</span>
+      ),
+    },
+    {
+      key: 'lastActivityOn',
+      label: 'آخر نشاط',
+      sortable: true,
+      render: (_val, r) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {r.lastActivityOn || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, r) => (
+        <Link
+          href={`/casework/follow-ups/${r.id}`}
+          className="text-xs font-medium text-primary hover:underline"
+        >
+          عرض السجل ←
+        </Link>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -127,46 +209,15 @@ export default function FollowUpsPage() {
         </div>
       )}
 
-      {/* 2. Main Content: Kanban Pipeline or List View */}
+      {/* 3. Main Content: Kanban Pipeline or List View */}
       {currentView === 'kanban' ? (
         <KanbanPipeline items={filteredRows} />
       ) : (
-        <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
-          {filteredRows.length === 0 ? (
-            <div className="p-10 text-center text-xs text-muted-foreground">
-              لا توجد متابعات مطابقة لشروط البحث
-            </div>
-          ) : (
-            <ul className="divide-y divide-border">
-              {filteredRows.map((r) => (
-                <li key={r.id}>
-                  <Link
-                    href={`/casework/follow-ups/${r.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-muted/40 transition-colors"
-                  >
-                    <div>
-                      <div className="font-bold text-sm text-foreground">{r.titleAr}</div>
-                      <div className="text-xs text-muted-foreground mt-0.5">{r.studentName}</div>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      {r.stale && (
-                        <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                          متوقفة
-                        </span>
-                      )}
-                      <span className="rounded bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">
-                        {STATUS_AR[r.status]}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground tabular-nums">
-                        آخر نشاط: {r.lastActivityOn}
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <OdooListView<FollowUpListItem>
+          columns={columns}
+          data={filteredRows.map((r) => ({ ...r, id: String(r.id) }))}
+          emptyMessage="لا توجد متابعات مطابقة لشروط البحث"
+        />
       )}
     </div>
   );

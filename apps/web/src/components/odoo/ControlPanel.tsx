@@ -154,6 +154,7 @@ export function ControlPanel({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder || 'بحث'}
                 className="h-8 ps-8 pe-3 text-xs"
               />
             </div>

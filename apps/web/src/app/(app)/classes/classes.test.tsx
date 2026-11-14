@@ -53,7 +53,7 @@ describe('Classes Page', () => {
     expect(await screen.findByText('1AM1')).toBeInTheDocument();
 
     // The search box filters via the URL
-    const searchInput = screen.getByLabelText(/بحث في الأقسام/);
+    const searchInput = screen.getByPlaceholderText(/بحث بالرمز أو المستوى/);
     fireEvent.change(searchInput, { target: { value: '1AM' } });
 
     expect(replace).toHaveBeenCalled();

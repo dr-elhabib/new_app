@@ -31,6 +31,19 @@ export async function createUser(
 ): Promise<{ user: PublicUser; password: string }> {
   counter += 1;
   const password = overrides.password ?? 'Passw0rd-test';
+
+  let defaultSchoolType: SchoolType | null = 'SECONDARY';
+  if (overrides.establishmentId) {
+    const [est] = await db
+      .select({ schoolType: establishments.schoolType })
+      .from(establishments)
+      .where(eq(establishments.id, overrides.establishmentId))
+      .limit(1);
+    if (est) {
+      defaultSchoolType = est.schoolType;
+    }
+  }
+
   const [row] = await db
     .insert(users)
     .values({
@@ -40,7 +53,7 @@ export async function createUser(
       passwordHash: await argon2.hash(password),
       role: overrides.role ?? 'ADVISER',
       status: overrides.status ?? 'ACTIVE',
-      schoolType: overrides.schoolType === undefined ? 'SECONDARY' : overrides.schoolType,
+      schoolType: overrides.schoolType !== undefined ? overrides.schoolType : defaultSchoolType,
       establishmentId: overrides.establishmentId ?? null,
     })
     .returning();

@@ -21,7 +21,7 @@ describe('grades import, dynamic subject columns, identity matching & grid', () 
 
   beforeEach(async () => {
     await t.reset();
-    establishmentId = await createEstablishment(t.db);
+    establishmentId = await createEstablishment(t.db, 'متوسطة الاختبار', 'MIDDLE');
     const years = await createCurrentYear(t);
     currentId = years.currentId;
     pastId = years.pastId;

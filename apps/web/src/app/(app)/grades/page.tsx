@@ -3,12 +3,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { type ClassCompleteness, type GradeTerm, Term } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooStatusbar, type OdooStatusbarStage, OdooProgressBar } from '@/components/odoo/inputs';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
 
 interface CompletenessResponse {
   locked: boolean;
   classes: Array<ClassCompleteness & { classCode: string }>;
 }
+
+type ClassCompletenessItem = ClassCompleteness & { classCode: string; id: string };
+
+const LOCK_STAGES: OdooStatusbarStage[] = [
+  { value: 'OPEN', label: 'مفتوح للتعديل' },
+  { value: 'LOCKED', label: 'معتمد ومقفل' },
+];
 
 export default function GradesCompletenessPage() {
   const [selectedTerm, setSelectedTerm] = useState<GradeTerm>(Term.T1);
@@ -17,6 +29,8 @@ export default function GradesCompletenessPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [showUnlockConfirm, setShowUnlockConfirm] = useState(false);
+  const [showLockConfirm, setShowLockConfirm] = useState(false);
+  const [currentView, setCurrentView] = useState<OdooViewType>('kanban');
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -45,6 +59,7 @@ export default function GradesCompletenessPage() {
         body: JSON.stringify({ term: selectedTerm }),
       });
       setMsg({ type: 'ok', text: `تم اعتماد علامات ${selectedTerm} بنجاح وقفل التعديل.` });
+      setShowLockConfirm(false);
       loadData();
     } catch (err: unknown) {
       setMsg({
@@ -80,48 +95,118 @@ export default function GradesCompletenessPage() {
     }
   };
 
+  const columns: OdooListColumn<ClassCompletenessItem>[] = [
+    {
+      key: 'classCode',
+      label: 'القسم',
+      sortable: true,
+      render: (_val, item) => (
+        <span className="font-bold text-foreground">{item.classCode}</span>
+      ),
+    },
+    {
+      key: 'percent',
+      label: 'نسبة الاكتمال',
+      sortable: true,
+      render: (_val, item) => (
+        <div className="w-48 space-y-1">
+          <div className="flex justify-between text-xs font-semibold tabular-nums">
+            <span>{item.percent}%</span>
+            <span className="text-muted-foreground font-normal">
+              {item.subjectsComplete} / {item.subjectsTotal} مادة
+            </span>
+          </div>
+          <OdooProgressBar value={item.percent} max={100} variant="semantic" size="sm" />
+        </div>
+      ),
+    },
+    {
+      key: 'missingSubjects',
+      label: 'المواد غير المكتملة',
+      render: (_val, item) =>
+        item.missingSubjects.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {item.missingSubjects.map((sub) => (
+              <span
+                key={sub}
+                className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs font-medium"
+              >
+                {sub}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-xs font-medium text-emerald-600">✓ مكتمل لجميع المواد</span>
+        ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, item) => (
+        <Link
+          href={`/grades/grid?classId=${item.classId}&term=${selectedTerm}`}
+          className="text-xs font-medium text-primary hover:underline"
+        >
+          كشف النقاط ←
+        </Link>
+      ),
+    },
+  ];
+
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">لوحة اكتمال النقاط واعتماد الفصل</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            متابعة نسبة اكتمال صب النقاط حسب الأقسام والمواد، وقفل أو إلغاء اعتماد الفصل
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/grades/import"
-            className="px-3 py-1.5 border rounded text-sm hover:bg-muted transition"
-          >
-            استيراد ملف النقاط
-          </Link>
-          <Link
-            href="/grades/grid"
-            className="px-3 py-1.5 border rounded text-sm hover:bg-muted transition"
-          >
-            كشف النقاط الشبكي
-          </Link>
-        </div>
+    <div className="space-y-6">
+      {/* 1. ControlPanel Header */}
+      <ControlPanel
+        breadcrumbs={[{ label: 'لوحة اكتمال النقاط واعتماد الفصل' }]}
+        currentView={currentView}
+        onViewChange={setCurrentView}
+        availableViews={['kanban', 'list']}
+        secondaryActions={
+          <div className="flex items-center gap-2">
+            <Link
+              href="/grades/import"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+            >
+              استيراد ملف النقاط
+            </Link>
+            <Link
+              href="/grades/grid"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+            >
+              كشف النقاط الشبكي
+            </Link>
+          </div>
+        }
+      />
+
+      <div className="px-1 space-y-1">
+        <h1 className="text-2xl font-bold text-foreground">لوحة اكتمال النقاط واعتماد الفصل</h1>
+        <p className="text-sm text-muted-foreground">
+          متابعة نسبة اكتمال صب النقاط حسب الأقسام والمواد، وقفل أو إلغاء اعتماد الفصل.
+        </p>
       </div>
 
       {msg && (
         <div
-          className={`p-4 rounded-md text-sm border ${
+          role="alert"
+          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
             msg.type === 'ok'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'bg-destructive/10 text-destructive border-destructive/20'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
           }`}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      {/* Term Selector & Lock Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-card border rounded-lg p-4">
+      {/* Term Selector & Lock Banner with OdooStatusbar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-card border border-border rounded-xl p-4 shadow-2xs">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">الفصل الدراسي:</span>
-          <div className="flex bg-muted p-1 rounded-lg">
+          <span className="text-sm font-medium text-muted-foreground">الفصل الدراسي:</span>
+          <div className="flex bg-muted/60 p-1 rounded-lg border border-border">
             {[
               { id: Term.T1, label: 'الفصل الأول' },
               { id: Term.T2, label: 'الفصل الثاني' },
@@ -131,9 +216,9 @@ export default function GradesCompletenessPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setSelectedTerm(t.id as GradeTerm)}
-                className={`px-4 py-1.5 text-sm rounded-md font-medium transition ${
+                className={`px-3 py-1.5 text-xs rounded-md font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
                   selectedTerm === t.id
-                    ? 'bg-background shadow text-foreground'
+                    ? 'bg-background shadow-xs text-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -144,26 +229,19 @@ export default function GradesCompletenessPage() {
         </div>
 
         {data && (
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">حالة الفصل:</span>
-              <span
-                className={`text-xs px-2.5 py-1 rounded-full font-semibold border ${
-                  data.locked
-                    ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300'
-                    : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300'
-                }`}
-              >
-                {data.locked ? '🔒 معتمد ومقفل' : '🔓 مفتوح للتعديل'}
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <OdooStatusbar
+              stages={LOCK_STAGES}
+              currentValue={data.locked ? 'LOCKED' : 'OPEN'}
+              className="border-0 shadow-none"
+            />
 
             {data.locked ? (
               <button
                 type="button"
                 disabled={actionLoading}
                 onClick={() => setShowUnlockConfirm(true)}
-                className="px-4 py-1.5 text-sm font-medium rounded-md bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 transition"
+                className="inline-flex h-9 items-center justify-center px-4 text-xs font-semibold rounded-md bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 إلغاء الاعتماد
               </button>
@@ -171,8 +249,8 @@ export default function GradesCompletenessPage() {
               <button
                 type="button"
                 disabled={actionLoading}
-                onClick={handleLock}
-                className="px-4 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
+                onClick={() => setShowLockConfirm(true)}
+                className="inline-flex h-9 items-center justify-center px-4 text-xs font-semibold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 اعتماد الفصل
               </button>
@@ -181,79 +259,46 @@ export default function GradesCompletenessPage() {
         )}
       </div>
 
-      {/* Confirmation Modal for Unlock */}
-      {showUnlockConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-card border rounded-lg shadow-xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-bold text-destructive">تأكيد إلغاء اعتماد الفصل</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              عند إلغاء الاعتماد، سيُتاح تعديل كشف النقاط واستيراد ملفات جديدة لهذا الفصل.
-            </p>
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowUnlockConfirm(false)}
-                className="px-4 py-2 border rounded-md text-sm hover:bg-muted transition"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                onClick={handleUnlock}
-                className="px-4 py-2 bg-destructive text-destructive-foreground rounded-md text-sm font-medium hover:bg-destructive/90 transition"
-              >
-                تأكيد إلغاء الاعتماد
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Classes Grid */}
+      {/* Main Content: Kanban Cards or OdooListView */}
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">
           جاري تحميل بيانات اكتمال النقاط…
         </div>
       ) : !data || data.classes.length === 0 ? (
-        <div className="p-12 text-center text-muted-foreground text-sm border border-dashed rounded-lg bg-card">
+        <div className="p-12 text-center text-muted-foreground text-sm border border-dashed border-border rounded-xl bg-card">
           لا توجد أقسام مسجلة لهذا الموسم الدراسي.
         </div>
+      ) : currentView === 'list' ? (
+        <OdooListView<ClassCompletenessItem>
+          columns={columns}
+          data={data.classes.map((cls) => ({ ...cls, id: String(cls.classId) }))}
+          emptyMessage="لا توجد أقسام مسجلة لهذا الموسم الدراسي."
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {data.classes.map((cls) => (
             <div
               key={cls.classId}
-              className="border rounded-lg p-5 bg-card space-y-4 shadow-sm hover:border-primary/50 transition"
+              className="border border-border rounded-xl p-5 bg-card space-y-4 shadow-2xs hover:border-primary/50 transition-colors"
             >
               <div className="flex items-center justify-between">
-                <span className="text-lg font-bold">{cls.classCode}</span>
+                <span className="text-base font-bold text-foreground">{cls.classCode}</span>
                 <span
-                  className={`text-xs px-2 py-0.5 rounded font-medium ${
+                  className={`text-xs px-2.5 py-0.5 rounded-full font-semibold tabular-nums border ${
                     cls.percent === 100
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      ? 'bg-emerald-500/10 text-emerald-800 border-emerald-500/20'
                       : cls.percent >= 50
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                        : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                        ? 'bg-amber-500/10 text-amber-800 border-amber-500/20'
+                        : 'bg-destructive/10 text-destructive border-destructive/20'
                   }`}
                 >
                   {cls.percent}%
                 </span>
               </div>
 
-              {/* Progress bar */}
-              <div className="space-y-1">
-                <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
-                  <div
-                    className={`h-2.5 rounded-full transition-[width] duration-300 motion-reduce:transition-none ${
-                      cls.percent === 100
-                        ? 'bg-emerald-500'
-                        : cls.percent >= 50
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
-                    }`}
-                    style={{ width: `${cls.percent}%` }}
-                  />
-                </div>
+              {/* OdooProgressBar */}
+              <div className="space-y-1.5">
+                <OdooProgressBar value={cls.percent} max={100} variant="semantic" size="md" />
                 <div className="flex justify-between text-xs text-muted-foreground pt-1">
                   <span>
                     المواد المكتملة: {cls.subjectsComplete} من {cls.subjectsTotal}
@@ -268,13 +313,13 @@ export default function GradesCompletenessPage() {
 
               {/* Missing subjects */}
               {cls.missingSubjects.length > 0 ? (
-                <div className="pt-2 border-t text-xs space-y-1">
+                <div className="pt-2 border-t border-border text-xs space-y-1">
                   <span className="text-muted-foreground font-medium">مواد غير مكتملة:</span>
                   <div className="flex flex-wrap gap-1 pt-1">
                     {cls.missingSubjects.map((sub) => (
                       <span
                         key={sub}
-                        className="px-2 py-0.5 rounded bg-muted text-muted-foreground font-mono"
+                        className="px-2 py-0.5 rounded bg-muted text-muted-foreground font-mono text-[11px]"
                       >
                         {sub}
                       </span>
@@ -282,7 +327,7 @@ export default function GradesCompletenessPage() {
                   </div>
                 </div>
               ) : (
-                <div className="pt-2 border-t text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                <div className="pt-2 border-t border-border text-xs text-emerald-600 font-medium">
                   ✓ تم رصد علامات كافة المواد لجميع التلاميذ
                 </div>
               )}
@@ -290,6 +335,28 @@ export default function GradesCompletenessPage() {
           ))}
         </div>
       )}
+
+      {/* Confirmation Modal for Unlock */}
+      <OdooConfirmDialog
+        open={showUnlockConfirm}
+        onOpenChange={setShowUnlockConfirm}
+        variant="danger"
+        title="تأكيد إلغاء اعتماد الفصل"
+        description="عند إلغاء الاعتماد، سيُتاح تعديل كشف النقاط واستيراد ملفات جديدة لهذا الفصل."
+        confirmLabel="تأكيد إلغاء الاعتماد"
+        onConfirm={handleUnlock}
+      />
+
+      {/* Confirmation Modal for Lock */}
+      <OdooConfirmDialog
+        open={showLockConfirm}
+        onOpenChange={setShowLockConfirm}
+        variant="primary"
+        title={`اعتماد علامات ${selectedTerm}`}
+        description="عند اعتماد الفصل، سيتم قفل إمكانية التعديل على علامات التلاميذ لضمان استقرار الكشوفات والتقارير."
+        confirmLabel="تأكيد الاعتماد"
+        onConfirm={handleLock}
+      />
     </div>
   );
 }

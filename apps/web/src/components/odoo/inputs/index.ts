@@ -6,3 +6,9 @@ export { OdooBooleanToggle, type OdooBooleanToggleProps } from './OdooBooleanTog
 export { OdooPriority, type OdooPriorityProps } from './OdooPriority';
 export { OdooColorPicker, type OdooColorPickerProps, type OdooColorDef, ODOO_COLORS } from './OdooColorPicker';
 export { OdooCopyButton, type OdooCopyButtonProps } from './OdooCopyButton';
+export { OdooBadgeSelect, type OdooBadgeSelectProps, type OdooBadgeSelectOption } from './OdooBadgeSelect';
+export { OdooRadioGroup, type OdooRadioGroupProps, type OdooRadioOption } from './OdooRadioGroup';
+export { OdooMany2ManyTags, type OdooMany2ManyTagsProps, type TagItem } from './OdooMany2ManyTags';
+export { OdooMany2One, type OdooMany2OneProps, type Many2OneOption } from './OdooMany2One';
+export { OdooDate, type OdooDateProps, formatLocalDate } from './OdooDate';
+export { OdooDateRange, type OdooDateRangeProps } from './OdooDateRange';

@@ -110,7 +110,7 @@ export const OdooPercentage = React.forwardRef<HTMLInputElement, OdooPercentageP
             value={activeValue ?? ''}
             onChange={handleChange}
             className={cn(
-              'min-w-0 flex-1 bg-transparent py-1 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed',
+              'min-w-0 flex-1 bg-transparent py-1 outline-none focus-visible:ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed',
               className,
             )}
             {...props}

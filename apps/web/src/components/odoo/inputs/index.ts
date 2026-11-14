@@ -19,3 +19,6 @@ export { OdooEmptyState, type OdooEmptyStateProps } from './OdooEmptyState';
 export { OdooStatusbar, type OdooStatusbarProps, type OdooStatusbarStage } from './OdooStatusbar';
 export { OdooInteger, type OdooIntegerProps } from './OdooInteger';
 export { OdooFloat, type OdooFloatProps } from './OdooFloat';
+export { OdooPhone, type OdooPhoneProps } from './OdooPhone';
+export { OdooEmail, type OdooEmailProps } from './OdooEmail';
+export { OdooUrl, type OdooUrlProps } from './OdooUrl';

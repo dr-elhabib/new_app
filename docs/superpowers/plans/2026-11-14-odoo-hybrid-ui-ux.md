@@ -202,12 +202,12 @@
 **Verification:**
 `pnpm --filter @oriachad/web test src/app/\(app\)/students/students.test.tsx`
 
-- [ ] Write failing tests in `apps/web/src/app/(app)/students/students.test.tsx` asserting Kanban view toggle, card rendering, and search facet filtering.
-- [ ] Run test and confirm failure: `pnpm --filter @oriachad/web test src/app/\(app\)/students/students.test.tsx`.
-- [ ] Create `StudentKanbanCard.tsx` with clean Odoo squircle card styling.
-- [ ] Update `apps/web/src/app/(app)/students/page.tsx` to integrate `ControlPanel` and dual List/Kanban rendering.
-- [ ] Run test and confirm pass: `pnpm --filter @oriachad/web test src/app/\(app\)/students/students.test.tsx`.
-- [ ] Commit: `git commit -am "feat(web): migrate students collection to ControlPanel with List/Kanban switcher"`
+- [x] Write failing tests in `apps/web/src/app/(app)/students/students.test.tsx` asserting Kanban view toggle, card rendering, and search facet filtering.
+- [x] Run test and confirm failure: `pnpm --filter @oriachad/web test src/app/\(app\)/students/students.test.tsx`.
+- [x] Create `StudentKanbanCard.tsx` with clean Odoo squircle card styling.
+- [x] Update `apps/web/src/app/(app)/students/page.tsx` to integrate `ControlPanel` and dual List/Kanban rendering.
+- [x] Run test and confirm pass: `pnpm --filter @oriachad/web test src/app/\(app\)/students/students.test.tsx`.
+- [x] Commit: `git commit -am "feat(web): migrate students collection to ControlPanel with List/Kanban switcher"`
 
 ---
 

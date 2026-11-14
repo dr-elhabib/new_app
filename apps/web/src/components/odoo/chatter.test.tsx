@@ -48,4 +48,17 @@ describe('Chatter Component', () => {
     render(<Chatter activities={[]} />);
     expect(screen.getByText('لا توجد أنشطة مسجلة بعد')).toBeInTheDocument();
   });
+
+  it('opens ActivitySchedulerDialog when onAddScheduledActivity is provided', async () => {
+    const { Chatter } = await import('./Chatter');
+    const onAddScheduledActivity = vi.fn();
+    const user = userEvent.setup();
+
+    render(<Chatter onAddScheduledActivity={onAddScheduledActivity} />);
+
+    const scheduleBtn = screen.getByRole('button', { name: 'جدولة نشاط' });
+    await user.click(scheduleBtn);
+
+    expect(screen.getByRole('heading', { name: 'جدولة نشاط جديد' })).toBeInTheDocument();
+  });
 });

@@ -4,19 +4,25 @@ import { Calendar, ChevronLeft, ChevronRight, MessageSquare, PenLine } from 'luc
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import {
+  ActivitySchedulerDialog,
+  type ScheduledActivityPayload,
+} from './ActivitySchedulerDialog';
 
 export interface ChatterActivity {
   id: string;
   author: string;
   date: string;
   content: string;
-  type?: 'note' | 'interview' | 'system';
+  title?: string;
+  type?: 'note' | 'interview' | 'system' | 'activity';
 }
 
 export interface ChatterProps {
   activities?: ChatterActivity[];
   onLogNote?: () => void;
   onScheduleActivity?: () => void;
+  onAddScheduledActivity?: (activity: ScheduledActivityPayload) => void;
   className?: string;
 }
 
@@ -24,9 +30,19 @@ export function Chatter({
   activities = [],
   onLogNote,
   onScheduleActivity,
+  onAddScheduledActivity,
   className,
 }: ChatterProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [schedulerOpen, setSchedulerOpen] = useState(false);
+
+  const handleScheduleClick = () => {
+    if (onScheduleActivity) {
+      onScheduleActivity();
+    } else {
+      setSchedulerOpen(true);
+    }
+  };
 
   if (collapsed) {
     return (
@@ -75,12 +91,12 @@ export function Chatter({
             </Button>
           )}
 
-          {onScheduleActivity && (
+          {(onScheduleActivity || onAddScheduledActivity) && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={onScheduleActivity}
+              onClick={handleScheduleClick}
               className="h-8 gap-1.5 px-2.5 text-xs"
             >
               <Calendar aria-hidden="true" className="size-3.5 text-primary" />
@@ -113,12 +129,26 @@ export function Chatter({
             {activities.map((act) => (
               <div key={act.id} className="relative flex flex-col gap-1 text-xs">
                 {/* Node Dot */}
-                <div className="absolute -start-3 top-1 size-2 rounded-full border-2 border-card bg-primary" />
+                <div
+                  className={cn(
+                    'absolute -start-3 top-1 size-2 rounded-full border-2 border-card',
+                    act.type === 'interview'
+                      ? 'bg-emerald-500'
+                      : act.type === 'activity'
+                        ? 'bg-amber-500'
+                        : 'bg-primary',
+                  )}
+                />
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span className="font-semibold text-foreground">{act.author}</span>
                   <span className="tabular-nums">{act.date}</span>
                 </div>
                 <div className="rounded-lg border border-border/80 bg-card p-2.5 shadow-2xs">
+                  {act.title && (
+                    <div className="mb-1 font-semibold text-[11px] text-primary">
+                      {act.title}
+                    </div>
+                  )}
                   <p className="leading-relaxed text-foreground whitespace-pre-wrap">{act.content}</p>
                 </div>
               </div>
@@ -126,6 +156,14 @@ export function Chatter({
           </div>
         )}
       </div>
+
+      {onAddScheduledActivity && (
+        <ActivitySchedulerDialog
+          open={schedulerOpen}
+          onOpenChange={setSchedulerOpen}
+          onSchedule={onAddScheduledActivity}
+        />
+      )}
     </aside>
   );
 }

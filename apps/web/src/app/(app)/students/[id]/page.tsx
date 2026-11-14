@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
 import { Chatter, type ChatterActivity } from '@/components/odoo/Chatter';
+import { type ScheduledActivityPayload } from '@/components/odoo/ActivitySchedulerDialog';
 import { apiFetch } from '@/lib/api';
 
 export default function StudentDetailPage({
@@ -25,6 +26,7 @@ export default function StudentDetailPage({
   const [loading, setLoading] = useState(true);
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
   const [interviews, setInterviews] = useState<Array<{ id: number; date: string; title: string; summary?: string }>>([]);
+  const [scheduledActivities, setScheduledActivities] = useState<ChatterActivity[]>([]);
 
   // Feedback messages
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -190,13 +192,29 @@ export default function StudentDetailPage({
     );
   }
 
-  const chatterActivities: ChatterActivity[] = interviews.map((item) => ({
-    id: String(item.id),
-    author: 'المستشار',
-    date: item.date,
-    content: `${item.title}${item.summary ? ` — ${item.summary}` : ''}`,
-    type: 'interview',
-  }));
+  const chatterActivities: ChatterActivity[] = [
+    ...scheduledActivities,
+    ...interviews.map((item) => ({
+      id: String(item.id),
+      author: 'المستشار',
+      date: item.date,
+      content: `${item.title}${item.summary ? ` — ${item.summary}` : ''}`,
+      type: 'interview' as const,
+    })),
+  ];
+
+  const handleAddScheduledActivity = (act: ScheduledActivityPayload) => {
+    const newAct: ChatterActivity = {
+      id: `sched-${Date.now()}`,
+      author: 'المستشار',
+      date: act.dueDate,
+      title: act.typeLabel,
+      content: act.note || act.typeLabel,
+      type: 'activity',
+    };
+    setScheduledActivities((prev) => [newAct, ...prev]);
+    setMsg({ type: 'ok', text: `تمت جدولة ${act.typeLabel} بنجاح بتاريخ ${act.dueDate}.` });
+  };
 
   return (
     <div className="space-y-4">
@@ -476,9 +494,7 @@ export default function StudentDetailPage({
           onLogNote={() => {
             setMsg({ type: 'ok', text: 'تم تسجيل جلسة المتابعة بنجاح في السجل.' });
           }}
-          onScheduleActivity={() => {
-            window.location.href = `/casework/interviews/new?studentId=${studentId}`;
-          }}
+          onAddScheduledActivity={handleAddScheduledActivity}
         />
       </div>
 

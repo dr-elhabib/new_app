@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AlertCircle, GraduationCap, Stethoscope, Users } from 'lucide-react';
 import {
   type Finding,
   type GroupView,
@@ -12,14 +12,24 @@ import {
   type RuleTarget,
 } from '@oriachad/shared';
 import { ReadinessBlock } from '@/components/analyses/ReadinessBlock';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooNotebook, type OdooNotebookTab } from '@/components/odoo/layout';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooStatButton } from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
 
 const TABS: RuleTarget[] = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'SUBJECT', 'PROFESSOR'];
 
+interface FindingListItem {
+  id: string;
+  targetLabel: string;
+  diagnosisTitle: string;
+  whyAr: string;
+}
+
 export default function PastSchoolingPage() {
   const router = useRouter();
   const [data, setData] = useState<PastSchoolingResponse | null>(null);
-  const [tab, setTab] = useState<RuleTarget>('STUDENT');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const load = useCallback(() => {
@@ -66,36 +76,126 @@ export default function PastSchoolingPage() {
     }
   };
 
+  const columns: OdooListColumn<FindingListItem>[] = [
+    {
+      key: 'targetLabel',
+      label: 'المعني',
+      sortable: true,
+      render: (_val, item) => (
+        <span className="font-semibold text-foreground">{item.targetLabel}</span>
+      ),
+    },
+    {
+      key: 'diagnosisTitle',
+      label: 'التشخيص',
+      sortable: true,
+      render: (_val, item) => (
+        <span className="inline-block rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+          {item.diagnosisTitle}
+        </span>
+      ),
+    },
+    {
+      key: 'whyAr',
+      label: 'السبب / المؤشر',
+      render: (_val, item) => (
+        <span className="text-xs text-muted-foreground">{item.whyAr}</span>
+      ),
+    },
+  ];
+
+  const notebookTabs: OdooNotebookTab[] = TABS.map((t) => {
+    const items: FindingListItem[] = (byTarget.get(t) ?? []).map((f, i) => ({
+      id: `${t}-${f.target.id}-${i}`,
+      targetLabel: f.target.labelAr,
+      diagnosisTitle: f.diagnosis.titleAr,
+      whyAr: f.whyAr,
+    }));
+
+    return {
+      id: t,
+      label: `${RULE_TARGET_AR[t]}`,
+      badge: items.length,
+      content: (
+        <div className="pt-4">
+          <OdooListView<FindingListItem>
+            columns={columns}
+            data={items}
+            emptyMessage={`لا توجد نتائج مطابقة لفئة ${RULE_TARGET_AR[t]}.`}
+          />
+        </div>
+      ),
+    };
+  });
+
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-5">
-      <div className="border-b pb-4">
-        <Link href="/analyses" className="text-xs underline">
-          مركز التوجيه
-        </Link>
-        <h1 className="text-2xl font-bold mt-1">الماضي الدراسي</h1>
-        <p className="text-sm text-muted-foreground mt-1">
+    <div className="space-y-6">
+      {/* 1. ControlPanel Header */}
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'مركز التوجيه', href: '/analyses' },
+          { label: 'الماضي الدراسي' },
+        ]}
+      />
+
+      <div className="px-1 space-y-1">
+        <h1 className="text-2xl font-bold text-foreground">الماضي الدراسي</h1>
+        <p className="text-sm text-muted-foreground">
           نتائج السنة الماضية لتلاميذ هذه السنة، مقارنة بشروط كل تشخيص.
         </p>
       </div>
 
       {msg && (
-        <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">
-          {msg.text}
+        <div
+          role="alert"
+          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
+            msg.type === 'ok'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
+          }`}
+        >
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
+
       {data && <ReadinessBlock items={data.readiness} />}
 
       {result && (
         <>
+          {/* Summary Stat Buttons */}
           <section aria-label="الملخص" className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Stat label="تلاميذ معنيون" value={matchedStudents} />
-            <Stat label="بلا نتائج السنة الماضية" value={result.noData.studentIds.length} />
-            <Stat label="أقسام معنية" value={(byTarget.get('CLASS') ?? []).length} />
-            <Stat label="تشخيصات" value={result.byDiagnosis.length} />
+            <OdooStatButton
+              icon={Users}
+              count={matchedStudents}
+              label="تلاميذ معنيون"
+              variant="primary"
+            />
+            <OdooStatButton
+              icon={AlertCircle}
+              count={result.noData.studentIds.length}
+              label="بلا نتائج السنة الماضية"
+              variant="warning"
+            />
+            <OdooStatButton
+              icon={GraduationCap}
+              count={(byTarget.get('CLASS') ?? []).length}
+              label="أقسام معنية"
+              variant="default"
+            />
+            <OdooStatButton
+              icon={Stethoscope}
+              count={result.byDiagnosis.length}
+              label="تشخيصات"
+              variant="success"
+            />
           </section>
 
+          {/* Grouped by Diagnosis */}
           <section aria-labelledby="by-diagnosis" className="space-y-3">
-            <h2 id="by-diagnosis" className="text-lg font-bold">
+            <h2 id="by-diagnosis" className="text-lg font-bold text-foreground">
               حسب التشخيص
             </h2>
             {result.byDiagnosis.length === 0 && (
@@ -106,42 +206,41 @@ export default function PastSchoolingPage() {
                 (g) => g.diagnosisId === d.diagnosis.id,
               );
               return (
-                <details key={d.diagnosis.id} className="border rounded-lg bg-card" open>
-                  <summary className="p-4 cursor-pointer">
-                    <span className="font-semibold">{d.diagnosis.titleAr}</span>
+                <details key={d.diagnosis.id} className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs" open>
+                  <summary className="p-4 cursor-pointer font-medium bg-muted/30 hover:bg-muted/50 transition-colors">
+                    <span className="font-bold text-foreground">{d.diagnosis.titleAr}</span>
                     <span className="text-sm text-muted-foreground">
-                      {' '}
-                      — {d.diagnosis.categoryAr} · {d.students.length} تلميذ
+                      {' '}— {d.diagnosis.categoryAr} · {d.students.length} تلميذ
                     </span>
                   </summary>
-                  <div className="px-4 pb-4 space-y-3">
+                  <div className="p-4 space-y-4">
                     {d.diagnosis.supports.length > 0 && (
-                      <div className="text-sm">
-                        <span className="font-medium">أساليب الدعم: </span>
+                      <div className="text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">أساليب الدعم: </span>
                         {d.diagnosis.supports.map((s) => s.titleAr).join('، ')}
                       </div>
                     )}
                     {proposals.map((g) => (
                       <div
                         key={g.ruleId}
-                        className="flex flex-wrap items-center gap-2 text-sm p-2 rounded bg-muted/50"
+                        className="flex flex-wrap items-center justify-between gap-2 text-sm p-3 rounded-lg bg-muted/40 border border-border"
                       >
-                        <span>
-                          فوج مقترح ({g.studentIds.length} تلميذ):{' '}
-                          <span className="font-mono" dir="rtl">
+                        <div>
+                          <span className="font-medium text-foreground">فوج مقترح ({g.studentIds.length} تلميذ): </span>
+                          <span className="font-mono text-xs text-muted-foreground" dir="rtl">
                             {ruleText.get(g.ruleId)}
                           </span>
-                        </span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => createGroup(g.ruleId)}
-                          className="px-2 py-1 bg-primary text-primary-foreground rounded text-xs"
+                          className="px-3 py-1 bg-primary text-primary-foreground rounded-md text-xs font-medium hover:bg-primary/90 transition-colors"
                         >
                           إنشاء الفوج
                         </button>
                       </div>
                     ))}
-                    <ul className="divide-y text-sm">
+                    <ul className="divide-y divide-border text-sm">
                       {d.students.map((s) => {
                         const ruleId = result.findings.find(
                           (f) =>
@@ -152,10 +251,10 @@ export default function PastSchoolingPage() {
                         return (
                           <li
                             key={s.studentId}
-                            className="py-2 flex flex-wrap items-start justify-between gap-2"
+                            className="py-2.5 flex flex-wrap items-start justify-between gap-2"
                           >
                             <div>
-                              <div className="font-medium">{s.nameAr}</div>
+                              <div className="font-bold text-foreground">{s.nameAr}</div>
                               {s.whyAr.map((w, i) => (
                                 <div key={i} className="text-xs text-muted-foreground">
                                   {w}
@@ -166,7 +265,7 @@ export default function PastSchoolingPage() {
                               <button
                                 type="button"
                                 onClick={() => planInterview(ruleId, s.studentId)}
-                                className="px-2 py-1 border rounded text-xs hover:bg-muted"
+                                className="px-2.5 py-1 border border-input rounded-md text-xs font-medium hover:bg-muted transition-colors"
                               >
                                 تخطيط مقابلة
                               </button>
@@ -176,13 +275,13 @@ export default function PastSchoolingPage() {
                       })}
                     </ul>
                     {d.others.length > 0 && (
-                      <ul className="text-sm space-y-1">
+                      <ul className="text-sm space-y-1 pt-2 border-t border-border">
                         {d.others.map((f, i) => (
-                          <li key={i}>
-                            <span className="font-medium">
+                          <li key={i} className="text-xs">
+                            <span className="font-semibold text-foreground">
                               {RULE_TARGET_AR[f.target.kind]} {f.target.labelAr}
                             </span>
-                            <span className="text-xs text-muted-foreground"> — {f.whyAr}</span>
+                            <span className="text-muted-foreground"> — {f.whyAr}</span>
                           </li>
                         ))}
                       </ul>
@@ -193,54 +292,17 @@ export default function PastSchoolingPage() {
             })}
           </section>
 
+          {/* Grouped by Target via OdooNotebook */}
           <section aria-labelledby="by-target" className="space-y-3">
-            <h2 id="by-target" className="text-lg font-bold">
+            <h2 id="by-target" className="text-lg font-bold text-foreground">
               حسب الفئة
             </h2>
-            <div className="flex flex-wrap gap-1 border-b" role="tablist">
-              {TABS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t}
-                  onClick={() => setTab(t)}
-                  className={`px-3 py-2 text-sm ${tab === t ? 'border-b-2 border-primary font-semibold' : 'text-muted-foreground'}`}
-                >
-                  {RULE_TARGET_AR[t]} ({(byTarget.get(t) ?? []).length})
-                </button>
-              ))}
+            <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+              <OdooNotebook tabs={notebookTabs} defaultTab="STUDENT" />
             </div>
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50">
-                <tr>
-                  <th className="p-2 text-start">{RULE_TARGET_AR[tab]}</th>
-                  <th className="p-2 text-start">التشخيص</th>
-                  <th className="p-2 text-start">السبب</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(byTarget.get(tab) ?? []).map((f, i) => (
-                  <tr key={i} className="border-t align-top">
-                    <td className="p-2">{f.target.labelAr}</td>
-                    <td className="p-2">{f.diagnosis.titleAr}</td>
-                    <td className="p-2 text-xs text-muted-foreground">{f.whyAr}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </section>
         </>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="p-4 border rounded-lg bg-card">
-      <div className="text-2xl font-bold">{value}</div>
-      <div className="text-xs text-muted-foreground">{label}</div>
     </div>
   );
 }

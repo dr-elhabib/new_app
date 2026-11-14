@@ -111,7 +111,7 @@ export const OdooHtml: React.FC<OdooHtmlProps> = ({
         aria-multiline="true"
         onInput={handleInput}
         data-placeholder={placeholder}
-        className="min-h-[120px] p-3 text-sm text-foreground focus:outline-none text-start empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground empty:before:pointer-events-none"
+        className="min-h-[120px] p-3 text-sm text-foreground focus:outline-none focus:ring-0 text-start empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground empty:before:pointer-events-none"
       />
     </div>
   );

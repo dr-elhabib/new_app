@@ -124,7 +124,6 @@ export const OdooCalendarView: React.FC<OdooCalendarViewProps> = ({
 
   // Current month days
   for (let d = 1; d <= daysInMonth; d++) {
-    const curDate = new Date(year, month, d);
     const mStr = String(month + 1).padStart(2, '0');
     const dStr = String(d).padStart(2, '0');
     const dateStr = `${year}-${mStr}-${dStr}`;

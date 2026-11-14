@@ -55,7 +55,7 @@ export const OdooEmail = React.forwardRef<HTMLInputElement, OdooEmailProps>(
           onChange={(e) => onChange?.(e.target.value)}
           className={cn(
             'flex-1 bg-transparent px-2.5 py-1.5 text-sm font-sans text-start',
-            'focus:outline-none disabled:cursor-not-allowed'
+            'focus:outline-none focus:ring-0 disabled:cursor-not-allowed'
           )}
         />
         {value && !disabled && (

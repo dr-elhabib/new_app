@@ -43,27 +43,27 @@
 - Consumes: `cn()` from `@/lib/utils`
 - Produces: `OdooStatusbar(props: OdooStatusbarProps)` where `OdooStatusbarProps = { stages: Array<{ value: string; label: string; fold?: boolean }>; currentValue: string; onChange?: (val: string) => void; readOnly?: boolean; className?: string }`
 
-- [ ] **Step 1: Write failing tests for OdooStatusbar**
+- [x] **Step 1: Write failing tests for OdooStatusbar**
   Create `apps/web/src/components/odoo/inputs/odoo-statusbar.test.tsx`:
   - Test active stage gets `aria-current="step"`.
   - Test clicking an inactive stage calls `onChange(stageValue)`.
   - Test clicking in `readOnly` mode does not trigger `onChange`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-statusbar.test.tsx`
   Expected: FAIL (module not found)
 
-- [ ] **Step 3: Implement `OdooStatusbar` in `OdooStatusbar.tsx`**
+- [x] **Step 3: Implement `OdooStatusbar` in `OdooStatusbar.tsx`**
   Horizontal pipeline of stages using chevron shapes or pill buttons. Active/completed stages get primary styles, upcoming stages get muted border styles.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-statusbar.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS, 0 errors
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/inputs/OdooStatusbar.tsx apps/web/src/components/odoo/inputs/index.ts apps/web/src/components/odoo/inputs/odoo-statusbar.test.tsx && git commit -m "feat(web): add OdooStatusbar stage pipeline component"`
 
 ---
@@ -81,25 +81,25 @@
   - `OdooInteger(props: OdooIntegerProps)` with `value?: number | null; onChange?: (val: number | null) => void; min?: number; max?: number; step?: number; placeholder?: string; readOnly?: boolean; disabled?: boolean; className?: string`
   - `OdooFloat(props: OdooFloatProps)` with `value?: number | null; onChange?: (val: number | null) => void; precision?: number; min?: number; max?: number; step?: number; placeholder?: string; readOnly?: boolean; disabled?: boolean; className?: string`
 
-- [ ] **Step 1: Write failing tests in `odoo-number-inputs.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-number-inputs.test.tsx`**
   - Test `OdooInteger` parses whole integers, strips non-numeric characters, and emits `null` on clear.
   - Test `OdooFloat` parses numbers with comma `,` or period `.`, formats with fixed precision on blur, and respects min/max.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-number-inputs.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooInteger` and `OdooFloat`**
+- [x] **Step 3: Implement `OdooInteger` and `OdooFloat`**
   Add forwardRef text inputs formatting with `Intl.NumberFormat` on blur and parsing numeric strings on change.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-number-inputs.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/inputs/OdooInteger.tsx apps/web/src/components/odoo/inputs/OdooFloat.tsx apps/web/src/components/odoo/inputs/index.ts apps/web/src/components/odoo/inputs/odoo-number-inputs.test.tsx && git commit -m "feat(web): add OdooInteger and OdooFloat numeric input primitives"`
 
 ---
@@ -119,26 +119,26 @@
   - `OdooEmail(props: OdooEmailProps)` with `value: string; onChange?: (val: string) => void; onSendEmail?: () => void; readOnly?: boolean; disabled?: boolean; className?: string`
   - `OdooUrl(props: OdooUrlProps)` with `value: string; onChange?: (val: string) => void; readOnly?: boolean; disabled?: boolean; className?: string`
 
-- [ ] **Step 1: Write failing tests in `odoo-action-inputs.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-action-inputs.test.tsx`**
   - Test `OdooPhone` renders LTR phone input with Phone icon and actionable call button linking to `tel:`.
   - Test `OdooEmail` renders with Mail icon and `mailto:` action.
   - Test `OdooUrl` renders with ExternalLink icon and opens link when clicked.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-action-inputs.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooPhone`, `OdooEmail`, and `OdooUrl`**
+- [x] **Step 3: Implement `OdooPhone`, `OdooEmail`, and `OdooUrl`**
   Combine input with trailing action icon buttons that trigger native anchors (`tel:`, `mailto:`, `https://`).
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-action-inputs.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/inputs/OdooPhone.tsx apps/web/src/components/odoo/inputs/OdooEmail.tsx apps/web/src/components/odoo/inputs/OdooUrl.tsx apps/web/src/components/odoo/inputs/index.ts apps/web/src/components/odoo/inputs/odoo-action-inputs.test.tsx && git commit -m "feat(web): add OdooPhone, OdooEmail, and OdooUrl action inputs"`
 
 ---
@@ -153,26 +153,26 @@
 **Interfaces:**
 - Produces: `OdooSelection(props: OdooSelectionProps)` with `value?: string; onChange?: (val: string) => void; options: Array<{ value: string; label: string }>; placeholder?: string; readOnly?: boolean; disabled?: boolean; className?: string`
 
-- [ ] **Step 1: Write failing tests in `odoo-selection.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-selection.test.tsx`**
   - Test renders select with options and default placeholder.
   - Test selecting an option fires `onChange(value)`.
   - Test read-only mode renders text badge instead of interactive select.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-selection.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooSelection`**
+- [x] **Step 3: Implement `OdooSelection`**
   Styled dropdown select using native `<select>` wrapped in custom styling with ChevronDown icon.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-selection.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/inputs/OdooSelection.tsx apps/web/src/components/odoo/inputs/index.ts apps/web/src/components/odoo/inputs/odoo-selection.test.tsx && git commit -m "feat(web): add OdooSelection dropdown component"`
 
 ---
@@ -192,26 +192,26 @@
   - `OdooSeparator(props: { label?: string; className?: string })`
   - `OdooButtonBox(props: { children: React.ReactNode; maxVisible?: number; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-layout-core.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-layout-core.test.tsx`**
   - Test `OdooGroup` renders title and responsive 2-column grid.
   - Test `OdooSeparator` renders horizontal divider line and label.
   - Test `OdooButtonBox` renders flex container grouping children.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/layout/odoo-layout-core.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooGroup`, `OdooSeparator`, and `OdooButtonBox`**
+- [x] **Step 3: Implement `OdooGroup`, `OdooSeparator`, and `OdooButtonBox`**
   Build semantic layout primitives with Tailwind grid and flex classes.
 
-- [ ] **Step 4: Create barrel export in `apps/web/src/components/odoo/layout/index.ts`**
+- [x] **Step 4: Create barrel export in `apps/web/src/components/odoo/layout/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/layout/odoo-layout-core.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/layout/OdooGroup.tsx apps/web/src/components/odoo/layout/OdooSeparator.tsx apps/web/src/components/odoo/layout/OdooButtonBox.tsx apps/web/src/components/odoo/layout/index.ts apps/web/src/components/odoo/layout/odoo-layout-core.test.tsx && git commit -m "feat(web): add OdooGroup, OdooSeparator, and OdooButtonBox layout primitives"`
 
 ---
@@ -228,26 +228,26 @@
 **Interfaces:**
 - Produces: `OdooNotebook(props: { tabs: Array<{ id: string; label: string; content: React.ReactNode; badge?: string | number; disabled?: boolean }>; defaultTab?: string; onChange?: (tabId: string) => void; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-notebook.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-notebook.test.tsx`**
   - Test renders tabs and active tab panel.
   - Test switching tabs reveals new panel content and triggers `onChange`.
   - Test disabled tabs cannot be activated.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/layout/odoo-notebook.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooNotebook`**
+- [x] **Step 3: Implement `OdooNotebook`**
   Build standalone tabbed container matching `OdooSheet` tab styling with ARIA `tablist`/`tab`/`tabpanel` roles.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/layout/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/layout/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/layout/odoo-notebook.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/layout/OdooNotebook.tsx apps/web/src/components/odoo/layout/index.ts apps/web/src/components/odoo/layout/odoo-notebook.test.tsx && git commit -m "feat(web): add OdooNotebook tabbed container"`
 
 ---
@@ -262,25 +262,25 @@
 **Interfaces:**
 - Produces: `OdooSettingsPage(props: { sections: Array<{ id: string; title: string; icon?: React.ReactNode; content: React.ReactNode }>; searchable?: boolean; onSearchChange?: (q: string) => void; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-settings-page.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-settings-page.test.tsx`**
   - Test renders navigation rail and sections.
   - Test search input filters visible sections by title.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/layout/odoo-settings-page.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooSettingsPage`**
+- [x] **Step 3: Implement `OdooSettingsPage`**
   Two-column settings layout with sticky search header and quick category jump links.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/layout/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/layout/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/layout/odoo-settings-page.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/layout/OdooSettingsPage.tsx apps/web/src/components/odoo/layout/index.ts apps/web/src/components/odoo/layout/odoo-settings-page.test.tsx && git commit -m "feat(web): add OdooSettingsPage layout container"`
 
 ---
@@ -300,24 +300,24 @@
   - `OdooAvatar(props: { src?: string | null; name: string; size?: 'sm' | 'md' | 'lg' | 'xl'; status?: 'online' | 'offline' | 'busy' | 'away'; className?: string })`
   - `OdooBreadcrumb(props: { items: Array<{ label: string; href?: string; active?: boolean }>; className?: string })`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   - Test `OdooAvatar` renders image or Arabic initials fallback, plus presence dot.
   - Test `OdooBreadcrumb` renders breadcrumb items with RTL chevron separators.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-avatar.test.tsx src/components/odoo/layout/odoo-breadcrumb.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooAvatar` and `OdooBreadcrumb`**
+- [x] **Step 3: Implement `OdooAvatar` and `OdooBreadcrumb`**
 
-- [ ] **Step 4: Re-export in `widgets/index.ts` and `layout/index.ts`**
+- [x] **Step 4: Re-export in `widgets/index.ts` and `layout/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-avatar.test.tsx src/components/odoo/layout/odoo-breadcrumb.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/widgets/OdooAvatar.tsx apps/web/src/components/odoo/layout/OdooBreadcrumb.tsx apps/web/src/components/odoo/widgets/index.ts apps/web/src/components/odoo/layout/index.ts apps/web/src/components/odoo/widgets/odoo-avatar.test.tsx apps/web/src/components/odoo/layout/odoo-breadcrumb.test.tsx && git commit -m "feat(web): add OdooAvatar and OdooBreadcrumb primitives"`
 
 ---
@@ -332,25 +332,25 @@
 **Interfaces:**
 - Produces: `OdooMany2ManyCheckboxes(props: { options: Array<{ value: string; label: string; description?: string }>; selectedValues: string[]; onChange: (values: string[]) => void; disabled?: boolean; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-m2m-checkboxes.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-m2m-checkboxes.test.tsx`**
   - Test renders list of checkboxes with labels.
   - Test checking an item adds to `selectedValues`.
   - Test unchecking removes item from `selectedValues`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-m2m-checkboxes.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooMany2ManyCheckboxes`**
+- [x] **Step 3: Implement `OdooMany2ManyCheckboxes`**
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-m2m-checkboxes.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/inputs/OdooMany2ManyCheckboxes.tsx apps/web/src/components/odoo/inputs/index.ts apps/web/src/components/odoo/inputs/odoo-m2m-checkboxes.test.tsx && git commit -m "feat(web): add OdooMany2ManyCheckboxes component"`
 
 ---
@@ -368,24 +368,24 @@
   - `OdooBinaryFile(props: { filename?: string; sizeBytes?: number; onUpload?: (file: File) => void; onDownload?: () => void; onClear?: () => void; accept?: string; disabled?: boolean; className?: string })`
   - `OdooTimePicker(props: { value?: string; onChange?: (time: string) => void; stepMinutes?: number; disabled?: boolean; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-file-time.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-file-time.test.tsx`**
   - Test `OdooBinaryFile` displays filename/size, download button, and upload drop trigger.
   - Test `OdooTimePicker` accepts time string, formats in Arabic locale, and emits changes.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-file-time.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooBinaryFile` and `OdooTimePicker`**
+- [x] **Step 3: Implement `OdooBinaryFile` and `OdooTimePicker`**
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/inputs/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/inputs/odoo-file-time.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/inputs/OdooBinaryFile.tsx apps/web/src/components/odoo/inputs/OdooTimePicker.tsx apps/web/src/components/odoo/inputs/index.ts apps/web/src/components/odoo/inputs/odoo-file-time.test.tsx && git commit -m "feat(web): add OdooBinaryFile and OdooTimePicker components"`
 
 ---
@@ -405,27 +405,27 @@
   - `OdooHandle(props: { onDragStart?: () => void; onDragEnd?: () => void; onMoveUp?: () => void; onMoveDown?: () => void; disabled?: boolean; className?: string })`
   - `OdooOne2ManyList(props: { columns: Array<{ key: string; label: string; type?: 'text' | 'number' | 'select' | 'boolean' | 'date'; options?: Array<{ value: string; label: string }>; width?: string }>; rows: Array<Record<string, any> & { id: string }>; onChange: (rows: Array<Record<string, any> & { id: string }>) => void; onAdd?: () => Record<string, any> & { id: string }; readOnly?: boolean; addLabel?: string; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-one2many.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-one2many.test.tsx`**
   - Test renders rows and adds a new line on "إضافة سطر" button click.
   - Test inline cell click switches cell to input widget and calls `onChange` on blur/commit.
   - Test clicking trash button deletes row by stable `id`.
   - Test `OdooHandle` renders grip icon and responds to up/down keyboard callbacks.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-one2many.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooHandle` and `OdooOne2ManyList`**
+- [x] **Step 3: Implement `OdooHandle` and `OdooOne2ManyList`**
   Inline editable sub-table with stable `id` row keys, active cell state tracking, and keyboard tab navigation.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-one2many.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/widgets/OdooOne2ManyList.tsx apps/web/src/components/odoo/widgets/OdooHandle.tsx apps/web/src/components/odoo/widgets/index.ts apps/web/src/components/odoo/widgets/odoo-one2many.test.tsx && git commit -m "feat(web): add OdooOne2ManyList and OdooHandle inline editable sub-table"`
 
 ---
@@ -440,26 +440,26 @@
 **Interfaces:**
 - Produces: `OdooSignature(props: { value?: string; onChange?: (dataUrl: string | null) => void; readOnly?: boolean; width?: number; height?: number; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-signature.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-signature.test.tsx`**
   - Test renders `<canvas>` element and clear button.
   - Test clicking clear button resets canvas and calls `onChange(null)`.
   - Test existing `value` (DataURL) renders as image in read-only mode.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-signature.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooSignature`**
+- [x] **Step 3: Implement `OdooSignature`**
   Native HTML5 Canvas drawing pad with pointer down/move/up event listeners, stroke smoothing, and RTL coordinate normalization.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-signature.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/widgets/OdooSignature.tsx apps/web/src/components/odoo/widgets/index.ts apps/web/src/components/odoo/widgets/odoo-signature.test.tsx && git commit -m "feat(web): add OdooSignature canvas drawing pad"`
 
 ---
@@ -474,26 +474,26 @@
 **Interfaces:**
 - Produces: `OdooHtml(props: { value: string; onChange?: (html: string) => void; placeholder?: string; readOnly?: boolean; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-html.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-html.test.tsx`**
   - Test renders contenteditable container with HTML content.
   - Test formatting toolbar buttons (Bold, Italic, List) trigger `document.execCommand` and update value.
   - Test read-only mode renders static sanitized markup without toolbar.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-html.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooHtml`**
+- [x] **Step 3: Implement `OdooHtml`**
   Clean native `contenteditable` container with formatting action toolbar, placeholder display, and RTL text direction.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-html.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/widgets/OdooHtml.tsx apps/web/src/components/odoo/widgets/index.ts apps/web/src/components/odoo/widgets/odoo-html.test.tsx && git commit -m "feat(web): add OdooHtml rich text editor widget"`
 
 ---
@@ -508,26 +508,26 @@
 **Interfaces:**
 - Produces: `OdooTagColorEdit(props: { tag: { id: string; label: string; color?: number }; onUpdate: (tag: { id: string; label: string; color?: number }) => void; onDelete?: (id: string) => void; isOpen: boolean; onClose: () => void; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-tag-color-edit.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-tag-color-edit.test.tsx`**
   - Test renders color swatch grid and label input when `isOpen` is true.
   - Test picking a color swatch updates tag color index and calls `onUpdate`.
   - Test delete action calls `onDelete(id)`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-tag-color-edit.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooTagColorEdit`**
+- [x] **Step 3: Implement `OdooTagColorEdit`**
   Popover dialog displaying Odoo's 12 color palette swatches and text rename input.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-tag-color-edit.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/widgets/OdooTagColorEdit.tsx apps/web/src/components/odoo/widgets/index.ts apps/web/src/components/odoo/widgets/odoo-tag-color-edit.test.tsx && git commit -m "feat(web): add OdooTagColorEdit tag management popover"`
 
 ---
@@ -545,25 +545,25 @@
   - `OdooConfirmDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; confirmLabel?: string; cancelLabel?: string; variant?: 'danger' | 'warning' | 'primary'; onConfirm: () => void | Promise<void>; className?: string })`
   - `OdooFileViewer(props: { open: boolean; onOpenChange: (open: boolean) => void; fileUrl: string; fileName: string; fileType?: 'image' | 'pdf' | 'document'; onDownload?: () => void; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-dialogs.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-dialogs.test.tsx`**
   - Test `OdooConfirmDialog` displays title, description, and triggers `onConfirm`.
   - Test `OdooFileViewer` opens modal with file preview and download button.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-dialogs.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooConfirmDialog` and `OdooFileViewer`**
+- [x] **Step 3: Implement `OdooConfirmDialog` and `OdooFileViewer`**
   Radix Dialog modals with focus trapping, ESC key listener, and accessible ARIA attributes.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/widgets/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/widgets/odoo-dialogs.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/widgets/OdooConfirmDialog.tsx apps/web/src/components/odoo/widgets/OdooFileViewer.tsx apps/web/src/components/odoo/widgets/index.ts apps/web/src/components/odoo/widgets/odoo-dialogs.test.tsx && git commit -m "feat(web): add OdooConfirmDialog and OdooFileViewer modal widgets"`
 
 ---
@@ -580,26 +580,26 @@
 **Interfaces:**
 - Produces: `OdooListView(props: { columns: Array<{ key: string; label: string; sortable?: boolean; width?: string; render?: (val: any, row: any) => React.ReactNode }>; data: Array<Record<string, any> & { id: string }>; selectedIds?: string[]; onSelectChange?: (ids: string[]) => void; onSort?: (key: string, direction: 'asc' | 'desc') => void; onRowClick?: (row: any) => void; emptyMessage?: string; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-list-view.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-list-view.test.tsx`**
   - Test renders table headers, rows, and empty state.
   - Test clicking header toggles sort and calls `onSort`.
   - Test master select checkbox selects all rows.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/views/odoo-list-view.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooListView`**
+- [x] **Step 3: Implement `OdooListView`**
   Enterprise table with sticky header, sorting indicators, row hover, and selection checkboxes.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/views/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/views/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/views/odoo-list-view.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/views/OdooListView.tsx apps/web/src/components/odoo/views/index.ts apps/web/src/components/odoo/views/odoo-list-view.test.tsx && git commit -m "feat(web): add OdooListView enterprise table view"`
 
 ---
@@ -614,26 +614,26 @@
 **Interfaces:**
 - Produces: `OdooCalendarView(props: { events: Array<{ id: string; title: string; start: string; end?: string; color?: number; allDay?: boolean }>; view?: 'month' | 'week' | 'day'; onViewChange?: (view: string) => void; onEventClick?: (ev: any) => void; onDateClick?: (date: string) => void; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-calendar-view.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-calendar-view.test.tsx`**
   - Test renders 7-day grid starting on Saturday (`السبت`).
   - Test renders events on matching day cells.
   - Test previous / next navigation changes displayed date.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/views/odoo-calendar-view.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooCalendarView`**
+- [x] **Step 3: Implement `OdooCalendarView`**
   Pure React month grid and week column view without external heavy calendar dependencies.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/views/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/views/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/views/odoo-calendar-view.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/views/OdooCalendarView.tsx apps/web/src/components/odoo/views/index.ts apps/web/src/components/odoo/views/odoo-calendar-view.test.tsx && git commit -m "feat(web): add OdooCalendarView calendar component"`
 
 ---
@@ -648,25 +648,25 @@
 **Interfaces:**
 - Produces: `OdooPivotTable(props: { data: Array<Record<string, any>>; rows: Array<{ key: string; label: string }>; columns: Array<{ key: string; label: string }>; measures: Array<{ key: string; label: string; aggregate: 'sum' | 'avg' | 'count' | 'min' | 'max' }>; expandable?: boolean; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-pivot-table.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-pivot-table.test.tsx`**
   - Test cross-tabulates data rows by columns and measures.
   - Test computes row totals, column totals, and grand total.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/views/odoo-pivot-table.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooPivotTable`**
+- [x] **Step 3: Implement `OdooPivotTable`**
   Dynamic 2D aggregation matrix with totals and sticky headers.
 
-- [ ] **Step 4: Re-export in `apps/web/src/components/odoo/views/index.ts`**
+- [x] **Step 4: Re-export in `apps/web/src/components/odoo/views/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/views/odoo-pivot-table.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/views/OdooPivotTable.tsx apps/web/src/components/odoo/views/index.ts apps/web/src/components/odoo/views/odoo-pivot-table.test.tsx && git commit -m "feat(web): add OdooPivotTable multi-dimensional matrix view"`
 
 ---
@@ -684,24 +684,24 @@
   - `OdooApproval(props: { approver: { name: string; role?: string; avatar?: string }; status: 'pending' | 'approved' | 'rejected'; timestamp?: string; onApprove?: () => void; onReject?: () => void; readOnly?: boolean; className?: string })`
   - `OdooCountdownTimer(props: { targetDate: string | Date; label?: string; onExpire?: () => void; className?: string })`
 
-- [ ] **Step 1: Write failing tests in `odoo-workflow.test.tsx`**
+- [x] **Step 1: Write failing tests in `odoo-workflow.test.tsx`**
   - Test `OdooApproval` renders approver status and triggers approve/reject actions.
   - Test `OdooCountdownTimer` calculates remaining time and renders urgency color styling.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/workflow/odoo-workflow.test.tsx`
   Expected: FAIL
 
-- [ ] **Step 3: Implement `OdooApproval` and `OdooCountdownTimer`**
+- [x] **Step 3: Implement `OdooApproval` and `OdooCountdownTimer`**
 
-- [ ] **Step 4: Create barrel export in `apps/web/src/components/odoo/workflow/index.ts`**
+- [x] **Step 4: Create barrel export in `apps/web/src/components/odoo/workflow/index.ts`**
 
-- [ ] **Step 5: Run tests and typecheck to verify they pass**
+- [x] **Step 5: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/components/odoo/workflow/odoo-workflow.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   Run: `git add apps/web/src/components/odoo/workflow/OdooApproval.tsx apps/web/src/components/odoo/workflow/OdooCountdownTimer.tsx apps/web/src/components/odoo/workflow/index.ts apps/web/src/components/odoo/workflow/odoo-workflow.test.tsx && git commit -m "feat(web): add OdooApproval and OdooCountdownTimer workflow widgets"`
 
 ---
@@ -717,7 +717,7 @@
 **Interfaces:**
 - Produces: Master barrel re-exporting all 55 Odoo components across `{inputs, layout, widgets, views, workflow}`
 
-- [ ] **Step 1: Update root `apps/web/src/components/odoo/index.ts`**
+- [x] **Step 1: Update root `apps/web/src/components/odoo/index.ts`**
   Re-export all primitives from each sub-package:
   - `./inputs`
   - `./layout`
@@ -726,17 +726,17 @@
   - `./workflow`
   - Root components (`OdooSheet`, `OdooRibbon`, `Chatter`, `ControlPanel`, `ViewSwitcher`, `CommandPalette`, `KanbanPipeline`, `ActivitySchedulerDialog`)
 
-- [ ] **Step 2: Run strict TypeScript typecheck**
+- [x] **Step 2: Run strict TypeScript typecheck**
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: 0 errors
 
-- [ ] **Step 3: Run web linter**
+- [x] **Step 3: Run web linter**
   Run: `pnpm --filter @oriachad/web lint`
   Expected: 0 errors
 
-- [ ] **Step 4: Run full test suite**
+- [x] **Step 4: Run full test suite**
   Run: `pnpm --filter @oriachad/web test`
   Expected: All tests pass across the entire web application
 
-- [ ] **Step 5: Commit final verification**
+- [x] **Step 5: Commit final verification**
   Run: `git add apps/web/src/components/odoo/index.ts && git commit -m "chore(web): complete umbrella barrel export and full verification for 55 Odoo components"`

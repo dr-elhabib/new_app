@@ -13,7 +13,7 @@ export interface OdooPivotMeasure {
 }
 
 export interface OdooPivotTableProps {
-  data: Array<Record<string, any>>;
+  data: Array<Record<string, unknown>>;
   rows: OdooPivotDimension[];
   columns: OdooPivotDimension[];
   measures: OdooPivotMeasure[];

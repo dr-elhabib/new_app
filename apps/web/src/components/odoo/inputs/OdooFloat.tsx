@@ -97,6 +97,7 @@ export const OdooFloat = React.forwardRef<HTMLInputElement, OdooFloatProps>(
         aria-label={ariaLabel}
         placeholder={placeholder}
         value={displayValue}
+        step={step}
         readOnly={readOnly}
         disabled={disabled}
         onFocus={handleFocus}

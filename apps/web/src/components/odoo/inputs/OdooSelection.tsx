@@ -67,7 +67,7 @@ export const OdooSelection = React.forwardRef<HTMLSelectElement, OdooSelectionPr
           onChange={(e) => onChange?.(e.target.value)}
           className={cn(
             'w-full appearance-none bg-transparent ps-3 pe-8 py-1.5 text-sm font-sans text-start cursor-pointer',
-            'focus:outline-none disabled:cursor-not-allowed'
+            'focus:outline-none focus:ring-0 disabled:cursor-not-allowed'
           )}
         >
           {placeholder && (

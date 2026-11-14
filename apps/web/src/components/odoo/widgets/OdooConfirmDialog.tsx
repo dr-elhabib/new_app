@@ -78,7 +78,7 @@ export const OdooConfirmDialog: React.FC<OdooConfirmDialogProps> = ({
               variantBtnClasses
             )}
           >
-            {isLoading ? 'جاري المعالجة...' : confirmLabel}
+            {isLoading ? 'جاري المعالجة…' : confirmLabel}
           </button>
         </DialogFooter>
       </DialogContent>

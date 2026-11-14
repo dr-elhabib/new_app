@@ -2,15 +2,17 @@ import * as React from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export interface OdooListColumn<T = any> {
+export interface OdooListColumn<T = Record<string, unknown>> {
   key: string;
   label: string;
   sortable?: boolean;
   width?: string;
-  render?: (val: any, row: T) => React.ReactNode;
+  render?: (val: unknown, row: T) => React.ReactNode;
 }
 
-export interface OdooListViewProps<T extends { id: string } = any> {
+export interface OdooListViewProps<
+  T extends { id: string } = { id: string } & Record<string, unknown>,
+> {
   columns: OdooListColumn<T>[];
   data: T[];
   selectedIds?: string[];
@@ -172,8 +174,8 @@ export function OdooListView<T extends { id: string }>({
                       className="px-3 py-2.5 text-start align-middle text-sm text-foreground"
                     >
                       {col.render
-                        ? col.render((row as any)[col.key], row)
-                        : ((row as any)[col.key] ?? '')}
+                        ? col.render((row as Record<string, unknown>)[col.key], row)
+                        : String((row as Record<string, unknown>)[col.key] ?? '')}
                     </td>
                   ))}
                 </tr>

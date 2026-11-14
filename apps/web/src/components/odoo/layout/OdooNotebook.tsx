@@ -83,7 +83,7 @@ export function OdooNotebook({
         role="tabpanel"
         id={`odoo-tabpanel-${currentTab?.id}`}
         aria-labelledby={`odoo-tab-${currentTab?.id}`}
-        className="pt-4 focus-visible:outline-none"
+        className="pt-4 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-lg"
       >
         {currentTab?.content}
       </div>

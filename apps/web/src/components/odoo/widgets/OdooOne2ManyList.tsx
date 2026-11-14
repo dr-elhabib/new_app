@@ -15,9 +15,9 @@ export interface OdooOne2ManyColumn {
 
 export interface OdooOne2ManyListProps {
   columns: OdooOne2ManyColumn[];
-  rows: Array<Record<string, any> & { id: string }>;
-  onChange: (rows: Array<Record<string, any> & { id: string }>) => void;
-  onAdd?: () => Record<string, any> & { id: string };
+  rows: Array<Record<string, unknown> & { id: string }>;
+  onChange: (rows: Array<Record<string, unknown> & { id: string }>) => void;
+  onAdd?: () => Record<string, unknown> & { id: string };
   readOnly?: boolean;
   addLabel?: string;
   reorderable?: boolean;
@@ -37,7 +37,7 @@ export function OdooOne2ManyList({
   const [editingCell, setEditingCell] = React.useState<{
     rowId: string;
     key: string;
-    value: any;
+    value: string | number | readonly string[] | undefined;
   } | null>(null);
 
   const handleAdd = () => {
@@ -53,7 +53,7 @@ export function OdooOne2ManyList({
     onChange(rows.filter((r) => r.id !== id));
   };
 
-  const commitEdit = (rowId: string, key: string, value: any) => {
+  const commitEdit = (rowId: string, key: string, value: unknown) => {
     const updated = rows.map((row) => {
       if (row.id === rowId) {
         return { ...row, [key]: value };
@@ -126,7 +126,7 @@ export function OdooOne2ManyList({
                         setEditingCell({
                           rowId: row.id,
                           key: col.key,
-                          value: val ?? '',
+                          value: (val as string | number | undefined) ?? '',
                         })
                       }
                       className="px-3 py-1.5 cursor-pointer text-foreground"
@@ -141,7 +141,7 @@ export function OdooOne2ManyList({
                               setEditingCell({
                                 ...editingCell,
                                 value:
-                                  e.target.value === '' ? null : Number(e.target.value),
+                                  e.target.value === '' ? '' : Number(e.target.value),
                               })
                             }
                             onBlur={() => commitEdit(row.id, col.key, editingCell.value)}
@@ -190,10 +190,10 @@ export function OdooOne2ManyList({
                       ) : (
                         <div className="min-h-[1.5rem] flex items-center">
                           {col.type === 'select'
-                            ? col.options?.find((o) => o.value === val)?.label || val || '—'
+                            ? col.options?.find((o) => o.value === val)?.label || (typeof val === 'string' || typeof val === 'number' ? String(val) : '—')
                             : val !== null && val !== undefined && val !== ''
-                            ? String(val)
-                            : <span className="text-muted-foreground/40">—</span>}
+                              ? String(val)
+                              : <span className="text-muted-foreground/40">—</span>}
                         </div>
                       )}
                     </td>

@@ -11,7 +11,7 @@ export interface OdooButtonBoxProps {
 
 export function OdooButtonBox({
   children,
-  maxVisible,
+  maxVisible: _maxVisible,
   className,
 }: OdooButtonBoxProps) {
   return (

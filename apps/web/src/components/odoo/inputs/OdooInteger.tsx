@@ -95,6 +95,7 @@ export const OdooInteger = React.forwardRef<HTMLInputElement, OdooIntegerProps>(
         aria-label={ariaLabel}
         placeholder={placeholder}
         value={displayValue}
+        step={step}
         readOnly={readOnly}
         disabled={disabled}
         onFocus={handleFocus}

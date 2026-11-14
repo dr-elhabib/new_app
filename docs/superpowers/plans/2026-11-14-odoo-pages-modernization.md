@@ -44,14 +44,14 @@
 - `OdooEmptyState`: Empty state display.
 - `OdooBinaryFile` & `OdooConfirmDialog`: Excel import dropzone and confirmation.
 
-- [ ] **Step 1: Update test file `students.test.tsx` with Odoo component assertions**
-- [ ] **Step 2: Run test to verify failure or baseline**
+- [x] **Step 1: Update test file `students.test.tsx` with Odoo component assertions**
+- [x] **Step 2: Run test to verify failure or baseline**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/students/students.test.tsx`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/students/page.tsx` to use Odoo components**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/students/page.tsx` to use Odoo components**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/students/students.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/students/ && git commit -m "feat(web): modernize students directory with OdooListView and OdooBinaryFile"`
 
 ---
@@ -70,14 +70,14 @@
 - `OdooGroup`, `OdooSeparator`: Clean form grouping inside `OdooSheet` tabs.
 - `OdooConfirmDialog`: Destructive actions confirmation.
 
-- [ ] **Step 1: Update test files to assert Odoo inputs and statusbar**
-- [ ] **Step 2: Run test to verify failure or baseline**
+- [x] **Step 1: Update test files to assert Odoo inputs and statusbar**
+- [x] **Step 2: Run test to verify failure or baseline**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/students/[id]/"`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/students/[id]/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/students/[id]/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/students/[id]/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/students/\[id\]/ && git commit -m "feat(web): modernize student detail sheet with Odoo inputs and statusbar"`
 
 ---
@@ -94,14 +94,14 @@
 - `OdooEmptyState`: Empty state when search yields no classes.
 - `OdooConfirmDialog`: Class archive confirmation with target class destination selector (`OdooSelection`).
 
-- [ ] **Step 1: Update `classes.test.tsx` to assert against Odoo table and dialog**
-- [ ] **Step 2: Run test to verify failure or baseline**
+- [x] **Step 1: Update `classes.test.tsx` to assert against Odoo table and dialog**
+- [x] **Step 2: Run test to verify failure or baseline**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/classes/classes.test.tsx`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/classes/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/classes/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/classes/classes.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/classes/ && git commit -m "feat(web): modernize classes directory with OdooListView and OdooConfirmDialog"`
 
 ---
@@ -118,14 +118,14 @@
 - `OdooMany2ManyCheckboxes`: Class assignment modal.
 - `OdooEmptyState`: Empty search state.
 
-- [ ] **Step 1: Update `professors.test.tsx`**
-- [ ] **Step 2: Run test to verify failure or baseline**
+- [x] **Step 1: Update `professors.test.tsx`**
+- [x] **Step 2: Run test to verify failure or baseline**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/professors/professors.test.tsx`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/professors/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/professors/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/professors/professors.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/professors/ && git commit -m "feat(web): modernize professors directory with OdooListView and OdooMany2ManyCheckboxes"`
 
 ---
@@ -143,14 +143,14 @@
 - `OdooBadgeSelect`: Status filter facets.
 - `OdooProgressBar`: Case closure percentage bar.
 
-- [ ] **Step 1: Update `follow-ups.test.tsx`**
-- [ ] **Step 2: Run test to verify failure or baseline**
+- [x] **Step 1: Update `follow-ups.test.tsx`**
+- [x] **Step 2: Run test to verify failure or baseline**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/casework/follow-ups/follow-ups.test.tsx`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/casework/follow-ups/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/casework/follow-ups/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test src/app/\(app\)/casework/follow-ups/follow-ups.test.tsx`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/casework/follow-ups/ && git commit -m "feat(web): modernize follow-ups hub list view with OdooListView and OdooBadgeSelect"`
 
 ---
@@ -167,14 +167,14 @@
 - `OdooConfirmDialog`: Modal for closing the follow-up with resolution select and summary.
 - `Chatter`: Activity stream for student timeline.
 
-- [ ] **Step 1: Create test file `apps/web/src/app/(app)/casework/follow-ups/[id]/follow-up-detail.test.tsx`**
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 1: Create test file `apps/web/src/app/(app)/casework/follow-ups/[id]/follow-up-detail.test.tsx`**
+- [x] **Step 2: Run test to verify failure**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/casework/follow-ups/[id]/"`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/casework/follow-ups/[id]/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/casework/follow-ups/[id]/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/casework/follow-ups/[id]/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/casework/follow-ups/\[id\]/ && git commit -m "feat(web): wrap follow-up detail in OdooSheet with OdooStatusbar and Chatter"`
 
 ---
@@ -193,14 +193,14 @@
 - `OdooGroup` & `OdooSeparator`: Organized layout.
 - `OdooConfirmDialog`: Cancellation dialog.
 
-- [ ] **Step 1: Update `interview-detail-inputs.test.tsx`**
-- [ ] **Step 2: Run test to verify failure or baseline**
+- [x] **Step 1: Update `interview-detail-inputs.test.tsx`**
+- [x] **Step 2: Run test to verify failure or baseline**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/casework/interviews/[id]/"`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/casework/interviews/[id]/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/casework/interviews/[id]/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/casework/interviews/[id]/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/casework/interviews/\[id\]/ && git commit -m "feat(web): modernize interview detail with OdooSignature and OdooStatusbar"`
 
 ---
@@ -217,14 +217,14 @@
 - `OdooConfirmDialog`: Clear / auto-fill confirmation.
 - `ControlPanel`: Navigation and week picker.
 
-- [ ] **Step 1: Create test file `apps/web/src/app/(app)/program/week/week-program.test.tsx`**
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 1: Create test file `apps/web/src/app/(app)/program/week/week-program.test.tsx`**
+- [x] **Step 2: Run test to verify failure**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/program/week/"`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/program/week/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/program/week/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/program/week/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/program/week/ && git commit -m "feat(web): modernize weekly program schedule with OdooCalendarView"`
 
 ---
@@ -239,14 +239,14 @@
 - `OdooListView`: Findings tabular view with sortable columns and action buttons.
 - `OdooStatButton` & `OdooPercentage`: Analysis metrics summary.
 
-- [ ] **Step 1: Create test file `apps/web/src/app/(app)/analyses/past-schooling/past-schooling.test.tsx`**
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 1: Create test file `apps/web/src/app/(app)/analyses/past-schooling/past-schooling.test.tsx`**
+- [x] **Step 2: Run test to verify failure**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/analyses/past-schooling/"`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/analyses/past-schooling/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/analyses/past-schooling/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/analyses/past-schooling/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/analyses/past-schooling/ && git commit -m "feat(web): modernize past schooling analysis with OdooNotebook and OdooListView"`
 
 ---
@@ -263,14 +263,14 @@
 - `OdooConfirmDialog`: Modal for locking/unlocking term grades.
 - `OdooSelection`: Term switcher.
 
-- [ ] **Step 1: Create test file `apps/web/src/app/(app)/grades/grades-completeness.test.tsx`**
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 1: Create test file `apps/web/src/app/(app)/grades/grades-completeness.test.tsx`**
+- [x] **Step 2: Run test to verify failure**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/grades/"`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/grades/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/grades/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/grades/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/grades/ && git commit -m "feat(web): modernize grades completeness with OdooStatusbar, OdooProgressBar and OdooListView"`
 
 ---
@@ -290,14 +290,14 @@
 - `OdooTagColorEdit`: Diagnoses tags and color customization.
 - `OdooConfirmDialog`: Confirmation for member/year changes.
 
-- [ ] **Step 1: Create test file `apps/web/src/app/(app)/admin/admin-settings.test.tsx`**
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 1: Create test file `apps/web/src/app/(app)/admin/admin-settings.test.tsx`**
+- [x] **Step 2: Run test to verify failure**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/admin/"`
-- [ ] **Step 3: Refactor admin pages**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor admin pages**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/admin/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/admin/ && git commit -m "feat(web): modernize admin pages with OdooSettingsPage and OdooTagColorEdit"`
 
 ---
@@ -313,14 +313,14 @@
 - `OdooPhone` & `OdooEmail`: Contact fields.
 - `OdooGroup` & `OdooSeparator`: Field organization.
 
-- [ ] **Step 1: Create test file `apps/web/src/app/(app)/profile/profile.test.tsx`**
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 1: Create test file `apps/web/src/app/(app)/profile/profile.test.tsx`**
+- [x] **Step 2: Run test to verify failure**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/profile/"`
-- [ ] **Step 3: Refactor `apps/web/src/app/(app)/profile/page.tsx`**
-- [ ] **Step 4: Run tests and typecheck to verify they pass**
+- [x] **Step 3: Refactor `apps/web/src/app/(app)/profile/page.tsx`**
+- [x] **Step 4: Run tests and typecheck to verify they pass**
   Run: `pnpm --filter @oriachad/web test "src/app/(app)/profile/"`
   Run: `pnpm --filter @oriachad/web typecheck`
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   Run: `git add apps/web/src/app/\(app\)/profile/ && git commit -m "feat(web): modernize user profile with OdooSheet and OdooAvatar"`
 
 ---
@@ -329,17 +329,17 @@
 
 ### Task 13: Full Verification Pass Across Entire Application
 
-- [ ] **Step 1: Run TypeScript strict typecheck**
+- [x] **Step 1: Run TypeScript strict typecheck**
   Run: `pnpm --filter @oriachad/web typecheck`
   Expected: 0 errors
-- [ ] **Step 2: Run web linter**
+- [x] **Step 2: Run web linter**
   Run: `pnpm --filter @oriachad/web lint`
   Expected: 0 errors, 0 warnings
-- [ ] **Step 3: Run web interface guidelines test**
+- [x] **Step 3: Run web interface guidelines test**
   Run: `pnpm --filter @oriachad/web test src/lib/web-interface-guidelines.test.ts`
   Expected: 100% pass
-- [ ] **Step 4: Run full test suite across entire project**
+- [x] **Step 4: Run full test suite across entire project**
   Run: `pnpm --filter @oriachad/web test`
   Expected: 100% pass
-- [ ] **Step 5: Commit final verification**
+- [x] **Step 5: Commit final verification**
   Run: `git add -A && git commit -m "chore(web): complete full verification for application-wide Odoo modernization"`

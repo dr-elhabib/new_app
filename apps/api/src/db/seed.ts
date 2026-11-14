@@ -6,6 +6,7 @@ import { closeDb, createDb } from './client';
 import { DEFAULT_SUBJECTS, establishments, holidays, schoolYears, subjects, terms, users } from './schema/index';
 import { seedAnalysisRules } from './seeds/analysis-rules';
 import { seedDiagnoses } from './seeds/diagnoses';
+import { seedCurriculum } from './seeds/curriculum';
 import { seedHelp } from './seeds/help';
 
 /**
@@ -116,6 +117,7 @@ async function main() {
   await seedDiagnoses(db);
   await seedAnalysisRules(db);
   await seedHelp(db);
+  await seedCurriculum(db);
 
   console.log(`Seeded admin ${adminEmail}, demo establishment and school year 2026/2027.`);
   await closeDb();

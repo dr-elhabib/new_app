@@ -365,5 +365,19 @@ describe('grades import, dynamic subject columns, identity matching & grid', () 
       expect(check.body.canCommit).toBe(true);
       expect(check.body.issues).toHaveLength(0);
     });
+
+    it('matches student when name order is inverted (prenom nom vs nom prenom) and birthDate matches', async () => {
+      const agent = await adviserWithGolden();
+      // Student 121 is registered as 'سمير بلخير', birthDate '2011-04-02'
+      // Grade file enters reversed: 'بلخير سمير'
+      const fileId = await upload(agent, [
+        ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات'],
+        ['بلخير سمير', '2011-04-02', '16'],
+      ]);
+      const check = await agent.post('/api/imports/GRADES/check').set('x-oriachad', '1').send({ fileId, options });
+      expect(check.status).toBe(200);
+      expect(check.body.canCommit).toBe(true);
+      expect(check.body.validRows).toBe(1);
+    });
   });
 });

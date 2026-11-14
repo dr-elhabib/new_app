@@ -61,9 +61,24 @@ export class MatchingService {
         continue;
       }
 
+      // Rule 1b: Inverted name order with same birthDate (e.g. "prenom nom" vs "nom prenom")
+      const tokens = normName.split(/\s+/).filter(Boolean);
+      const invertedNormName = tokens.length >= 2 ? tokens.slice().reverse().join(' ') : null;
+      if (invertedNormName) {
+        const byInverted = allStudents.filter(
+          (s) => s.normalizedName === invertedNormName && s.birthDate === birthDate,
+        );
+        if (byInverted.length === 1) {
+          resultMap.set(r.row, { kind: 'EXACT', studentId: byInverted[0]!.id });
+          continue;
+        }
+      }
+
       // Rule 2: a grade_matches row for this year -> REMEMBERED or SKIP
       const remembered = rememberedMatches.find(
-        (m) => m.rawNormalizedName === normName && m.birthDate === birthDate,
+        (m) =>
+          (m.rawNormalizedName === normName || (invertedNormName && m.rawNormalizedName === invertedNormName)) &&
+          m.birthDate === birthDate,
       );
       if (remembered) {
         if (remembered.studentId === null) {

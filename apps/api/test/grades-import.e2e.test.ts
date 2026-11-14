@@ -353,5 +353,17 @@ describe('grades import, dynamic subject columns, identity matching & grid', () 
       const stored = await t.db.select().from(grades);
       expect(stored.map((g) => g.subjectCode)).toEqual(['MATH']);
     });
+
+    it('resolves secondary school subject headers with term suffixes', async () => {
+      const agent = await adviserWithGolden();
+      const fileId = await upload(agent, [
+        ['اللقب والاسم', 'تاريخ الميلاد', 'اللغة العربية وآدابها ف 1', 'الرياضيات ف 1', 'ت البدنية و الرياضية ف 1', 'التربية الفنية ف 1'],
+        ['أحمد بن زهرة', '2011-04-01', '14', '15', '16', '17'],
+      ]);
+      const check = await agent.post('/api/imports/GRADES/check').set('x-oriachad', '1').send({ fileId, options });
+      expect(check.status).toBe(200);
+      expect(check.body.canCommit).toBe(true);
+      expect(check.body.issues).toHaveLength(0);
+    });
   });
 });

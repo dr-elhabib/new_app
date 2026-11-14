@@ -26,6 +26,7 @@ export const DEFAULT_SUBJECTS: Array<{
   { code: 'ECO', nameAr: 'الاقتصاد والمانجمنت', schoolTypes: ['SECONDARY'] },
   { code: 'GEST', nameAr: 'القانون والمالية', schoolTypes: ['SECONDARY'] },
   { code: 'TAM', nameAr: 'اللغة الأمازيغية', schoolTypes: ['PRIMARY', 'MIDDLE', 'SECONDARY'] },
-  { code: 'ART', nameAr: 'التربية التشكيلية والموسيقية', schoolTypes: ['PRIMARY', 'MIDDLE'] },
+  { code: 'INFO', nameAr: 'المعلوماتية', schoolTypes: ['MIDDLE', 'SECONDARY'] },
+  { code: 'ART', nameAr: 'التربية التشكيلية والموسيقية', schoolTypes: ['PRIMARY', 'MIDDLE', 'SECONDARY'] },
   { code: 'SPORT', nameAr: 'التربية البدنية والرياضية', schoolTypes: ['PRIMARY', 'MIDDLE', 'SECONDARY'] },
 ];

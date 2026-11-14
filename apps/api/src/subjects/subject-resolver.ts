@@ -31,9 +31,13 @@ export const SUBJECT_SYNONYMS: Record<string, string[]> = {
     'لغة عربية',
     'لغة عربيه',
     'اللغة العربية',
+    'اللغة العربية وآدابها',
+    'اللغة العربية وادابها',
+    'اللغة العربية و ادابها',
+    'اللغة العربية و آدابها',
+    'ادب عربي',
     'عربية',
     'عربيه',
-    'ادب عربي',
     'arabe',
     'arabic',
     'ar',
@@ -87,20 +91,68 @@ export const SUBJECT_SYNONYMS: Record<string, string[]> = {
   ],
   CIV: ['تربية مدنية', 'التربية المدنية', 'مدنية', 'education civique', 'civ'],
   PHIL: ['فلسفة', 'الفلسفة', 'philosophie', 'phil'],
-  TECH: ['تكنولوجيا', 'التكنولوجيا', 'technologie', 'tech'],
+  TECH: [
+    'تكنولوجيا',
+    'التكنولوجيا',
+    'تكنولوجيا هندسة كهربائية',
+    'تكنولوجيا هندسة مدنية',
+    'تكنولوجيا هندسة ميكانيكية',
+    'تكنولوجيا هندسة طرائق',
+    'هندسة كهربائية',
+    'هندسة مدنية',
+    'هندسة ميكانيكية',
+    'هندسة طرائق',
+    'technologie',
+    'tech',
+  ],
+  INFO: [
+    'معلوماتية',
+    'المعلوماتية',
+    'اعلام الي',
+    'الإعلام الآلي',
+    'الاعلام الالي',
+    'إعلام آلي',
+    'informatique',
+    'info',
+  ],
   ECO: ['اقتصاد', 'اقتصاد ومانجمنت', 'الاقتصاد والمانجمنت', 'economie', 'eco'],
   GEST: ['قانون', 'تسيير واقتصاد', 'القانون والمالية', 'gestion', 'gest'],
   TAM: ['أمازيغية', 'امازيغية', 'اللغة الأمازيغية', 'tamazight', 'tam'],
-  ART: ['تربية فنية', 'تربية تشكيلية', 'رسم وموسيقى', 'التربية التشكيلية والموسيقية', 'arts', 'art'],
+  ART: [
+    'تربية فنية',
+    'التربية الفنية',
+    'فنية',
+    'الفنية',
+    'تربية تشكيلية',
+    'رسم وموسيقى',
+    'التربية التشكيلية والموسيقية',
+    'arts',
+    'art',
+  ],
   SPORT: [
     'تربية بدنية',
     'رياضة',
     'التربية البدنية والرياضية',
+    'التربية البدنية و الرياضية',
     'تربية بدنية ورياضية',
+    'ت البدنية والرياضية',
+    'ت البدنية و الرياضية',
+    'ت بدنية ورياضية',
+    'ت بدنية و رياضية',
+    'ت بدنية',
+    'ت. بدنية',
     'eps',
     'sport',
   ],
 };
+
+export function cleanSubjectHeader(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/(?:^|\s)[-([]*(?:ف|فصل|الفصل|t|trimestre)\s*[1-3][-)\]]*(?:\s|$)/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export async function resolveSubject(
   raw: string,
@@ -109,7 +161,8 @@ export async function resolveSubject(
   db?: Database,
 ): Promise<string | null> {
   if (!raw) return null;
-  const clean = raw.trim();
+  const stripped = cleanSubjectHeader(raw);
+  const clean = stripped || raw.trim();
   const upper = clean.toUpperCase();
 
   // 1. Direct subject code

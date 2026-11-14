@@ -7,6 +7,7 @@ export type GradeTerm = z.infer<typeof gradeTermSchema>;
 export interface GradeGridSubject {
   code: string;
   nameAr: string;
+  coefficient?: number;
 }
 
 export interface GradeGridRow {

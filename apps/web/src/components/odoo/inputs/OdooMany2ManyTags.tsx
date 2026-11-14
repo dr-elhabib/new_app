@@ -214,6 +214,7 @@ export const OdooMany2ManyTags: React.FC<OdooMany2ManyTagsProps> = ({
             disabled={disabled}
             value={inputValue}
             placeholder={tags.length === 0 ? placeholder : ''}
+            aria-label={placeholder || 'إضافة وسم'}
             onChange={(e) => {
               setInputValue(e.target.value);
               setIsOpen(true);

@@ -45,6 +45,15 @@ export const OdooMany2One: React.FC<OdooMany2OneProps> = ({
   const inputRef = React.useRef<HTMLInputElement>(null);
   const debounceTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
+  // Unmount cleanup for debounce timer
+  React.useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
   // Sync initialLabel or value changes
   React.useEffect(() => {
     if (value === null) {

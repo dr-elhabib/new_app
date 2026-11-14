@@ -114,7 +114,7 @@ export function OdooImageUploader({
           <button
             type="button"
             onClick={handleTriggerUpload}
-            aria-label="تغيير الصورة"
+            aria-label={src ? 'تغيير الصورة' : 'إضافة صورة'}
             className="flex size-7 items-center justify-center rounded-full bg-background/90 text-foreground shadow-xs transition-colors hover:bg-background hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Camera className="size-3.5" aria-hidden="true" />

@@ -2,10 +2,12 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { ClassRow } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
-import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { EmptyState } from '@/components/ui/empty-state';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +16,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
 
+type ClassListItem = Omit<ClassRow, 'id'> & { id: string };
+
 function ClassesContent() {
+  const router = useRouter();
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -79,31 +84,34 @@ function ClassesContent() {
       (cls.stream && cls.stream.toLowerCase().includes(q.trim().toLowerCase())),
   );
 
-  const columns: DataTableColumn<ClassRow>[] = [
+  const columns: OdooListColumn<ClassListItem>[] = [
     {
       key: 'code',
-      header: 'رمز القسم',
-      render: (cls) => (
-        <Link href={`/classes/${cls.id}`} className="font-bold hover:text-primary transition">
+      label: 'رمز القسم',
+      sortable: true,
+      render: (_val, cls) => (
+        <Link href={`/classes/${cls.id}`} className="font-bold hover:text-primary transition-colors">
           {cls.code}
         </Link>
       ),
     },
     {
       key: 'level',
-      header: 'المستوى',
-      render: (cls) => <span className="text-muted-foreground">{cls.level}</span>,
+      label: 'المستوى',
+      sortable: true,
+      render: (_val, cls) => <span className="text-muted-foreground">{cls.level}</span>,
     },
     {
       key: 'stream',
-      header: 'الشعبة',
-      render: (cls) => <span className="text-muted-foreground">{cls.stream || '—'}</span>,
+      label: 'الشعبة',
+      sortable: true,
+      render: (_val, cls) => <span className="text-muted-foreground">{cls.stream || '—'}</span>,
     },
     {
       key: 'headcount',
-      header: 'التعداد الإجمالي',
-      className: 'text-center',
-      render: (cls) => (
+      label: 'التعداد الإجمالي',
+      sortable: true,
+      render: (_val, cls) => (
         <span className="inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold tabular-nums text-secondary-foreground">
           {cls.headcount}
         </span>
@@ -111,32 +119,32 @@ function ClassesContent() {
     },
     {
       key: 'boys',
-      header: 'ذكور',
-      className: 'text-center',
-      render: (cls) => (
+      label: 'ذكور',
+      sortable: true,
+      render: (_val, cls) => (
         <span className="text-xs font-semibold tabular-nums text-blue-700">{cls.boys}</span>
       ),
     },
     {
       key: 'girls',
-      header: 'إناث',
-      className: 'text-center',
-      render: (cls) => (
+      label: 'إناث',
+      sortable: true,
+      render: (_val, cls) => (
         <span className="text-xs font-semibold tabular-nums text-pink-700">{cls.girls}</span>
       ),
     },
     {
       key: 'repeaters',
-      header: 'معيدين',
-      className: 'text-center',
-      render: (cls) => (
+      label: 'معيدين',
+      sortable: true,
+      render: (_val, cls) => (
         <span className="text-xs font-semibold tabular-nums text-amber-700">{cls.repeaters}</span>
       ),
     },
     {
       key: 'actions',
-      header: 'إجراءات',
-      render: (cls) => (
+      label: 'إجراءات',
+      render: (_val, cls) => (
         <div className="flex items-center gap-2">
           <Link
             href={`/classes/${cls.id}`}
@@ -155,7 +163,8 @@ function ClassesContent() {
           <button
             type="button"
             onClick={() => {
-              setClassToArchive(cls);
+              const original = classesList.find((c) => c.id === Number(cls.id)) ?? null;
+              setClassToArchive(original);
               setTargetClassId('');
               setArchiveModalOpen(true);
             }}
@@ -219,90 +228,61 @@ function ClassesContent() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : filteredClasses.length === 0 ? (
+          <OdooEmptyState
+            title="لا توجد أقسام مسجلة لهذا الموسم."
+            description="يتم إنشاء الأقسام تلقائيًا عند استيراد قائمة التلاميذ."
+            actionLabel="الانتقال إلى صفحة التلاميذ لاستيراد ملف الرقمنة"
+            onAction={() => router.push('/students')}
+          />
         ) : (
-          <DataTable
+          <OdooListView<ClassListItem>
             columns={columns}
-            rows={filteredClasses}
-            rowKey={(cls) => cls.id}
-            caption="الأقسام التربوية"
-            empty={
-              <EmptyState
-                title="لا توجد أقسام مسجلة لهذا الموسم."
-                description="يتم إنشاء الأقسام تلقائيًا عند استيراد قائمة التلاميذ."
-                action={{
-                  label: 'الانتقال إلى صفحة التلاميذ لاستيراد ملف الرقمنة',
-                  href: '/students',
-                }}
-              />
-            }
+            data={filteredClasses.map((cls) => ({ ...cls, id: String(cls.id) }))}
+            emptyMessage="لا توجد أقسام مسجلة لهذا الموسم."
           />
         )}
       </div>
 
       {/* Archive Modal */}
-      {archiveModalOpen && classToArchive && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl max-w-md w-full p-6 shadow-xl border border-border space-y-4 text-start">
-            <h3 className="text-base font-bold text-destructive">
-              أرشفة القسم {classToArchive.code}
-            </h3>
-
-            {classToArchive.headcount > 0 ? (
-              <div className="space-y-3">
-                <p className="text-xs text-amber-800 bg-amber-500/10 p-3 rounded-lg border border-amber-500/20">
-                  يضم هذا القسم حاليًا{' '}
-                  <strong className="tabular-nums">{classToArchive.headcount}</strong> تلميذ نشط.
-                  يجب نقلهم إلى قسم بديل قبل تأكيد الأرشفة.
-                </p>
-
-                <div className="space-y-1">
-                  <Label htmlFor="target-class" className="text-xs font-semibold">
-                    نقل التلاميذ إلى قسم بديل
-                  </Label>
-                  <select
-                    id="target-class"
-                    value={targetClassId}
-                    onChange={(e) => setTargetClassId(Number(e.target.value))}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  >
-                    <option value="">اختر القسم المستهدف…</option>
-                    {classesList
-                      .filter((c) => c.id !== classToArchive.id)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.code}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                هل أنت متأكد من رغبتك في أرشفة هذا القسم؟ لن يظهر في القوائم النشطة بعد الآن.
-              </p>
-            )}
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setArchiveModalOpen(false)}
+      {classToArchive && (
+        <OdooConfirmDialog
+          open={archiveModalOpen}
+          onOpenChange={setArchiveModalOpen}
+          variant="danger"
+          title={`أرشفة القسم ${classToArchive.code}`}
+          description={
+            classToArchive.headcount > 0
+              ? `يضم هذا القسم حاليًا ${classToArchive.headcount} تلميذ نشط. يجب نقلهم إلى قسم بديل قبل تأكيد الأرشفة.`
+              : 'هل أنت متأكد من رغبتك في أرشفة هذا القسم؟ لن يظهر في القوائم النشطة بعد الآن.'
+          }
+          confirmLabel={archiving ? 'جاري الأرشفة…' : 'تأكيد الأرشفة'}
+          confirmDisabled={(classToArchive.headcount > 0 && !targetClassId) || archiving}
+          onConfirm={handleArchive}
+        >
+          {classToArchive.headcount > 0 && (
+            <div className="space-y-2 pt-2">
+              <Label htmlFor="target-class" className="text-xs font-semibold">
+                نقل التلاميذ إلى قسم بديل
+              </Label>
+              <select
+                id="target-class"
+                value={targetClassId}
+                onChange={(e) => setTargetClassId(Number(e.target.value))}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
-                إلغاء
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={(classToArchive.headcount > 0 && !targetClassId) || archiving}
-                onClick={handleArchive}
-              >
-                {archiving ? 'جاري الأرشفة…' : 'تأكيد الأرشفة'}
-              </Button>
+                <option value="">اختر القسم المستهدف…</option>
+                {classesList
+                  .filter((c) => c.id !== classToArchive.id)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code}
+                    </option>
+                  ))}
+              </select>
             </div>
-          </div>
-        </div>
+          )}
+        </OdooConfirmDialog>
       )}
     </div>
   );

@@ -17,6 +17,8 @@ export interface OdooConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: 'danger' | 'warning' | 'primary';
+  confirmDisabled?: boolean;
+  children?: React.ReactNode;
   onConfirm: () => void | Promise<void>;
   className?: string;
 }
@@ -29,6 +31,8 @@ export const OdooConfirmDialog: React.FC<OdooConfirmDialogProps> = ({
   confirmLabel = 'تأكيد',
   cancelLabel = 'إلغاء',
   variant = 'primary',
+  confirmDisabled = false,
+  children,
   onConfirm,
   className,
 }) => {
@@ -55,11 +59,12 @@ export const OdooConfirmDialog: React.FC<OdooConfirmDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('sm:max-w-md', className)}>
-        <DialogHeader>
+      <DialogContent className={cn('sm:max-w-md text-start', className)}>
+        <DialogHeader className="text-start">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children && <div className="py-2">{children}</div>}
         <DialogFooter className="mt-4 gap-2">
           <button
             type="button"
@@ -71,7 +76,7 @@ export const OdooConfirmDialog: React.FC<OdooConfirmDialogProps> = ({
           </button>
           <button
             type="button"
-            disabled={isLoading}
+            disabled={isLoading || confirmDisabled}
             onClick={handleConfirm}
             className={cn(
               'inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-medium shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 transition-colors disabled:opacity-50',

@@ -6,14 +6,17 @@ import type { ClassRow, ImportReport, StudentRow } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooAvatar, OdooConfirmDialog } from '@/components/odoo/widgets';
+import { OdooBinaryFile, OdooEmptyState } from '@/components/odoo/inputs';
 import { StudentKanbanCard } from '@/components/students/StudentKanbanCard';
-import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
+
+type StudentListItem = Omit<StudentRow, 'id'> & { id: string };
 
 function StudentsContent() {
   const [students, setStudents] = useState<StudentRow[]>([]);
@@ -35,6 +38,7 @@ function StudentsContent() {
 
   // Import modal state
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [confirmCommitOpen, setConfirmCommitOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [checkReport, setCheckReport] = useState<ImportReport | null>(null);
@@ -130,32 +134,38 @@ function StudentsContent() {
     }
   };
 
-  const columns: DataTableColumn<StudentRow>[] = [
+  const columns: OdooListColumn<StudentListItem>[] = [
     {
       key: 'matricule',
-      header: 'رقم التعريف',
-      render: (std) => (
+      label: 'رقم التعريف',
+      sortable: true,
+      width: '120px',
+      render: (_val, std) => (
         <span className="font-mono text-xs text-muted-foreground">{std.matricule || '—'}</span>
       ),
     },
     {
       key: 'fullName',
-      header: 'اللقب والاسم',
-      render: (std) => (
-        <Link href={`/students/${std.id}`} className="font-medium hover:text-primary transition">
-          {std.fullName}
-        </Link>
+      label: 'اللقب والاسم',
+      sortable: true,
+      render: (_val, std) => (
+        <div className="flex items-center gap-2">
+          <OdooAvatar name={std.fullName} size="sm" />
+          <Link href={`/students/${std.id}`} className="font-medium hover:text-primary transition-colors">
+            {std.fullName}
+          </Link>
+        </div>
       ),
     },
     {
       key: 'birthDate',
-      header: 'تاريخ الميلاد',
-      render: (std) => <span className="text-muted-foreground">{std.birthDate}</span>,
+      label: 'تاريخ الميلاد',
+      render: (_val, std) => <span className="text-muted-foreground text-xs">{std.birthDate}</span>,
     },
     {
       key: 'sex',
-      header: 'الجنس',
-      render: (std) => (
+      label: 'الجنس',
+      render: (_val, std) => (
         <span
           className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
             std.sex === 'M' ? 'bg-blue-50 text-blue-700' : 'bg-pink-50 text-pink-700'
@@ -167,13 +177,14 @@ function StudentsContent() {
     },
     {
       key: 'classCode',
-      header: 'القسم',
-      render: (std) => <span className="font-semibold">{std.classCode || '—'}</span>,
+      label: 'القسم',
+      sortable: true,
+      render: (_val, std) => <span className="font-semibold text-xs">{std.classCode || '—'}</span>,
     },
     {
       key: 'repeating',
-      header: 'الصفة',
-      render: (std) =>
+      label: 'الصفة',
+      render: (_val, std) =>
         std.repeating ? (
           <span className="inline-block px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-medium">
             معيد
@@ -184,8 +195,8 @@ function StudentsContent() {
     },
     {
       key: 'status',
-      header: 'الحالة',
-      render: (std) => (
+      label: 'الحالة',
+      render: (_val, std) => (
         <StatusBadge
           status={
             std.status === 'ACTIVE' ? 'success' : std.status === 'TRANSFERRED' ? 'info' : 'danger'
@@ -197,8 +208,8 @@ function StudentsContent() {
     },
     {
       key: 'actions',
-      header: 'تفاصيل',
-      render: (std) => (
+      label: 'تفاصيل',
+      render: (_val, std) => (
         <Link
           href={`/students/${std.id}`}
           className="text-xs text-primary hover:underline font-medium"
@@ -312,10 +323,17 @@ function StudentsContent() {
             <Skeleton className="h-10 w-full" />
           </div>
         ) : students.length === 0 ? (
-          <EmptyState
+          <OdooEmptyState
             title="لا يوجد تلاميذ مطابقين لمعايير البحث."
             description="يمكنك تعديل معايير البحث أو استيراد تلاميذ جدد."
-            action={{ label: 'استيراد التلاميذ', href: '/students' }}
+            actionLabel="استيراد التلاميذ"
+            onAction={() => {
+              setImportModalOpen(true);
+              setImportSuccessMsg(null);
+              setImportError(null);
+              setCheckReport(null);
+              setSelectedFile(null);
+            }}
           />
         ) : view === 'kanban' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -324,11 +342,10 @@ function StudentsContent() {
             ))}
           </div>
         ) : (
-          <DataTable
+          <OdooListView<StudentListItem>
             columns={columns}
-            rows={students}
-            rowKey={(std) => std.id}
-            caption="قائمة التلاميذ"
+            data={students.map((std) => ({ ...std, id: String(std.id) }))}
+            emptyMessage="لا يوجد تلاميذ مطابقين لمعايير البحث."
           />
         )}
       </div>
@@ -369,20 +386,13 @@ function StudentsContent() {
 
             {!checkReport ? (
               <div className="space-y-4">
-                <div className="border-2 border-dashed border-border rounded-xl p-8 text-center hover:border-primary transition">
-                  <input
-                    type="file"
-                    accept=".xlsx"
-                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                    className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-secondary file:text-secondary-foreground hover:file:bg-secondary/80 cursor-pointer"
-                  />
-                  {selectedFile && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      الملف المختار: {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)}{' '}
-                      KB)
-                    </p>
-                  )}
-                </div>
+                <OdooBinaryFile
+                  filename={selectedFile?.name}
+                  sizeBytes={selectedFile?.size}
+                  accept=".xlsx"
+                  onUpload={(file) => setSelectedFile(file)}
+                  onClear={() => setSelectedFile(null)}
+                />
 
                 <div className="flex justify-end gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setImportModalOpen(false)}>
@@ -479,12 +489,21 @@ function StudentsContent() {
                     <Button
                       type="button"
                       disabled={!checkReport.canCommit || committing}
-                      onClick={handleCommit}
+                      onClick={() => setConfirmCommitOpen(true)}
                     >
                       {committing ? 'جاري الحفظ…' : 'تأكيد واستيراد'}
                     </Button>
                   </div>
                 </div>
+
+                <OdooConfirmDialog
+                  open={confirmCommitOpen}
+                  onOpenChange={setConfirmCommitOpen}
+                  title="تأكيد اعتماد الاستيراد"
+                  description={`سيتم استيراد ${checkReport.validRows} تلميذ وحفظهم في قاعدة البيانات.`}
+                  confirmLabel="تأكيد واستيراد"
+                  onConfirm={handleCommit}
+                />
               </div>
             )}
           </div>

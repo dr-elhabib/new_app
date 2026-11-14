@@ -11,6 +11,10 @@ import {
   type WeekSlotView,
   type WeekView,
 } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import { OdooCalendarView, type OdooCalendarEvent } from '@/components/odoo/views';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
 import { getSelectedYearId, useSession } from '@/lib/session';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
@@ -26,6 +30,8 @@ export default function WeekProgramPage() {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [dragFrom, setDragFrom] = useState<WeekSlotView | null>(null);
   const [customSlot, setCustomSlot] = useState<{ day: number; period: number } | null>(null);
+  const [fillConfirmOpen, setFillConfirmOpen] = useState(false);
+  const [currentView, setCurrentView] = useState<OdooViewType>('list');
 
   // Start on the school week that contains today.
   useEffect(() => {
@@ -60,7 +66,7 @@ export default function WeekProgramPage() {
     }
   };
 
-  const fill = async () => {
+  const handleAutoFill = async () => {
     try {
       const r = await apiFetch<AutoFillReport>(`/program/week/${week}/auto-fill`, {
         method: 'POST',
@@ -108,161 +114,231 @@ export default function WeekProgramPage() {
   const cell = (day: number, period: number) =>
     data?.slots.find((s) => s.day === day && s.period === period);
 
+  const calendarEvents: OdooCalendarEvent[] = (data?.slots ?? []).map((slot, idx) => {
+    const dateStr = data?.dates[slot.day] ?? '2024-01-01';
+    const periodTime = PERIOD_TIMES[slot.period as Period];
+    const startStr = periodTime ? `${dateStr}T${periodTime.start}:00` : `${dateStr}T08:00:00`;
+    const endStr = periodTime ? `${dateStr}T${periodTime.end}:00` : `${dateStr}T09:00:00`;
+    return {
+      id: `slot-${slot.day}-${slot.period}-${idx}`,
+      title: slot.titleAr,
+      start: startStr,
+      end: endStr,
+      color: slot.isCustom ? 4 : 2,
+    };
+  });
+
   return (
-    <div className="p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">البرنامج الأسبوعي</h1>
-          <p className="text-sm mt-1">
-            <Link href="/program/year" className="underline">
+    <div className="space-y-4">
+      {/* 1. ControlPanel Header */}
+      <ControlPanel
+        breadcrumbs={[{ label: 'البرنامج الأسبوعي' }]}
+        primaryAction={{
+          label: 'ملء تلقائي',
+          onClick: () => setFillConfirmOpen(true),
+        }}
+        currentView={currentView}
+        onViewChange={setCurrentView}
+        availableViews={['list', 'calendar']}
+        secondaryActions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-label="الأسبوع السابق"
+              disabled={!week || week <= 1}
+              onClick={() => setWeek((w) => (w ?? 1) - 1)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-input bg-background text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors disabled:opacity-40"
+            >
+              →
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={53}
+              aria-label="رقم الأسبوع الدراسي"
+              value={week ?? ''}
+              onChange={(e) => setWeek(Math.max(1, Number(e.target.value) || 1))}
+              className="h-9 w-16 rounded-md border border-input bg-background p-1 text-center text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+            />
+            <button
+              type="button"
+              aria-label="الأسبوع التالي"
+              onClick={() => setWeek((w) => (w ?? 0) + 1)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-input bg-background text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+            >
+              ←
+            </button>
+            {week && (
+              <>
+                <Link
+                  href={`/program/week/print?week=${week}`}
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+                >
+                  طباعة
+                </Link>
+                <a
+                  href={`/api/program/week/${week}/ics`}
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+                >
+                  تصدير إلى التقويم
+                </a>
+              </>
+            )}
+          </div>
+        }
+      />
+
+      {data && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+          <div>
+            الأسبوع <strong className="text-foreground tabular-nums">{data.week}</strong>: {data.dates[0]} ← {data.dates[4]}
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/program/year" className="hover:text-primary underline">
               البرنامج السنوي
-            </Link>{' '}
-            ·{' '}
-            <Link href="/cards" className="underline">
+            </Link>
+            <span>·</span>
+            <Link href="/cards" className="hover:text-primary underline">
               البطاقات التقنية
             </Link>
-          </p>
-          {data && (
-            <p className="text-sm text-muted-foreground mt-1">
-              الأسبوع {data.week}: {data.dates[0]} → {data.dates[4]}
-            </p>
-          )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-label="الأسبوع السابق"
-            disabled={!week || week <= 1}
-            onClick={() => setWeek((w) => (w ?? 1) - 1)}
-            className="px-3 py-2 border rounded-md text-sm disabled:opacity-40"
-          >
-            →
-          </button>
-          <input
-            type="number"
-            min={1}
-            max={53}
-            aria-label="رقم الأسبوع الدراسي"
-            value={week ?? ''}
-            onChange={(e) => setWeek(Math.max(1, Number(e.target.value) || 1))}
-            className="w-16 border rounded-md p-2 text-sm bg-background text-center"
-          />
-          <button
-            type="button"
-            aria-label="الأسبوع التالي"
-            onClick={() => setWeek((w) => (w ?? 0) + 1)}
-            className="px-3 py-2 border rounded-md text-sm"
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            onClick={fill}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
-          >
-            ملء تلقائي
-          </button>
-          {week && (
-            <>
-              <Link
-                href={`/program/week/print?week=${week}`}
-                className="px-3 py-2 border rounded-md text-sm hover:bg-muted"
-              >
-                طباعة
-              </Link>
-              <a
-                href={`/api/program/week/${week}/ics`}
-                className="px-3 py-2 border rounded-md text-sm hover:bg-muted"
-              >
-                تصدير إلى التقويم
-              </a>
-            </>
-          )}
-        </div>
-      </div>
+      )}
 
       {msg && (
         <div
-          className={`p-3 rounded-md text-sm border ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-200'}`}
+          role="alert"
+          className={`p-3 rounded-xl text-sm border flex items-center justify-between ${
+            msg.type === 'ok'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
+          }`}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      {data && (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm min-w-[720px]">
-            <thead>
-              <tr>
-                <th className="p-2 border bg-muted/50 w-24">الحصة</th>
-                {DAYS_AR.map((d, i) => (
-                  <th
-                    key={d}
-                    className={`p-2 border ${data.holidayDays[i] ? 'bg-zinc-200 text-zinc-500' : 'bg-muted/50'}`}
-                  >
-                    {d}
-                    <div className="text-xs font-normal">{data.dates[i]}</div>
-                    {data.holidayDays[i] && <div className="text-xs font-normal">عطلة</div>}
+      {/* 2. Main Content: Algerian Period Grid or OdooCalendarView */}
+      {currentView === 'calendar' ? (
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+          <OdooCalendarView
+            view="week"
+            events={calendarEvents}
+            currentDate={data?.dates[0]}
+            onEventClick={(ev) => {
+              setMsg({ type: 'ok', text: `النشاط المحدد: ${ev.title}` });
+            }}
+          />
+        </div>
+      ) : (
+        data && (
+          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-2xs">
+            <table className="w-full border-collapse text-sm min-w-[720px]">
+              <thead>
+                <tr>
+                  <th className="p-3 border-b border-border bg-muted/60 text-start w-28 font-semibold text-foreground text-xs">
+                    الحصة
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {PERIODS.map((p) => (
-                <tr key={p}>
-                  <th className="p-2 border text-xs font-normal text-muted-foreground">
-                    {PERIOD_TIMES[p].start}–{PERIOD_TIMES[p].end}
-                  </th>
-                  {DAYS_AR.map((_, day) => {
-                    const slot = cell(day, p);
-                    const holiday = data.holidayDays[day];
-                    return (
-                      <td
-                        key={day}
-                        onDragOver={(e) => !holiday && e.preventDefault()}
-                        onDrop={() => drop(day, p)}
-                        className={`border p-1 h-14 align-top ${holiday ? 'bg-zinc-100' : ''}`}
-                      >
-                        {slot ? (
-                          <div
-                            draggable
-                            onDragStart={() => setDragFrom(slot)}
-                            className={`h-full rounded p-1 text-xs cursor-grab ${slot.isCustom ? 'bg-violet-100 text-violet-900' : 'bg-sky-100 text-sky-900'}`}
-                          >
-                            <div className="flex justify-between gap-1">
-                              <span className="font-medium">{slot.titleAr}</span>
+                  {DAYS_AR.map((d, i) => (
+                    <th
+                      key={d}
+                      className={`p-3 border-b border-s border-border text-center ${
+                        data.holidayDays[i] ? 'bg-muted/30 text-muted-foreground' : 'bg-muted/60 text-foreground'
+                      }`}
+                    >
+                      <div className="font-semibold text-sm">{d}</div>
+                      <div className="text-xs font-normal text-muted-foreground tabular-nums mt-0.5">
+                        {data.dates[i]}
+                      </div>
+                      {data.holidayDays[i] && (
+                        <div className="text-[11px] font-semibold text-amber-700 mt-0.5">عطلة</div>
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {PERIODS.map((p) => (
+                  <tr key={p} className="hover:bg-muted/20 transition-colors">
+                    <th className="p-3 border-s border-border text-xs font-medium text-muted-foreground text-start tabular-nums bg-muted/20">
+                      {PERIOD_TIMES[p].start} – {PERIOD_TIMES[p].end}
+                    </th>
+                    {DAYS_AR.map((_, day) => {
+                      const slot = cell(day, p);
+                      const holiday = data.holidayDays[day];
+                      return (
+                        <td
+                          key={day}
+                          onDragOver={(e) => !holiday && e.preventDefault()}
+                          onDrop={() => drop(day, p)}
+                          className={`border-s border-border p-1.5 h-16 align-top transition-colors ${
+                            holiday ? 'bg-muted/30' : 'bg-background'
+                          }`}
+                        >
+                          {slot ? (
+                            <div
+                              draggable
+                              onDragStart={() => setDragFrom(slot)}
+                              className={`h-full rounded-lg p-2 text-xs cursor-grab shadow-2xs transition-colors ${
+                                slot.isCustom
+                                  ? 'bg-purple-500/10 border border-purple-500/20 text-purple-900'
+                                  : 'bg-primary/10 border border-primary/20 text-primary-foreground'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-1">
+                                <span className="font-bold text-foreground leading-tight">
+                                  {slot.titleAr}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="حذف من الأسبوع"
+                                  onClick={() => act(`/slots/${day}/${p}`, { method: 'DELETE' })}
+                                  className="text-muted-foreground hover:text-destructive text-sm font-bold leading-none px-1"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                              {slot.note && (
+                                <div className="text-[11px] text-muted-foreground mt-1 line-clamp-1">
+                                  {slot.note}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            !holiday && (
                               <button
                                 type="button"
-                                aria-label="حذف من الأسبوع"
-                                onClick={() => act(`/slots/${day}/${p}`, { method: 'DELETE' })}
-                                className="text-muted-foreground hover:text-destructive"
+                                aria-label={`إضافة نشاط ${DAYS_AR[day]} الحصة ${p}`}
+                                onClick={() => addCustom(day, p)}
+                                className="w-full h-full text-muted-foreground/30 hover:text-primary hover:bg-muted/40 rounded-lg text-lg font-bold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                               >
-                                ×
+                                +
                               </button>
-                            </div>
-                            {slot.note && <div className="opacity-75">{slot.note}</div>}
-                          </div>
-                        ) : (
-                          !holiday && (
-                            <button
-                              type="button"
-                              aria-label={`إضافة نشاط ${DAYS_AR[day]} الحصة ${p}`}
-                              onClick={() => addCustom(day, p)}
-                              className="w-full h-full text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/40 rounded"
-                            >
-                              +
-                            </button>
-                          )
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                            )
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
+
+      {/* Auto-fill Confirmation Dialog */}
+      <OdooConfirmDialog
+        open={fillConfirmOpen}
+        onOpenChange={setFillConfirmOpen}
+        title="الملء التلقائي للبرنامج الأسبوعي"
+        description="سيقوم النظام بجدولة الأنشطة تلقائياً في الساعات الشاغرة للأسبوع الحالي وفق الإسناد التربوي."
+        confirmLabel="بدء الملء التلقائي"
+        onConfirm={handleAutoFill}
+      />
 
       <PromptDialog
         open={customSlot !== null}

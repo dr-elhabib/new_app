@@ -1,10 +1,10 @@
 'use client';
 
-import { FileText, LayoutGrid, List } from 'lucide-react';
+import { Calendar, FileText, LayoutGrid, List, TableProperties } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export type OdooViewType = 'list' | 'kanban' | 'form';
+export type OdooViewType = 'list' | 'kanban' | 'form' | 'calendar' | 'pivot';
 
 export interface ViewSwitcherProps {
   currentView: OdooViewType;
@@ -23,6 +23,8 @@ export function ViewSwitcher({
     { type: 'list' as const, label: 'عرض الجدول', icon: List },
     { type: 'kanban' as const, label: 'عرض البطاقات', icon: LayoutGrid },
     { type: 'form' as const, label: 'عرض الاستمارة', icon: FileText },
+    { type: 'calendar' as const, label: 'عرض التقويم', icon: Calendar },
+    { type: 'pivot' as const, label: 'عرض المحور', icon: TableProperties },
   ];
 
   return (

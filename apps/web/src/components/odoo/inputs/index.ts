@@ -16,3 +16,4 @@ export { OdooImageUploader, type OdooImageUploaderProps } from './OdooImageUploa
 export { OdooProgressBar, type OdooProgressBarProps } from './OdooProgressBar';
 export { OdooStatButton, type OdooStatButtonProps } from './OdooStatButton';
 export { OdooEmptyState, type OdooEmptyStateProps } from './OdooEmptyState';
+export { OdooStatusbar, type OdooStatusbarProps, type OdooStatusbarStage } from './OdooStatusbar';

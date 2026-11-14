@@ -39,6 +39,7 @@ export interface OdooSheetProps {
   headerActions?: ReactNode;
   ribbon?: OdooRibbonConfig;
   smartButtons?: SmartButton[];
+  stats?: ReactNode;
   tabs?: SheetTab[];
   defaultTab?: string;
   children?: ReactNode;
@@ -53,6 +54,7 @@ export function OdooSheet({
   headerActions,
   ribbon,
   smartButtons = [],
+  stats,
   tabs = [],
   defaultTab,
   children,
@@ -114,8 +116,9 @@ export function OdooSheet({
       )}
 
       {/* 2. Top Smart Stat Buttons Bar */}
-      {smartButtons.length > 0 && (
+      {(smartButtons.length > 0 || stats) && (
         <div className="mb-6 flex flex-wrap items-center justify-end gap-2 border-b border-border/60 pb-4">
+          {stats}
           {smartButtons.map((btn) => {
             const Icon = btn.icon;
             const content = (

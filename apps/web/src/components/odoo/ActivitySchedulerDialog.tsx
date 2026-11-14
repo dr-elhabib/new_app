@@ -10,8 +10,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  OdooBadgeSelect,
+  type OdooBadgeSelectOption,
+  OdooDate,
+  OdooInput,
+  OdooPriority,
+} from '@/components/odoo/inputs';
 
 export type ActivityType = 'interview' | 'parent_summon' | 'guidance_session' | 'psych_eval';
 
@@ -22,11 +28,19 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   psych_eval: 'متابعة نفسية وسلوكية',
 };
 
+export const ACTIVITY_TYPE_OPTIONS: OdooBadgeSelectOption[] = [
+  { value: 'interview', label: 'مقابلة فردية' },
+  { value: 'parent_summon', label: 'استدعاء ولي أمر' },
+  { value: 'guidance_session', label: 'جلسة إرشاد وتوجيه' },
+  { value: 'psych_eval', label: 'متابعة نفسية وسلوكية' },
+];
+
 export interface ScheduledActivityPayload {
   type: ActivityType;
   typeLabel: string;
   dueDate: string;
   note: string;
+  priority?: number;
 }
 
 export interface ActivitySchedulerDialogProps {
@@ -47,6 +61,7 @@ export function ActivitySchedulerDialog({
   const [type, setType] = useState<ActivityType>('interview');
   const [dueDate, setDueDate] = useState(defaultDateStr);
   const [note, setNote] = useState('');
+  const [priority, setPriority] = useState<number>(1);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -55,6 +70,7 @@ export function ActivitySchedulerDialog({
       typeLabel: ACTIVITY_TYPE_LABELS[type],
       dueDate,
       note,
+      priority,
     });
     onOpenChange(false);
   };
@@ -71,42 +87,45 @@ export function ActivitySchedulerDialog({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="activity-type">نوع النشاط</Label>
-            <select
-              id="activity-type"
-              value={type}
-              onChange={(e) => setType(e.target.value as ActivityType)}
-              className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {Object.entries(ACTIVITY_TYPE_LABELS).map(([k, label]) => (
-                <option key={k} value={k as ActivityType}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Label id="activity-type-label">نوع النشاط</Label>
+            <div>
+              <OdooBadgeSelect
+                options={ACTIVITY_TYPE_OPTIONS}
+                value={type}
+                onChange={(val) => setType(val as ActivityType)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>الأولوية</Label>
+            <div>
+              <OdooPriority
+                value={priority}
+                onChange={setPriority}
+                maxStars={3}
+                label="الأولوية"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="activity-due-date">تاريخ الاستحقاق</Label>
-            <Input
+            <OdooDate
               id="activity-due-date"
-              type="date"
               value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              required
-              className="tabular-nums"
+              onChange={setDueDate}
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="activity-note">الهدف أو الملاحظة</Label>
-            <textarea
+            <OdooInput
               id="activity-note"
-              rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
+              onClear={() => setNote('')}
               placeholder="اكتب أهداف النشاط أو التعليمات الخاصة بالاستدعاء…"
-              className="w-full rounded-md border border-input bg-card p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 

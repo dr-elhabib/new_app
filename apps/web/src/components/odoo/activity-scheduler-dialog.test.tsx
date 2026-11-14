@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ActivitySchedulerDialog } from './ActivitySchedulerDialog';
 
 describe('ActivitySchedulerDialog', () => {
-  it('renders open dialog with activity types, date input, and submits form', async () => {
+  it('renders open dialog with Odoo badge select, priority stars, date input, and submits form', async () => {
     const onSchedule = vi.fn();
     const onOpenChange = vi.fn();
     const user = userEvent.setup();
@@ -19,12 +19,18 @@ describe('ActivitySchedulerDialog', () => {
 
     expect(screen.getByRole('heading', { name: 'جدولة نشاط جديد' })).toBeInTheDocument();
 
-    // Select activity type
-    const typeSelect = screen.getByLabelText('نوع النشاط');
-    expect(typeSelect).toBeInTheDocument();
-    fireEvent.change(typeSelect, { target: { value: 'parent_summon' } });
+    // Select activity type via OdooBadgeSelect
+    const summonRadio = screen.getByRole('radio', { name: 'استدعاء ولي أمر' });
+    expect(summonRadio).toBeInTheDocument();
+    await user.click(summonRadio);
+    expect(summonRadio).toHaveAttribute('aria-checked', 'true');
 
-    // Fill note
+    // Select priority via OdooPriority (select 2 stars out of 3)
+    const star2 = screen.getByRole('radio', { name: '2 من 3' });
+    expect(star2).toBeInTheDocument();
+    await user.click(star2);
+
+    // Fill note via OdooInput
     const noteInput = screen.getByLabelText('الهدف أو الملاحظة');
     await user.type(noteInput, 'مناقشة تراجع النتائج');
 
@@ -37,6 +43,7 @@ describe('ActivitySchedulerDialog', () => {
         type: 'parent_summon',
         typeLabel: 'استدعاء ولي أمر',
         note: 'مناقشة تراجع النتائج',
+        priority: 2,
       }),
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);

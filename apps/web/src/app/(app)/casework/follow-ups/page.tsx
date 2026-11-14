@@ -6,6 +6,11 @@ import type { FollowUpRow } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { KanbanPipeline } from '@/components/odoo/KanbanPipeline';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import {
+  OdooBadgeSelect,
+  type OdooBadgeSelectOption,
+  OdooProgressBar,
+} from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
 
@@ -14,6 +19,13 @@ const STATUS_AR: Record<FollowUpRow['status'], string> = {
   RESOLVED: 'محلولة',
   REFERRED: 'محالة',
 };
+
+const FILTER_BADGE_OPTIONS: OdooBadgeSelectOption[] = [
+  { value: 'all', label: 'جميع الحالات' },
+  { value: 'open', label: 'مفتوحة ونشطة' },
+  { value: 'stale', label: 'متوقفة وبحاجة تدخل' },
+  { value: 'closed', label: 'مكتملة ومحالة' },
+];
 
 export default function FollowUpsPage() {
   const [rows, setRows] = useState<FollowUpRow[]>([]);
@@ -54,6 +66,11 @@ export default function FollowUpsPage() {
     return true;
   });
 
+  // Statistics for open/closed ratio progress bar
+  const totalCount = rows.length;
+  const closedCount = rows.filter((r) => r.status !== 'OPEN').length;
+  const closedRatio = totalCount > 0 ? Math.round((closedCount / totalCount) * 100) : 0;
+
   return (
     <div className="space-y-4">
       {/* 1. ControlPanel Header */}
@@ -77,6 +94,32 @@ export default function FollowUpsPage() {
         onViewChange={handleViewChange}
         availableViews={['kanban', 'list']}
       />
+
+      {/* 2. Filter Pills and Progress Bar Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">التصفية:</span>
+          <OdooBadgeSelect
+            options={FILTER_BADGE_OPTIONS}
+            value={filterState}
+            onChange={(val) => setFilterState(val as typeof filterState)}
+            size="sm"
+          />
+        </div>
+
+        <div className="w-full sm:w-72 space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>نسبة إغلاق الحالات ({closedCount} من {totalCount})</span>
+            <span className="font-semibold text-foreground tabular-nums">{closedRatio}%</span>
+          </div>
+          <OdooProgressBar
+            value={closedCount}
+            max={totalCount || 1}
+            variant="semantic"
+            size="md"
+          />
+        </div>
+      </div>
 
       {error && (
         <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">

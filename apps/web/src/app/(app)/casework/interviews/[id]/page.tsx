@@ -18,9 +18,30 @@ import { SyncPill } from '@/components/casework/SyncPill';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
+import {
+  OdooBadgeSelect,
+  type OdooBadgeSelectOption,
+  OdooTextarea,
+} from '@/components/odoo/inputs';
+
+const OUTCOME_OPTIONS: OdooBadgeSelectOption[] = [
+  { value: 'RESOLVED', label: 'تم الحل' },
+  { value: 'CONTINUE', label: 'متابعة' },
+  { value: 'REFERRED', label: 'تحويل' },
+];
+
+const EDIT_OUTCOME_OPTIONS: OdooBadgeSelectOption[] = [
+  { value: '', label: 'غير محددة' },
+  { value: 'RESOLVED', label: 'تم الحل' },
+  { value: 'CONTINUE', label: 'متابعة' },
+  { value: 'REFERRED', label: 'تحويل' },
+];
 
 export default function InterviewDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = use(params);
+  const resolvedParams =
+    params && typeof (params as unknown as Promise<{ id: string }>).then === 'function'
+      ? use(params)
+      : (params as unknown as { id: string });
   const interviewId = Number(resolvedParams.id);
   const { session } = useSession();
 
@@ -581,17 +602,15 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-gray-900">تسجيل إنجاز المقابلة</h2>
             <form onSubmit={handleConduct} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700">النتيجة</label>
-                <select
-                  value={conductOutcome}
-                  onChange={(e) => setConductOutcome(e.target.value as InterviewOutcome)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                >
-                  <option value="RESOLVED">تم الحل</option>
-                  <option value="CONTINUE">متابعة</option>
-                  <option value="REFERRED">تحويل</option>
-                </select>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-foreground">النتيجة</label>
+                <div>
+                  <OdooBadgeSelect
+                    options={OUTCOME_OPTIONS}
+                    value={conductOutcome}
+                    onChange={(val) => setConductOutcome(val as InterviewOutcome)}
+                  />
+                </div>
               </div>
 
               {interview.diagnosisSnapshot && interview.diagnosisSnapshot.supports.length > 0 && (
@@ -621,34 +640,34 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-medium text-gray-700">ملاحظات</label>
-                <textarea
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-foreground">ملاحظات</label>
+                <OdooTextarea
                   rows={3}
                   value={conductNotes}
                   onChange={(e) => setConductNotes(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  onClear={() => setConductNotes('')}
                 />
               </div>
 
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-1.5">
                 <label className="block text-xs font-medium text-red-800">ملاحظات سرية</label>
-                <textarea
+                <OdooTextarea
                   rows={2}
                   value={conductConfidential}
                   onChange={(e) => setConductConfidential(e.target.value)}
+                  onClear={() => setConductConfidential('')}
                   placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة..."
-                  className="mt-1 w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-400/20"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-gray-700">الخطوة التالية</label>
-                <input
-                  type="text"
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-foreground">الخطوة التالية</label>
+                <OdooTextarea
+                  rows={2}
                   value={conductNextStep}
                   onChange={(e) => setConductNextStep(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  onClear={() => setConductNextStep('')}
                 />
               </div>
 
@@ -679,47 +698,44 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-gray-900">تعديل المقابلة</h2>
             <form onSubmit={handleUpdate} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700">ملاحظات</label>
-                <textarea
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-foreground">ملاحظات</label>
+                <OdooTextarea
                   rows={3}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  onClear={() => setEditNotes('')}
                 />
               </div>
 
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-1.5">
                 <label className="block text-xs font-medium text-red-800">ملاحظات سرية</label>
-                <textarea
+                <OdooTextarea
                   rows={2}
                   value={editConfidential}
                   onChange={(e) => setEditConfidential(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-400/20"
+                  onClear={() => setEditConfidential('')}
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-gray-700">النتيجة</label>
-                <select
-                  value={editOutcome}
-                  onChange={(e) => setEditOutcome(e.target.value as InterviewOutcome | '')}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                >
-                  <option value="">غير محددة</option>
-                  <option value="RESOLVED">تم الحل</option>
-                  <option value="CONTINUE">متابعة</option>
-                  <option value="REFERRED">تحويل</option>
-                </select>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-foreground">النتيجة</label>
+                <div>
+                  <OdooBadgeSelect
+                    options={EDIT_OUTCOME_OPTIONS}
+                    value={editOutcome}
+                    onChange={(val) => setEditOutcome(val as InterviewOutcome | '')}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-gray-700">الخطوة التالية</label>
-                <input
-                  type="text"
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-foreground">الخطوة التالية</label>
+                <OdooTextarea
+                  rows={2}
                   value={editNextStep}
                   onChange={(e) => setEditNextStep(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  onClear={() => setEditNextStep('')}
                 />
               </div>
 

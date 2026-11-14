@@ -9,7 +9,30 @@ import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
 import { Chatter, type ChatterActivity } from '@/components/odoo/Chatter';
 import { type ScheduledActivityPayload } from '@/components/odoo/ActivitySchedulerDialog';
+import {
+  OdooBooleanToggle,
+  OdooImageUploader,
+  OdooMany2ManyTags,
+  OdooStatButton,
+  type TagItem,
+} from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
+
+function parseTags(str?: string | null): TagItem[] {
+  if (!str) return [];
+  return str
+    .split(/[,،]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((label, idx) => ({
+      id: `${label}-${idx}`,
+      label,
+    }));
+}
+
+function stringifyTags(tags: TagItem[]): string {
+  return tags.map((t) => t.label.trim()).filter(Boolean).join('، ');
+}
 
 export default function StudentDetailPage({
   params,
@@ -32,10 +55,46 @@ export default function StudentDetailPage({
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Sensitive data form state
-  const [specialNeeds, setSpecialNeeds] = useState('');
-  const [healthNotes, setHealthNotes] = useState('');
+  const [specialNeedsTags, setSpecialNeedsTags] = useState<TagItem[]>([]);
+  const [healthNotesTags, setHealthNotesTags] = useState<TagItem[]>([]);
   const [isOrphan, setIsOrphan] = useState<boolean | null>(null);
   const [savingSensitive, setSavingSensitive] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  // Sync avatar from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined' && studentId) {
+      try {
+        const saved = localStorage.getItem(`student_avatar_${studentId}`);
+        if (saved) setAvatarUrl(saved);
+        else setAvatarUrl(null);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [studentId]);
+
+  const handleAvatarChange = (dataUrl: string) => {
+    setAvatarUrl(dataUrl);
+    if (typeof window !== 'undefined' && studentId) {
+      try {
+        localStorage.setItem(`student_avatar_${studentId}`, dataUrl);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const handleAvatarDelete = () => {
+    setAvatarUrl(null);
+    if (typeof window !== 'undefined' && studentId) {
+      try {
+        localStorage.removeItem(`student_avatar_${studentId}`);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
 
   // Change class modal
   const [changeClassModalOpen, setChangeClassModalOpen] = useState(false);
@@ -63,8 +122,8 @@ export default function StudentDetailPage({
         setStudent(stdData);
         setClassesList(clsData);
         setInterviews(intData);
-        setSpecialNeeds(stdData.specialNeeds || '');
-        setHealthNotes(stdData.healthNotes || '');
+        setSpecialNeedsTags(parseTags(stdData.specialNeeds));
+        setHealthNotesTags(parseTags(stdData.healthNotes));
         setIsOrphan(stdData.isOrphan);
       })
       .catch((err: unknown) => {
@@ -86,8 +145,8 @@ export default function StudentDetailPage({
     setMsg(null);
     try {
       const payload: UpdateStudentInput = {
-        specialNeeds: specialNeeds.trim() || null,
-        healthNotes: healthNotes.trim() || null,
+        specialNeeds: stringifyTags(specialNeedsTags) || null,
+        healthNotes: stringifyTags(healthNotesTags) || null,
         isOrphan,
       };
       const updated = await apiFetch<StudentDetail>(`/students/${studentId}`, {
@@ -95,6 +154,9 @@ export default function StudentDetailPage({
         body: JSON.stringify(payload),
       });
       setStudent(updated);
+      setSpecialNeedsTags(parseTags(updated.specialNeeds));
+      setHealthNotesTags(parseTags(updated.healthNotes));
+      setIsOrphan(updated.isOrphan);
       setMsg({ type: 'ok', text: 'تم حفظ البيانات الحساسة بنجاح.' });
     } catch (err: unknown) {
       setMsg({
@@ -315,14 +377,15 @@ export default function StudentDetailPage({
                 )}
               </div>
             }
+            stats={
+              <OdooStatButton
+                icon={Calendar}
+                count={interviews.length}
+                label="مقابلات إرشادية"
+                href={`/casework/interviews?studentId=${studentId}`}
+              />
+            }
             smartButtons={[
-              {
-                id: 'interviews',
-                icon: Calendar,
-                value: interviews.length,
-                label: 'مقابلات إرشادية',
-                href: `/casework/interviews?studentId=${studentId}`,
-              },
               {
                 id: 'cards',
                 icon: Award,
@@ -344,8 +407,15 @@ export default function StudentDetailPage({
                 label: 'المعلومات العامة والمدنية',
                 content: (
                   <div className="space-y-6">
-                    <div className="flex items-center justify-between border-b pb-4">
-                      <div>
+                    <div className="flex items-center gap-4 border-b pb-4">
+                      <OdooImageUploader
+                        src={avatarUrl}
+                        alt={student.fullName}
+                        size={64}
+                        onChange={handleAvatarChange}
+                        onDelete={handleAvatarDelete}
+                      />
+                      <div className="flex-1 min-w-0">
                         <h1 className="text-xl font-bold text-foreground">{student.fullName}</h1>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           رقم التعريف الوطني:{' '}
@@ -432,52 +502,42 @@ export default function StudentDetailPage({
                 label: 'المتابعة النفسية والتربوية',
                 content: (
                   <div className="space-y-4 max-w-xl">
-                    <div>
-                      <label className="block text-xs font-medium text-foreground mb-1">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-foreground">
                         احتياجات خاصة / إعاقة
                       </label>
-                      <input
-                        type="text"
-                        value={specialNeeds}
-                        onChange={(e) => setSpecialNeeds(e.target.value)}
-                        placeholder="مثل: إعاقة بصرية، صعوبة حركة…"
-                        className="w-full text-xs rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      <OdooMany2ManyTags
+                        tags={specialNeedsTags}
+                        onChange={setSpecialNeedsTags}
+                        placeholder="أضف وسماً (مثل: إعاقة بصرية، صعوبة حركة…)"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-medium text-foreground mb-1">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-foreground">
                         ملاحظات صحية / مرض مزمن
                       </label>
-                      <input
-                        type="text"
-                        value={healthNotes}
-                        onChange={(e) => setHealthNotes(e.target.value)}
-                        placeholder="مثل: ربو، حساسية مفرطة…"
-                        className="w-full text-xs rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      <OdooMany2ManyTags
+                        tags={healthNotesTags}
+                        onChange={setHealthNotesTags}
+                        placeholder="أضف وسماً (مثل: ربو، حساسية مفرطة…)"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-medium text-foreground mb-1">وضعية اليتم</label>
-                      <select
-                        value={isOrphan === null ? '' : isOrphan ? 'true' : 'false'}
-                        onChange={(e) =>
-                          setIsOrphan(e.target.value === '' ? null : e.target.value === 'true')
-                        }
-                        className="w-full text-xs rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      >
-                        <option value="">غير محدد</option>
-                        <option value="false">ليس يتيماً</option>
-                        <option value="true">يتيم الأب أو الأم أو كلاهما</option>
-                      </select>
+                    <div className="pt-2">
+                      <OdooBooleanToggle
+                        id="student-is-orphan"
+                        label="وضعية اليتم (يتيم الأب أو الأم أو كلاهما)"
+                        checked={Boolean(isOrphan)}
+                        onChange={(val) => setIsOrphan(val)}
+                      />
                     </div>
 
                     <Button
                       size="sm"
                       onClick={handleSaveSensitive}
                       disabled={savingSensitive}
-                      className="mt-2 text-xs"
+                      className="mt-4 text-xs"
                     >
                       {savingSensitive ? 'جاري الحفظ…' : 'حفظ بيانات المتابعة'}
                     </Button>

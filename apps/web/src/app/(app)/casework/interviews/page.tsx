@@ -9,6 +9,7 @@ import type {
   InterviewView,
   StudentSearchResult,
 } from '@oriachad/shared';
+import { formatClassCodeAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState } from '@/components/odoo/inputs';
@@ -424,7 +425,7 @@ export default function InterviewsListPage() {
                       <span>
                         {newStudent.fullName}
                         {newStudent.classCode && (
-                          <span className="text-muted-foreground"> · {newStudent.classCode}</span>
+                          <span className="text-muted-foreground"> · {formatClassCodeAr(newStudent.classCode)}</span>
                         )}
                       </span>
                       <button
@@ -455,7 +456,7 @@ export default function InterviewsListPage() {
                               >
                                 {st.fullName}
                                 {st.classCode && (
-                                  <span className="text-muted-foreground"> · {st.classCode}</span>
+                                  <span className="text-muted-foreground"> · {formatClassCodeAr(st.classCode)}</span>
                                 )}
                               </button>
                             </li>

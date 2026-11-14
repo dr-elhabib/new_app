@@ -54,8 +54,8 @@ describe('Grades Completeness Page', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'لوحة اكتمال النقاط واعتماد الفصل' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText('1AM1')).toBeInTheDocument();
-    expect(screen.getByText('4AM2')).toBeInTheDocument();
+    expect(await screen.findByText('أولى متوسط 1')).toBeInTheDocument();
+    expect(screen.getByText('رابعة متوسط 2')).toBeInTheDocument();
 
     // Lock status in statusbar
     expect(screen.getByText('معتمد ومقفل')).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('Grades Completeness Page', () => {
     const user = userEvent.setup();
     render(<GradesCompletenessPage />);
 
-    await screen.findByText('1AM1');
+    await screen.findByText('أولى متوسط 1');
 
     const unlockBtn = screen.getByRole('button', { name: 'إلغاء الاعتماد' });
     await user.click(unlockBtn);
@@ -89,7 +89,7 @@ describe('Grades Completeness Page', () => {
   it('toggles to list view and displays OdooListView table', async () => {
     render(<GradesCompletenessPage />);
 
-    await screen.findByText('1AM1');
+    await screen.findByText('أولى متوسط 1');
 
     const listViewBtn = screen.getByRole('button', { name: 'عرض الجدول' });
     fireEvent.click(listViewBtn);

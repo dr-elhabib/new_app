@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ClassRow, DiagnosisView, GroupRow, GroupView, StudentRow } from '@oriachad/shared';
+import { type ClassRow, type DiagnosisView, type GroupRow, type GroupView, type StudentRow, formatClassCodeAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooEmptyState } from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
@@ -160,7 +160,7 @@ export default function GroupsPage() {
                     checked={classIds.includes(c.id)}
                     onChange={() => toggle(classIds, setClassIds, c.id)}
                   />
-                  {c.code}
+                  {formatClassCodeAr(c.code)}
                 </label>
               ))}
               {classes.length === 0 && (

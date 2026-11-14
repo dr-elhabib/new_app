@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-const OPEN_PATHS = ['/login', '/reset-password'];
+const OPEN_PATHS = ['/login', '/signup', '/reset-password'];
 
 /** Without a session cookie, every page except sign-in redirects to /login. */
 export function middleware(req: NextRequest): NextResponse {

@@ -9,6 +9,8 @@ import {
   type GradeGridRow,
   type GradeTerm,
   Term,
+  formatClassCodeAr,
+  formatLevelAr,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -173,7 +175,7 @@ export default function GradeGridPage() {
             >
               {classesList.map((cls) => (
                 <option key={cls.id} value={cls.id}>
-                  {cls.code} ({cls.level})
+                  {formatClassCodeAr(cls.code)} ({formatLevelAr(cls.level)})
                 </option>
               ))}
             </select>

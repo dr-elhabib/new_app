@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import type { StudentRow } from '@oriachad/shared';
+import { type StudentRow, formatClassCodeAr } from '@oriachad/shared';
 import {
   Dialog,
   DialogContent,
@@ -254,7 +254,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                           </div>
                           <div className="flex items-center gap-2 text-[11px] shrink-0">
                             <span className="rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground font-semibold">
-                              {student.classCode || 'بدون قسم'}
+                              {student.classCode ? formatClassCodeAr(student.classCode) : 'بدون قسم'}
                             </span>
                           </div>
                         </button>

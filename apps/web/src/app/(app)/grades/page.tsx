@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { type ClassCompleteness, type GradeTerm, Term } from '@oriachad/shared';
+import { type ClassCompleteness, type GradeTerm, Term, formatClassCodeAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
@@ -101,7 +101,7 @@ export default function GradesCompletenessPage() {
       label: 'القسم',
       sortable: true,
       render: (_val, item) => (
-        <span className="font-bold text-foreground">{item.classCode}</span>
+        <span className="font-bold text-foreground">{formatClassCodeAr(item.classCode)}</span>
       ),
     },
     {
@@ -282,7 +282,7 @@ export default function GradesCompletenessPage() {
               className="border border-border rounded-xl p-5 bg-card space-y-4 shadow-2xs hover:border-primary/50 transition-colors"
             >
               <div className="flex items-center justify-between">
-                <span className="text-base font-bold text-foreground">{cls.classCode}</span>
+                <span className="text-base font-bold text-foreground">{formatClassCodeAr(cls.classCode)}</span>
                 <span
                   className={`text-xs px-2.5 py-0.5 rounded-full font-semibold tabular-nums border ${
                     cls.percent === 100

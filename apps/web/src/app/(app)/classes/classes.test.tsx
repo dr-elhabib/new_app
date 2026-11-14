@@ -50,7 +50,7 @@ describe('Classes Page', () => {
     ).toBeInTheDocument();
 
     // The row renders through the shared table
-    expect(await screen.findByText('1AM1')).toBeInTheDocument();
+    expect(await screen.findByText('أولى متوسط 1')).toBeInTheDocument();
 
     // The search box filters via the URL
     const searchInput = screen.getByPlaceholderText(/بحث بالرمز أو المستوى/);

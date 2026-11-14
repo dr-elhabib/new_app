@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { ClassRow, ImportReport, ProfessorRow, SchoolSlot } from '@oriachad/shared';
+import { type ClassRow, type ImportReport, type ProfessorRow, type SchoolSlot, formatClassCodeAr } from '@oriachad/shared';
 import { SlotGrid } from '@/components/SlotGrid';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
@@ -169,7 +169,7 @@ function ProfessorsContent() {
         const conflictClassId = errorObj?.details?.classId;
         const cls = classesList.find((c) => c.id === conflictClassId);
         setAssignError(
-          `القسم ${cls ? cls.code : conflictClassId} مسند بالفعل لأستاذ آخر في نفس المادة لهذا الموسم.`,
+          `القسم ${cls ? formatClassCodeAr(cls.code) : conflictClassId} مسند بالفعل لأستاذ آخر في نفس المادة لهذا الموسم.`,
         );
       } else {
         setAssignError(err instanceof Error ? err.message : 'فشل حفظ الإسناد التربوي.');
@@ -280,7 +280,7 @@ function ProfessorsContent() {
             <OdooMany2ManyTags
               tags={prof.classCodes.map((code) => ({
                 id: code,
-                label: code,
+                label: formatClassCodeAr(code),
                 color: 2,
               }))}
               readOnly
@@ -584,7 +584,7 @@ function ProfessorsContent() {
               <OdooMany2ManyCheckboxes
                 options={classesList.map((cls) => ({
                   value: String(cls.id),
-                  label: cls.code,
+                  label: formatClassCodeAr(cls.code),
                   description: `${cls.headcount} تلميذ`,
                 }))}
                 selectedValues={selectedClassIds.map(String)}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ClassRow, type ImportReport, type RowIssue, Term } from '@oriachad/shared';
+import { type ClassRow, type ImportReport, type RowIssue, Term, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 export default function GradeImportPage() {
@@ -233,7 +233,7 @@ export default function GradeImportPage() {
               >
                 {classesList.map((cls) => (
                   <option key={cls.id} value={cls.code}>
-                    {cls.code} ({cls.level})
+                    {formatClassCodeAr(cls.code)} ({formatLevelAr(cls.level)})
                   </option>
                 ))}
               </select>

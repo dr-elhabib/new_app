@@ -10,6 +10,7 @@ import type {
   InterviewExport,
   InterviewOutcome,
 } from '@oriachad/shared';
+import { formatClassCodeAr } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { escapeHtml } from '@/lib/escape-html';
 import { useSession } from '@/lib/session';
@@ -480,7 +481,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     </Link>
                     {interview.student.classCode && (
                       <span className="ms-2 text-xs text-muted-foreground">
-                        ({interview.student.classCode})
+                        ({formatClassCodeAr(interview.student.classCode)})
                       </span>
                     )}
                   </dd>

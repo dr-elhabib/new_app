@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, Calendar, GraduationCap } from 'lucide-react';
-import { type ClassRow, type StudentDetail, type UpdateStudentInput } from '@oriachad/shared';
+import { type ClassRow, type StudentDetail, type UpdateStudentInput, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
@@ -286,7 +286,7 @@ export default function StudentDetailPage({
       <ControlPanel
         breadcrumbs={[
           { label: 'التلاميذ', href: '/students' },
-          { label: student.classCode || 'القسم' },
+          { label: student.classCode ? formatClassCodeAr(student.classCode) : 'القسم' },
           { label: student.fullName },
         ]}
         primaryAction={{
@@ -392,7 +392,7 @@ export default function StudentDetailPage({
               {
                 id: 'grades',
                 icon: GraduationCap,
-                value: student.classCode || 'القسم',
+                value: student.classCode ? formatClassCodeAr(student.classCode) : 'القسم',
                 label: 'مصفوفة النقاط',
                 href: student.classId ? `/grades?classId=${student.classId}` : '/grades',
               },
@@ -421,7 +421,7 @@ export default function StudentDetailPage({
                         <div className="rounded-lg border border-border bg-card p-3">
                           <span className="text-muted-foreground block text-[11px]">القسم الحالي</span>
                           <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.classCode || 'غير مسجل بقسم'}
+                            {student.classCode ? formatClassCodeAr(student.classCode) : 'غير مسجل بقسم'}
                           </span>
                         </div>
                         <div className="rounded-lg border border-border bg-card p-3">
@@ -568,7 +568,7 @@ export default function StudentDetailPage({
               <option value="">اختر القسم…</option>
               {classesList.map((cls) => (
                 <option key={cls.id} value={cls.id}>
-                  {cls.code} (المستوى {cls.level})
+                  {formatClassCodeAr(cls.code)} ({formatLevelAr(cls.level)})
                 </option>
               ))}
             </select>

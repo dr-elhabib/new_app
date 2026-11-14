@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
-import type { ProgramItemView, StudentSearchResult, TodayView } from '@oriachad/shared';
+import { type ProgramItemView, type StudentSearchResult, type TodayView, formatClassCodeAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { SetupWizard } from '@/components/home/SetupWizard';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -177,7 +177,7 @@ function DashboardContent() {
                   >
                     <span className="font-medium">{s.fullName}</span>
                     <span className="text-xs text-muted-foreground">
-                      {s.classCode ?? 'بدون قسم'}
+                      {s.classCode ? formatClassCodeAr(s.classCode) : 'بدون قسم'}
                     </span>
                   </Link>
                 </li>

@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ClassRow } from '@oriachad/shared';
+import { type ClassRow, formatClassCodeAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState } from '@/components/odoo/inputs';
@@ -77,6 +77,7 @@ function ClassesContent() {
     (cls) =>
       !q.trim() ||
       cls.code.toLowerCase().includes(q.trim().toLowerCase()) ||
+      formatClassCodeAr(cls.code).includes(q.trim()) ||
       (cls.level && cls.level.toLowerCase().includes(q.trim().toLowerCase())) ||
       (cls.stream && cls.stream.toLowerCase().includes(q.trim().toLowerCase())),
   );
@@ -88,21 +89,9 @@ function ClassesContent() {
       sortable: true,
       render: (_val, cls) => (
         <Link href={`/classes/${cls.id}`} className="font-bold hover:text-primary transition-colors">
-          {cls.code}
+          {formatClassCodeAr(cls.code)}
         </Link>
       ),
-    },
-    {
-      key: 'level',
-      label: 'المستوى',
-      sortable: true,
-      render: (_val, cls) => <span className="text-muted-foreground">{cls.level}</span>,
-    },
-    {
-      key: 'stream',
-      label: 'الشعبة',
-      sortable: true,
-      render: (_val, cls) => <span className="text-muted-foreground">{cls.stream || '—'}</span>,
     },
     {
       key: 'headcount',
@@ -238,7 +227,7 @@ function ClassesContent() {
           open={archiveModalOpen}
           onOpenChange={setArchiveModalOpen}
           variant="danger"
-          title={`أرشفة القسم ${classToArchive.code}`}
+          title={`أرشفة القسم ${formatClassCodeAr(classToArchive.code)}`}
           description={
             classToArchive.headcount > 0
               ? `يضم هذا القسم حاليًا ${classToArchive.headcount} تلميذ نشط. يجب نقلهم إلى قسم بديل قبل تأكيد الأرشفة.`
@@ -264,7 +253,7 @@ function ClassesContent() {
                   .filter((c) => c.id !== classToArchive.id)
                   .map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.code}
+                      {formatClassCodeAr(c.code)}
                     </option>
                   ))}
               </select>

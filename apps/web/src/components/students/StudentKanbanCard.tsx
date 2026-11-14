@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Users } from 'lucide-react';
-import type { StudentRow } from '@oriachad/shared';
+import { type StudentRow, formatClassCodeAr } from '@oriachad/shared';
 import { StatusBadge } from '@/components/ui/status-badge';
 
 export function StudentKanbanCard({ student }: { student: StudentRow }) {
@@ -47,7 +47,7 @@ export function StudentKanbanCard({ student }: { student: StudentRow }) {
       {/* Middle: Badges / Attributes */}
       <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
         <span className="rounded-md bg-secondary px-2 py-0.5 font-semibold text-secondary-foreground text-[11px]">
-          {student.classCode || 'بدون قسم'}
+          {student.classCode ? formatClassCodeAr(student.classCode) : 'بدون قسم'}
         </span>
 
         <span

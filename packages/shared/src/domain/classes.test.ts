@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseClassCode } from './classes';
+import { formatClassCodeAr, formatLevelAr, parseClassCode } from './classes';
 
 describe('parseClassCode', () => {
   it('reads "1 ج م ع ت 3" as 1AS-ST3 stream ST', () => {
@@ -61,5 +61,40 @@ describe('parseClassCode', () => {
   it('returns null for unknown label "قسم مجهول"', () => {
     const res = parseClassCode('قسم مجهول');
     expect(res).toBeNull();
+  });
+});
+
+describe('formatClassCodeAr', () => {
+  it('formats middle school codes', () => {
+    expect(formatClassCodeAr('1AM1')).toBe('أولى متوسط 1');
+    expect(formatClassCodeAr('4AM3')).toBe('رابعة متوسط 3');
+  });
+
+  it('formats primary school codes', () => {
+    expect(formatClassCodeAr('1AP2')).toBe('أولى ابتدائي 2');
+    expect(formatClassCodeAr('5AP1')).toBe('خامسة ابتدائي 1');
+  });
+
+  it('formats secondary codes without stream', () => {
+    expect(formatClassCodeAr('1AS3')).toBe('أولى ثانوي 3');
+  });
+
+  it('formats secondary codes with stream', () => {
+    expect(formatClassCodeAr('1AS-ST1')).toBe('أولى ثانوي جذع مشترك علوم وتكنولوجيا 1');
+    expect(formatClassCodeAr('2AS-SE1')).toBe('ثانية ثانوي علوم تجريبية 1');
+    expect(formatClassCodeAr('3AS-LP2')).toBe('ثالثة ثانوي آداب وفلسفة 2');
+  });
+
+  it('returns unknown codes as-is', () => {
+    expect(formatClassCodeAr('XYZ')).toBe('XYZ');
+  });
+});
+
+describe('formatLevelAr', () => {
+  it('formats level codes', () => {
+    expect(formatLevelAr('1AM')).toBe('أولى متوسط');
+    expect(formatLevelAr('4AM')).toBe('رابعة متوسط');
+    expect(formatLevelAr('2AS')).toBe('ثانية ثانوي');
+    expect(formatLevelAr('3AP')).toBe('ثالثة ابتدائي');
   });
 });

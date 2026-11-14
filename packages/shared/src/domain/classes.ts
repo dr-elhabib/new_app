@@ -159,3 +159,46 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
 
   return null;
 }
+
+const YEAR_TO_ARABIC: Record<string, string> = {
+  '1': 'أولى',
+  '2': 'ثانية',
+  '3': 'ثالثة',
+  '4': 'رابعة',
+  '5': 'خامسة',
+};
+
+const TYPE_ARABIC: Record<string, string> = {
+  AP: 'ابتدائي',
+  AM: 'متوسط',
+  AS: 'ثانوي',
+};
+
+const STREAM_ARABIC: Record<string, string> = {
+  ST: 'جذع مشترك علوم وتكنولوجيا',
+  L: 'جذع مشترك آداب',
+  SE: 'علوم تجريبية',
+  M: 'رياضيات',
+  TM: 'تقني رياضي',
+  GE: 'تسيير واقتصاد',
+  LP: 'آداب وفلسفة',
+  LE: 'لغات أجنبية',
+};
+
+export function formatClassCodeAr(code: string): string {
+  const m = code.match(/^([1-5])(AP|AM|AS)(?:-([A-Z]+))?(\d+)$/);
+  if (!m) return code;
+  const year = YEAR_TO_ARABIC[m[1]!] ?? m[1]!;
+  const type = TYPE_ARABIC[m[2]!] ?? m[2]!;
+  const stream = m[3] ? STREAM_ARABIC[m[3]] ?? m[3] : null;
+  const num = m[4]!;
+  return stream ? `${year} ${type} ${stream} ${num}` : `${year} ${type} ${num}`;
+}
+
+export function formatLevelAr(level: string): string {
+  const m = level.match(/^([1-5])(AP|AM|AS)$/);
+  if (!m) return level;
+  const year = YEAR_TO_ARABIC[m[1]!] ?? m[1]!;
+  const type = TYPE_ARABIC[m[2]!] ?? m[2]!;
+  return `${year} ${type}`;
+}

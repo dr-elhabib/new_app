@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { type ClassDetail, type PatchClassInput, type SchoolSlot } from '@oriachad/shared';
+import { type ClassDetail, type PatchClassInput, type SchoolSlot, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { SlotGrid } from '@/components/SlotGrid';
 
@@ -115,9 +115,9 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900">{cls.code}</h1>
+              <h1 className="text-2xl font-bold text-gray-900">{formatClassCodeAr(cls.code)}</h1>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">
-                {cls.level}
+                {formatLevelAr(cls.level)}
               </span>
             </div>
             <p className="text-sm text-gray-500 mt-1">

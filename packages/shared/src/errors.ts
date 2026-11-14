@@ -79,14 +79,26 @@ export class AppError extends Error {
 
   constructor(
     code: ErrorCode,
-    opts: { status?: number; field?: string; details?: unknown; message?: string } = {},
+    opts: {
+      status?: number;
+      field?: string;
+      details?: unknown;
+      expected?: unknown;
+      detected?: unknown;
+      message?: string;
+    } = {},
   ) {
     super(opts.message ?? code);
     this.name = 'AppError';
     this.code = code;
     this.status = opts.status ?? defaultStatusFor(code);
     this.field = opts.field;
-    this.details = opts.details;
+    this.details =
+      opts.details ??
+      {
+        ...(opts.expected !== undefined ? { expected: opts.expected } : {}),
+        ...(opts.detected !== undefined ? { detected: opts.detected } : {}),
+      };
   }
 
   toBody(): ApiErrorBody {

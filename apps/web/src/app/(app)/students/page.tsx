@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { ClassRow, ImportReport, StudentRow } from '@oriachad/shared';
+import { type ClassRow, type ImportReport, type StudentRow, formatClassCodeAr } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
@@ -170,7 +170,7 @@ function StudentsContent() {
       key: 'classCode',
       label: 'القسم',
       sortable: true,
-      render: (_val, std) => <span className="font-semibold text-xs">{std.classCode || '—'}</span>,
+      render: (_val, std) => <span className="font-semibold text-xs">{std.classCode ? formatClassCodeAr(std.classCode) : '—'}</span>,
     },
     {
       key: 'repeating',
@@ -255,7 +255,7 @@ function StudentsContent() {
         }}
         groupByOptions={classesList.map((c) => ({
           id: String(c.id),
-          label: `قسم ${c.code}`,
+          label: `قسم ${formatClassCodeAr(c.code)}`,
           active: selectedClassId === String(c.id),
         }))}
         onGroupByToggle={(id) => {
@@ -280,7 +280,7 @@ function StudentsContent() {
             ? [
                 {
                   id: 'class',
-                  label: classesList.find((c) => String(c.id) === selectedClassId)?.code || 'قسم',
+                  label: (() => { const c = classesList.find((c) => String(c.id) === selectedClassId); return c ? formatClassCodeAr(c.code) : 'قسم'; })(),
                 },
               ]
             : []),
@@ -434,7 +434,7 @@ function StudentsContent() {
                             key={idx}
                             className="px-2 py-0.5 bg-background border border-border rounded text-foreground font-semibold"
                           >
-                            {i.value}
+                            {i.value ? formatClassCodeAr(i.value) : ''}
                           </span>
                         ))}
                     </div>

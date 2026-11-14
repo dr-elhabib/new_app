@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   type ProfileInput,
   type ProfileView,
@@ -12,6 +12,20 @@ import {
 import { apiFetch } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { toast } from '@/components/ui/use-toast';
+import {
+  ControlPanel,
+  OdooSheet,
+  OdooAvatar,
+  OdooPhone,
+  OdooEmail,
+  OdooSelection,
+  OdooGroup,
+  OdooSeparator,
+  OdooListView,
+  OdooEmptyState,
+  OdooConfirmDialog,
+  type OdooListColumn,
+} from '@/components/odoo';
 
 const REGIME_LABELS: Record<SchoolRegime, string> = {
   EXTERNAT: 'خارجي (نظام كلي خارجي)',
@@ -27,8 +41,14 @@ const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   OTHER: 'آخر',
 };
 
+interface StaffListItem extends Omit<StaffMemberView, 'id'> {
+  id: string;
+  rawId: number;
+}
+
 export default function ProfilePage() {
   const { session } = useSession();
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
 
   // Profile state
   const [profile, setProfile] = useState<ProfileView | null>(null);
@@ -50,6 +70,7 @@ export default function ProfilePage() {
   const [staff, setStaff] = useState<StaffMemberView[]>([]);
   const [staffLoading, setStaffLoading] = useState(false);
   const [copyingStaff, setCopyingStaff] = useState(false);
+  const [archiveTargetId, setArchiveTargetId] = useState<number | null>(null);
 
   // Staff modal
   const [staffModalOpen, setStaffModalOpen] = useState(false);
@@ -207,16 +228,22 @@ export default function ProfilePage() {
     }
   };
 
-  const handleArchiveStaff = async (id: number) => {
-    if (!confirm('هل أنت متأكد من أرشفة هذا الموظف؟')) return;
+  const promptArchiveStaff = (id: number) => {
+    setArchiveTargetId(id);
+  };
+
+  const handleConfirmArchiveStaff = async () => {
+    if (!archiveTargetId) return;
     try {
-      await apiFetch(`/staff/${id}/archive`, { method: 'POST' });
+      await apiFetch(`/staff/${archiveTargetId}/archive`, { method: 'POST' });
       loadStaff();
     } catch (err: unknown) {
       toast({
         title: err instanceof Error ? err.message : 'فشل أرشفة الموظف',
         variant: 'destructive',
       });
+    } finally {
+      setArchiveTargetId(null);
     }
   };
 
@@ -241,71 +268,153 @@ export default function ProfilePage() {
     }
   };
 
+  const staffColumns: OdooListColumn<StaffListItem>[] = [
+    {
+      key: 'avatar',
+      label: '',
+      width: '48px',
+      render: (_, r) => <OdooAvatar name={r.fullName} size="sm" />,
+    },
+    {
+      key: 'fullName',
+      label: 'الاسم واللقب',
+      sortable: true,
+      render: (_, r) => <span className="font-semibold text-foreground">{r.fullName}</span>,
+    },
+    {
+      key: 'role',
+      label: 'الصفة / الرتبة',
+      render: (_, r) => (
+        <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+          {STAFF_ROLE_LABELS[r.role]}
+        </span>
+      ),
+    },
+    {
+      key: 'phone',
+      label: 'الهاتف',
+      render: (_, r) => (r.phone ? <span dir="ltr">{r.phone}</span> : '—'),
+    },
+    {
+      key: 'email',
+      label: 'البريد الإلكتروني',
+      render: (_, r) => (r.email ? <span dir="ltr">{r.email}</span> : '—'),
+    },
+    {
+      key: 'actions',
+      label: 'الإجراءات',
+      render: (_, r) => (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const original = staff.find((item) => item.id === r.rawId);
+              if (original) openEditStaffModal(original);
+            }}
+            className="text-xs text-muted-foreground hover:text-primary underline"
+          >
+            تعديل
+          </button>
+          <button
+            type="button"
+            onClick={() => promptArchiveStaff(r.rawId)}
+            className="text-xs text-rose-600 hover:underline"
+          >
+            أرشفة
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   if (loading) {
-    return <p className="py-12 text-center text-slate-500">جاري تحميل الملف الشخصي…</p>;
+    return <p className="py-12 text-center text-muted-foreground">جاري تحميل الملف الشخصي…</p>;
   }
 
   const sub = session?.subscription;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">الملف الشخصي وإعدادات المؤسسة</h1>
-        <p className="text-sm text-slate-500">
-          إدارة بيانات المؤسسة، الشعار والختم، الطاقم الإداري وحالة الاشتراك
-        </p>
-      </div>
+    <div className="space-y-6">
+      {/* ControlPanel Header */}
+      <ControlPanel
+        breadcrumbs={[{ label: 'الملف الشخصي وإعدادات المؤسسة' }]}
+        primaryAction={{
+          label: savingProfile ? 'جاري الحفظ…' : 'حفظ بيانات المؤسسة',
+          onClick: () => saveButtonRef.current?.click(),
+        }}
+      />
 
-      {/* Subscription Card */}
-      {sub && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">حالة الاشتراك</h2>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-4 text-sm">
-            <div className="rounded-lg bg-slate-50 p-3">
-              <span className="text-xs text-slate-500 block">نوع الخطة</span>
-              <span className="font-semibold text-slate-800">
-                {sub.plan === 'TRIAL' ? 'فترة تجريبية مجانية' : 'اشتراك سنوي'}
-              </span>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <span className="text-xs text-slate-500 block">الحالة</span>
-              <span
-                className={`font-semibold ${
+      {/* Main Establishment Sheet */}
+      <OdooSheet
+        ribbon={
+          sub
+            ? {
+                text:
                   sub.state === 'ACTIVE'
-                    ? 'text-emerald-700'
+                    ? 'اشتراك نشط'
                     : sub.state === 'EXPIRING'
-                      ? 'text-amber-700'
-                      : 'text-rose-700'
-                }`}
-              >
-                {sub.state === 'ACTIVE'
-                  ? 'نشط'
-                  : sub.state === 'EXPIRING'
-                    ? 'قارب على الانتهاء'
-                    : 'منتهي الصلاحية'}
-              </span>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <span className="text-xs text-slate-500 block">تاريخ الانتهاء</span>
-              <span className="font-semibold text-slate-800">{sub.endsOn}</span>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <span className="text-xs text-slate-500 block">الأيام المتبقية</span>
-              <span className="font-semibold text-slate-800">
-                {sub.daysLeft >= 0 ? `${sub.daysLeft} يوم` : 'منتهي'}
-              </span>
+                      ? 'قارب على الانتهاء'
+                      : 'منتهي الصلاحية',
+                variant: sub.state === 'ACTIVE' ? 'success' : 'warning',
+              }
+            : undefined
+        }
+      >
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-foreground">
+            {profile?.establishmentName || 'بيانات المؤسسة'}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {profile?.wilaya} • {profile?.schoolType}
+          </p>
+        </div>
+        {/* Subscription Info */}
+        {sub && (
+          <div className="mb-6 rounded-lg border border-border/60 bg-muted/20 p-4">
+            <h3 className="text-sm font-semibold text-foreground mb-3">تفاصيل الاشتراك</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 text-xs">
+              <div className="rounded-md bg-background p-2.5 border border-border/40">
+                <span className="text-muted-foreground block mb-0.5">نوع الخطة</span>
+                <span className="font-semibold text-foreground">
+                  {sub.plan === 'TRIAL' ? 'فترة تجريبية مجانية' : 'اشتراك سنوي'}
+                </span>
+              </div>
+              <div className="rounded-md bg-background p-2.5 border border-border/40">
+                <span className="text-muted-foreground block mb-0.5">الحالة</span>
+                <span
+                  className={`font-semibold ${
+                    sub.state === 'ACTIVE'
+                      ? 'text-emerald-700'
+                      : sub.state === 'EXPIRING'
+                        ? 'text-amber-700'
+                        : 'text-rose-700'
+                  }`}
+                >
+                  {sub.state === 'ACTIVE'
+                    ? 'نشط'
+                    : sub.state === 'EXPIRING'
+                      ? 'قارب على الانتهاء'
+                      : 'منتهي الصلاحية'}
+                </span>
+              </div>
+              <div className="rounded-md bg-background p-2.5 border border-border/40">
+                <span className="text-muted-foreground block mb-0.5">تاريخ الانتهاء</span>
+                <span className="font-semibold text-foreground">{sub.endsOn}</span>
+              </div>
+              <div className="rounded-md bg-background p-2.5 border border-border/40">
+                <span className="text-muted-foreground block mb-0.5">الأيام المتبقية</span>
+                <span className="font-semibold text-foreground">
+                  {sub.daysLeft >= 0 ? `${sub.daysLeft} يوم` : 'منتهي'}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Establishment Profile Form */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">بيانات المؤسسة</h2>
-
+        {/* Profile Notification */}
         {profileMsg && (
           <div
-            className={`mt-4 rounded-md p-3 text-sm ${
+            className={`mb-6 rounded-md p-3 text-sm ${
               profileMsg.type === 'ok'
                 ? 'bg-emerald-50 text-emerald-800'
                 : 'bg-rose-50 text-rose-800'
@@ -315,148 +424,152 @@ export default function ProfilePage() {
           </div>
         )}
 
-        <form onSubmit={handleSaveProfile} className="mt-6 space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-500">اسم المؤسسة</label>
-              <input
-                type="text"
-                disabled
-                value={profile?.establishmentName || ''}
-                className="mt-1 w-full rounded border border-slate-200 bg-slate-100 p-2 text-sm text-slate-700"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500">الولاية</label>
-              <input
-                type="text"
-                disabled
-                value={profile?.wilaya || ''}
-                className="mt-1 w-full rounded border border-slate-200 bg-slate-100 p-2 text-sm text-slate-700"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500">طور المؤسسة</label>
-              <input
-                type="text"
-                disabled
-                value={profile?.schoolType || ''}
-                className="mt-1 w-full rounded border border-slate-200 bg-slate-100 p-2 text-sm text-slate-700"
-              />
-            </div>
+        {/* Establishment Profile Form */}
+        <form onSubmit={handleSaveProfile} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <OdooGroup title="البيانات الأساسية">
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
+                  اسم المؤسسة
+                </label>
+                <input
+                  type="text"
+                  disabled
+                  value={profile?.establishmentName || ''}
+                  className="w-full rounded border border-border bg-muted/40 p-2 text-sm text-foreground"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
+                  الولاية والطور
+                </label>
+                <input
+                  type="text"
+                  disabled
+                  value={`${profile?.wilaya || ''} - ${profile?.schoolType || ''}`}
+                  className="w-full rounded border border-border bg-muted/40 p-2 text-sm text-foreground"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  النظام التربوي
+                </label>
+                <OdooSelection
+                  value={regime}
+                  onChange={(val) => setRegime(val as SchoolRegime)}
+                  options={[
+                    { value: 'EXTERNAT', label: REGIME_LABELS.EXTERNAT },
+                    { value: 'DEMI_PENSION', label: REGIME_LABELS.DEMI_PENSION },
+                    { value: 'INTERNAT', label: REGIME_LABELS.INTERNAT },
+                  ]}
+                />
+              </div>
+            </OdooGroup>
+
+            <OdooGroup title="بيانات الاتصال والعنوان">
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  هاتف المؤسسة
+                </label>
+                <OdooPhone
+                  value={phone}
+                  onChange={setPhone}
+                  placeholder="021 XX XX XX"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  البريد الإلكتروني
+                </label>
+                <OdooEmail
+                  value={email}
+                  onChange={setEmail}
+                  placeholder="contact@school.dz"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  عنوان المؤسسة
+                </label>
+                <textarea
+                  rows={2}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="العنوان الكامل للمؤسسة التعليمية"
+                  className="w-full rounded-md border border-input bg-background p-2 text-sm text-foreground transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:border-ring"
+                />
+              </div>
+            </OdooGroup>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-700">النظام التربوي</label>
-              <select
-                value={regime}
-                onChange={(e) => setRegime(e.target.value as SchoolRegime)}
-                className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
-              >
-                <option value="EXTERNAT">{REGIME_LABELS.EXTERNAT}</option>
-                <option value="DEMI_PENSION">{REGIME_LABELS.DEMI_PENSION}</option>
-                <option value="INTERNAT">{REGIME_LABELS.INTERNAT}</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">هاتف المؤسسة</label>
-              <input
-                type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="021 XX XX XX"
-                className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">البريد الإلكتروني</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="contact@school.dz"
-                className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700">عنوان المؤسسة</label>
-            <textarea
-              rows={2}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="العنوان الكامل للمؤسسة التعليمية"
-              className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
-            />
-          </div>
+          <OdooSeparator label="الشعار والختم الرسمي" />
 
           {/* Logo & Stamp upload */}
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 pt-2">
             <div>
-              <label className="block text-sm font-medium text-slate-800">
+              <label className="block text-sm font-medium text-foreground">
                 شعار المؤسسة (Logo)
               </label>
-              <p className="text-xs text-slate-500">يظهر أعلى الوثائق الرسمية والمطبوعات</p>
-              <div className="mt-3 flex items-center gap-4">
-                {logoUrl && (
-                  <img
-                    src={logoUrl}
-                    alt="شعار المؤسسة"
-                    className="h-16 w-16 rounded border border-slate-200 object-contain p-1"
-                  />
-                )}
+              <p className="text-xs text-muted-foreground mb-3">
+                يظهر أعلى الوثائق الرسمية والمطبوعات
+              </p>
+              <div className="flex items-center gap-4">
+                <OdooAvatar
+                  src={logoUrl}
+                  name={profile?.establishmentName || 'شعار'}
+                  size="xl"
+                />
                 <input
                   type="file"
                   accept="image/png,image/jpeg"
                   onChange={(e) => handleFileUpload(e, 'logo')}
-                  className="text-xs text-slate-600 file:mr-2 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:px-3 file:py-1 file:text-xs"
+                  className="text-xs text-muted-foreground file:mr-2 file:rounded file:border file:border-input file:bg-muted/30 file:px-3 file:py-1 file:text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-800">
+              <label className="block text-sm font-medium text-foreground">
                 ختم المؤسسة (Stamp)
               </label>
-              <p className="text-xs text-slate-500">يظهر في تذييل المطبوعات عند التوقيع</p>
-              <div className="mt-3 flex items-center gap-4">
-                {stampUrl && (
+              <p className="text-xs text-muted-foreground mb-3">
+                يظهر في تذييل المطبوعات عند التوقيع
+              </p>
+              <div className="flex items-center gap-4">
+                {stampUrl ? (
                   <img
                     src={stampUrl}
                     alt="ختم المؤسسة"
-                    className="h-16 w-16 rounded border border-slate-200 object-contain p-1"
+                    className="h-16 w-16 rounded border border-border object-contain p-1 bg-white"
                   />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded border border-dashed border-border bg-muted/20 text-xs text-muted-foreground">
+                    لا يوجد ختم
+                  </div>
                 )}
                 <input
                   type="file"
                   accept="image/png,image/jpeg"
                   onChange={(e) => handleFileUpload(e, 'stamp')}
-                  className="text-xs text-slate-600 file:mr-2 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:px-3 file:py-1 file:text-xs"
+                  className="text-xs text-muted-foreground file:mr-2 file:rounded file:border file:border-input file:bg-muted/30 file:px-3 file:py-1 file:text-xs"
                 />
               </div>
             </div>
           </div>
 
-          <div className="flex justify-end pt-4">
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="rounded-md bg-brand px-6 py-2 text-sm font-semibold text-white shadow hover:bg-brand-dark disabled:opacity-50"
-            >
-              {savingProfile ? 'جاري الحفظ…' : 'حفظ بيانات المؤسسة'}
-            </button>
-          </div>
+          {/* Hidden or secondary submit button triggered by ControlPanel or Enter */}
+          <button ref={saveButtonRef} type="submit" className="sr-only">
+            حفظ
+          </button>
         </form>
-      </div>
+      </OdooSheet>
 
-      {/* Staff Directory */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+      {/* Staff Directory Sheet / Card */}
+      <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">الطاقم الإداري والتربوي</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-lg font-bold text-foreground">الطاقم الإداري والتربوي</h2>
+            <p className="text-xs text-muted-foreground">
               دليل الطاقم الخاص بهذه السنة الدراسية (المدير، النظار، المستشارون)
             </p>
           </div>
@@ -465,7 +578,7 @@ export default function ProfilePage() {
               type="button"
               onClick={handleCopyFromPrevious}
               disabled={copyingStaff}
-              className="rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="rounded border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40 disabled:opacity-50"
             >
               {copyingStaff ? 'جاري النسخ…' : 'نسخ من السنة الماضية'}
             </button>
@@ -480,58 +593,19 @@ export default function ProfilePage() {
         </div>
 
         {staffLoading ? (
-          <p className="py-6 text-center text-xs text-slate-500">جاري تحميل الطاقم…</p>
+          <p className="py-6 text-center text-xs text-muted-foreground">جاري تحميل الطاقم…</p>
         ) : staff.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-            لا يوجد موظفون مسجلون لهذه السنة الدراسية. يمكنك إضافة موظف جديد أو نسخ طاقم السنة
-            الماضية.
-          </div>
+          <OdooEmptyState
+            title="لا يوجد موظفون مسجلون لهذه السنة الدراسية"
+            description="يمكنك إضافة موظف جديد أو نسخ طاقم السنة الماضية."
+            actionLabel="+ إضافة موظف"
+            onAction={openCreateStaffModal}
+          />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
-            <table className="w-full text-right text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <tr>
-                  <th className="p-3">الاسم واللقب</th>
-                  <th className="p-3">الصفة / الرتبة</th>
-                  <th className="p-3">الهاتف</th>
-                  <th className="p-3">البريد الإلكتروني</th>
-                  <th className="p-3">الإجراءات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {staff.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/50">
-                    <td className="p-3 font-semibold text-slate-900">{s.fullName}</td>
-                    <td className="p-3">
-                      <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                        {STAFF_ROLE_LABELS[s.role]}
-                      </span>
-                    </td>
-                    <td className="p-3 text-slate-600">{s.phone || '—'}</td>
-                    <td className="p-3 text-slate-600">{s.email || '—'}</td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditStaffModal(s)}
-                          className="text-xs text-slate-600 hover:text-brand underline"
-                        >
-                          تعديل
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleArchiveStaff(s.id)}
-                          className="text-xs text-rose-600 hover:underline"
-                        >
-                          أرشفة
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <OdooListView
+            columns={staffColumns}
+            data={staff.map((s) => ({ ...s, id: String(s.id), rawId: s.id }))}
+          />
         )}
       </div>
 
@@ -542,8 +616,8 @@ export default function ProfilePage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">
+          <div className="w-full max-w-md rounded-lg bg-card p-6 shadow-xl space-y-4 border border-border">
+            <h3 className="text-lg font-bold text-foreground">
               {editingStaffId ? 'تعديل بيانات موظف' : 'إضافة موظف إلى الطاقم'}
             </h3>
 
@@ -553,61 +627,63 @@ export default function ProfilePage() {
 
             <form onSubmit={handleSaveStaff} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700">الرتبة / الصفة</label>
-                <select
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  الرتبة / الصفة
+                </label>
+                <OdooSelection
                   value={staffRole}
-                  onChange={(e) => setStaffRole(e.target.value as StaffRole)}
-                  className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
-                >
-                  <option value="DIRECTOR">{STAFF_ROLE_LABELS.DIRECTOR}</option>
-                  <option value="DEPUTY_DIRECTOR">{STAFF_ROLE_LABELS.DEPUTY_DIRECTOR}</option>
-                  <option value="SUPERVISOR_GENERAL">{STAFF_ROLE_LABELS.SUPERVISOR_GENERAL}</option>
-                  <option value="SUPERVISOR">{STAFF_ROLE_LABELS.SUPERVISOR}</option>
-                  <option value="OTHER">{STAFF_ROLE_LABELS.OTHER}</option>
-                </select>
+                  onChange={(val) => setStaffRole(val as StaffRole)}
+                  options={[
+                    { value: 'DIRECTOR', label: STAFF_ROLE_LABELS.DIRECTOR },
+                    { value: 'DEPUTY_DIRECTOR', label: STAFF_ROLE_LABELS.DEPUTY_DIRECTOR },
+                    { value: 'SUPERVISOR_GENERAL', label: STAFF_ROLE_LABELS.SUPERVISOR_GENERAL },
+                    { value: 'SUPERVISOR', label: STAFF_ROLE_LABELS.SUPERVISOR },
+                    { value: 'OTHER', label: STAFF_ROLE_LABELS.OTHER },
+                  ]}
+                />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">الاسم واللقب</label>
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  الاسم واللقب
+                </label>
                 <input
                   type="text"
                   required
                   value={staffName}
                   onChange={(e) => setStaffName(e.target.value)}
                   placeholder="محمد بلقاسم"
-                  className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
+                  className="w-full rounded-md border border-input bg-background p-2 text-sm text-foreground transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:border-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">رقم الهاتف</label>
-                <input
-                  type="text"
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  رقم الهاتف
+                </label>
+                <OdooPhone
                   value={staffPhone}
-                  onChange={(e) => setStaffPhone(e.target.value)}
+                  onChange={setStaffPhone}
                   placeholder="06XX XX XX XX"
-                  className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label className="block text-xs font-medium text-foreground mb-1">
                   البريد الإلكتروني
                 </label>
-                <input
-                  type="email"
+                <OdooEmail
                   value={staffEmail}
-                  onChange={(e) => setStaffEmail(e.target.value)}
+                  onChange={setStaffEmail}
                   placeholder="staff@example.dz"
-                  className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
                 />
               </div>
 
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
+              <div className="flex justify-end gap-3 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setStaffModalOpen(false)}
-                  className="rounded border border-slate-300 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50"
+                  className="rounded border border-border px-4 py-2 text-xs text-foreground hover:bg-muted/40"
                 >
                   إلغاء
                 </button>
@@ -623,6 +699,18 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {/* Staff Archival Confirmation Dialog */}
+      <OdooConfirmDialog
+        open={archiveTargetId !== null}
+        onOpenChange={(open) => !open && setArchiveTargetId(null)}
+        title="أرشفة موظف"
+        description="هل أنت متأكد من أرشفة هذا الموظف؟"
+        variant="danger"
+        confirmLabel="تأكيد"
+        cancelLabel="إلغاء"
+        onConfirm={handleConfirmArchiveStaff}
+      />
     </div>
   );
 }

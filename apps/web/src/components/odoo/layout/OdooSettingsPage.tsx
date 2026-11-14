@@ -22,7 +22,7 @@ export interface OdooSettingsPageProps {
 export function OdooSettingsPage({
   sections,
   searchable = true,
-  searchPlaceholder = 'بحث في الإعدادات...',
+  searchPlaceholder = 'بحث في الإعدادات…',
   onSearchChange,
   className,
 }: OdooSettingsPageProps) {

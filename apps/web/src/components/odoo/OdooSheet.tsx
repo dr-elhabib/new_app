@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { type ComponentType, type ReactNode, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export interface SheetStage {
@@ -121,7 +120,7 @@ export function OdooSheet({
             );
 
             const containerClasses =
-              'inline-flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-1.5 shadow-2xs transition-all hover:bg-muted/50 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+              'inline-flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-1.5 shadow-2xs transition-colors hover:bg-muted/50 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
             return btn.href ? (
               <Link
@@ -195,7 +194,7 @@ export function OdooSheet({
                 role="tabpanel"
                 id={`tabpanel-${tab.id}`}
                 aria-labelledby={`tab-${tab.id}`}
-                className="pt-4 focus-visible:outline-none"
+                className="pt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
               >
                 {tab.content}
               </div>

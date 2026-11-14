@@ -139,4 +139,20 @@ describe('Dashboard Page', () => {
     const [firstUrl] = replace.mock.calls[0]!;
     expect(firstUrl).toContain('q=');
   });
+
+  it('renders ControlPanel with breadcrumbs and Odoo-styled dashboard layout', async () => {
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url.startsWith('/dashboard/today')) return Promise.resolve(fixtureTodayView);
+      return Promise.resolve([]);
+    });
+
+    const Page = (await import('./page')).default;
+    const { container } = render(<Page />);
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-controlpanel]')).not.toBeNull();
+    });
+
+    expect(screen.getByRole('navigation', { name: 'مسار التنقل' })).toBeInTheDocument();
+  });
 });

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
 import type { ProgramItemView, StudentSearchResult, TodayView } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { SetupWizard } from '@/components/home/SetupWizard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -128,15 +129,23 @@ function DashboardContent() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-6">
-      <PageHeader
-        title="اليوم"
-        description={formatDayAr(data.today)}
-        actions={
-          <Link href="/program/year" className="text-sm underline hover:text-primary">
-            برنامج السنة
-          </Link>
-        }
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'الرئيسية', href: '/' },
+          { label: 'لوحة التحكم' },
+        ]}
+        primaryAction={{
+          label: 'برنامج السنة',
+          href: '/program/year',
+        }}
       />
+
+      <div className="sr-only">
+        <PageHeader
+          title="اليوم"
+          description={formatDayAr(data.today)}
+        />
+      </div>
 
       <SetupWizard setup={data.setup} />
 

@@ -30,7 +30,7 @@ export function SlimSidebar({
     <nav
       aria-label="القائمة الجانبية السريعة"
       className={cn(
-        'relative flex flex-col items-center border-s border-border bg-card/95 py-3 transition-all duration-200 select-none backdrop-blur',
+        'relative flex flex-col items-center border-s border-border bg-card/95 py-3 transition-[width,padding] duration-200 select-none backdrop-blur',
         expanded ? 'w-56 px-2' : 'w-16 px-1.5',
         className,
       )}
@@ -65,7 +65,7 @@ export function SlimSidebar({
                 aria-current={active ? 'page' : undefined}
                 title={item.labelAr}
                 className={cn(
-                  'group flex items-center gap-2.5 rounded-lg py-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'group flex items-center gap-2.5 rounded-lg py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   expanded ? 'justify-start px-3' : 'justify-center px-0',
                   active
                     ? 'bg-primary text-primary-foreground shadow-sm font-semibold'

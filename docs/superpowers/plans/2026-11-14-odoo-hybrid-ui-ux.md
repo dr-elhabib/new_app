@@ -226,9 +226,9 @@
 **Verification:**
 `pnpm --filter @oriachad/web test src/app/\(app\)/page.test.tsx`
 
-- [ ] Write failing test in `apps/web/src/app/(app)/page.test.tsx` checking for Odoo-style KPI cards and ControlPanel header.
-- [ ] Run test and confirm failure: `pnpm --filter @oriachad/web test src/app/\(app\)/page.test.tsx`.
-- [ ] Refactor interview detail page to use `OdooSheet` with chevron stage pipeline.
-- [ ] Update `apps/web/src/app/(app)/page.tsx` with ControlPanel styling.
-- [ ] Run full test suite: `pnpm --filter @oriachad/web test`.
-- [ ] Commit: `git commit -am "feat(web): migrate interview details to OdooSheet chevrons and update dashboard"`
+- [x] Write failing test in `apps/web/src/app/(app)/page.test.tsx` checking for Odoo-style KPI cards and ControlPanel header.
+- [x] Run test and confirm failure: `pnpm --filter @oriachad/web test src/app/\(app\)/page.test.tsx`.
+- [x] Refactor interview detail page to use `OdooSheet` with chevron stage pipeline.
+- [x] Update `apps/web/src/app/(app)/page.tsx` with ControlPanel styling.
+- [x] Run full test suite: `pnpm --filter @oriachad/web test`.
+- [x] Commit: `git commit -am "feat(web): migrate interview details to OdooSheet chevrons and update dashboard"`

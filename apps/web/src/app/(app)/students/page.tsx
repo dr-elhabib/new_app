@@ -2,7 +2,6 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Upload } from 'lucide-react';
 import type { ClassRow, ImportReport, StudentRow } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
@@ -10,10 +9,6 @@ import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { StudentKanbanCard } from '@/components/students/StudentKanbanCard';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
-import { FilterBar } from '@/components/ui/filter-bar';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';

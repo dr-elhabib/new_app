@@ -55,7 +55,7 @@ export function Chatter({
       data-chatter
       aria-label="سجل المتابعة والأنشطة"
       className={cn(
-        'flex w-full flex-col rounded-xl border border-border bg-card/60 p-4 shadow-2xs transition-all lg:w-80 shrink-0',
+        'flex w-full flex-col rounded-xl border border-border bg-card/60 p-4 shadow-2xs transition-colors lg:w-80 shrink-0',
         className,
       )}
     >

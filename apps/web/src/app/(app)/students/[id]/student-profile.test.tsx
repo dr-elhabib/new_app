@@ -1,6 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { Suspense } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const apiFetchMock = vi.fn();
@@ -64,9 +62,12 @@ describe('Student Profile Page (OdooSheet)', () => {
 
   it('renders ControlPanel breadcrumbs, OdooSheet with tabs and smart buttons', async () => {
     const { default: StudentDetailPage } = await import('./page');
-    const user = userEvent.setup();
 
-    render(<StudentDetailPage params={{ id: '42' }} />);
+    render(
+      <StudentDetailPage
+        params={{ id: '42' } as unknown as Promise<{ id: string }>}
+      />,
+    );
 
     // Wait for student heading to appear
     expect(

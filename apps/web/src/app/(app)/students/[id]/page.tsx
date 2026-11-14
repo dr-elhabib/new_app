@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Award, Calendar, FileText, GraduationCap } from 'lucide-react';
+import { Award, Calendar, GraduationCap } from 'lucide-react';
 import { type ClassRow, type StudentDetail, type UpdateStudentInput } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
@@ -13,13 +13,13 @@ import { apiFetch } from '@/lib/api';
 export default function StudentDetailPage({
   params,
 }: {
-  params: Promise<{ id: string }> | { id: string };
+  params: Promise<{ id: string }>;
 }) {
   const resolvedParams =
-    params && typeof (params as Promise<{ id: string }>).then === 'function'
-      ? use(params as Promise<{ id: string }>)
-      : (params as { id: string });
-  const studentId = Number(resolvedParams.id);
+    params && typeof (params as unknown as Promise<{ id: string }>).then === 'function'
+      ? use(params)
+      : (params as unknown as { id: string });
+  const studentId = Number(resolvedParams?.id);
 
   const [student, setStudent] = useState<StudentDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -376,8 +376,6 @@ export default function StudentDetailPage({
                             <th className="py-2.5 px-4 font-semibold">السنة الدراسية</th>
                             <th className="py-2.5 px-4 font-semibold">القسم</th>
                             <th className="py-2.5 px-4 font-semibold">الصفة</th>
-                            <th className="py-2.5 px-4 font-semibold">الحالة</th>
-                            <th className="py-2.5 px-4 font-semibold">تاريخ المغادرة</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -387,17 +385,11 @@ export default function StudentDetailPage({
                                 <td className="py-2.5 px-4 font-medium text-foreground">{enr.yearName}</td>
                                 <td className="py-2.5 px-4 font-mono">{enr.classCode}</td>
                                 <td className="py-2.5 px-4">{enr.repeating ? 'معيد' : 'جديد'}</td>
-                                <td className="py-2.5 px-4">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-secondary-foreground">
-                                    {enr.status === 'ACTIVE' ? 'متمدرس' : enr.status === 'TRANSFERRED' ? 'محول' : 'مشطوب'}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-4 text-muted-foreground">{enr.leftOn || '—'}</td>
                               </tr>
                             ))
                           ) : (
                             <tr>
-                              <td colSpan={5} className="py-4 text-center text-muted-foreground">
+                              <td colSpan={3} className="py-4 text-center text-muted-foreground">
                                 لا توجد تسجيلات سابقة
                               </td>
                             </tr>

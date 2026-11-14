@@ -9,7 +9,7 @@ export function StudentKanbanCard({ student }: { student: StudentRow }) {
   return (
     <div
       data-testid="student-kanban-card"
-      className="group relative flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-2xs transition-all hover:border-primary/40 hover:shadow-xs focus-within:ring-2 focus-within:ring-ring"
+      className="group relative flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-2xs transition-colors hover:border-primary/40 hover:shadow-xs focus-within:ring-2 focus-within:ring-ring"
     >
       {/* Top: Avatar & Name + Status */}
       <div className="flex items-start justify-between gap-3">
@@ -20,7 +20,7 @@ export function StudentKanbanCard({ student }: { student: StudentRow }) {
           <div className="min-w-0">
             <Link
               href={`/students/${student.id}`}
-              className="font-bold text-sm text-foreground hover:text-primary transition-colors truncate block focus:outline-none"
+              className="font-bold text-sm text-foreground hover:text-primary transition-colors truncate block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
             >
               {student.fullName}
             </Link>

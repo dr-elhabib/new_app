@@ -48,7 +48,7 @@ export function ViewSwitcher({
               aria-pressed={active}
               onClick={() => onViewChange(type)}
               className={cn(
-                'size-8 rounded-md transition-all focus-visible:ring-2 focus-visible:ring-ring',
+                'size-8 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 active
                   ? 'bg-card text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',

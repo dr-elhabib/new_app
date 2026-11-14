@@ -16,7 +16,7 @@ describe('SlimSidebar', () => {
 
   it('renders a compact 64px (w-16) navigation rail with centered icons', async () => {
     const { SlimSidebar } = await import('./SlimSidebar');
-    const { container } = render(<SlimSidebar items={items} />);
+    render(<SlimSidebar items={items} />);
     const nav = screen.getByRole('navigation', { name: 'القائمة الجانبية السريعة' });
     expect(nav).toBeInTheDocument();
     expect(nav.className).toContain('w-16');

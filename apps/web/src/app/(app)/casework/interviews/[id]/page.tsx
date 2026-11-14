@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Users } from 'lucide-react';
 import type {
   InterviewView,
   InterviewConductInput,
@@ -15,6 +16,8 @@ import { useSession } from '@/lib/session';
 import { OfflineCasework } from '@/lib/offline-casework';
 import { SyncPill } from '@/components/casework/SyncPill';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooSheet } from '@/components/odoo/OdooSheet';
 
 export default function InterviewDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -256,34 +259,77 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         : 'bg-amber-100 text-amber-800';
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link href="/casework/interviews" className="text-xs text-emerald-600 hover:underline">
-            &larr; سجل المقابلات
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold text-gray-900">
-            المقابلة رقم {interview.formattedNumber ?? `#${interview.number}`}
-          </h1>
-          <div className="mt-1 flex items-center gap-2">
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor}`}
-            >
-              {statusLabel}
-            </span>
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                interview.kind === 'INDIVIDUAL'
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'bg-purple-50 text-purple-700'
-              }`}
-            >
-              {interview.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
-            </span>
-            <SyncPill onSynced={loadInterview} />
+    <div className="space-y-4">
+      {/* 1. ControlPanel Header */}
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'المقابلات', href: '/casework/interviews' },
+          { label: `المقابلة ${interview.formattedNumber ?? `#${interview.number}`}` },
+        ]}
+        primaryAction={
+          interview.status === 'SCHEDULED'
+            ? { label: 'إجراء المقابلة', onClick: () => setConductOpen(true) }
+            : undefined
+        }
+      />
+
+      <OdooSheet
+        stages={[
+          { id: 'SCHEDULED', label: 'مبرمجة' },
+          { id: 'CONDUCT', label: 'قيد الإجراء' },
+          { id: 'DONE', label: 'منجزة' },
+          { id: 'CANCELLED', label: 'ملغاة' },
+        ]}
+        activeStageId={
+          interview.status === 'DONE'
+            ? 'DONE'
+            : interview.status === 'CANCELLED'
+              ? 'CANCELLED'
+              : conductOpen
+                ? 'CONDUCT'
+                : 'SCHEDULED'
+        }
+        onStageChange={(stageId) => {
+          if (stageId === 'CONDUCT' && interview.status === 'SCHEDULED') setConductOpen(true);
+        }}
+        smartButtons={
+          interview.studentId
+            ? [
+                {
+                  id: 'student',
+                  icon: Users,
+                  value: interview.student?.fullName || 'التلميذ',
+                  label: 'ملف التلميذ',
+                  href: `/students/${interview.studentId}`,
+                },
+              ]
+            : []
+        }
+      >
+        {/* Header Summary */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+          <div>
+            <h1 className="mt-1 text-2xl font-bold text-foreground">
+              المقابلة رقم {interview.formattedNumber ?? `#${interview.number}`}
+            </h1>
+            <div className="mt-1 flex items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor}`}
+              >
+                {statusLabel}
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                  interview.kind === 'INDIVIDUAL'
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'bg-purple-50 text-purple-700'
+                }`}
+              >
+                {interview.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
+              </span>
+              <SyncPill onSynced={loadInterview} />
+            </div>
           </div>
-        </div>
         <div className="flex gap-2">
           {interview.followUpId ? (
             <Link
@@ -522,6 +568,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           </table>
         </div>
       )}
+      </OdooSheet>
 
       {/* Conduct Modal */}
       {conductOpen && (

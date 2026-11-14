@@ -9,17 +9,53 @@ import {
   gradeRowSchema,
   type ImportColumn,
   normalizeName,
+  parseClassCode,
   type RowIssue,
 } from '@oriachad/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
-import { enrollments, grades } from '../db/schema/index';
+import { curriculum, enrollments, grades, levels, streams } from '../db/schema/index';
 import type { ApiImportDefinition, ImportContext } from '../imports/registry';
 import { ClassesService } from '../students/classes.service';
 import { resolveSubject } from '../subjects/subject-resolver';
 import { GradesService } from './grades.service';
 import { MatchingService } from './matching.service';
+
+async function getCurriculumCodes(
+  db: Database,
+  level: string,
+  stream: string | null,
+): Promise<Set<string> | null> {
+  const [levelRow] = await db
+    .select({ id: levels.id, schoolType: levels.schoolType })
+    .from(levels)
+    .where(eq(levels.code, level));
+  if (!levelRow) return null;
+  if (levelRow.schoolType === 'SECONDARY' && !stream) return null;
+
+  let streamId: number | null = null;
+  if (stream) {
+    const [streamRow] = await db
+      .select({ id: streams.id })
+      .from(streams)
+      .where(eq(streams.code, stream));
+    if (!streamRow) return null;
+    streamId = streamRow.id;
+  }
+
+  const rows = await db
+    .select({ subjectCode: curriculum.subjectCode })
+    .from(curriculum)
+    .where(
+      and(
+        eq(curriculum.levelId, levelRow.id),
+        streamId ? eq(curriculum.streamId, streamId) : isNull(curriculum.streamId),
+      ),
+    );
+
+  return rows.length > 0 ? new Set(rows.map((r) => r.subjectCode)) : null;
+}
 
 @Injectable()
 export class GradeImportDef implements ApiImportDefinition<GradeImportRow, GradeImportOptions> {
@@ -63,6 +99,28 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
         });
       } else {
         resolvedSubjects.set(header, code);
+      }
+    }
+
+    // 1b. Check resolved subjects against curriculum
+    const classCode = ctx.options?.classCode;
+    let curriculumCodes: Set<string> | null = null;
+    if (classCode) {
+      const parsed = parseClassCode(classCode);
+      if (parsed) {
+        curriculumCodes = await getCurriculumCodes(this.db, parsed.level, parsed.stream);
+        if (curriculumCodes) {
+          for (const [header, code] of resolvedSubjects) {
+            if (code !== GRADE_IGNORE_COLUMN && !curriculumCodes.has(code)) {
+              issues.push({
+                row: 1,
+                column: header,
+                code: 'SUBJECT_NOT_IN_CURRICULUM',
+                value: code,
+              });
+            }
+          }
+        }
       }
     }
 
@@ -147,6 +205,13 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
       }
     }
 
+    // Build curriculum filter
+    let curriculumCodes: Set<string> | null = null;
+    const parsed = parseClassCode(options.classCode);
+    if (parsed) {
+      curriculumCodes = await getCurriculumCodes(ctx.tx, parsed.level, parsed.stream);
+    }
+
     // Match all students
     const matchMap = await this.matchingService.match(
       ctx.scope,
@@ -188,6 +253,7 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
       for (const [header, markData] of Object.entries(r.marks)) {
         const subjectCode = resolvedSubjects.get(header);
         if (!subjectCode || subjectCode === GRADE_IGNORE_COLUMN) continue;
+        if (curriculumCodes && !curriculumCodes.has(subjectCode)) continue;
 
         await ctx.tx
           .insert(grades)

@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { parseClassCode } from './classes';
 
 describe('parseClassCode', () => {
-  it('reads "1 ج م ع ت 3" as 1AS3 stream ST', () => {
+  it('reads "1 ج م ع ت 3" as 1AS-ST3 stream ST', () => {
     const res = parseClassCode('1 ج م ع ت 3');
     expect(res).not.toBeNull();
-    expect(res?.code).toBe('1AS3');
+    expect(res?.code).toBe('1AS-ST3');
     expect(res?.level).toBe('1AS');
     expect(res?.stream).toBe('ST');
   });
 
-  it('reads "أولى ثانوي جذع مشترك علوم 3" as 1AS3', () => {
+  it('reads "أولى ثانوي جذع مشترك علوم 3" as 1AS-ST3', () => {
     const res = parseClassCode('أولى ثانوي جذع مشترك علوم 3');
     expect(res).not.toBeNull();
-    expect(res?.code).toBe('1AS3');
+    expect(res?.code).toBe('1AS-ST3');
     expect(res?.level).toBe('1AS');
   });
 
@@ -43,6 +43,19 @@ describe('parseClassCode', () => {
     expect(res).not.toBeNull();
     expect(res?.code).toBe('4AM3');
     expect(res?.level).toBe('4AM');
+  });
+
+  it('generates distinct class codes for secondary streams and accepts جدع with د', () => {
+    const res1 = parseClassCode('1جدع مشترك علوم وتكنولوجي 1');
+    expect(res1).not.toBeNull();
+    expect(res1?.stream).toBe('ST');
+    expect(res1?.code).toBe('1AS-ST1');
+
+    const res2 = parseClassCode('2 علوم تجريبية 1');
+    const res3 = parseClassCode('2 تقني رياضي 1');
+    expect(res2?.code).toBe('2AS-SE1');
+    expect(res3?.code).toBe('2AS-TM1');
+    expect(res2?.code).not.toBe(res3?.code);
   });
 
   it('returns null for unknown label "قسم مجهول"', () => {

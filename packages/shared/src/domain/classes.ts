@@ -30,17 +30,19 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
   const s = raw.trim();
   if (!s) return null;
 
-  // 1. Direct Latin format, e.g. "1AS3", "4AM2", "1AP1"
-  const latinMatch = s.match(/^([1-5])\s*(AP|AM|AS)\s*(\d+)$/i);
+  // 1. Direct Latin format, e.g. "1AS3", "4AM2", "1AP1", "1AS-ST1", "2AS-SE1"
+  const latinMatch = s.match(/^([1-5])\s*(AP|AM|AS)(?:-([A-Z]+))?\s*(\d+)$/i);
   if (latinMatch) {
     const year = latinMatch[1]!;
     const type = latinMatch[2]!.toUpperCase();
-    const num = String(parseInt(latinMatch[3]!, 10));
+    const stream = latinMatch[3] ? latinMatch[3].toUpperCase() : null;
+    const num = String(parseInt(latinMatch[4]!, 10));
     const levelKey = `${year}${type}` as Level;
+    const streamCode = stream ? `-${stream}` : '';
     return {
-      code: `${year}${type}${num}`,
+      code: `${year}${type}${streamCode}${num}`,
       level: levelKey,
-      stream: null,
+      stream,
     };
   }
 
@@ -74,9 +76,9 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
     };
   }
 
-  // 4. Secondary school Arabic (e.g. "1 ج م ع ت 3", "أولى ثانوي جذع مشترك علوم 3", "2 ع ت 1")
+  // 4. Secondary school Arabic (e.g. "1 ج م ع ت 3", "أولى ثانوي جذع مشترك علوم 3", "2 ع ت 1", "1جدع مشترك علوم وتكنولوجي 1")
   const secMatch = s.match(
-    /^(1|2|3|اولى|أولى|ثانية|ثانيه|ثالثة|ثالثه)(?:\s+(?:ثانوي(?:ة)?|ث))?\s+(.+?)\s+(\d+)$/,
+    /^(1|2|3|اولى|أولى|ثانية|ثانيه|ثالثة|ثالثه)(?:\s*(?:ثانوي(?:ة)?|ث))?\s*(.+?)\s*(\d+)$/,
   );
   if (secMatch) {
     const year = YEAR_ARABIC_MAP[secMatch[1]!]!;
@@ -84,19 +86,21 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
     const num = String(parseInt(secMatch[3]!, 10));
     const level = `${year}AS` as Level;
 
-    const normMiddle = normalizeArabic(middlePart).replace(/\s+/g, ' ');
+    const normMiddle = normalizeArabic(middlePart).replace(/جدع/g, 'جذع').replace(/\s+/g, ' ');
     let stream: string | null = null;
 
     if (
       normMiddle === 'ج م ع ت' ||
       normMiddle.includes('جذع مشترك علوم') ||
-      normMiddle.includes('علوم وتكنولوجيا')
+      normMiddle.includes('علوم وتكنولوجيا') ||
+      normMiddle.includes('علوم وتكنولوجي')
     ) {
       stream = 'ST';
     } else if (
       normMiddle === 'ج م ا' ||
       normMiddle === 'ج م اداب' ||
-      normMiddle.includes('جذع مشترك اداب')
+      normMiddle.includes('جذع مشترك اداب') ||
+      normMiddle.includes('جذع مشترك آداب')
     ) {
       stream = 'L';
     } else if (
@@ -125,8 +129,9 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
       stream = 'LE';
     }
 
+    const streamCode = stream ? `-${stream}` : '';
     return {
-      code: `${year}AS${num}`,
+      code: `${year}AS${streamCode}${num}`,
       level,
       stream,
     };

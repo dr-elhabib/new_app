@@ -22,3 +22,4 @@ export { OdooFloat, type OdooFloatProps } from './OdooFloat';
 export { OdooPhone, type OdooPhoneProps } from './OdooPhone';
 export { OdooEmail, type OdooEmailProps } from './OdooEmail';
 export { OdooUrl, type OdooUrlProps } from './OdooUrl';
+export { OdooSelection, type OdooSelectionProps, type OdooSelectionOption } from './OdooSelection';

@@ -56,4 +56,13 @@ describe('design tokens', () => {
     expect(css).toMatch(/:focus-visible/);
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
   });
+
+  it('defines Odoo 17 enterprise tokens and chevron stage classes in globals.css', () => {
+    const css = readFileSync(path.join(srcRoot, 'app/globals.css'), 'utf8');
+    expect(css).toContain('--chevron-active');
+    expect(css).toContain('--chevron-done');
+    expect(css).toContain('--chevron-todo');
+    expect(css).toContain('.odoo-statusbar');
+    expect(css).toContain('.odoo-stage');
+  });
 });

@@ -42,6 +42,11 @@ export default {
         border: token('--border'),
         input: token('--input'),
         ring: token('--ring'),
+        chevron: {
+          active: token('--chevron-active'),
+          done: token('--chevron-done'),
+          todo: token('--chevron-todo'),
+        },
         brand: {
           DEFAULT: token('--primary'),
           dark: '#082F49',

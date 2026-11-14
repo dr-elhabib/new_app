@@ -1,0 +1,45 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const pathname = vi.fn();
+vi.mock('next/navigation', () => ({ usePathname: () => pathname() }));
+
+const items = [
+  { key: 'home', labelAr: 'الرئيسية', href: '/', available: true, group: 'main' as const },
+  { key: 'students', labelAr: 'التلاميذ', href: '/students', available: true, group: 'school' as const },
+  { key: 'interviews', labelAr: 'المقابلات', href: '/casework/interviews', available: true, group: 'casework' as const },
+];
+
+describe('SlimSidebar', () => {
+  beforeEach(() => pathname.mockReturnValue('/'));
+
+  it('renders a compact 64px (w-16) navigation rail with centered icons', async () => {
+    const { SlimSidebar } = await import('./SlimSidebar');
+    const { container } = render(<SlimSidebar items={items} />);
+    const nav = screen.getByRole('navigation', { name: 'القائمة الجانبية السريعة' });
+    expect(nav).toBeInTheDocument();
+    expect(nav.className).toContain('w-16');
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(3);
+    // Every link has an SVG icon
+    links.forEach((link) => {
+      expect(link.querySelector('svg')).not.toBeNull();
+    });
+  });
+
+  it('marks current route active and supports collapse/expand toggle', async () => {
+    pathname.mockReturnValue('/students');
+    const { SlimSidebar } = await import('./SlimSidebar');
+    const user = userEvent.setup();
+    render(<SlimSidebar items={items} />);
+    const studentsLink = screen.getByRole('link', { name: /التلاميذ/ });
+    expect(studentsLink).toHaveAttribute('aria-current', 'page');
+
+    const toggle = screen.getByRole('button', { name: /تبديل عرض القائمة/ });
+    expect(toggle).toBeInTheDocument();
+    await user.click(toggle);
+    const nav = screen.getByRole('navigation', { name: 'القائمة الجانبية السريعة' });
+    expect(nav.className).toContain('w-56');
+  });
+});

@@ -21,6 +21,7 @@ import { HelpButton } from '../help/HelpButton';
 import { AboutDialog } from './AboutDialog';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './sidebar';
+import { SlimSidebar } from './SlimSidebar';
 import { YearSelector } from './YearSelector';
 
 function BrandMark() {
@@ -139,12 +140,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background lg:flex">
       <aside
         data-shell
-        className="hidden w-64 shrink-0 border-e border-border bg-card p-4 lg:block"
+        className="hidden shrink-0 border-s border-border bg-card lg:block"
       >
-        <div className="mb-4 px-2">
-          <BrandMark />
-        </div>
-        <Sidebar items={items} />
+        <SlimSidebar items={items} />
       </aside>
 
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>

@@ -109,8 +109,8 @@ Build the 29 components across 4 batches using existing monorepo libraries and l
     - Behavior: Tabbed sheet interface with accessible tabs (`role="tab"`, `role="tabpanel"`), active indicator line, and keyboard arrow switching.
 
 12. **`OdooSettingsPage`** (`layout/OdooSettingsPage.tsx`)
-    - Props: `title: string; subtitle?: string; searchPlaceholder?: string; children: React.ReactNode; className?: string`
-    - Behavior: Settings container with sticky top bar, search filter input, and section groupings.
+    - Props: `sections: Array<{ id: string; title: string; icon?: React.ReactNode; content: React.ReactNode }>; searchable?: boolean; onSearchChange?: (query: string) => void; className?: string`
+    - Behavior: Settings container with sticky top bar, search filter input that filters sections by title (or emits `onSearchChange`), and section groupings.
 
 13. **`OdooAvatar`** (`widgets/OdooAvatar.tsx`)
     - Props: `src?: string | null; name: string; size?: 'sm' | 'md' | 'lg' | 'xl'; status?: 'online' | 'offline' | 'busy' | 'away'; className?: string`
@@ -137,12 +137,12 @@ Build the 29 components across 4 batches using existing monorepo libraries and l
 ### Batch 3: Complex Interactive Primitives (7 Components)
 
 18. **`OdooOne2ManyList`** (`widgets/OdooOne2ManyList.tsx`)
-    - Props: `columns: Array<{ key: string; label: string; width?: string }>; rows: Array<Record<string, any> & { id: string }>; onAddRow?: () => void; onDeleteRow?: (id: string) => void; onRowClick?: (row: any) => void; readOnly?: boolean; addLabel?: string; className?: string`
-    - Behavior: Sub-table within forms; allows adding rows, deleting rows by stable ID, empty states, and row selection.
+    - Props: `columns: Array<{ key: string; label: string; type?: 'text' | 'number' | 'select' | 'boolean' | 'date'; options?: Array<{ value: string; label: string }>; width?: string }>; rows: Array<Record<string, any> & { id: string }>; onChange: (rows: Array<Record<string, any> & { id: string }>) => void; onAdd?: () => Record<string, any> & { id: string }; readOnly?: boolean; addLabel?: string; className?: string`
+    - Behavior: Inline-editable sub-table within forms. Supports adding new lines, clicking cells to edit values in place, deleting rows by stable `id`, and keyboard cell navigation.
 
 19. **`OdooHandle`** (`widgets/OdooHandle.tsx`)
-    - Props: `onDragHandle?: () => void; className?: string`
-    - Visual: `GripVertical` drag handle with `cursor-grab` styling, ARIA role and keyboard up/down reorder support.
+    - Props: `onDragStart?: () => void; onDragEnd?: () => void; onMoveUp?: () => void; onMoveDown?: () => void; disabled?: boolean; className?: string`
+    - Visual: `GripVertical` drag handle with `cursor-grab` styling, ARIA role and keyboard up/down reorder support calling `onMoveUp` / `onMoveDown`.
 
 20. **`OdooSignature`** (`widgets/OdooSignature.tsx`)
     - Props: `value?: string; onChange?: (dataUrl: string | null) => void; readOnly?: boolean; width?: number; height?: number; className?: string`
@@ -173,12 +173,12 @@ Build the 29 components across 4 batches using existing monorepo libraries and l
     - Behavior: Enterprise data table with master checkbox selection, sortable column headers, hover highlighting, and empty state.
 
 26. **`OdooCalendarView`** (`views/OdooCalendarView.tsx`)
-    - Props: `events: Array<{ id: string; title: string; date: string; category?: string; color?: number }>; currentDate: Date; onDateChange?: (d: Date) => void; onEventClick?: (ev: any) => void; onSelectSlot?: (d: Date) => void; viewMode?: 'month' | 'week'; className?: string`
-    - Behavior: 7-day grid (Saturday to Friday in Algeria/Arab region), displaying scheduled casework interviews and tasks with color pills.
+    - Props: `events: Array<{ id: string; title: string; start: string; end?: string; color?: number; allDay?: boolean }>; view?: 'month' | 'week' | 'day'; onViewChange?: (view: string) => void; onEventClick?: (ev: any) => void; onDateClick?: (date: string) => void; className?: string`
+    - Behavior: 7-day grid (Saturday to Friday in Algeria/Arab region). Month view displays calendar grid with events; Week view renders 7 day-bucketed columns with time badges and clean event pills.
 
 27. **`OdooPivotTable`** (`views/OdooPivotTable.tsx`)
-    - Props: `rowDimension: { key: string; label: string; values: string[] }; colDimension: { key: string; label: string; values: string[] }; cells: Record<string, number>; measureLabel?: string; className?: string`
-    - Behavior: 2D matrix table displaying aggregate counts (e.g. students per level vs branch), with row and column totals calculated automatically.
+    - Props: `data: Array<Record<string, any>>; rows: Array<{ key: string; label: string }>; columns: Array<{ key: string; label: string }>; measures: Array<{ key: string; label: string; aggregate: 'sum' | 'avg' | 'count' | 'min' | 'max' }>; expandable?: boolean; className?: string`
+    - Behavior: 2D summary matrix cross-tabulating raw data across rows and columns, calculating aggregate values dynamically with automatic row and column totals.
 
 28. **`OdooApproval`** (`workflow/OdooApproval.tsx`)
     - Props: `approver: { name: string; role?: string; avatar?: string }; status: 'pending' | 'approved' | 'rejected'; timestamp?: string; onApprove?: () => void; onReject?: () => void; readOnly?: boolean; className?: string`

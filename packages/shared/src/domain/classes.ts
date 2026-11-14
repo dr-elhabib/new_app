@@ -129,6 +129,11 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
       stream = 'LE';
     }
 
+    const hasExplicitSecondaryWord = /(?:^|\s)(?:ثانوي(?:ة)?|ث)(?:\s|$)/.test(s);
+    if (!stream && !hasExplicitSecondaryWord) {
+      return null;
+    }
+
     const streamCode = stream ? `-${stream}` : '';
     return {
       code: `${year}AS${streamCode}${num}`,

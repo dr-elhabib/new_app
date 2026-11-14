@@ -73,8 +73,8 @@ export function detectFileSchoolType(
     }
   }
 
-  // 3. Scan data rows for recognized class codes/labels
-  for (const row of grid.slice(0, 25)) {
+  // 3. Scan data rows for recognized class codes, streams, or levels
+  for (const row of grid.slice(0, 30)) {
     for (const cell of row) {
       if (!cell || typeof cell !== 'string') continue;
       const parsed = parseClassCode(cell);
@@ -82,6 +82,17 @@ export function detectFileSchoolType(
         if (parsed.level.endsWith('AS')) return 'SECONDARY';
         if (parsed.level.endsWith('AM')) return 'MIDDLE';
         if (parsed.level.endsWith('AP')) return 'PRIMARY';
+      }
+      const norm = normalizeArabic(cell).replace(/جدع/g, 'جذع');
+      if (
+        norm.includes('جذع مشترك') ||
+        norm.includes('علوم تجريبيه') ||
+        norm.includes('تقني رياضي') ||
+        norm.includes('تسيير واقتصاد') ||
+        norm.includes('اداب وفلسفه') ||
+        norm.includes('لغات اجنبيه')
+      ) {
+        return 'SECONDARY';
       }
     }
   }

@@ -23,6 +23,17 @@ export function readHtmlGrid(buffer: Buffer): string[][] {
   if (!tableMatch) return grid;
 
   const tableStart = tableMatch.index!;
+
+  // Capture any title / banner lines before <table> as banner rows
+  const preTable = html.slice(0, tableStart);
+  const preLines = preTable
+    .split(/<br\s*\/?>|<\/p>|<\/div>|\n/i)
+    .map(stripTags)
+    .filter((line) => line.length > 0);
+  for (const line of preLines) {
+    grid.push([line]);
+  }
+
   const tableEnd = html.indexOf('</table>', tableStart);
   const tableHtml = tableEnd === -1 ? html.slice(tableStart) : html.slice(tableStart, tableEnd);
 

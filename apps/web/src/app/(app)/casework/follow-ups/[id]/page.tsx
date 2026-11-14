@@ -4,6 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import type { FollowUpRow, InterviewView, TimelineEntry } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooSheet } from '@/components/odoo/OdooSheet';
+import { Chatter, type ChatterActivity } from '@/components/odoo/Chatter';
+import { OdooStatusbar, type OdooStatusbarStage } from '@/components/odoo/inputs';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/lib/api';
 
 const OUTCOME_AR: Record<string, string> = {
@@ -11,6 +17,12 @@ const OUTCOME_AR: Record<string, string> = {
   CONTINUE: 'تستمر',
   REFERRED: 'أحيلت',
 };
+
+const STAGES: OdooStatusbarStage[] = [
+  { value: 'OPEN', label: 'مفتوحة' },
+  { value: 'RESOLVED', label: 'حُلّت' },
+  { value: 'REFERRED', label: 'أحيلت' },
+];
 
 /** Small inline chart of the term averages, oldest to newest (right to left in RTL). */
 function MarkTrend({ points }: { points: Array<{ term: string; average: number }> }) {
@@ -61,7 +73,7 @@ function MarkTrend({ points }: { points: Array<{ term: string; average: number }
   );
 }
 
-export default function FollowUpPage() {
+export default function FollowUpDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [row, setRow] = useState<FollowUpRow | null>(null);
@@ -91,14 +103,14 @@ export default function FollowUpPage() {
     }
   };
 
-  const close = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCloseConfirm = async () => {
     try {
       await apiFetch(`/follow-ups/${id}/close`, {
         method: 'POST',
         body: JSON.stringify({ status, closeSummary: summary }),
       });
       setClosing(false);
+      setSummary('');
       load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'تعذّر الإغلاق.');
@@ -110,49 +122,75 @@ export default function FollowUpPage() {
     .map((e) => ({ term: e.term, average: e.average }))
     .sort((a, b) => a.term.localeCompare(b.term));
 
+  const chatterActivities: ChatterActivity[] = timeline.map((e, idx) => {
+    if (e.kind === 'OPENED') {
+      return {
+        id: `open-${idx}`,
+        author: 'النظام',
+        date: e.date ?? '—',
+        title: 'فُتحت المتابعة',
+        content: e.titleAr,
+        type: 'system',
+      };
+    }
+    if (e.kind === 'CLOSED') {
+      return {
+        id: `close-${idx}`,
+        author: 'المستشار',
+        date: e.date ?? '—',
+        title: `أُغلقت (${e.status === 'RESOLVED' ? 'حُلّت' : 'أحيلت'})`,
+        content: e.summary,
+        type: 'system',
+      };
+    }
+    if (e.kind === 'INTERVIEW') {
+      return {
+        id: `interview-${e.interviewId}`,
+        author: 'المستشار',
+        date: e.date ?? '—',
+        title: `مقابلة رقم ${e.number}`,
+        content: `${e.diagnosisTitle ? `التشخيص: ${e.diagnosisTitle} · ` : ''}النتيجة: ${OUTCOME_AR[e.outcome ?? ''] ?? e.outcome ?? '—'}`,
+        type: 'interview',
+      };
+    }
+    return {
+      id: `term-${idx}`,
+      author: 'الأكاديميا',
+      date: e.date ?? '—',
+      title: `معدل الفصل ${e.term}`,
+      content: `${e.average.toFixed(2)} / 20`,
+      type: 'note',
+    };
+  });
+
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">{row?.titleAr ?? 'متابعة'}</h1>
-          {row && (
-            <p className="text-sm text-muted-foreground mt-1">
-              {row.studentName} · فُتحت {row.openedOn}
-              {row.stale && (
-                <span className="ms-2 px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">
-                  متوقفة
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          {row?.status === 'OPEN' && (
-            <>
-              <button
-                type="button"
-                onClick={newInterview}
-                className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
-              >
-                مقابلة جديدة
-              </button>
-              <button
-                type="button"
-                onClick={() => setClosing(true)}
-                className="px-4 py-2 border rounded-md text-sm hover:bg-muted"
-              >
-                إغلاق المتابعة
-              </button>
-            </>
-          )}
-          <Link
-            href="/casework/follow-ups"
-            className="px-4 py-2 border rounded-md text-sm hover:bg-muted"
-          >
-            المتابعات
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-4">
+      {/* 1. ControlPanel Header */}
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'المتابعات', href: '/casework/follow-ups' },
+          { label: row?.titleAr ?? 'متابعة' },
+        ]}
+        primaryAction={
+          row?.status === 'OPEN'
+            ? {
+                label: 'مقابلة جديدة',
+                onClick: newInterview,
+              }
+            : undefined
+        }
+        secondaryActions={
+          row?.status === 'OPEN' ? (
+            <button
+              type="button"
+              onClick={() => setClosing(true)}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+            >
+              إغلاق المتابعة
+            </button>
+          ) : undefined
+        }
+      />
 
       {error && (
         <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">
@@ -160,97 +198,150 @@ export default function FollowUpPage() {
         </div>
       )}
 
-      {closing && (
-        <form
-          onSubmit={close}
-          role="dialog"
-          aria-modal="true"
-          className="p-4 border rounded-lg bg-card space-y-3"
-        >
-          <h2 className="font-bold">إغلاق المتابعة</h2>
-          <fieldset className="flex gap-4 text-sm">
-            <label className="flex items-center gap-1">
-              <input
-                type="radio"
-                checked={status === 'RESOLVED'}
-                onChange={() => setStatus('RESOLVED')}
-              />{' '}
-              حُلّت
-            </label>
-            <label className="flex items-center gap-1">
-              <input
-                type="radio"
-                checked={status === 'REFERRED'}
-                onChange={() => setStatus('REFERRED')}
-              />{' '}
-              أحيلت
-            </label>
-          </fieldset>
-          <label className="block text-sm">
-            ملخص الإغلاق (10 أحرف على الأقل)
+      {/* 2. Main Sheet Container */}
+      <OdooSheet
+        ribbon={row?.stale ? { text: 'متوقفة / بحاجة تدخل', variant: 'danger' } : undefined}
+        headerActions={
+          <div className="flex items-center justify-end w-full">
+            <OdooStatusbar
+              stages={STAGES}
+              currentValue={row?.status ?? 'OPEN'}
+              className="border-0 shadow-none"
+            />
+          </div>
+        }
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
+          <div className="lg:col-span-2 space-y-6">
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold text-foreground">{row?.titleAr ?? 'متابعة'}</h1>
+              {row && (
+                <p className="text-sm text-muted-foreground">
+                  التلميذ:{' '}
+                  <Link
+                    href={`/students/${row.studentId}`}
+                    className="font-medium text-foreground hover:underline"
+                  >
+                    {row.studentName}
+                  </Link>
+                  {' · '}
+                  فُتحت بتاريخ: <span className="tabular-nums">{row.openedOn}</span>
+                  {row.closedOn && (
+                    <>
+                      {' · '}أُغلقت بتاريخ: <span className="tabular-nums">{row.closedOn}</span>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+
+            {trend.length >= 2 && (
+              <div className="p-4 border rounded-xl bg-card shadow-2xs">
+                <h2 className="text-sm font-semibold mb-2 text-foreground">تطور المعدل الفصلي</h2>
+                <MarkTrend points={trend} />
+              </div>
+            )}
+
+            {/* Timeline history list */}
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-foreground">سجل الأحداث المباشر</h2>
+              <ol className="relative border-s ms-3 space-y-4">
+                {timeline.map((e, i) => (
+                  <li key={i} className="ms-4">
+                    <span
+                      className="absolute -start-1.5 mt-1.5 h-3 w-3 rounded-full bg-muted-foreground/40"
+                      aria-hidden
+                    />
+                    <div className="text-xs text-muted-foreground">{e.date ?? '—'}</div>
+                    {e.kind === 'OPENED' && (
+                      <div className="text-sm font-medium">فُتحت المتابعة: {e.titleAr}</div>
+                    )}
+                    {e.kind === 'CLOSED' && (
+                      <div className="text-sm">
+                        أُغلقت ({e.status === 'RESOLVED' ? 'حُلّت' : 'أحيلت'}): {e.summary}
+                      </div>
+                    )}
+                    {e.kind === 'INTERVIEW' && (
+                      <Link
+                        href={`/casework/interviews/${e.interviewId}`}
+                        className="text-sm text-primary hover:underline font-medium block"
+                      >
+                        مقابلة رقم {e.number}
+                        {e.diagnosisTitle && ` — ${e.diagnosisTitle}`}
+                        {e.outcome && ` (${OUTCOME_AR[e.outcome] ?? e.outcome})`}
+                      </Link>
+                    )}
+                    {e.kind === 'TERM_AVERAGE' && (
+                      <div className="text-sm">
+                        معدل الفصل {e.term}: <span className="font-mono">{e.average.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+
+          {/* Right sidebar: Chatter activity stream */}
+          <div className="lg:col-span-1">
+            <Chatter activities={chatterActivities} />
+          </div>
+        </div>
+      </OdooSheet>
+
+      {/* Close Modal Dialog */}
+      <OdooConfirmDialog
+        open={closing}
+        onOpenChange={setClosing}
+        title="إغلاق المتابعة"
+        description="حدد مآل المتابعة واكتب ملخص الإغلاق لتوثيق الإجراءات."
+        confirmLabel="تأكيد الإغلاق"
+        confirmDisabled={summary.trim().length < 10}
+        onConfirm={handleCloseConfirm}
+      >
+        <div className="space-y-4 pt-2">
+          <div>
+            <Label className="text-xs font-semibold">مآل الحالة</Label>
+            <div className="flex gap-4 mt-2">
+              <label className="flex items-center gap-1.5 text-sm cursor-pointer">
+                <input
+                  type="radio"
+                  name="status"
+                  checked={status === 'RESOLVED'}
+                  onChange={() => setStatus('RESOLVED')}
+                  className="text-primary"
+                />
+                <span>حُلّت</span>
+              </label>
+              <label className="flex items-center gap-1.5 text-sm cursor-pointer">
+                <input
+                  type="radio"
+                  name="status"
+                  checked={status === 'REFERRED'}
+                  onChange={() => setStatus('REFERRED')}
+                  className="text-primary"
+                />
+                <span>أحيلت</span>
+              </label>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="close-summary" className="text-xs font-semibold">
+              ملخص الإغلاق (10 أحرف على الأقل)
+            </Label>
             <textarea
+              id="close-summary"
               required
               minLength={10}
               rows={4}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              className="block w-full mt-1 border rounded p-2 bg-background"
+              className="block w-full rounded-md border border-input bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              placeholder="أدخل ملخص الإجراءات والنتائج المحققة…"
             />
-          </label>
-          <div className="flex gap-2 justify-end">
-            <button
-              type="button"
-              onClick={() => setClosing(false)}
-              className="px-3 py-1.5 border rounded text-sm"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-3 py-1.5 bg-primary text-primary-foreground rounded text-sm"
-            >
-              تأكيد الإغلاق
-            </button>
           </div>
-        </form>
-      )}
-
-      {trend.length >= 2 && (
-        <div className="p-4 border rounded-lg bg-card">
-          <h2 className="text-sm font-semibold mb-2">تطور المعدل الفصلي</h2>
-          <MarkTrend points={trend} />
         </div>
-      )}
-
-      <ol className="relative border-s ms-3 space-y-4">
-        {timeline.map((e, i) => (
-          <li key={i} className="ms-4">
-            <span
-              className="absolute -start-1.5 mt-1.5 h-3 w-3 rounded-full bg-muted-foreground/40"
-              aria-hidden
-            />
-            <div className="text-xs text-muted-foreground">{e.date ?? '—'}</div>
-            {e.kind === 'OPENED' && <div>فُتحت المتابعة: {e.titleAr}</div>}
-            {e.kind === 'CLOSED' && (
-              <div>
-                أُغلقت ({e.status === 'RESOLVED' ? 'حُلّت' : 'أحيلت'}): {e.summary}
-              </div>
-            )}
-            {e.kind === 'INTERVIEW' && (
-              <Link href={`/casework/interviews/${e.interviewId}`} className="hover:underline">
-                مقابلة رقم {e.number}
-                {e.diagnosisTitle && ` — ${e.diagnosisTitle}`}
-                {e.outcome && ` (${OUTCOME_AR[e.outcome] ?? e.outcome})`}
-              </Link>
-            )}
-            {e.kind === 'TERM_AVERAGE' && (
-              <div>
-                معدل الفصل {e.term}: <span className="font-mono">{e.average.toFixed(2)}</span>
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
+      </OdooConfirmDialog>
     </div>
   );
 }

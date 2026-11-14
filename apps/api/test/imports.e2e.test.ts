@@ -238,4 +238,33 @@ describe('imports pipeline (check-all report and all-or-nothing commit)', () => 
     expect(commitRes.status).toBe(403);
     expect(commitRes.body.code).toBe('YEAR_READ_ONLY');
   });
+
+  it('blocks import when file school type does not match establishment school type', async () => {
+    await createCurrentYear(t);
+    const middleEstId = await createEstablishment(t.db, 'متوسطة الاختبار', 'MIDDLE');
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId: middleEstId,
+      schoolType: 'MIDDLE',
+    });
+    const agent = await loginAgent(t, user.email, password);
+
+    // Upload secondary school grade file (starts with ثانوية ...)
+    const buffer = await makeXlsx([
+      ['ثانوية الشهيد فلان'],
+      ['تحليل النتائج الفصل الأول 2023-2024 أولى ثانوي 1'],
+      ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات'],
+      ['أحمد بن علي', '2008-01-01', '15'],
+    ]);
+    const fileId = await uploadSpreadsheet(agent, buffer);
+
+    const res = await agent.post('/api/imports/GRADES/check').set('x-oriachad', '1').send({
+      fileId,
+      options: { term: 'T1', classCode: '1AS1' },
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('FILE_SCHOOL_TYPE_MISMATCH');
+  });
 });

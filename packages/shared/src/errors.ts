@@ -38,6 +38,7 @@ export const ErrorCode = {
   // imports
   IMPORT_HEADER_MISMATCH: 'IMPORT_HEADER_MISMATCH',
   IMPORT_HAS_ERRORS: 'IMPORT_HAS_ERRORS',
+  FILE_SCHOOL_TYPE_MISMATCH: 'FILE_SCHOOL_TYPE_MISMATCH',
 
   // domain
   STUDENT_ALREADY_ACTIVE: 'STUDENT_ALREADY_ACTIVE',
@@ -98,6 +99,7 @@ function defaultStatusFor(code: ErrorCode): number {
     case ErrorCode.VALIDATION:
     case ErrorCode.IMPORT_HEADER_MISMATCH:
     case ErrorCode.IMPORT_HAS_ERRORS:
+    case ErrorCode.FILE_SCHOOL_TYPE_MISMATCH:
     case ErrorCode.UPLOAD_TOO_LARGE:
     case ErrorCode.UPLOAD_TYPE_NOT_ALLOWED:
     case ErrorCode.READINESS_FAILED:

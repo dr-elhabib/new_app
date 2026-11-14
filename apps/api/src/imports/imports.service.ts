@@ -5,6 +5,9 @@ import {
   ErrorCode,
   type ImportReport,
   locateHeader,
+  normalizeArabic,
+  parseClassCode,
+  type SchoolType,
   UsageEvent,
 } from '@oriachad/shared';
 import { and, desc, eq } from 'drizzle-orm';
@@ -15,10 +18,76 @@ import { AliasesService } from '../aliases/aliases.service';
 import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
-import { files, importBatches } from '../db/schema/index';
+import { establishments, files, importBatches, users } from '../db/schema/index';
 import { UsageService } from '../telemetry/usage.service';
 import { ImportRegistry } from './registry';
 import { readGrid } from './xlsx';
+
+export function detectFileSchoolType(
+  grid: string[][],
+  options?: unknown,
+): SchoolType | null {
+  // 1. Scan top rows (up to 12 rows) for Ministry header banner text
+  const rowsToScan = grid.slice(0, 12);
+  for (const row of rowsToScan) {
+    for (const cell of row) {
+      if (!cell || typeof cell !== 'string') continue;
+      const norm = normalizeArabic(cell);
+      if (
+        norm.includes('ثانويه') ||
+        norm.includes('ثانوي') ||
+        norm.includes('الطور الثانوي') ||
+        norm.includes('التعليم الثانوي')
+      ) {
+        return 'SECONDARY';
+      }
+      if (
+        norm.includes('متوسطه') ||
+        norm.includes('متوسط') ||
+        norm.includes('الطور المتوسط') ||
+        norm.includes('التعليم المتوسط')
+      ) {
+        return 'MIDDLE';
+      }
+      if (
+        norm.includes('ابتدائيه') ||
+        norm.includes('ابتدائي') ||
+        norm.includes('الطور الابتدائي') ||
+        norm.includes('التعليم الابتدائي')
+      ) {
+        return 'PRIMARY';
+      }
+    }
+  }
+
+  // 2. Check options.classCode if present
+  if (options && typeof options === 'object' && 'classCode' in options) {
+    const classCode = (options as { classCode?: unknown }).classCode;
+    if (typeof classCode === 'string' && classCode.trim()) {
+      const parsed = parseClassCode(classCode);
+      if (parsed) {
+        if (parsed.level.endsWith('AS')) return 'SECONDARY';
+        if (parsed.level.endsWith('AM')) return 'MIDDLE';
+        if (parsed.level.endsWith('AP')) return 'PRIMARY';
+      }
+    }
+  }
+
+  // 3. Scan data rows for recognized class codes/labels
+  for (const row of grid.slice(0, 25)) {
+    for (const cell of row) {
+      if (!cell || typeof cell !== 'string') continue;
+      const parsed = parseClassCode(cell);
+      if (parsed) {
+        if (parsed.level.endsWith('AS')) return 'SECONDARY';
+        if (parsed.level.endsWith('AM')) return 'MIDDLE';
+        if (parsed.level.endsWith('AP')) return 'PRIMARY';
+      }
+    }
+  }
+
+  return null;
+}
 
 @Injectable()
 export class ImportsService {
@@ -41,7 +110,7 @@ export class ImportsService {
     fileId: number,
     options?: unknown,
   ): Promise<ImportReport<unknown>> {
-    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId);
+    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId, options);
 
     let parsedOptions: unknown = options;
     if (def.optionsSchema) {
@@ -110,7 +179,7 @@ export class ImportsService {
     skipRows: number[] = [],
     options?: unknown,
   ): Promise<{ batchId: number; committed: number }> {
-    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId);
+    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId, options);
 
     if (scope.readOnly && !(scope.isPreviousYear && def.allowPreviousYear)) {
       throw new AppError(ErrorCode.YEAR_READ_ONLY);
@@ -210,7 +279,12 @@ export class ImportsService {
       .orderBy(desc(importBatches.createdAt));
   }
 
-  private async loadAndVerifyFile(scope: OwnerScope, kind: string, fileId: number) {
+  private async loadAndVerifyFile(
+    scope: OwnerScope,
+    kind: string,
+    fileId: number,
+    options?: unknown,
+  ) {
     const [file] = await this.db.select().from(files).where(eq(files.id, fileId)).limit(1);
 
     if (!file || file.ownerUserId !== scope.adviserId || file.kind !== 'SPREADSHEET') {
@@ -221,6 +295,36 @@ export class ImportsService {
     const buffer = await readFile(fullPath);
     const grid = await readGrid(buffer);
     const def = this.registry.get(kind);
+
+    // Verify school type matches adviser establishment
+    const [user] = await this.db
+      .select({ schoolType: users.schoolType, establishmentId: users.establishmentId })
+      .from(users)
+      .where(eq(users.id, scope.adviserId))
+      .limit(1);
+
+    let expectedType: SchoolType | null = null;
+    if (user?.establishmentId) {
+      const [est] = await this.db
+        .select({ schoolType: establishments.schoolType })
+        .from(establishments)
+        .where(eq(establishments.id, user.establishmentId))
+        .limit(1);
+      expectedType = est?.schoolType ?? null;
+    }
+    if (!expectedType) {
+      expectedType = user?.schoolType ?? null;
+    }
+
+    if (expectedType) {
+      const detectedType = detectFileSchoolType(grid, options);
+      if (detectedType && detectedType !== expectedType) {
+        throw new AppError(ErrorCode.FILE_SCHOOL_TYPE_MISMATCH, {
+          expected: expectedType,
+          detected: detectedType,
+        });
+      }
+    }
 
     return { file, buffer, grid, def };
   }

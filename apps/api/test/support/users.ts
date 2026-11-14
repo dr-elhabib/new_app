@@ -56,10 +56,14 @@ export async function setStatus(
   await db.update(users).set({ status }).where(eq(users.id, userId));
 }
 
-export async function createEstablishment(db: Database): Promise<number> {
+export async function createEstablishment(
+  db: Database,
+  name = 'ثانوية الاختبار',
+  schoolType: SchoolType = 'SECONDARY',
+): Promise<number> {
   const [row] = await db
     .insert(establishments)
-    .values({ name: 'ثانوية الاختبار', schoolType: 'SECONDARY', wilaya: 'Oran', commune: 'Oran' })
+    .values({ name, schoolType, wilaya: 'Oran', commune: 'Oran' })
     .returning();
   if (!row) throw new Error('establishment insert failed');
   return row.id;

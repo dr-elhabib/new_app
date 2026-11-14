@@ -32,6 +32,7 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.IMPORT_HEADER_MISMATCH]:
     'أعمدة الملف لا تطابق تصدير منصة الرقمنة. تأكد من الملف الصحيح.',
   [ErrorCode.IMPORT_HAS_ERRORS]: 'الملف يحتوي على أخطاء. صحّحها أو تجاوز الصفوف قبل الحفظ.',
+  [ErrorCode.FILE_SCHOOL_TYPE_MISMATCH]: 'نوع الملف لا يطابق الطور التعليمي للمؤسسة.',
 
   [ErrorCode.STUDENT_ALREADY_ACTIVE]: 'التلميذ في حالة نشطة بالفعل.',
   [ErrorCode.CLASS_HAS_STUDENTS]: 'لا يمكن أرشفة قسم يضم تلاميذ نشطين.',

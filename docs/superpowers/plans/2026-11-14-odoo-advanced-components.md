@@ -51,13 +51,13 @@
 **Verification:**
 `pnpm --filter @oriachad/web test src/components/odoo/odoo-ribbon.test.tsx`
 
-- [ ] Write failing test in `apps/web/src/components/odoo/odoo-ribbon.test.tsx` checking ribbon rendering and variants.
-- [ ] Run test and confirm failure: `pnpm --filter @oriachad/web test src/components/odoo/odoo-ribbon.test.tsx`.
-- [ ] Create `OdooRibbon.tsx` with pure CSS angular styling.
-- [ ] Update `OdooSheet.tsx` to support the `ribbon` prop.
-- [ ] Update `apps/web/src/app/(app)/students/[id]/page.tsx` and `apps/web/src/app/(app)/casework/interviews/[id]/page.tsx` to pass the appropriate ribbon.
-- [ ] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/odoo-ribbon.test.tsx`.
-- [ ] Commit: `git commit -am "feat(web): add OdooRibbon corner status banner to OdooSheet"`
+- [x] Write failing test in `apps/web/src/components/odoo/odoo-ribbon.test.tsx` checking ribbon rendering and variants.
+- [x] Run test and confirm failure: `pnpm --filter @oriachad/web test src/components/odoo/odoo-ribbon.test.tsx`.
+- [x] Create `OdooRibbon.tsx` with pure CSS angular styling.
+- [x] Update `OdooSheet.tsx` to support the `ribbon` prop.
+- [x] Update `apps/web/src/app/(app)/students/[id]/page.tsx` and `apps/web/src/app/(app)/casework/interviews/[id]/page.tsx` to pass the appropriate ribbon.
+- [x] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/odoo-ribbon.test.tsx`.
+- [x] Commit: `git commit -am "feat(web): add OdooRibbon corner status banner to OdooSheet"`
 
 ---
 
@@ -81,12 +81,12 @@
 **Verification:**
 `pnpm --filter @oriachad/web test src/components/odoo/activity-scheduler-dialog.test.tsx`
 
-- [ ] Write failing test in `apps/web/src/components/odoo/activity-scheduler-dialog.test.tsx` checking dialog open, form fields, and submit callback.
-- [ ] Run test and confirm failure: `pnpm --filter @oriachad/web test src/components/odoo/activity-scheduler-dialog.test.tsx`.
-- [ ] Implement `ActivitySchedulerDialog.tsx`.
-- [ ] Update `Chatter.tsx` to integrate the dialog and display scheduled activities with distinct badge icons.
-- [ ] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/activity-scheduler-dialog.test.tsx src/components/odoo/chatter.test.tsx`.
-- [ ] Commit: `git commit -am "feat(web): build ActivitySchedulerDialog and integrate with Chatter"`
+- [x] Write failing test in `apps/web/src/components/odoo/activity-scheduler-dialog.test.tsx` checking dialog open, form fields, and submit callback.
+- [x] Run test and confirm failure: `pnpm --filter @oriachad/web test src/components/odoo/activity-scheduler-dialog.test.tsx`.
+- [x] Implement `ActivitySchedulerDialog.tsx`.
+- [x] Update `Chatter.tsx` to integrate the dialog and display scheduled activities with distinct badge icons.
+- [x] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/activity-scheduler-dialog.test.tsx src/components/odoo/chatter.test.tsx`.
+- [x] Commit: `git commit -am "feat(web): build ActivitySchedulerDialog and integrate with Chatter"`
 
 ---
 
@@ -110,12 +110,12 @@
 **Verification:**
 `pnpm --filter @oriachad/web test src/components/odoo/command-palette.test.tsx`
 
-- [ ] Write failing test in `apps/web/src/components/odoo/command-palette.test.tsx` asserting open via shortcut, navigation links, and student query.
-- [ ] Run test and confirm failure: `pnpm --filter @oriachad/web test src/components/odoo/command-palette.test.tsx`.
-- [ ] Implement `CommandPalette.tsx` using Radix Dialog and accessible listbox.
-- [ ] Mount `CommandPalette` in `AppShell.tsx` and add header shortcut pill.
-- [ ] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/command-palette.test.tsx`.
-- [ ] Commit: `git commit -am "feat(web): implement Ctrl+K CommandPalette omni-search in AppShell"`
+- [x] Write failing test in `apps/web/src/components/odoo/command-palette.test.tsx` asserting open via shortcut, navigation links, and student query.
+- [x] Run test and confirm failure: `pnpm --filter @oriachad/web test src/components/odoo/command-palette.test.tsx`.
+- [x] Implement `CommandPalette.tsx` using Radix Dialog and accessible listbox.
+- [x] Mount `CommandPalette` in `AppShell.tsx` and add header shortcut pill.
+- [x] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/command-palette.test.tsx`.
+- [x] Commit: `git commit -am "feat(web): implement Ctrl+K CommandPalette omni-search in AppShell"`
 
 ---
 
@@ -142,12 +142,12 @@
 **Verification:**
 `pnpm --filter @oriachad/web test src/components/odoo/kanban-pipeline.test.tsx src/app/\(app\)/casework/follow-ups/follow-ups.test.tsx`
 
-- [ ] Write failing tests for `KanbanPipeline` and `follow-ups.test.tsx`.
-- [ ] Run test and confirm failure.
-- [ ] Implement `KanbanPipeline.tsx`.
-- [ ] Refactor `/casework/follow-ups/page.tsx` to support ControlPanel and dual List/Kanban pipeline rendering.
-- [ ] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/kanban-pipeline.test.tsx src/app/\(app\)/casework/follow-ups/follow-ups.test.tsx`.
-- [ ] Commit: `git commit -am "feat(web): implement KanbanPipeline multi-stage board for casework follow-ups"`
+- [x] Write failing tests for `KanbanPipeline` and `follow-ups.test.tsx`.
+- [x] Run test and confirm failure.
+- [x] Implement `KanbanPipeline.tsx`.
+- [x] Refactor `/casework/follow-ups/page.tsx` to support ControlPanel and dual List/Kanban pipeline rendering.
+- [x] Run test and confirm pass: `pnpm --filter @oriachad/web test src/components/odoo/kanban-pipeline.test.tsx src/app/\(app\)/casework/follow-ups/follow-ups.test.tsx`.
+- [x] Commit: `git commit -am "feat(web): implement KanbanPipeline multi-stage board for casework follow-ups"`
 
 ---
 
@@ -162,7 +162,7 @@
 **Verification:**
 `pnpm --filter @oriachad/web test && pnpm --filter @oriachad/web typecheck && pnpm --filter @oriachad/web lint`
 
-- [ ] Run full test suite and confirm all tests pass.
-- [ ] Run typecheck and confirm 0 errors.
-- [ ] Run linter and confirm 0 errors.
-- [ ] Commit: `git commit -am "chore(web): verify all tests and guidelines gates for advanced Odoo components"`
+- [x] Run full test suite and confirm all tests pass.
+- [x] Run typecheck and confirm 0 errors.
+- [x] Run linter and confirm 0 errors.
+- [x] Commit: `git commit -am "chore(web): verify all tests and guidelines gates for advanced Odoo components"`

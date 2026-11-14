@@ -5,11 +5,6 @@ import type { ImportColumn } from './types';
 
 export const gradeFixedColumns: ImportColumn[] = [
   {
-    key: 'matricule',
-    headers: ['رقم التعريف', 'رقم التسجيل', 'رقم التلميذ', 'الرقم المدرسي', 'matricule', 'id'],
-    required: false,
-  },
-  {
     key: 'fullName',
     headers: [
       'اللقب والاسم',
@@ -107,6 +102,10 @@ const NON_SUBJECT_HEADERS = new Set(
     'الرتبة',
     'الرقم',
     'رقم',
+    'رقم التعريف',
+    'رقم التسجيل',
+    'رقم التلميذ',
+    'الرقم المدرسي',
     'ملاحظة',
     'ملاحظات',
     'الملاحظة',
@@ -145,10 +144,6 @@ export function extractSubjectColumns(
 }
 
 export const gradeRowSchema = z.object({
-  matricule: z.preprocess((v) => {
-    if (v === null || v === undefined || String(v).trim() === '') return null;
-    return String(v).trim();
-  }, z.string().nullable().optional().default(null)),
   fullName: z.preprocess((v) => String(v ?? '').trim(), z.string().min(1, 'MISSING_NAME')),
   birthDate: z.preprocess(
     // A missing date must fail the regex (INVALID_DATE), not the type check ("Expected string").

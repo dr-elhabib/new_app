@@ -35,7 +35,7 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
   if (latinMatch) {
     const year = latinMatch[1]!;
     const type = latinMatch[2]!.toUpperCase();
-    const num = latinMatch[3]!;
+    const num = String(parseInt(latinMatch[3]!, 10));
     const levelKey = `${year}${type}` as Level;
     return {
       code: `${year}${type}${num}`,
@@ -44,13 +44,13 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
     };
   }
 
-  // 2. Middle school Arabic (e.g. "4 م 2", "4 متوسط 2", "رابعة متوسط 1")
+  // 2. Middle school Arabic (e.g. "4 م 2", "4 متوسط 2", "رابعة متوسط 01")
   const middleMatch = s.match(
     /^(1|2|3|4|اولى|أولى|ثانية|ثانيه|ثالثة|ثالثه|رابعة|رابعه)\s*(?:م|متوسط(?:ة)?)\s*(\d+)$/,
   );
   if (middleMatch) {
     const year = YEAR_ARABIC_MAP[middleMatch[1]!]!;
-    const num = middleMatch[2]!;
+    const num = String(parseInt(middleMatch[2]!, 10));
     const level = `${year}AM` as Level;
     return {
       code: `${year}AM${num}`,
@@ -65,7 +65,7 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
   );
   if (primaryMatch) {
     const year = YEAR_ARABIC_MAP[primaryMatch[1]!]!;
-    const num = primaryMatch[2]!;
+    const num = String(parseInt(primaryMatch[2]!, 10));
     const level = `${year}AP` as Level;
     return {
       code: `${year}AP${num}`,
@@ -81,7 +81,7 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
   if (secMatch) {
     const year = YEAR_ARABIC_MAP[secMatch[1]!]!;
     const middlePart = secMatch[2]!.trim();
-    const num = secMatch[3]!;
+    const num = String(parseInt(secMatch[3]!, 10));
     const level = `${year}AS` as Level;
 
     const normMiddle = normalizeArabic(middlePart).replace(/\s+/g, ' ');
@@ -138,7 +138,7 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
   );
   if (secSimpleMatch) {
     const year = YEAR_ARABIC_MAP[secSimpleMatch[1]!]!;
-    const num = secSimpleMatch[2]!;
+    const num = String(parseInt(secSimpleMatch[2]!, 10));
     const level = `${year}AS` as Level;
     return {
       code: `${year}AS${num}`,

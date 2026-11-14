@@ -178,7 +178,6 @@ function DashboardContent() {
                     <span className="font-medium">{s.fullName}</span>
                     <span className="text-xs text-muted-foreground">
                       {s.classCode ?? 'بدون قسم'}
-                      {s.matricule ? ` · ${s.matricule}` : ''}
                     </span>
                   </Link>
                 </li>

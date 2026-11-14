@@ -413,12 +413,6 @@ export default function StudentDetailPage({
                       />
                       <div className="flex-1 min-w-0">
                         <h1 className="text-xl font-bold text-foreground">{student.fullName}</h1>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          رقم التعريف الوطني:{' '}
-                          <span className="font-mono text-foreground font-medium">
-                            {student.matricule || 'غير محدد'}
-                          </span>
-                        </p>
                       </div>
                     </div>
 

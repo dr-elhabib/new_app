@@ -49,7 +49,6 @@ export class StudentsService {
       conditions.push(
         or(
           ilike(students.fullName, `%${q}%`),
-          ilike(students.matricule, `%${q}%`),
           ilike(students.normalizedName, `%${normQ}%`),
         )!,
       );
@@ -58,7 +57,6 @@ export class StudentsService {
     const rows = await this.db
       .select({
         id: students.id,
-        matricule: students.matricule,
         fullName: students.fullName,
         birthDate: students.birthDate,
         sex: students.sex,
@@ -96,7 +94,6 @@ export class StudentsService {
     return {
       items: rows.map((r) => ({
         id: r.id,
-        matricule: r.matricule,
         fullName: r.fullName,
         birthDate: r.birthDate,
         sex: r.sex,
@@ -109,7 +106,7 @@ export class StudentsService {
     };
   }
 
-  /** Quick search for the home page: 2+ characters, normalized name or matricule, 10 rows. */
+  /** Quick search for the home page: 2+ characters, normalized name, 10 rows. */
   async search(scope: OwnerScope, q: string): Promise<StudentSearchResult[]> {
     const term = q.trim();
     if (term.length < 2) return [];
@@ -118,7 +115,6 @@ export class StudentsService {
       .select({
         id: students.id,
         fullName: students.fullName,
-        matricule: students.matricule,
         classId: enrollments.classId,
         classCode: classes.code,
         status: students.status,
@@ -138,7 +134,6 @@ export class StudentsService {
           or(
             ilike(students.normalizedName, `%${normalized}%`),
             ilike(students.fullName, `%${term}%`),
-            ilike(students.matricule, `%${term}%`),
           ),
         ),
       )
@@ -193,7 +188,6 @@ export class StudentsService {
 
     return {
       id: student.id,
-      matricule: student.matricule,
       fullName: student.fullName,
       birthDate: student.birthDate,
       sex: student.sex,
@@ -216,7 +210,6 @@ export class StudentsService {
       updates.fullName = input.fullName;
       updates.normalizedName = normalizeName(input.fullName);
     }
-    if (input.matricule !== undefined) updates.matricule = input.matricule;
     if (input.birthDate !== undefined) updates.birthDate = input.birthDate;
     if (input.sex !== undefined) updates.sex = input.sex;
     if (input.specialNeeds !== undefined) updates.specialNeeds = input.specialNeeds;

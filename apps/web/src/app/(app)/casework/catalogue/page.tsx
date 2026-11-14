@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { DiagnosisView, MergedSupportItem } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooEmptyState } from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 
@@ -12,10 +14,8 @@ export default function CaseworkCataloguePage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Selected Diagnosis for Preview Drawer
   const [selectedDiag, setSelectedDiag] = useState<DiagnosisView | null>(null);
 
-  // Private Support Modal
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [supportTitle, setSupportTitle] = useState('');
   const [supportBody, setSupportBody] = useState('');
@@ -48,7 +48,6 @@ export default function CaseworkCataloguePage() {
     loadCatalogue();
   }, [loadCatalogue]);
 
-  // Categories list
   const categories = Array.from(new Set(diagnoses.map((d) => d.categoryAr)));
 
   const handleCreateSupport = async (e: React.FormEvent) => {
@@ -92,66 +91,47 @@ export default function CaseworkCataloguePage() {
     }
   };
 
+  const filterOptions = [
+    { id: '', label: 'جميع الفئات', active: categoryFilter === '' },
+    ...categories.map((c) => ({ id: c, label: c, active: categoryFilter === c })),
+  ];
+
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">دليل التشخيصات وإجراءات الدعم التربوي</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            دليل رسمي للتشخيصات النفسية والتربوية مع إمكانية إضافة وتخصيص أساليب الدعم الخاصة بك
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <ControlPanel
+        breadcrumbs={[{ label: 'الإرشاد', href: '/casework' }, { label: 'دليل التشخيصات' }]}
+        searchPlaceholder="بحث في التشخيصات أو الإجراءات..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={filterOptions}
+        onFilterToggle={(id) => setCategoryFilter(id)}
+      />
 
       {msg && (
         <div
-          className={`p-4 rounded-md text-sm border ${
+          role="alert"
+          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
             msg.type === 'ok'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'bg-destructive/10 text-destructive border-destructive/20'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
           }`}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      {/* Search & Filter Bar */}
-      <div className="flex flex-wrap items-center gap-4 bg-card border rounded-lg p-4">
-        <div className="flex-1 min-w-[240px]">
-          <input
-            type="text"
-            placeholder="بحث في التشخيصات أو الإجراءات..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full border rounded-md px-3 py-1.5 text-sm bg-background"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="text-sm font-medium">الفئة:</label>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="border rounded px-3 py-1.5 text-sm bg-background"
-          >
-            <option value="">جميع الفئات</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Catalogue Cards Grid */}
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">
           جاري تحميل دليل التشخيصات…
         </div>
       ) : diagnoses.length === 0 ? (
-        <div className="p-12 text-center text-muted-foreground text-sm border border-dashed rounded-lg bg-card">
-          لا توجد نتائج تطابق معايير البحث.
-        </div>
+        <OdooEmptyState
+          title="لا توجد نتائج تطابق معايير البحث."
+          description="حاول تعديل عبارة البحث أو تغيير الفئة المحددة."
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {diagnoses.map((diag) => {
@@ -161,7 +141,7 @@ export default function CaseworkCataloguePage() {
               <div
                 key={diag.id}
                 onClick={() => setSelectedDiag(diag)}
-                className="border rounded-lg p-5 bg-card space-y-3 cursor-pointer hover:border-primary transition shadow-xs flex flex-col justify-between"
+                className="border border-border rounded-xl p-5 bg-card space-y-3 cursor-pointer hover:border-primary/50 transition-colors shadow-2xs flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -170,7 +150,7 @@ export default function CaseworkCataloguePage() {
                     </span>
                     <span className="text-xs font-mono text-muted-foreground">v{diag.version}</span>
                   </div>
-                  <h3 className="text-base font-bold mt-2">{diag.titleAr}</h3>
+                  <h3 className="text-base font-bold mt-2 text-foreground">{diag.titleAr}</h3>
                   {diag.descriptionAr && (
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
                       {diag.descriptionAr}
@@ -178,7 +158,7 @@ export default function CaseworkCataloguePage() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t flex items-center justify-between text-xs text-muted-foreground">
+                <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
                   <span>{officialCount} إجراء رسمي</span>
                   {mineCount > 0 && (
                     <span className="text-primary font-medium">+{mineCount} إجراء خاص بي</span>
@@ -192,14 +172,14 @@ export default function CaseworkCataloguePage() {
 
       {/* Diagnosis Drawer / Preview Modal */}
       {selectedDiag && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-card border rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col">
-            <div className="p-5 border-b flex items-start justify-between gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-background border border-border rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col">
+            <div className="p-5 border-b border-border flex items-start justify-between gap-4">
               <div>
                 <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
                   {selectedDiag.categoryAr}
                 </span>
-                <h2 className="text-xl font-bold mt-1">{selectedDiag.titleAr}</h2>
+                <h2 className="text-xl font-bold mt-1 text-foreground">{selectedDiag.titleAr}</h2>
               </div>
               <button
                 type="button"
@@ -218,14 +198,13 @@ export default function CaseworkCataloguePage() {
                 </div>
               )}
 
-              {/* Supports List */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold">أساليب وإجراءات الدعم التربوي المتاحة:</h4>
+                  <h4 className="text-sm font-bold text-foreground">أساليب وإجراءات الدعم التربوي المتاحة:</h4>
                   <button
                     type="button"
                     onClick={() => setSupportModalOpen(true)}
-                    className="text-xs px-2.5 py-1 bg-primary/10 text-primary hover:bg-primary/20 rounded font-medium transition"
+                    className="text-xs px-2.5 py-1 bg-primary/10 text-primary hover:bg-primary/20 rounded font-medium transition-colors"
                   >
                     + إضافة دعم خاص بي
                   </button>
@@ -242,7 +221,7 @@ export default function CaseworkCataloguePage() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold">{sup.titleAr}</span>
+                        <span className="font-semibold text-foreground">{sup.titleAr}</span>
                         <div className="flex items-center gap-2">
                           {sup.origin === 'MINE' ? (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary text-primary-foreground font-semibold">
@@ -257,15 +236,15 @@ export default function CaseworkCataloguePage() {
                           {sup.origin === 'MINE' && sup.id && (
                             <>
                               {sup.suggestionStatus === 'PENDING' ? (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-800 border border-amber-500/20">
                                   قيد مراجعة الإدارة
                                 </span>
                               ) : sup.suggestionStatus === 'ACCEPTED' ? (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-800 border border-emerald-500/20">
                                   معتمد رسمياً
                                 </span>
                               ) : sup.suggestionStatus === 'DECLINED' ? (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/10 text-destructive border border-destructive/20">
                                   مرفوض
                                 </span>
                               ) : (
@@ -287,7 +266,6 @@ export default function CaseworkCataloguePage() {
                 </div>
               </div>
 
-              {/* Legal Procedures */}
               {selectedDiag.legalProcedures.length > 0 && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-bold text-muted-foreground">
@@ -301,7 +279,6 @@ export default function CaseworkCataloguePage() {
                 </div>
               )}
 
-              {/* Directions */}
               {selectedDiag.directions.length > 0 && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-bold text-muted-foreground">
@@ -316,11 +293,11 @@ export default function CaseworkCataloguePage() {
               )}
             </div>
 
-            <div className="p-4 border-t flex justify-end">
+            <div className="p-4 border-t border-border flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedDiag(null)}
-                className="px-4 py-2 border rounded-md text-sm hover:bg-muted transition"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted transition-colors"
               >
                 إغلاق
               </button>
@@ -331,50 +308,50 @@ export default function CaseworkCataloguePage() {
 
       {/* Add Private Support Modal */}
       {supportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-card border rounded-lg shadow-xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-bold">إضافة إجراء دعم خاص بك</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-background border border-border rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-bold text-foreground">إضافة إجراء دعم خاص بك</h3>
             <p className="text-xs text-muted-foreground">
               هذا الإجراء سيكون متاحاً لك فقط أثناء المقابلات الفردية والجماعية لهذا التشخيص.
             </p>
 
             <form onSubmit={handleCreateSupport} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-medium">عنوان الإجراء:</label>
+                <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>
                 <input
                   type="text"
                   required
                   placeholder="مثال: تقنية البطاقات الملونة للتنظيم الذاتي"
                   value={supportTitle}
                   onChange={(e) => setSupportTitle(e.target.value)}
-                  className="w-full border rounded-md p-2 text-sm bg-background"
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium">تفاصيل الإجراء وكيفية تطبيقه:</label>
+                <label className="text-xs font-semibold text-foreground">تفاصيل الإجراء وكيفية تطبيقه:</label>
                 <textarea
                   required
                   rows={4}
                   placeholder="شرح الإجراء والخطوات العملية..."
                   value={supportBody}
                   onChange={(e) => setSupportBody(e.target.value)}
-                  className="w-full border rounded-md p-2 text-sm bg-background"
+                  className="flex w-full rounded-md border border-input bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 />
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex justify-end gap-3 pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setSupportModalOpen(false)}
-                  className="px-4 py-2 border rounded-md text-sm hover:bg-muted transition"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={savingSupport}
-                  className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition"
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {savingSupport ? 'جاري الحفظ…' : 'حفظ الدعم'}
                 </button>

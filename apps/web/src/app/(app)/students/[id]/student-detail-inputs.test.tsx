@@ -21,7 +21,6 @@ const mockStudent = {
   fullName: 'أمين بن يحيى',
   birthDate: '2009-03-15',
   sex: 'M',
-  matricule: '2024-0042',
   repeating: false,
   status: 'ACTIVE',
   isOrphan: false,

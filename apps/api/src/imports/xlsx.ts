@@ -1,13 +1,17 @@
 import { cellText } from '@oriachad/shared';
 import ExcelJS from 'exceljs';
+import { isHtmlSpreadsheet, readHtmlGrid } from './html-grid';
 
 /**
  * Read the first worksheet from an Excel workbook buffer into a 2D array of string cells.
- * Resolves merged cells to the master cell's value and flattens formatting via cellText.
+ * Handles both real XLSX files and HTML-table files (.xls from the Ministry platform).
  */
 export async function readGrid(buffer: Buffer): Promise<string[][]> {
+  if (isHtmlSpreadsheet(buffer)) {
+    return readHtmlGrid(buffer);
+  }
+
   const workbook = new ExcelJS.Workbook();
-  // ExcelJS xlsx.load takes Buffer or Uint8Array
   await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
   const worksheet = workbook.worksheets[0];
   if (!worksheet) return [];

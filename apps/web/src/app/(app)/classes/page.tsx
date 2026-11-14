@@ -4,14 +4,11 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ClassRow } from '@oriachad/shared';
-import { Button } from '@/components/ui/button';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { FilterBar } from '@/components/ui/filter-bar';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
@@ -179,13 +176,20 @@ function ClassesContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="الأقسام التربوية"
-        description="إدارة الأفواج التربوية وفترات الراحة الأسبوعية وتعيين الأساتذة والمسؤولين."
-        actions={
-          <Button asChild variant="outline">
-            <Link href="/professors">الأساتذة والمواد</Link>
-          </Button>
+      <h1 className="sr-only">الأقسام التربوية</h1>
+      <ControlPanel
+        breadcrumbs={[{ label: 'الأقسام التربوية', href: '/classes' }]}
+        searchQuery={q}
+        onSearchChange={(val) => setQ(val)}
+        searchPlaceholder="بحث بالرمز أو المستوى…"
+        availableViews={['list']}
+        secondaryActions={
+          <Link
+            href="/professors"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+          >
+            الأساتذة والمواد
+          </Link>
         }
       />
 
@@ -204,22 +208,6 @@ function ClassesContent() {
           </button>
         </div>
       )}
-
-      <FilterBar>
-        <div className="flex-1 max-w-sm space-y-1">
-          <Label htmlFor="class-search" className="text-xs font-medium">
-            بحث في الأقسام
-          </Label>
-          <Input
-            id="class-search"
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="بحث بالرمز أو المستوى…"
-            autoComplete="off"
-          />
-        </div>
-      </FilterBar>
 
       <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
         {loading ? (

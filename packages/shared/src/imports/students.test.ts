@@ -31,4 +31,28 @@ describe('students import', () => {
     expect(result.rows[1]?.value.sex).toBe('F');
     expect(result.rows[1]?.value.repeating).toBe(true);
   });
+
+  it('combines separate lastName and firstName columns', () => {
+    const grid: string[][] = [
+      ['رقم التعريف', 'اللقب', 'الاسم', 'الجنس', 'تاريخ الازدياد', 'السنة', 'القسم'],
+      ['1101339270036100', 'بروك', 'إسراء', 'أنثى', '2013-03-01', 'أولى', '1'],
+      ['1001339270463800', 'دهنون', 'فريد', 'ذكر', '2013-06-16', 'رابعة', '3'],
+    ];
+
+    const match = locateHeader(grid, studentImportDef.columns);
+    expect(match).not.toBeNull();
+    expect(match?.rowIndex).toBe(0);
+
+    const result = checkRows(grid, match!, studentImportDef);
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toHaveLength(2);
+
+    expect(result.rows[0]?.value.fullName).toBe('بروك إسراء');
+    expect(result.rows[0]?.value.classLabel).toBe('أولى متوسط 01');
+    expect(result.rows[0]?.value.sex).toBe('F');
+
+    expect(result.rows[1]?.value.fullName).toBe('دهنون فريد');
+    expect(result.rows[1]?.value.classLabel).toBe('رابعة متوسط 03');
+    expect(result.rows[1]?.value.sex).toBe('M');
+  });
 });

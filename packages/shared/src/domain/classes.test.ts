@@ -31,6 +31,20 @@ describe('parseClassCode', () => {
     expect(res?.level).toBe('1AS');
   });
 
+  it('reads "أولى متوسط 01" as 1AM1 (strips leading zero)', () => {
+    const res = parseClassCode('أولى متوسط 01');
+    expect(res).not.toBeNull();
+    expect(res?.code).toBe('1AM1');
+    expect(res?.level).toBe('1AM');
+  });
+
+  it('reads "رابعة متوسط 03" as 4AM3', () => {
+    const res = parseClassCode('رابعة متوسط 03');
+    expect(res).not.toBeNull();
+    expect(res?.code).toBe('4AM3');
+    expect(res?.level).toBe('4AM');
+  });
+
   it('returns null for unknown label "قسم مجهول"', () => {
     const res = parseClassCode('قسم مجهول');
     expect(res).toBeNull();

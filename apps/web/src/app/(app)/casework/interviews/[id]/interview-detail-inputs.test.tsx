@@ -35,7 +35,6 @@ const mockInterview = {
   student: {
     id: 42,
     fullName: 'أمين بن يحيى',
-    matricule: '2024-0042',
     classCode: '4م1',
   },
   tickedSupportKeys: [],

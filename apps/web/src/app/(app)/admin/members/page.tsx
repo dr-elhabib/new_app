@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { AccountStatus, type MemberRow, type SchoolType } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooEmptyState } from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
 
 const STATUS_LABELS: Record<AccountStatus, string> = {
@@ -17,6 +20,8 @@ const SCHOOL_TYPE_LABELS: Record<SchoolType, string> = {
   SECONDARY: 'ثانوي',
 };
 
+type MemberListItem = Omit<MemberRow, 'id'> & { id: string };
+
 export default function AdminMembersPage() {
   const [selectedStatus, setSelectedStatus] = useState<AccountStatus>(AccountStatus.PENDING);
   const [wilaya, setWilaya] = useState('');
@@ -27,7 +32,7 @@ export default function AdminMembersPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   // Preview attestation modal
   const [previewFileId, setPreviewFileId] = useState<number | null>(null);
@@ -69,25 +74,13 @@ export default function AdminMembersPage() {
     loadMembers();
   }, [selectedStatus, wilaya]);
 
-  const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.checked) {
-      setSelectedIds(members.map((m) => m.id));
-    } else {
-      setSelectedIds([]);
-    }
-  };
-
-  const handleToggleRow = (id: number) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
   const handleBulkActivate = async () => {
     if (selectedIds.length === 0) return;
     setLoading(true);
     try {
       await apiFetch('/admin/members/activate', {
         method: 'POST',
-        body: JSON.stringify({ userIds: selectedIds }),
+        body: JSON.stringify({ userIds: selectedIds.map(Number) }),
       });
       loadMembers();
     } catch (err: unknown) {
@@ -134,48 +127,143 @@ export default function AdminMembersPage() {
     }
   };
 
+  const columns: OdooListColumn<MemberListItem>[] = [
+    {
+      key: 'fullName',
+      label: 'المستشار',
+      sortable: true,
+      render: (_val, m) => (
+        <div>
+          <div className="font-semibold text-foreground">{m.fullName}</div>
+          <div className="text-xs text-muted-foreground" dir="ltr">
+            {m.email} · {m.phone}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'establishmentName',
+      label: 'المؤسسة والولاية',
+      sortable: true,
+      render: (_val, m) => (
+        <div>
+          <div className="text-foreground">{m.establishmentName || 'غير محدد'}</div>
+          <div className="text-xs text-muted-foreground">{m.wilaya}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'schoolType',
+      label: 'الطور',
+      render: (_val, m) => (
+        <span className="text-muted-foreground">
+          {m.schoolType ? SCHOOL_TYPE_LABELS[m.schoolType] : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'createdAt',
+      label: 'تاريخ الطلب',
+      sortable: true,
+      render: (_val, m) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {new Date(m.createdAt).toLocaleDateString('ar-DZ')}
+        </span>
+      ),
+    },
+    {
+      key: 'attestationFileId',
+      label: 'الشهادة',
+      render: (_val, m) =>
+        m.attestationFileId ? (
+          <button
+            type="button"
+            onClick={() => setPreviewFileId(m.attestationFileId)}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            معاينة الشهادة
+          </button>
+        ) : (
+          <span className="text-xs text-amber-600">لم تُرفع بعد</span>
+        ),
+    },
+    {
+      key: 'actions',
+      label: 'الإجراءات',
+      render: (_val, m) => (
+        <div className="flex items-center gap-2">
+          {m.status === 'PENDING' && (
+            <>
+              <button
+                type="button"
+                onClick={async () => {
+                  await apiFetch('/admin/members/activate', {
+                    method: 'POST',
+                    body: JSON.stringify({ userIds: [Number(m.id)] }),
+                  });
+                  loadMembers();
+                }}
+                className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+              >
+                تفعيل
+              </button>
+              <button
+                type="button"
+                onClick={() => setRejectingUserId(Number(m.id))}
+                className="rounded bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-colors"
+              >
+                رفض
+              </button>
+            </>
+          )}
+          {m.status === 'ACTIVE' && (
+            <button
+              type="button"
+              onClick={() => handleSuspend(Number(m.id))}
+              className="text-xs text-destructive hover:underline"
+            >
+              تعليق الحساب
+            </button>
+          )}
+          {m.status === 'SUSPENDED' && (
+            <button
+              type="button"
+              onClick={() => handleReinstate(Number(m.id))}
+              className="text-xs text-emerald-600 hover:underline"
+            >
+              إعادة التفعيل
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-brand">إدارة الأعضاء</h1>
-          <p className="text-xs text-slate-500">إجمالي الطلبات: {total}</p>
-        </div>
-        {selectedStatus === AccountStatus.PENDING && selectedIds.length > 0 && (
-          <button
-            onClick={handleBulkActivate}
-            className="rounded bg-brand px-4 py-2 text-sm font-semibold text-white shadow hover:bg-brand-dark"
-          >
-            تفعيل المحدد ({selectedIds.length})
-          </button>
-        )}
-      </div>
-
-      {error && <div className="rounded bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
-
-      {/* Status tabs & filters */}
-      <div className="flex flex-col gap-4 rounded-lg bg-white p-4 shadow sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(STATUS_LABELS) as AccountStatus[]).map((st) => (
-            <button
-              key={st}
-              onClick={() => setSelectedStatus(st)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                selectedStatus === st
-                  ? 'bg-brand text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {STATUS_LABELS[st]}
-            </button>
-          ))}
-        </div>
-
-        <div className="w-full sm:w-64">
+      <ControlPanel
+        breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'الأعضاء' }]}
+        filterOptions={(Object.keys(STATUS_LABELS) as AccountStatus[]).map((st) => ({
+          id: st,
+          label: STATUS_LABELS[st],
+          active: selectedStatus === st,
+        }))}
+        onFilterToggle={(id) => setSelectedStatus(id as AccountStatus)}
+        primaryAction={
+          selectedStatus === AccountStatus.PENDING && selectedIds.length > 0
+            ? {
+                label: `تفعيل المحدد (${selectedIds.length})`,
+                onClick: handleBulkActivate,
+              }
+            : undefined
+        }
+      >
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium text-muted-foreground">الولاية:</label>
           <select
             value={wilaya}
             onChange={(e) => setWilaya(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-800"
+            className="flex h-9 w-64 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="">جميع الولايات</option>
             {wilayas.map((w) => (
@@ -184,139 +272,51 @@ export default function AdminMembersPage() {
               </option>
             ))}
           </select>
+          <span className="text-xs text-muted-foreground">إجمالي الطلبات: {total}</span>
         </div>
-      </div>
+      </ControlPanel>
 
-      {/* Members table */}
-      <div className="overflow-x-auto rounded-lg bg-white shadow">
-        <table className="w-full text-start text-sm text-slate-800">
-          <thead className="border-b bg-slate-50 text-xs text-slate-600">
-            <tr>
-              {selectedStatus === AccountStatus.PENDING && (
-                <th className="p-3">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.length === members.length && members.length > 0}
-                    onChange={handleSelectAll}
-                  />
-                </th>
-              )}
-              <th className="p-3 font-semibold">المستشار</th>
-              <th className="p-3 font-semibold">المؤسسة والولاية</th>
-              <th className="p-3 font-semibold">الطور</th>
-              <th className="p-3 font-semibold">تاريخ الطلب</th>
-              <th className="p-3 font-semibold">الشهادة</th>
-              <th className="p-3 font-semibold">الإجراءات</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {loading && (
-              <tr>
-                <td colSpan={7} className="p-6 text-center text-slate-500">
-                  جاري التحميل…
-                </td>
-              </tr>
-            )}
-            {!loading && members.length === 0 && (
-              <tr>
-                <td colSpan={7} className="p-6 text-center text-slate-500">
-                  لا توجد طلبات في هذه الفئة.
-                </td>
-              </tr>
-            )}
-            {!loading &&
-              members.map((m) => (
-                <tr key={m.id} className="hover:bg-slate-50">
-                  {selectedStatus === AccountStatus.PENDING && (
-                    <td className="p-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(m.id)}
-                        onChange={() => handleToggleRow(m.id)}
-                      />
-                    </td>
-                  )}
-                  <td className="p-3">
-                    <div className="font-semibold">{m.fullName}</div>
-                    <div className="text-xs text-slate-500" dir="ltr">
-                      {m.email} · {m.phone}
-                    </div>
-                  </td>
-                  <td className="p-3">
-                    <div>{m.establishmentName || 'غير محدد'}</div>
-                    <div className="text-xs text-slate-500">{m.wilaya}</div>
-                  </td>
-                  <td className="p-3">{m.schoolType ? SCHOOL_TYPE_LABELS[m.schoolType] : '—'}</td>
-                  <td className="p-3 text-xs text-slate-600">
-                    {new Date(m.createdAt).toLocaleDateString('ar-DZ')}
-                  </td>
-                  <td className="p-3">
-                    {m.attestationFileId ? (
-                      <button
-                        onClick={() => setPreviewFileId(m.attestationFileId)}
-                        className="text-xs font-medium text-brand underline"
-                      >
-                        معاينة الشهادة
-                      </button>
-                    ) : (
-                      <span className="text-xs text-amber-600">لم تُرفع بعد</span>
-                    )}
-                  </td>
-                  <td className="p-3 space-x-2 space-x-reverse">
-                    {m.status === 'PENDING' && (
-                      <>
-                        <button
-                          onClick={async () => {
-                            await apiFetch('/admin/members/activate', {
-                              method: 'POST',
-                              body: JSON.stringify({ userIds: [m.id] }),
-                            });
-                            loadMembers();
-                          }}
-                          className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                        >
-                          تفعيل
-                        </button>
-                        <button
-                          onClick={() => setRejectingUserId(m.id)}
-                          className="rounded bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
-                        >
-                          رفض
-                        </button>
-                      </>
-                    )}
-                    {m.status === 'ACTIVE' && (
-                      <button
-                        onClick={() => handleSuspend(m.id)}
-                        className="text-xs text-rose-600 underline"
-                      >
-                        تعليق الحساب
-                      </button>
-                    )}
-                    {m.status === 'SUSPENDED' && (
-                      <button
-                        onClick={() => handleReinstate(m.id)}
-                        className="text-xs text-emerald-600 underline"
-                      >
-                        إعادة التفعيل
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
+      {error && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive flex items-center justify-between"
+        >
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="font-bold">
+            ×
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="p-12 text-center text-muted-foreground text-sm">جاري التحميل…</div>
+      ) : members.length === 0 ? (
+        <OdooEmptyState
+          title="لا توجد طلبات في هذه الفئة."
+          description="سيظهر هنا أعضاء الفئة المختارة عند توفرهم."
+        />
+      ) : (
+        <OdooListView<MemberListItem>
+          columns={columns}
+          data={members.map((m) => ({ ...m, id: String(m.id) }))}
+          selectedIds={selectedStatus === AccountStatus.PENDING ? selectedIds : undefined}
+          onSelectChange={
+            selectedStatus === AccountStatus.PENDING ? setSelectedIds : undefined
+          }
+          emptyMessage="لا توجد طلبات في هذه الفئة."
+        />
+      )}
 
       {/* Attestation Preview Modal */}
       {previewFileId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex h-5/6 w-full max-w-4xl flex-col rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b px-4 py-3">
-              <h2 className="font-semibold text-slate-800">معاينة شهادة العمل</h2>
+          <div className="flex h-5/6 w-full max-w-4xl flex-col rounded-xl bg-card border border-border shadow-xl">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <h2 className="font-semibold text-foreground">معاينة شهادة العمل</h2>
               <button
+                type="button"
                 onClick={() => setPreviewFileId(null)}
-                className="text-slate-500 hover:text-slate-800"
+                className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 ✕
               </button>
@@ -324,7 +324,7 @@ export default function AdminMembersPage() {
             <div className="flex-1 overflow-hidden p-2">
               <iframe
                 src={`/api/files/${previewFileId}`}
-                className="h-full w-full rounded border"
+                className="h-full w-full rounded border border-border"
                 title="معاينة الشهادة"
               />
             </div>
@@ -337,10 +337,10 @@ export default function AdminMembersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleConfirmReject}
-            className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-xl bg-card border border-border p-6 shadow-xl"
           >
-            <h2 className="mb-3 text-lg font-bold text-slate-800">رفض طلب التسجيل</h2>
-            <p className="mb-4 text-xs text-slate-600">
+            <h2 className="mb-3 text-lg font-bold text-foreground">رفض طلب التسجيل</h2>
+            <p className="mb-4 text-xs text-muted-foreground">
               يرجى كتابة سبب الرفض؛ سيصل هذا السبب في رسالة بريد إلكتروني للمستشار.
             </p>
             <textarea
@@ -349,7 +349,7 @@ export default function AdminMembersPage() {
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="مثال: شهادة العمل غير واضحة المعالم، يرجى إعادة رفع مسح ضوئي عالي الجودة."
-              className="w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
+              className="w-full rounded-md border border-input bg-background p-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -358,14 +358,14 @@ export default function AdminMembersPage() {
                   setRejectingUserId(null);
                   setRejectReason('');
                 }}
-                className="rounded px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm text-muted-foreground hover:bg-muted transition-colors"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
                 disabled={rejecting || rejectReason.trim().length < 3}
-                className="rounded bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center rounded-md bg-destructive text-destructive-foreground px-4 text-sm font-semibold hover:bg-destructive/90 disabled:opacity-50 transition-colors"
               >
                 {rejecting ? 'جاري الرفض…' : 'تأكيد الرفض'}
               </button>

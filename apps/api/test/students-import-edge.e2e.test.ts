@@ -56,7 +56,7 @@ describe('student import: twins and returning students (review findings I2, I3)'
     expect((await check(fileId)).body.canCommit).toBe(true);
     expect((await commit(fileId)).body.committed).toBe(2);
     const rows = await all();
-    expect(rows.map((s) => s.matricule).sort()).toEqual(['1001', '1002']);
+    expect(rows).toHaveLength(2);
     // Importing the same file again updates them in place instead of creating more.
     expect((await commit(await upload([
       ['1001', 'محمد بن يوسف', '2008-01-01', 'ذكر', '1AS1', 'لا'],

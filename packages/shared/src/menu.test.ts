@@ -6,6 +6,9 @@ describe('menuFor', () => {
     expect(menuFor('ADVISER', 'PRIMARY').map((i) => i.labelAr)).toEqual([
       'الرئيسية',
       'التلاميذ',
+      'الأقسام',
+      'الأساتذة',
+      'النقاط',
       'تحليل النتائج',
       'مسار المتابعة',
       'الوثائق',
@@ -32,15 +35,21 @@ describe('menuFor', () => {
       menuFor('ADVISER', 'PRIMARY')
         .filter((i) => i.available)
         .map((i) => i.key),
-    ).toEqual(['home', 'students', 'help']);
+    ).toEqual(['home', 'students', 'classes', 'professors', 'grades', 'help']);
     for (const menu of [menuFor('ADVISER', 'MIDDLE'), menuFor('ADVISER', 'SECONDARY')]) {
       expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual([
         'home',
         'students',
+        'classes',
+        'professors',
+        'grades',
         'program',
+        'journal',
         'interviews',
         'catalogue',
-        'journal',
+        'follow-ups',
+        'groups',
+        'cards',
         'orientation',
         'help',
       ]);

@@ -28,7 +28,6 @@ export class MatchingService {
     const allStudents = await db
       .select({
         id: students.id,
-        matricule: students.matricule,
         fullName: students.fullName,
         normalizedName: students.normalizedName,
         birthDate: students.birthDate,
@@ -50,19 +49,10 @@ export class MatchingService {
     const resultMap = new Map<number, MatchResult>();
 
     for (const r of rows) {
-      const { matricule, fullName, birthDate } = r.value;
+      const { fullName, birthDate } = r.value;
       const normName = normalizeName(fullName);
 
-      // Rule 1: matricule equal -> EXACT
-      if (matricule) {
-        const byMatricule = allStudents.find((s) => s.matricule === matricule);
-        if (byMatricule) {
-          resultMap.set(r.row, { kind: 'EXACT', studentId: byMatricule.id });
-          continue;
-        }
-      }
-
-      // Rule 2: exactly one student with normalizedName and birthDate equal -> EXACT
+      // Rule 1: exactly one student with normalizedName + birthDate -> EXACT
       const byNameAndBirth = allStudents.filter(
         (s) => s.normalizedName === normName && s.birthDate === birthDate,
       );
@@ -71,7 +61,7 @@ export class MatchingService {
         continue;
       }
 
-      // Rule 3: a grade_matches row for this year -> REMEMBERED or SKIP
+      // Rule 2: a grade_matches row for this year -> REMEMBERED or SKIP
       const remembered = rememberedMatches.find(
         (m) => m.rawNormalizedName === normName && m.birthDate === birthDate,
       );
@@ -84,13 +74,13 @@ export class MatchingService {
         continue;
       }
 
-      // Rule 4: UNMATCHED with up to 5 candidates
+      // Rule 3: UNMATCHED with up to 5 candidates
       const candidatesMap = new Map<
         number,
         { studentId: number; fullName: string; birthDate: string }
       >();
 
-      // 4a. Same name & birthDate (e.g. 2 ambiguous students)
+      // 3a. Same name & birthDate (e.g. 2 ambiguous students)
       for (const s of byNameAndBirth) {
         candidatesMap.set(s.id, {
           studentId: s.id,
@@ -99,7 +89,7 @@ export class MatchingService {
         });
       }
 
-      // 4b. Same birth date
+      // 3b. Same birth date
       for (const s of allStudents.filter((s) => s.birthDate === birthDate)) {
         if (candidatesMap.size >= 5) break;
         candidatesMap.set(s.id, {
@@ -109,7 +99,7 @@ export class MatchingService {
         });
       }
 
-      // 4c. Same normalized name
+      // 3c. Same normalized name
       for (const s of allStudents.filter((s) => s.normalizedName === normName)) {
         if (candidatesMap.size >= 5) break;
         candidatesMap.set(s.id, {

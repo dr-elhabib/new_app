@@ -36,7 +36,6 @@ describe('CommandPalette', () => {
           id: 42,
           fullName: 'أمين بن يحيى',
           classCode: '4م1',
-          matricule: '2024-0042',
         },
       ],
       total: 1,

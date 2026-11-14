@@ -13,7 +13,10 @@ import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 import { OdooBreadcrumb, OdooSettingsPage, type OdooSettingsSection } from '@/components/odoo/layout';
 import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog, OdooTagColorEdit, type OdooTag } from '@/components/odoo/widgets';
+
+type DiagnosisListItem = Omit<DiagnosisView, 'id'> & { id: string };
 
 export default function AdminDiagnosesPage() {
   // Catalogue state
@@ -190,6 +193,90 @@ export default function AdminDiagnosesPage() {
     }
   };
 
+  const diagColumns: OdooListColumn<DiagnosisListItem>[] = [
+    {
+      key: 'categoryAr',
+      label: 'الفئة',
+      sortable: true,
+      render: (_val, d) => (
+        <button
+          type="button"
+          onClick={() =>
+            setEditingTag({
+              id: d.categoryAr,
+              label: d.categoryAr,
+              color: categoryColors[d.categoryAr] ?? 1,
+            })
+          }
+          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+          title="تعديل لون الفئة"
+        >
+          <span>{d.categoryAr}</span>
+          <span className="text-[10px] opacity-60">✎</span>
+        </button>
+      ),
+    },
+    {
+      key: 'titleAr',
+      label: 'عنوان التشخيص',
+      sortable: true,
+      render: (_val, d) => <span className="font-semibold text-foreground">{d.titleAr}</span>,
+    },
+    {
+      key: 'supports',
+      label: 'أساليب الدعم',
+      render: (_val, d) => (
+        <span className="text-muted-foreground text-xs">{d.supports.length} أسلوب</span>
+      ),
+    },
+    {
+      key: 'legalProcedures',
+      label: 'الإجراءات القانونية',
+      render: (_val, d) => (
+        <span className="text-muted-foreground text-xs">{d.legalProcedures.length} إجراء</span>
+      ),
+    },
+    {
+      key: 'version',
+      label: 'الإصدار',
+      sortable: true,
+      render: (_val, d) => (
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">v{d.version}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, d) => (
+        <div className="flex items-center justify-end gap-2">
+          <Link
+            href={`/admin/diagnoses/${d.id}/rules`}
+            className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+          >
+            شروط الاقتراح
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              const original = diagnoses.find((diag) => diag.id === Number(d.id));
+              if (original) openEditModal(original);
+            }}
+            className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+          >
+            تعديل
+          </button>
+          <button
+            type="button"
+            onClick={() => setArchiveConfirmId(Number(d.id))}
+            className="inline-flex h-8 items-center justify-center rounded-md text-xs font-medium text-destructive hover:bg-destructive/10 px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            أرشفة
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   const catalogueContent = (
     <div className="space-y-4">
       <div className="flex items-center justify-between pb-2">
@@ -217,73 +304,11 @@ export default function AdminDiagnosesPage() {
           onAction={openCreateModal}
         />
       ) : (
-        <div className="border border-border rounded-xl overflow-hidden bg-card shadow-2xs">
-          <table className="w-full text-start text-sm">
-            <thead className="bg-muted/50 text-muted-foreground font-semibold border-b border-border text-xs">
-              <tr>
-                <th className="p-3 text-start">الفئة</th>
-                <th className="p-3 text-start">عنوان التشخيص</th>
-                <th className="p-3 text-start">أساليب الدعم</th>
-                <th className="p-3 text-start">الإجراءات القانونية</th>
-                <th className="p-3 text-start">الإصدار</th>
-                <th className="p-3 text-end">إجراءات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {diagnoses.map((d) => (
-                <tr key={d.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="p-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditingTag({
-                          id: d.categoryAr,
-                          label: d.categoryAr,
-                          color: categoryColors[d.categoryAr] ?? 1,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                      title="تعديل لون الفئة"
-                    >
-                      <span>{d.categoryAr}</span>
-                      <span className="text-[10px] opacity-60">✎</span>
-                    </button>
-                  </td>
-                  <td className="p-3 font-semibold text-foreground">{d.titleAr}</td>
-                  <td className="p-3 text-muted-foreground text-xs">{d.supports.length} أسلوب</td>
-                  <td className="p-3 text-muted-foreground text-xs">
-                    {d.legalProcedures.length} إجراء
-                  </td>
-                  <td className="p-3 font-mono text-xs tabular-nums text-muted-foreground">v{d.version}</td>
-                  <td className="p-3 text-end">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/admin/diagnoses/${d.id}/rules`}
-                        className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
-                      >
-                        شروط الاقتراح
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(d)}
-                        className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
-                      >
-                        تعديل
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setArchiveConfirmId(d.id)}
-                        className="inline-flex h-8 items-center justify-center rounded-md text-xs font-medium text-destructive hover:bg-destructive/10 px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      >
-                        أرشفة
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <OdooListView<DiagnosisListItem>
+          columns={diagColumns}
+          data={diagnoses.map((d) => ({ ...d, id: String(d.id) }))}
+          emptyMessage="لا توجد تشخيصات مسجلة حالياً."
+        />
       )}
     </div>
   );

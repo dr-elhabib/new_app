@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ClassRow, DiagnosisView, GroupRow, GroupView, StudentRow } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooEmptyState } from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
 
 const SOURCE_AR: Record<GroupRow['source'], string> = {
@@ -78,48 +80,56 @@ export default function GroupsPage() {
   };
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">أفواج الإرشاد</h1>
-          <p className="text-sm mt-1">
-            <Link href="/casework/interviews" className="underline">
+    <div className="space-y-4">
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'الإرشاد' },
+          { label: 'أفواج الإرشاد' },
+        ]}
+        primaryAction={{
+          label: '+ فوج جديد',
+          onClick: () => setCreating(true),
+        }}
+        secondaryActions={
+          <div className="flex items-center gap-2">
+            <Link
+              href="/casework/interviews"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted transition-colors"
+            >
               المقابلات
-            </Link>{' '}
-            ·{' '}
-            <Link href="/casework/follow-ups" className="underline">
+            </Link>
+            <Link
+              href="/casework/follow-ups"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted transition-colors"
+            >
               المتابعات
             </Link>
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
-        >
-          + فوج جديد
-        </button>
-      </div>
+          </div>
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">
+        <div
+          role="alert"
+          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive"
+        >
           {error}
         </div>
       )}
 
       {creating && (
-        <form onSubmit={submit} className="p-5 border rounded-lg bg-card space-y-4">
-          <h2 className="font-bold">فوج جديد</h2>
-          <label className="block text-sm">
+        <form onSubmit={submit} className="p-5 border border-border rounded-xl bg-card space-y-4 shadow-2xs">
+          <h2 className="font-bold text-foreground">فوج جديد</h2>
+          <label className="block text-sm text-foreground">
             اسم الفوج
             <input
               required
               value={nameAr}
               onChange={(e) => setNameAr(e.target.value)}
-              className="block w-full mt-1 border rounded p-2 bg-background"
+              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </label>
-          <div className="flex border rounded-md overflow-hidden text-sm w-fit" role="tablist">
+          <div className="flex bg-muted/60 p-1 rounded-lg border border-border w-fit" role="tablist">
             {(['CLASS', 'LIST', 'DIAGNOSIS'] as const).map((m) => (
               <button
                 key={m}
@@ -127,7 +137,11 @@ export default function GroupsPage() {
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                className={`px-3 py-2 ${mode === m ? 'bg-muted font-semibold' : ''}`}
+                className={`px-3 py-1.5 text-sm rounded-md font-medium transition-colors ${
+                  mode === m
+                    ? 'bg-background shadow-xs text-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
                 {m === 'CLASS' ? 'من قسم' : m === 'LIST' ? 'اختيار التلاميذ' : 'من تشخيص'}
               </button>
@@ -139,7 +153,7 @@ export default function GroupsPage() {
               {classes.map((c) => (
                 <label
                   key={c.id}
-                  className="flex items-center gap-1 px-2 py-1 border rounded text-sm"
+                  className="flex items-center gap-1 px-2 py-1 border border-border rounded-md text-sm bg-background hover:bg-muted/40 transition-colors cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -160,11 +174,11 @@ export default function GroupsPage() {
                 placeholder="بحث بالاسم"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="border rounded p-2 text-sm bg-background w-full"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
               />
-              <div className="max-h-64 overflow-y-auto border rounded divide-y">
+              <div className="max-h-64 overflow-y-auto border border-border rounded-lg divide-y divide-border bg-background">
                 {studentsList.map((s) => (
-                  <label key={s.id} className="flex items-center gap-2 p-2 text-sm">
+                  <label key={s.id} className="flex items-center gap-2 p-2 text-sm hover:bg-muted/40 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={studentIds.includes(s.id)}
@@ -178,13 +192,13 @@ export default function GroupsPage() {
             </div>
           )}
           {mode === 'DIAGNOSIS' && (
-            <label className="block text-sm">
+            <label className="block text-sm text-foreground">
               التشخيص (التلاميذ الذين آخر مقابلة منجزة لهم هذا العام بهذا التشخيص)
               <select
                 required
                 value={diagnosisId}
                 onChange={(e) => setDiagnosisId(Number(e.target.value) || '')}
-                className="block w-full mt-1 border rounded p-2 bg-background"
+                className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 <option value="">—</option>
                 {diagnoses.map((d) => (
@@ -200,13 +214,13 @@ export default function GroupsPage() {
             <button
               type="button"
               onClick={() => setCreating(false)}
-              className="px-3 py-1.5 border rounded text-sm"
+              className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="px-3 py-1.5 bg-primary text-primary-foreground rounded text-sm"
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               إنشاء
             </button>
@@ -215,18 +229,21 @@ export default function GroupsPage() {
       )}
 
       {groups.length === 0 ? (
-        <p className="p-10 text-center text-sm text-muted-foreground border border-dashed rounded-md">
-          لا توجد أفواج بعد.
-        </p>
+        <OdooEmptyState
+          title="لا توجد أفواج بعد"
+          description="أنشئ فوجًا جديدًا لتجميع التلاميذ حسب القسم أو التشخيص أو قائمة مخصصة."
+          actionLabel="+ فوج جديد"
+          onAction={() => setCreating(true)}
+        />
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {groups.map((g) => (
             <li key={g.id}>
               <Link
                 href={`/casework/groups/${g.id}`}
-                className="block p-4 border rounded-lg bg-card hover:bg-muted/40"
+                className="block p-4 border border-border rounded-xl bg-card hover:border-primary/50 transition-colors shadow-2xs"
               >
-                <div className="font-semibold">{g.nameAr}</div>
+                <div className="font-semibold text-foreground">{g.nameAr}</div>
                 <div className="text-xs text-muted-foreground mt-1">
                   {SOURCE_AR[g.source]} · {g.membersCount} تلميذ · {g.sessionsCount} حصة
                 </div>

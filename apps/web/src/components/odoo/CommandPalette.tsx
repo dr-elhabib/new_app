@@ -256,11 +256,6 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                             <span className="rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground font-semibold">
                               {student.classCode || 'بدون قسم'}
                             </span>
-                            {student.matricule && (
-                              <span className="font-mono text-muted-foreground tabular-nums">
-                                {student.matricule}
-                              </span>
-                            )}
                           </div>
                         </button>
                       </li>

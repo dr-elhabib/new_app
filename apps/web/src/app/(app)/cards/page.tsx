@@ -4,12 +4,8 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { TechnicalCardDetail, TechnicalCardRow } from '@oriachad/shared';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { FilterBar } from '@/components/ui/filter-bar';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { PageHeader } from '@/components/ui/page-header';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooEmptyState } from '@/components/odoo/inputs';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
@@ -24,7 +20,6 @@ function CardsContent() {
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
-  // URL-driven search
   const [q, setQ] = useUrlParam('q');
 
   const load = useCallback(() => {
@@ -68,21 +63,23 @@ function CardsContent() {
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="البطاقات التقنية"
-        description={
-          <>
-            نسخك من البطاقات المرجعية وبطاقاتك الخاصة لهذه السنة الدراسية ·{' '}
-            <Link href="/program/year" className="underline hover:text-primary">
-              البرنامج السنوي
-            </Link>
-          </>
-        }
-        actions={
-          <Button type="button" onClick={() => setCreateOpen(true)} disabled={creating}>
-            + بطاقة خاصة
-          </Button>
+    <div className="space-y-4">
+      <ControlPanel
+        breadcrumbs={[{ label: 'البطاقات التقنية' }]}
+        searchPlaceholder="بحث بعنوان البطاقة…"
+        searchQuery={q}
+        onSearchChange={setQ}
+        primaryAction={{
+          label: '+ بطاقة خاصة',
+          onClick: () => setCreateOpen(true),
+        }}
+        secondaryActions={
+          <Link
+            href="/program/year"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+          >
+            البرنامج السنوي
+          </Link>
         }
       />
 
@@ -103,22 +100,6 @@ function CardsContent() {
         </div>
       )}
 
-      <FilterBar>
-        <div className="flex-1 max-w-sm space-y-1">
-          <Label htmlFor="card-search" className="text-xs font-medium">
-            بحث في البطاقات
-          </Label>
-          <Input
-            id="card-search"
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="بحث بعنوان البطاقة…"
-            autoComplete="off"
-          />
-        </div>
-      </FilterBar>
-
       <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -127,10 +108,11 @@ function CardsContent() {
             <Skeleton className="h-36 w-full rounded-xl" />
           </div>
         ) : filteredCards.length === 0 ? (
-          <EmptyState
+          <OdooEmptyState
             title="لا توجد بطاقات بعد"
             description="تُنسخ البطاقات المرجعية تلقائيًا عند تفعيل حسابك أو عند نشرها."
-            action={{ label: 'البرنامج السنوي', href: '/program/year' }}
+            actionLabel="البرنامج السنوي"
+            onAction={() => router.push('/program/year')}
           />
         ) : (
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -139,7 +121,7 @@ function CardsContent() {
               return (
                 <li
                   key={card.id}
-                  className="p-4 border border-border rounded-xl bg-card space-y-3 shadow-sm hover:border-primary/40 transition-colors"
+                  className="p-4 border border-border rounded-xl bg-card space-y-3 shadow-2xs hover:border-primary/40 transition-colors"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
@@ -161,18 +143,19 @@ function CardsContent() {
                     {card.category} · <span className="tabular-nums">{card.stepsCount}</span> خطوات
                   </p>
                   <div className="flex gap-2 pt-1">
-                    <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-                      <Link href={`/cards/${card.id}`}>فتح</Link>
-                    </Button>
-                    <Button
+                    <Link
+                      href={`/cards/${card.id}`}
+                      className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted transition-colors"
+                    >
+                      فتح
+                    </Link>
+                    <button
                       type="button"
-                      variant="outline"
-                      size="sm"
                       onClick={() => clone(card.id)}
-                      className="h-7 text-xs"
+                      className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted transition-colors"
                     >
                       نسخ
-                    </Button>
+                    </button>
                   </div>
                 </li>
               );

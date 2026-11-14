@@ -2,13 +2,11 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Upload } from 'lucide-react';
 import type { ClassRow, ImportReport, ProfessorRow, SchoolSlot } from '@oriachad/shared';
 import { SlotGrid } from '@/components/SlotGrid';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { Button } from '@/components/ui/button';
-import { FilterBar } from '@/components/ui/filter-bar';
-import { Label } from '@/components/ui/label';
-import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
@@ -31,8 +29,11 @@ function ProfessorsContent() {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // URL-driven filters
+  const [q, setQ] = useUrlParam('q');
   const [selectedSubject, setSelectedSubject] = useUrlParam('subject');
   const [activeFilter, setActiveFilter] = useUrlParam('active', 'ALL');
+  const [viewParam, setViewParam] = useUrlParam('view', 'list');
+  const [view, setView] = useState<OdooViewType>((viewParam as OdooViewType) || 'list');
 
   // Import modal
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -379,31 +380,89 @@ function ProfessorsContent() {
     },
   ];
 
+  const handleViewChange = (v: OdooViewType) => {
+    setView(v);
+    setViewParam(v);
+  };
+
+  const filterOptions = [
+    { id: 'ACTIVE', label: 'النشطون فقط', active: activeFilter === 'ACTIVE' },
+    { id: 'INACTIVE', label: 'غير النشطين', active: activeFilter === 'INACTIVE' },
+  ];
+
+  const groupByOptions = uniqueSubjects.map((s) => ({
+    id: s,
+    label: s,
+    active: selectedSubject === s,
+  }));
+
+  const activeFilters = [
+    ...(activeFilter !== 'ALL'
+      ? [{ id: activeFilter, label: activeFilter === 'ACTIVE' ? 'النشطون فقط' : 'غير النشطين' }]
+      : []),
+    ...(selectedSubject ? [{ id: `subject:${selectedSubject}`, label: `المادة: ${selectedSubject}` }] : []),
+  ];
+
+  const handleFilterToggle = (id: string) => {
+    setActiveFilter(activeFilter === id ? 'ALL' : id);
+  };
+
+  const handleGroupByToggle = (id: string) => {
+    setSelectedSubject(selectedSubject === id ? '' : id);
+  };
+
+  const handleFilterRemove = (id: string) => {
+    if (id === 'ACTIVE' || id === 'INACTIVE') {
+      setActiveFilter('ALL');
+    } else if (id.startsWith('subject:')) {
+      setSelectedSubject('');
+    }
+  };
+
+  const filteredBySearch = professors.filter((p) => {
+    if (!q.trim()) return true;
+    const query = q.trim().toLowerCase();
+    return (
+      p.fullName.toLowerCase().includes(query) ||
+      p.subjectCode.toLowerCase().includes(query) ||
+      (p.subjectNameAr && p.subjectNameAr.toLowerCase().includes(query))
+    );
+  });
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="الأساتذة والمواد"
-        description="إدارة الطاقم التربوي، منسقي المواد، الساعات الشاغرة والإسناد التربوي للموسم الحالي."
-        actions={
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline">
-              <Link href="/classes">الأقسام التربوية</Link>
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setImportModalOpen(true);
-                setSelectedFile(null);
-                setCheckReport(null);
-                setImportError(null);
-              }}
-              className="gap-2"
-            >
-              <Upload className="size-4" aria-hidden="true" />
-              استيراد قائمة الأساتذة
-            </Button>
-          </div>
+      <h1 className="sr-only">الأساتذة والمواد</h1>
+      <ControlPanel
+        breadcrumbs={[{ label: 'الأساتذة والمواد', href: '/professors' }]}
+        searchQuery={q}
+        onSearchChange={(val) => setQ(val)}
+        searchPlaceholder="بحث بالاسم أو المادة…"
+        currentView={view}
+        onViewChange={handleViewChange}
+        availableViews={['list']}
+        primaryAction={{
+          label: 'استيراد قائمة الأساتذة',
+          onClick: () => {
+            setImportModalOpen(true);
+            setSelectedFile(null);
+            setCheckReport(null);
+            setImportError(null);
+          },
+        }}
+        secondaryActions={
+          <Link
+            href="/classes"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+          >
+            الأقسام التربوية
+          </Link>
         }
+        filterOptions={filterOptions}
+        onFilterToggle={handleFilterToggle}
+        groupByOptions={groupByOptions}
+        onGroupByToggle={handleGroupByToggle}
+        activeFilters={activeFilters}
+        onFilterRemove={handleFilterRemove}
       />
 
       {msg && (
@@ -422,50 +481,6 @@ function ProfessorsContent() {
         </div>
       )}
 
-      <FilterBar
-        actions={
-          <span className="text-sm text-muted-foreground">
-            إجمالي الأساتذة:{' '}
-            <strong className="tabular-nums text-foreground">{professors.length}</strong>
-          </span>
-        }
-      >
-        <div className="w-56 space-y-1">
-          <Label htmlFor="subject-filter" className="text-xs font-medium">
-            المادة
-          </Label>
-          <select
-            id="subject-filter"
-            value={selectedSubject}
-            onChange={(e) => setSelectedSubject(e.target.value)}
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="">جميع المواد</option>
-            {uniqueSubjects.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="w-48 space-y-1">
-          <Label htmlFor="active-filter" className="text-xs font-medium">
-            الحالة
-          </Label>
-          <select
-            id="active-filter"
-            value={activeFilter}
-            onChange={(e) => setActiveFilter(e.target.value)}
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="ALL">الكل</option>
-            <option value="ACTIVE">النشطون فقط</option>
-            <option value="INACTIVE">غير النشطين</option>
-          </select>
-        </div>
-      </FilterBar>
-
       <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
         {loading ? (
           <div className="space-y-4 rounded-xl border border-border bg-card p-6">
@@ -473,7 +488,7 @@ function ProfessorsContent() {
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-24 w-full" />
           </div>
-        ) : professors.length === 0 ? (
+        ) : filteredBySearch.length === 0 ? (
           <OdooEmptyState
             title="لا يوجد أساتذة مسجلين في هذا الموسم."
             description="يمكنك استيراد الأساتذة عبر ملف إكسل من منصة الرقمنة."
@@ -488,7 +503,7 @@ function ProfessorsContent() {
         ) : (
           <OdooListView<ProfessorListItem>
             columns={columns}
-            data={professors.map((p) => ({ ...p, id: String(p.id) }))}
+            data={filteredBySearch.map((p) => ({ ...p, id: String(p.id) }))}
             emptyMessage="لا يوجد أساتذة مسجلين في هذا الموسم."
           />
         )}
@@ -631,7 +646,7 @@ function ProfessorsContent() {
                 <OdooBinaryFile
                   filename={selectedFile?.name}
                   sizeBytes={selectedFile?.size}
-                  accept=".xlsx"
+                  accept=".xlsx,.xls"
                   onUpload={(file) => setSelectedFile(file)}
                   onClear={() => setSelectedFile(null)}
                 />

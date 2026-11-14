@@ -1,4 +1,4 @@
-import { relations, sql } from 'drizzle-orm';
+import { relations } from 'drizzle-orm';
 import {
   boolean,
   date,
@@ -11,7 +11,6 @@ import {
   text,
   timestamp,
   unique,
-  uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
 import { timestamps } from './columns';
@@ -58,7 +57,6 @@ export const students = pgTable(
     adviserId: integer('adviser_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    matricule: varchar('matricule', { length: 30 }),
     fullName: varchar('full_name', { length: 255 }).notNull(),
     normalizedName: varchar('normalized_name', { length: 255 }).notNull(),
     birthDate: date('birth_date', { mode: 'string' }).notNull(),
@@ -77,9 +75,6 @@ export const students = pgTable(
       t.normalizedName,
       t.birthDate,
     ),
-    uniqueIndex('students_adviser_matricule_idx')
-      .on(t.adviserId, t.matricule)
-      .where(sql`matricule IS NOT NULL`),
   ],
 );
 

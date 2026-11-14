@@ -220,7 +220,6 @@ describe('Today home and setup wizard (2.19, 2.20)', () => {
     const { agent, id } = await adviser();
     await t.db.insert(students).values({
       adviserId: id,
-      matricule: '123456',
       fullName: 'أحمد بن علي',
       normalizedName: normalizeName('أحمد بن علي'),
       birthDate: '2009-01-01',
@@ -230,12 +229,9 @@ describe('Today home and setup wizard (2.19, 2.20)', () => {
     const res = await agent.get(`/api/students/search?q=${encodeURIComponent('احمد')}`);
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toMatchObject({ fullName: 'أحمد بن علي', matricule: '123456' });
+    expect(res.body[0]).toMatchObject({ fullName: 'أحمد بن علي' });
 
     expect((await agent.get('/api/students/search?q=%D8%A7')).body).toEqual([]);
-    expect(
-      (await agent.get(`/api/students/search?q=${encodeURIComponent('1234')}`)).body,
-    ).toHaveLength(1);
   });
 
   it('grade progress uses the term containing today and its lock', async () => {

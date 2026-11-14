@@ -8,7 +8,6 @@ export type StudentSex = z.infer<typeof studentSexSchema>;
 
 export const studentRowViewSchema = z.object({
   id: z.number().int(),
-  matricule: z.string().nullable(),
   fullName: z.string(),
   birthDate: z.string(),
   sex: studentSexSchema,
@@ -40,7 +39,6 @@ export type StudentDetail = z.infer<typeof studentDetailViewSchema>;
 
 export const updateStudentSchema = z.object({
   fullName: z.string().min(1).optional(),
-  matricule: z.string().nullable().optional(),
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   sex: studentSexSchema.optional(),
   specialNeeds: z.string().nullable().optional(),
@@ -64,7 +62,6 @@ export type RemoveStudentInput = z.infer<typeof removeStudentSchema>;
 export interface StudentSearchResult {
   id: number;
   fullName: string;
-  matricule: string | null;
   classId: number | null;
   classCode: string | null;
   status: StudentStatus;

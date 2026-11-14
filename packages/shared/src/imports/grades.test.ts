@@ -41,18 +41,17 @@ describe('grades import domain', () => {
   });
 
   it('subject headers are detected after the fixed columns, in any order', () => {
-    const headers = ['رقم التعريف', 'اللقب والاسم', 'تاريخ الميلاد', 'الإعادة', 'الرياضيات', 'العلوم الفيزيائية'];
+    const headers = ['اللقب والاسم', 'تاريخ الميلاد', 'الإعادة', 'الرياضيات', 'العلوم الفيزيائية'];
     const columnIndex = {
-      matricule: 0,
-      fullName: 1,
-      birthDate: 2,
-      repeating: 3,
+      fullName: 0,
+      birthDate: 1,
+      repeating: 2,
     };
 
     const subs = extractSubjectColumns(headers, columnIndex);
     expect(subs).toEqual([
-      { colIndex: 4, header: 'الرياضيات' },
-      { colIndex: 5, header: 'العلوم الفيزيائية' },
+      { colIndex: 3, header: 'الرياضيات' },
+      { colIndex: 4, header: 'العلوم الفيزيائية' },
     ]);
   });
 });

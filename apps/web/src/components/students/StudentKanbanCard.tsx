@@ -24,9 +24,6 @@ export function StudentKanbanCard({ student }: { student: StudentRow }) {
             >
               {student.fullName}
             </Link>
-            <span className="font-mono text-[11px] text-muted-foreground block">
-              {student.matricule || 'بدون رقم'}
-            </span>
           </div>
         </div>
 

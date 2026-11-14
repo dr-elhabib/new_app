@@ -136,15 +136,6 @@ function StudentsContent() {
 
   const columns: OdooListColumn<StudentListItem>[] = [
     {
-      key: 'matricule',
-      label: 'رقم التعريف',
-      sortable: true,
-      width: '120px',
-      render: (_val, std) => (
-        <span className="font-mono text-xs text-muted-foreground">{std.matricule || '—'}</span>
-      ),
-    },
-    {
       key: 'fullName',
       label: 'اللقب والاسم',
       sortable: true,
@@ -375,7 +366,7 @@ function StudentsContent() {
             </div>
 
             <p className="text-sm text-muted-foreground">
-              قم برفع ملف Excel (.xlsx) المستخرج من الأرضية الرقمية لوزارة التربية الوطنية.
+              قم برفع ملف Excel (.xlsx أو .xls) المستخرج من الأرضية الرقمية لوزارة التربية الوطنية.
             </p>
 
             {importError && (
@@ -389,7 +380,7 @@ function StudentsContent() {
                 <OdooBinaryFile
                   filename={selectedFile?.name}
                   sizeBytes={selectedFile?.size}
-                  accept=".xlsx"
+                  accept=".xlsx,.xls"
                   onUpload={(file) => setSelectedFile(file)}
                   onClear={() => setSelectedFile(null)}
                 />

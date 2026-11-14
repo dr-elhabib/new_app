@@ -9,7 +9,13 @@ import type {
   InterviewView,
   StudentSearchResult,
 } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
+
+type InterviewListItem = Omit<InterviewView, 'id'> & { id: string };
 
 export default function InterviewsListPage() {
   const [interviews, setInterviews] = useState<InterviewView[]>([]);
@@ -18,13 +24,11 @@ export default function InterviewsListPage() {
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // New interview modal
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [newKind, setNewKind] = useState<'INDIVIDUAL' | 'GROUP'>('INDIVIDUAL');
   const [newScheduledAt, setNewScheduledAt] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [creating, setCreating] = useState(false);
-  // Who the interview is with: a student (individual) or a guidance group (group sessions)
   const [studentQuery, setStudentQuery] = useState('');
   const [studentResults, setStudentResults] = useState<StudentSearchResult[]>([]);
   const [newStudent, setNewStudent] = useState<StudentSearchResult | null>(null);
@@ -32,6 +36,8 @@ export default function InterviewsListPage() {
   const [newGroupId, setNewGroupId] = useState<number | ''>('');
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
   const [newDiagnosisId, setNewDiagnosisId] = useState<number | ''>('');
+
+  const [cancelTarget, setCancelTarget] = useState<number | null>(null);
 
   const loadInterviews = useCallback(() => {
     setLoading(true);
@@ -53,7 +59,6 @@ export default function InterviewsListPage() {
     loadInterviews();
   }, [loadInterviews]);
 
-  // Pickers load when the dialog opens.
   useEffect(() => {
     if (!newModalOpen) return;
     apiFetch<DiagnosisView[]>('/diagnoses')
@@ -127,11 +132,12 @@ export default function InterviewsListPage() {
     }
   };
 
-  const handleCancel = async (id: number) => {
-    if (!confirm('هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟')) return;
+  const handleCancel = async () => {
+    if (cancelTarget === null) return;
     try {
-      await apiFetch(`/interviews/${id}/cancel`, { method: 'POST' });
+      await apiFetch(`/interviews/${cancelTarget}/cancel`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تم إلغاء المقابلة بنجاح.' });
+      setCancelTarget(null);
       loadInterviews();
     } catch (err: unknown) {
       setMsg({
@@ -150,203 +156,244 @@ export default function InterviewsListPage() {
     return num.includes(q) || fmt.includes(q) || studentName.includes(q);
   });
 
-  return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">سجل المقابلات وجلسات الإرشاد</h1>
-          <Link href="/casework/follow-ups" className="text-sm text-emerald-700 underline">
-            المتابعات
-          </Link>{' '}
-          <Link href="/casework/groups" className="text-sm text-emerald-700 underline">
-            أفواج الإرشاد
-          </Link>
-          <p className="text-sm text-gray-500">
-            توثيق المقابلات الفردية والجماعية وفق الترقيم السنوي التلقائي مع حماية الملاحظات السرية.
-          </p>
-        </div>
-        <button
-          onClick={() => setNewModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+  const columns: OdooListColumn<InterviewListItem>[] = [
+    {
+      key: 'formattedNumber',
+      label: 'رقم المقابلة',
+      sortable: true,
+      render: (_val, item) => (
+        <Link
+          href={`/casework/interviews/${item.id}`}
+          className="font-bold text-foreground hover:text-primary transition-colors"
         >
-          <span>+ مقابلة جديدة</span>
-        </button>
-      </div>
+          {item.formattedNumber || `#${item.number}`}
+        </Link>
+      ),
+    },
+    {
+      key: 'kind',
+      label: 'النوع',
+      sortable: true,
+      render: (_val, item) => (
+        <span
+          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+            item.kind === 'INDIVIDUAL'
+              ? 'bg-blue-500/10 text-blue-700 border border-blue-500/20'
+              : 'bg-purple-500/10 text-purple-700 border border-purple-500/20'
+          }`}
+        >
+          {item.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
+        </span>
+      ),
+    },
+    {
+      key: 'student',
+      label: 'المعني بالأمر',
+      render: (_val, item) => (
+        <span className="text-foreground">
+          {item.kind === 'INDIVIDUAL'
+            ? item.student?.fullName || 'غير محدد'
+            : 'مجموعة تلاميذ'}
+        </span>
+      ),
+    },
+    {
+      key: 'diagnosisSnapshot',
+      label: 'التشخيص المحدد',
+      render: (_val, item) =>
+        item.diagnosisSnapshot ? (
+          <div>
+            <span className="font-medium text-foreground">
+              {item.diagnosisSnapshot.titleAr}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {item.diagnosisSnapshot.categoryAr}
+            </span>
+          </div>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: 'conductedAt',
+      label: 'التاريخ والوقت',
+      sortable: true,
+      render: (_val, item) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {item.conductedAt
+            ? new Date(item.conductedAt).toLocaleDateString('ar-DZ')
+            : item.scheduledAt
+              ? `مبرمجة: ${new Date(item.scheduledAt).toLocaleDateString('ar-DZ')}`
+              : new Date(item.createdAt).toLocaleDateString('ar-DZ')}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'الحالة والنتيجة',
+      sortable: true,
+      render: (_val, item) => (
+        <div className="flex flex-col gap-1">
+          <span
+            className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+              item.status === 'DONE'
+                ? 'bg-emerald-500/10 text-emerald-800 border border-emerald-500/20'
+                : item.status === 'CANCELLED'
+                  ? 'bg-muted text-muted-foreground'
+                  : 'bg-amber-500/10 text-amber-800 border border-amber-500/20'
+            }`}
+          >
+            {item.status === 'DONE'
+              ? 'منجزة'
+              : item.status === 'CANCELLED'
+                ? 'ملغاة'
+                : 'مبرمجة'}
+          </span>
+          {item.outcome && (
+            <span className="text-xs text-muted-foreground">
+              النتيجة:{' '}
+              {item.outcome === 'RESOLVED'
+                ? 'تم الحل'
+                : item.outcome === 'CONTINUE'
+                  ? 'متابعة'
+                  : 'تحويل'}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, item) => (
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/casework/interviews/${item.id}`}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            فتح
+          </Link>
+          {item.status !== 'CANCELLED' && (
+            <button
+              type="button"
+              onClick={() => setCancelTarget(Number(item.id))}
+              className="text-xs font-medium text-destructive hover:underline"
+            >
+              إلغاء
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'الإرشاد', href: '/casework/interviews' },
+          { label: 'سجل المقابلات' },
+        ]}
+        searchPlaceholder="بحث برقم المقابلة أو اسم التلميذ…"
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={[
+          { id: 'ALL', label: 'الكل', active: statusFilter === 'ALL' },
+          { id: 'SCHEDULED', label: 'مبرمجة', active: statusFilter === 'SCHEDULED' },
+          { id: 'DONE', label: 'منجزة', active: statusFilter === 'DONE' },
+          { id: 'CANCELLED', label: 'ملغاة', active: statusFilter === 'CANCELLED' },
+        ]}
+        onFilterToggle={(id) => setStatusFilter(id)}
+        primaryAction={{
+          label: '+ مقابلة جديدة',
+          onClick: () => setNewModalOpen(true),
+        }}
+        secondaryActions={
+          <div className="flex items-center gap-2">
+            <Link
+              href="/casework/follow-ups"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted transition-colors"
+            >
+              المتابعات
+            </Link>
+            <Link
+              href="/casework/groups"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted transition-colors"
+            >
+              أفواج الإرشاد
+            </Link>
+          </div>
+        }
+      />
 
       {msg && (
         <div
-          className={`rounded-lg p-4 text-sm ${
+          role="alert"
+          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
             msg.type === 'ok'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-red-50 text-red-800 border border-red-200'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
           }`}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      {/* Filters Bar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 items-center gap-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="بحث برقم المقابلة أو اسم التلميذ..."
-            className="w-full max-w-sm rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-          />
-          <div className="flex items-center gap-1 text-sm text-gray-600">
-            <span>الحالة:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-            >
-              <option value="ALL">الكل</option>
-              <option value="SCHEDULED">مبرمجة</option>
-              <option value="DONE">منجزة</option>
-              <option value="CANCELLED">ملغاة</option>
-            </select>
-          </div>
-        </div>
-        <div className="text-xs text-gray-500">
-          إجمالي النتائج: <strong className="text-gray-900">{filtered.length}</strong> مقابلة
-        </div>
+      <div className="flex items-center justify-between px-1">
+        <span className="text-xs text-muted-foreground">
+          إجمالي النتائج: <strong className="text-foreground">{filtered.length}</strong> مقابلة
+        </span>
       </div>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-        {loading ? (
-          <div className="p-8 text-center text-sm text-gray-500">جاري تحميل المقابلات…</div>
-        ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-sm text-gray-500">
-            لا توجد مقابلات مسجلة تطابق معايير البحث.
-          </div>
-        ) : (
-          <table className="min-w-full divide-y divide-gray-200 text-right text-sm">
-            <thead className="bg-gray-50 text-xs font-semibold uppercase text-gray-500">
-              <tr>
-                <th className="px-4 py-3">رقم المقابلة</th>
-                <th className="px-4 py-3">النوع</th>
-                <th className="px-4 py-3">المعني بالأمر</th>
-                <th className="px-4 py-3">التشخيص المحدد</th>
-                <th className="px-4 py-3">التاريخ والوقت</th>
-                <th className="px-4 py-3">الحالة والنتيجة</th>
-                <th className="px-4 py-3 text-left">إجراءات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {filtered.map((item) => (
-                <tr key={item.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-semibold text-gray-900">
-                    {item.formattedNumber || `#${item.number}`}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        item.kind === 'INDIVIDUAL'
-                          ? 'bg-blue-50 text-blue-700'
-                          : 'bg-purple-50 text-purple-700'
-                      }`}
-                    >
-                      {item.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-gray-700">
-                    {item.kind === 'INDIVIDUAL'
-                      ? item.student?.fullName || 'غير محدد'
-                      : 'مجموعة تلاميذ'}
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">
-                    {item.diagnosisSnapshot ? (
-                      <div>
-                        <span className="font-medium text-gray-900">
-                          {item.diagnosisSnapshot.titleAr}
-                        </span>
-                        <span className="block text-xs text-gray-400">
-                          {item.diagnosisSnapshot.categoryAr}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-gray-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-gray-500">
-                    {item.conductedAt
-                      ? new Date(item.conductedAt).toLocaleDateString('ar-DZ')
-                      : item.scheduledAt
-                        ? `مبرمجة: ${new Date(item.scheduledAt).toLocaleDateString('ar-DZ')}`
-                        : new Date(item.createdAt).toLocaleDateString('ar-DZ')}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-col gap-1">
-                      <span
-                        className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                          item.status === 'DONE'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : item.status === 'CANCELLED'
-                              ? 'bg-gray-100 text-gray-600'
-                              : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {item.status === 'DONE'
-                          ? 'منجزة'
-                          : item.status === 'CANCELLED'
-                            ? 'ملغاة'
-                            : 'مبرمجة'}
-                      </span>
-                      {item.outcome && (
-                        <span className="text-xs text-gray-500">
-                          النتيجة:{' '}
-                          {item.outcome === 'RESOLVED'
-                            ? 'تم الحل'
-                            : item.outcome === 'CONTINUE'
-                              ? 'متابعة'
-                              : 'تحويل'}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-left">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/casework/interviews/${item.id}`}
-                        className="rounded border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100"
-                      >
-                        فتح
-                      </Link>
-                      {item.status !== 'CANCELLED' && (
-                        <button
-                          onClick={() => handleCancel(item.id)}
-                          className="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-                        >
-                          إلغاء
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {loading ? (
+        <div className="p-12 text-center text-muted-foreground text-sm">
+          جاري تحميل المقابلات…
+        </div>
+      ) : filtered.length === 0 ? (
+        <OdooEmptyState
+          title="لا توجد مقابلات مسجلة"
+          description="لا توجد مقابلات مسجلة تطابق معايير البحث."
+          actionLabel="+ مقابلة جديدة"
+          onAction={() => setNewModalOpen(true)}
+        />
+      ) : (
+        <OdooListView<InterviewListItem>
+          columns={columns}
+          data={filtered.map((item) => ({ ...item, id: String(item.id) }))}
+          emptyMessage="لا توجد مقابلات مسجلة تطابق معايير البحث."
+        />
+      )}
+
+      {/* Cancel Confirmation */}
+      <OdooConfirmDialog
+        open={cancelTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
+        variant="danger"
+        title="تأكيد إلغاء المقابلة"
+        description="هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟"
+        confirmLabel="تأكيد الإلغاء"
+        onConfirm={handleCancel}
+      />
 
       {/* New Interview Modal */}
       {newModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-gray-900">برمجة مقابلة جديدة</h2>
-            <p className="mt-1 text-xs text-gray-500">
+          <div className="w-full max-w-md rounded-xl bg-card border border-border p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-foreground">برمجة مقابلة جديدة</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
               سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً.
             </p>
 
             <form onSubmit={handleCreate} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-gray-700">نوع المقابلة</label>
+                <label className="block text-xs font-medium text-foreground">نوع المقابلة</label>
                 <div className="mt-1.5 flex gap-4">
-                  <label className="flex items-center gap-1.5 text-sm text-gray-700">
+                  <label className="flex items-center gap-1.5 text-sm text-foreground">
                     <input
                       type="radio"
                       name="kind"
@@ -356,7 +403,7 @@ export default function InterviewsListPage() {
                     />
                     فردية
                   </label>
-                  <label className="flex items-center gap-1.5 text-sm text-gray-700">
+                  <label className="flex items-center gap-1.5 text-sm text-foreground">
                     <input
                       type="radio"
                       name="kind"
@@ -371,19 +418,19 @@ export default function InterviewsListPage() {
 
               {newKind === 'INDIVIDUAL' ? (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700">التلميذ</label>
+                  <label className="block text-xs font-medium text-foreground">التلميذ</label>
                   {newStudent ? (
-                    <div className="mt-1 flex items-center justify-between rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm">
+                    <div className="mt-1 flex items-center justify-between rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
                       <span>
                         {newStudent.fullName}
                         {newStudent.classCode && (
-                          <span className="text-gray-500"> · {newStudent.classCode}</span>
+                          <span className="text-muted-foreground"> · {newStudent.classCode}</span>
                         )}
                       </span>
                       <button
                         type="button"
                         onClick={() => setNewStudent(null)}
-                        className="text-xs text-gray-600 underline"
+                        className="text-xs text-muted-foreground underline"
                       >
                         تغيير
                       </button>
@@ -395,20 +442,20 @@ export default function InterviewsListPage() {
                         value={studentQuery}
                         onChange={(e) => setStudentQuery(e.target.value)}
                         placeholder="ابحث بالاسم (حرفان على الأقل)"
-                        className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                        className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                       />
                       {studentResults.length > 0 && (
-                        <ul className="mt-1 max-h-40 divide-y overflow-y-auto rounded-md border border-gray-200 bg-white text-sm">
+                        <ul className="mt-1 max-h-40 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card text-sm">
                           {studentResults.map((st) => (
                             <li key={st.id}>
                               <button
                                 type="button"
                                 onClick={() => setNewStudent(st)}
-                                className="w-full px-3 py-2 text-start hover:bg-gray-50"
+                                className="w-full px-3 py-2 text-start hover:bg-muted/40"
                               >
                                 {st.fullName}
                                 {st.classCode && (
-                                  <span className="text-gray-500"> · {st.classCode}</span>
+                                  <span className="text-muted-foreground"> · {st.classCode}</span>
                                 )}
                               </button>
                             </li>
@@ -420,13 +467,13 @@ export default function InterviewsListPage() {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700">الفوج</label>
+                  <label className="block text-xs font-medium text-foreground">الفوج</label>
                   <select
                     value={newGroupId}
                     onChange={(e) =>
                       setNewGroupId(e.target.value === '' ? '' : Number(e.target.value))
                     }
-                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                   >
                     <option value="">— اختر الفوج —</option>
                     {groups.map((g) => (
@@ -436,9 +483,9 @@ export default function InterviewsListPage() {
                     ))}
                   </select>
                   {groups.length === 0 && (
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       لا توجد أفواج بعد: أنشئ فوجًا من{' '}
-                      <Link href="/casework/groups" className="underline">
+                      <Link href="/casework/groups" className="underline text-primary">
                         صفحة الأفواج
                       </Link>
                       .
@@ -448,13 +495,13 @@ export default function InterviewsListPage() {
               )}
 
               <div>
-                <label className="block text-xs font-medium text-gray-700">التشخيص (اختياري)</label>
+                <label className="block text-xs font-medium text-foreground">التشخيص (اختياري)</label>
                 <select
                   value={newDiagnosisId}
                   onChange={(e) =>
                     setNewDiagnosisId(e.target.value === '' ? '' : Number(e.target.value))
                   }
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 >
                   <option value="">— بلا تشخيص —</option>
                   {diagnoses.map((d) => (
@@ -466,19 +513,19 @@ export default function InterviewsListPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700">
+                <label className="block text-xs font-medium text-foreground">
                   تاريخ وتوقيت البرمجة (اختياري)
                 </label>
                 <input
                   type="datetime-local"
                   value={newScheduledAt}
                   onChange={(e) => setNewScheduledAt(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700">
+                <label className="block text-xs font-medium text-foreground">
                   ملاحظات أو هدف الجلسة
                 </label>
                 <textarea
@@ -486,7 +533,7 @@ export default function InterviewsListPage() {
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   placeholder="موضوع أو سبب برمجة المقابلة..."
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
@@ -494,14 +541,14 @@ export default function InterviewsListPage() {
                 <button
                   type="button"
                   onClick={() => setNewModalOpen(false)}
-                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {creating ? 'جاري الحفظ…' : 'إنشاء المقابلة'}
                 </button>

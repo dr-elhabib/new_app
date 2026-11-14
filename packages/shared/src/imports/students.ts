@@ -5,14 +5,19 @@ import type { ImportColumn, ImportDefinition } from './types';
 
 export const studentImportColumns: ImportColumn[] = [
   {
-    key: 'matricule',
-    headers: ['رقم التعريف', 'رقم التسجيل', 'رقم التلميذ', 'الرقم المدرسي', 'matricule', 'id'],
+    key: 'fullName',
+    headers: ['اللقب والاسم', 'الاسم واللقب', 'اسم ولقب التلميذ', 'اسم التلميذ', 'التلميذ', 'nom et prenom'],
     required: false,
   },
   {
-    key: 'fullName',
-    headers: ['اللقب والاسم', 'الاسم واللقب', 'اسم ولقب التلميذ', 'اسم التلميذ', 'التلميذ', 'nom et prenom'],
-    required: true,
+    key: 'lastName',
+    headers: ['اللقب', 'nom'],
+    required: false,
+  },
+  {
+    key: 'firstName',
+    headers: ['الاسم', 'prenom', 'prénom'],
+    required: false,
   },
   {
     key: 'birthDate',
@@ -27,7 +32,12 @@ export const studentImportColumns: ImportColumn[] = [
   {
     key: 'classLabel',
     headers: ['القسم', 'الفوج', 'الفوج التربوي', 'classe'],
-    required: true,
+    required: false,
+  },
+  {
+    key: 'yearLabel',
+    headers: ['السنة', 'المستوى', 'niveau', 'année'],
+    required: false,
   },
   {
     key: 'repeating',
@@ -36,14 +46,42 @@ export const studentImportColumns: ImportColumn[] = [
   },
 ];
 
-export const studentRowSchema = z.object({
-  matricule: z.preprocess((v) => {
-    if (v === null || v === undefined || String(v).trim() === '') return null;
-    return String(v).trim();
-  }, z.string().nullable().optional().default(null)),
-  fullName: z.preprocess((v) => String(v ?? '').trim(), z.string().min(1, 'MISSING_NAME')),
+/** Map year numbers to Arabic ordinal words for building Arabic class names. */
+const YEAR_NUM_TO_ARABIC: Record<string, string> = {
+  '1': 'أولى',
+  '2': 'ثانية',
+  '3': 'ثالثة',
+  '4': 'رابعة',
+  '5': 'خامسة',
+};
+
+/** Map Arabic year words (after normalizeArabic) to numeric equivalents. */
+const YEAR_WORD_MAP: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    اولى: '1', أولى: '1',
+    ثانية: '2', ثانيه: '2',
+    ثالثة: '3', ثالثه: '3',
+    رابعة: '4', رابعه: '4',
+    خامسة: '5', خامسه: '5',
+  }).map(([k, v]) => [normalizeArabic(k), v]),
+);
+
+function normalizeYearLabel(raw: string): string {
+  const s = normalizeArabic(raw.trim());
+  return YEAR_WORD_MAP[s] ?? (s.replace(/[^\d]/g, '') || s);
+}
+
+function buildArabicClassName(yearNum: string, section: string): string {
+  const arabicYear = YEAR_NUM_TO_ARABIC[yearNum] ?? yearNum;
+  const paddedSection = section.padStart(2, '0');
+  return `${arabicYear} متوسط ${paddedSection}`;
+}
+
+const rawStudentSchema = z.object({
+  fullName: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
+  lastName: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
+  firstName: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
   birthDate: z.preprocess(
-    // A missing date must fail the regex (INVALID_DATE), not the type check ("Expected string").
     (v) => parseExcelDate(v) ?? '',
     z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'INVALID_DATE'),
   ),
@@ -63,7 +101,8 @@ export const studentRowSchema = z.object({
     }
     return v;
   }, z.enum(['M', 'F'])),
-  classLabel: z.preprocess((v) => String(v ?? '').trim(), z.string().min(1, 'MISSING_CLASS')),
+  classLabel: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
+  yearLabel: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
   repeating: z.preprocess((v) => {
     if (v === true || v === false) return v;
     if (typeof v === 'number') return v === 1;
@@ -88,6 +127,38 @@ export const studentRowSchema = z.object({
     }
     return false;
   }, z.boolean().default(false)),
+});
+
+export const studentRowSchema = rawStudentSchema.transform((row) => {
+  // Combine separate lastName + firstName into fullName
+  let fullName = row.fullName;
+  if (!fullName && (row.lastName || row.firstName)) {
+    fullName = `${row.lastName} ${row.firstName}`.trim();
+  }
+  if (!fullName) {
+    throw new z.ZodError([{ code: 'custom', message: 'MISSING_NAME', path: ['fullName'] }]);
+  }
+
+  // Combine yearLabel + classLabel into a full Arabic class name when they're separate
+  // e.g. yearLabel="أولى" + classLabel="1" → "أولى متوسط 01"
+  let classLabel = row.classLabel;
+  if (row.yearLabel && classLabel) {
+    const yearNum = normalizeYearLabel(row.yearLabel);
+    if (/^\d+$/.test(classLabel)) {
+      classLabel = buildArabicClassName(yearNum, classLabel);
+    }
+  }
+  if (!classLabel) {
+    throw new z.ZodError([{ code: 'custom', message: 'MISSING_CLASS', path: ['classLabel'] }]);
+  }
+
+  return {
+    fullName,
+    birthDate: row.birthDate,
+    sex: row.sex,
+    classLabel,
+    repeating: row.repeating,
+  };
 });
 
 export type StudentImportRow = z.infer<typeof studentRowSchema>;

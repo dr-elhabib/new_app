@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import type { HolidayInput, SchoolYearInput, TermInput } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 
@@ -32,6 +36,8 @@ interface SchoolYearRow {
   terms: TermRecord[];
   holidays: HolidayRecord[];
 }
+
+type SchoolYearListItem = Omit<SchoolYearRow, 'id'> & { id: string };
 
 const TERM_NAMES: Record<'T1' | 'T2' | 'T3', string> = {
   T1: 'الفصل الأول',
@@ -209,89 +215,134 @@ export default function AdminSchoolYearsPage() {
     }
   };
 
+  const columns: OdooListColumn<SchoolYearListItem>[] = [
+    {
+      key: 'label',
+      label: 'السنة الدراسية',
+      sortable: true,
+      render: (_val, y) => <span className="font-semibold text-foreground">{y.label}</span>,
+    },
+    {
+      key: 'startsOn',
+      label: 'تاريخ البداية',
+      sortable: true,
+      render: (_val, y) => (
+        <span className="text-muted-foreground tabular-nums">{y.startsOn}</span>
+      ),
+    },
+    {
+      key: 'endsOn',
+      label: 'تاريخ النهاية',
+      sortable: true,
+      render: (_val, y) => (
+        <span className="text-muted-foreground tabular-nums">{y.endsOn}</span>
+      ),
+    },
+    {
+      key: 'published',
+      label: 'الحالة',
+      render: (_val, y) =>
+        y.published ? (
+          <span className="inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-500/20">
+            منشورة ومتاحة
+          </span>
+        ) : (
+          <span className="inline-block rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-500/20">
+            مسودة
+          </span>
+        ),
+    },
+    {
+      key: 'terms',
+      label: 'الفصول',
+      render: (_val, y) => (
+        <span className="text-muted-foreground">{y.terms.length} فصول</span>
+      ),
+    },
+    {
+      key: 'holidays',
+      label: 'العطل',
+      render: (_val, y) => (
+        <span className="text-muted-foreground">{y.holidays.length} عطل</span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'الإجراءات',
+      render: (_val, y) => {
+        const original = years.find((yr) => String(yr.id) === y.id);
+        return (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => original && openEditModal(original)}
+              className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs hover:bg-muted transition-colors"
+            >
+              تعديل
+            </button>
+            {!y.published && (
+              <button
+                type="button"
+                onClick={() => setPublishingId(Number(y.id))}
+                className="inline-flex h-7 items-center justify-center rounded-md bg-primary text-primary-foreground px-2.5 text-xs font-medium hover:bg-primary/90 transition-colors"
+              >
+                نشر
+              </button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">إدارة السنوات الدراسية</h1>
-          <p className="text-sm text-slate-500">تهيئة الفصول، تواريخ الامتحانات والعطل الرسمية</p>
-        </div>
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white shadow hover:bg-brand-dark"
+      <ControlPanel
+        breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'السنوات الدراسية' }]}
+        primaryAction={{ label: '+ إضافة سنة دراسية', onClick: openCreateModal }}
+      />
+
+      {error && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive flex items-center justify-between"
         >
-          + إضافة سنة دراسية
-        </button>
-      </div>
-
-      {error && <div className="rounded-md bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
-
-      {loading ? (
-        <p className="py-8 text-center text-slate-500">جاري التحميل…</p>
-      ) : years.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-slate-500">
-          لا توجد سنوات دراسية مسجلة حاليًا
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-right text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700">
-              <tr>
-                <th className="p-3">السنة الدراسية</th>
-                <th className="p-3">تاريخ البداية</th>
-                <th className="p-3">تاريخ النهاية</th>
-                <th className="p-3">الحالة</th>
-                <th className="p-3">الفصول</th>
-                <th className="p-3">العطل</th>
-                <th className="p-3">الإجراءات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {years.map((y) => (
-                <tr key={y.id} className="hover:bg-slate-50/50">
-                  <td className="p-3 font-semibold text-slate-900">{y.label}</td>
-                  <td className="p-3 text-slate-600">{y.startsOn}</td>
-                  <td className="p-3 text-slate-600">{y.endsOn}</td>
-                  <td className="p-3">
-                    {y.published ? (
-                      <span className="inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                        منشورة ومتاحة
-                      </span>
-                    ) : (
-                      <span className="inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-                        مسودة
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-3 text-slate-600">{y.terms.length} فصول</td>
-                  <td className="p-3 text-slate-600">{y.holidays.length} عطل</td>
-                  <td className="p-3">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(y)}
-                        className="rounded border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50"
-                      >
-                        تعديل
-                      </button>
-                      {!y.published && (
-                        <button
-                          type="button"
-                          onClick={() => setPublishingId(y.id)}
-                          className="rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-dark"
-                        >
-                          نشر
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
+
+      {loading ? (
+        <div className="p-12 text-center text-muted-foreground text-sm">جاري التحميل…</div>
+      ) : years.length === 0 ? (
+        <OdooEmptyState
+          title="لا توجد سنوات دراسية مسجلة حاليًا"
+          description="قم بإضافة سنة دراسية جديدة لتهيئة الفصول وتواريخ الامتحانات والعطل الرسمية."
+          actionLabel="+ إضافة سنة دراسية"
+          onAction={openCreateModal}
+        />
+      ) : (
+        <OdooListView<SchoolYearListItem>
+          columns={columns}
+          data={years.map((y) => ({ ...y, id: String(y.id) }))}
+          emptyMessage="لا توجد سنوات دراسية مسجلة حاليًا"
+        />
+      )}
+
+      {/* Publish Confirm Dialog */}
+      <OdooConfirmDialog
+        open={publishingId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPublishingId(null);
+        }}
+        variant="primary"
+        title="تأكيد نشر السنة الدراسية"
+        description="هل أنت متأكد من نشر هذه السنة الدراسية؟ ستصبح متاحة لجميع المستشارين وتدخل حيز التفعيل وفق جدولها الزمني."
+        confirmLabel={publishing ? 'جاري النشر…' : 'نشر الآن'}
+        onConfirm={handlePublish}
+      />
 
       {/* Create / Edit Modal */}
       {modalOpen && (
@@ -300,13 +351,13 @@ export default function AdminSchoolYearsPage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-            <h2 className="text-xl font-bold text-slate-900">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-card border border-border p-6 shadow-xl">
+            <h2 className="text-xl font-bold text-foreground">
               {editingId ? 'تعديل السنة الدراسية' : 'إضافة سنة دراسية جديدة'}
             </h2>
 
             {formError && (
-              <div className="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-700">
+              <div className="mt-4 rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
                 {formError}
               </div>
             )}
@@ -315,7 +366,7 @@ export default function AdminSchoolYearsPage() {
               {/* Year details */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-muted-foreground">
                     السنة (مثال: 2026/2027)
                   </label>
                   <input
@@ -324,11 +375,11 @@ export default function AdminSchoolYearsPage() {
                     placeholder="2026/2027"
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
-                    className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
+                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-muted-foreground">
                     تاريخ بداية السنة
                   </label>
                   <input
@@ -336,11 +387,11 @@ export default function AdminSchoolYearsPage() {
                     required
                     value={startsOn}
                     onChange={(e) => setStartsOn(e.target.value)}
-                    className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
+                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-muted-foreground">
                     تاريخ نهاية السنة
                   </label>
                   <input
@@ -348,57 +399,57 @@ export default function AdminSchoolYearsPage() {
                     required
                     value={endsOn}
                     onChange={(e) => setEndsOn(e.target.value)}
-                    className="mt-1 w-full rounded border border-slate-300 p-2 text-sm text-slate-900"
+                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
               </div>
 
               {/* Terms */}
               <div className="space-y-3">
-                <h3 className="font-semibold text-slate-800">الفصول الدراسية</h3>
+                <h3 className="font-semibold text-foreground">الفصول الدراسية</h3>
                 {terms.map((t, idx) => (
                   <div
                     key={t.term}
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3"
+                    className="rounded-xl border border-border bg-muted/50 p-4 space-y-3"
                   >
-                    <span className="font-medium text-brand">{TERM_NAMES[t.term]}</span>
+                    <span className="font-medium text-primary">{TERM_NAMES[t.term]}</span>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                       <div>
-                        <label className="block text-xs text-slate-600">بداية الفصل</label>
+                        <label className="block text-xs text-muted-foreground">بداية الفصل</label>
                         <input
                           type="date"
                           required
                           value={t.startsOn}
                           onChange={(e) => handleTermChange(idx, 'startsOn', e.target.value)}
-                          className="mt-1 w-full rounded border border-slate-300 p-1.5 text-xs text-slate-900"
+                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-600">نهاية الفصل</label>
+                        <label className="block text-xs text-muted-foreground">نهاية الفصل</label>
                         <input
                           type="date"
                           required
                           value={t.endsOn}
                           onChange={(e) => handleTermChange(idx, 'endsOn', e.target.value)}
-                          className="mt-1 w-full rounded border border-slate-300 p-1.5 text-xs text-slate-900"
+                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-600">بداية الامتحانات</label>
+                        <label className="block text-xs text-muted-foreground">بداية الامتحانات</label>
                         <input
                           type="date"
                           value={t.examStartsOn || ''}
                           onChange={(e) => handleTermChange(idx, 'examStartsOn', e.target.value)}
-                          className="mt-1 w-full rounded border border-slate-300 p-1.5 text-xs text-slate-900"
+                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-600">نهاية الامتحانات</label>
+                        <label className="block text-xs text-muted-foreground">نهاية الامتحانات</label>
                         <input
                           type="date"
                           value={t.examEndsOn || ''}
                           onChange={(e) => handleTermChange(idx, 'examEndsOn', e.target.value)}
-                          className="mt-1 w-full rounded border border-slate-300 p-1.5 text-xs text-slate-900"
+                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         />
                       </div>
                     </div>
@@ -409,24 +460,24 @@ export default function AdminSchoolYearsPage() {
               {/* Holidays */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-slate-800">العطل الرسمية</h3>
+                  <h3 className="font-semibold text-foreground">العطل الرسمية</h3>
                   <button
                     type="button"
                     onClick={addHoliday}
-                    className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted transition-colors"
                   >
                     + إضافة عطلة
                   </button>
                 </div>
 
                 {holidays.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">لا توجد عطل مضافة</p>
+                  <p className="text-xs text-muted-foreground italic">لا توجد عطل مضافة</p>
                 ) : (
                   <div className="space-y-2">
                     {holidays.map((h, hIdx) => (
                       <div
                         key={hIdx}
-                        className="flex flex-wrap items-center gap-3 rounded border border-slate-200 bg-white p-3"
+                        className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-3"
                       >
                         <div className="flex-1 min-w-[150px]">
                           <input
@@ -435,7 +486,7 @@ export default function AdminSchoolYearsPage() {
                             placeholder="اسم العطلة (مثل: عطلة الشتاء)"
                             value={h.label}
                             onChange={(e) => updateHoliday(hIdx, 'label', e.target.value)}
-                            className="w-full rounded border border-slate-300 p-1.5 text-xs text-slate-900"
+                            className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           />
                         </div>
                         <div>
@@ -444,7 +495,7 @@ export default function AdminSchoolYearsPage() {
                             required
                             value={h.startsOn}
                             onChange={(e) => updateHoliday(hIdx, 'startsOn', e.target.value)}
-                            className="rounded border border-slate-300 p-1.5 text-xs text-slate-900"
+                            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           />
                         </div>
                         <div>
@@ -453,13 +504,13 @@ export default function AdminSchoolYearsPage() {
                             required
                             value={h.endsOn}
                             onChange={(e) => updateHoliday(hIdx, 'endsOn', e.target.value)}
-                            className="rounded border border-slate-300 p-1.5 text-xs text-slate-900"
+                            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           />
                         </div>
                         <button
                           type="button"
                           onClick={() => removeHoliday(hIdx)}
-                          className="text-xs text-rose-600 hover:underline"
+                          className="text-xs text-destructive hover:underline"
                         >
                           حذف
                         </button>
@@ -470,57 +521,23 @@ export default function AdminSchoolYearsPage() {
               </div>
 
               {/* Actions */}
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
+              <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm text-muted-foreground hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary text-primary-foreground px-5 text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {saving ? 'جاري الحفظ…' : 'حفظ'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Confirm Publish Modal */}
-      {publishingId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">تأكيد نشر السنة الدراسية</h3>
-            <p className="text-sm text-slate-600">
-              هل أنت متأكد من نشر هذه السنة الدراسية؟ ستصبح متاحة لجميع المستشارين وتدخل حيز التفعيل
-              وفق جدولها الزمني.
-            </p>
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setPublishingId(null)}
-                className="rounded border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                onClick={handlePublish}
-                disabled={publishing}
-                className="rounded bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-              >
-                {publishing ? 'جاري النشر…' : 'نشر الآن'}
-              </button>
-            </div>
           </div>
         </div>
       )}

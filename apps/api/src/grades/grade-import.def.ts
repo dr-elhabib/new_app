@@ -91,16 +91,13 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
       }
     }
 
-    // Two rows that are the same name and birth date would both land on one student: never silently.
-    const seenKeys = new Map<string, Array<string | null>>();
+    const seenKeys = new Set<string>();
     for (const r of rows) {
       const key = `${normalizeName(r.value.fullName)}|${r.value.birthDate}`;
-      const matricule = r.value.matricule?.trim() || null;
-      const earlier = seenKeys.get(key) ?? [];
-      if (earlier.some((m) => !(m && matricule && m !== matricule))) {
+      if (seenKeys.has(key)) {
         issues.push({ row: r.row, column: 'fullName', code: 'DUPLICATE_STUDENT', value: r.value.fullName });
       }
-      seenKeys.set(key, [...earlier, matricule]);
+      seenKeys.add(key);
     }
 
     // 3. Student identity matching

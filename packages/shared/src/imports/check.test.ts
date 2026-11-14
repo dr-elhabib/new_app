@@ -103,4 +103,17 @@ describe('imports: locateHeader and checkRows', () => {
     expect(issues[0].column).toBe('birthDate');
     expect(issues[0].code).toBe('INVALID_DATE');
   });
+
+  it('skips summary footer rows like معدلات المواد without reporting schema errors', () => {
+    const gridWithFooter = [
+      ['الاسم واللقب', 'تاريخ الميلاد', 'المعدل'],
+      ['أحمد بن علي', '12/05/2008', '14.5'],
+      ['معدلات المواد', '13.50', '0.00'],
+    ];
+    const match = locateHeader(gridWithFooter, columns)!;
+    const { rows, issues } = checkRows(gridWithFooter, match, testDef);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.value.name).toBe('أحمد بن علي');
+    expect(issues).toHaveLength(0);
+  });
 });

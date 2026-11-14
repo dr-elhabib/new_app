@@ -71,6 +71,40 @@ export function locateHeader(
   return bestMatch;
 }
 
+const SUMMARY_ROW_STARTS = new Set(
+  [
+    'معدلات المواد',
+    'معدل المواد',
+    'المعدل العام',
+    'معدل الفصل',
+    'المجموع',
+    'النسبة المئوية',
+    'نسبة النجاح',
+    'عدد الناجحين',
+    'عدد الراسبين',
+  ].map((s) => normalizeArabic(s)),
+);
+
+/**
+ * Returns true if a row begins with a summary or footer label (e.g. subject averages).
+ */
+export function isSummaryRow(row: string[]): boolean {
+  for (const cell of row) {
+    if (!cell || cell.trim() === '') continue;
+    const norm = normalizeArabic(cell.trim());
+    if (
+      SUMMARY_ROW_STARTS.has(norm) ||
+      norm.startsWith('معدلات المواد') ||
+      norm.startsWith('معدل المواد') ||
+      norm.startsWith('المعدل العام')
+    ) {
+      return true;
+    }
+    break; // Only check the first non-empty cell in the row
+  }
+  return false;
+}
+
 /**
  * Check rows against the import definition schema.
  * Rows where every mapped cell is empty are ignored (trailing rows).
@@ -85,6 +119,10 @@ export function checkRows<Row>(
 
   for (let r = match.rowIndex + 1; r < grid.length; r++) {
     const rowNum = r + 1; // 1-based sheet row
+
+    // Ignore summary footer rows (e.g. subject averages)
+    if (isSummaryRow(grid[r] ?? [])) continue;
+
     const rawData: Record<string, unknown> = {};
     let allEmpty = true;
 

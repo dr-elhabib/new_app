@@ -54,6 +54,24 @@ describe('grades import domain', () => {
       { colIndex: 4, header: 'العلوم الفيزيائية' },
     ]);
   });
+
+  it('extracts only columns for the requested term when sheet contains multi-term headers', () => {
+    const headers = [
+      'اللقب والاسم',
+      'تاريخ الميلاد',
+      'الرياضيات ف 1',
+      'الرياضيات ف 2',
+      'الرياضيات ف 3',
+      'معدل الفصل 1',
+      'معدل الفصل 2',
+    ];
+    const colIndex = { fullName: 0, birthDate: 1 };
+    const t1Cols = extractSubjectColumns(headers, colIndex, 'T1');
+    expect(t1Cols).toEqual([{ colIndex: 2, header: 'الرياضيات ف 1' }]);
+
+    const t2Cols = extractSubjectColumns(headers, colIndex, 'T2');
+    expect(t2Cols).toEqual([{ colIndex: 3, header: 'الرياضيات ف 2' }]);
+  });
 });
 
 describe('grade files as the Ministry exports them (review finding C3)', () => {

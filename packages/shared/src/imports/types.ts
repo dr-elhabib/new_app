@@ -15,6 +15,7 @@ export interface ImportDefinition<Row> {
     row: string[],
     match: HeaderMatch,
     headerRow: string[],
+    options?: unknown,
   ): Record<string, unknown>;
 }
 

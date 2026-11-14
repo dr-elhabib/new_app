@@ -109,10 +109,11 @@ export function isSummaryRow(row: string[]): boolean {
  * Check rows against the import definition schema.
  * Rows where every mapped cell is empty are ignored (trailing rows).
  */
-export function checkRows<Row>(
+export function checkRows<Row, Options = unknown>(
   grid: string[][],
   match: HeaderMatch,
   def: ImportDefinition<Row>,
+  options?: Options,
 ): { rows: Array<{ row: number; value: Row }>; issues: RowIssue[] } {
   const resultRows: Array<{ row: number; value: Row }> = [];
   const issues: RowIssue[] = [];
@@ -136,7 +137,7 @@ export function checkRows<Row>(
     }
 
     if (def.extractDynamic) {
-      const dynamic = def.extractDynamic(grid[r] ?? [], match, grid[match.rowIndex] ?? []);
+      const dynamic = def.extractDynamic(grid[r] ?? [], match, grid[match.rowIndex] ?? [], options);
       Object.assign(rawData, dynamic);
       if (Object.keys(dynamic).length > 0) {
         allEmpty = false;

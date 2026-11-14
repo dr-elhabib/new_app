@@ -63,7 +63,7 @@ export class ImportsService {
       });
     }
 
-    const { rows, issues } = checkRows(grid, match, def);
+    const { rows, issues } = checkRows(grid, match, def, parsedOptions);
 
     if (def.resolve) {
       const resolveIssues = await def.resolve(rows, {
@@ -136,7 +136,7 @@ export class ImportsService {
       });
     }
 
-    const { rows, issues } = checkRows(grid, match, def);
+    const { rows, issues } = checkRows(grid, match, def, parsedOptions);
     if (def.resolve) {
       const resolveIssues = await def.resolve(rows, {
         scope,

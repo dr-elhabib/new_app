@@ -95,6 +95,21 @@ const NON_SUBJECT_HEADERS = new Set(
     'معدل الفصل الاول',
     'معدل الفصل الثاني',
     'معدل الفصل الثالث',
+    'معدل الفصل 1',
+    'معدل الفصل 2',
+    'معدل الفصل 3',
+    'معدل 1',
+    'معدل 2',
+    'معدل 3',
+    'المعدل 1',
+    'المعدل 2',
+    'المعدل 3',
+    'معدل ف 1',
+    'معدل ف 2',
+    'معدل ف 3',
+    'معدل ت 1',
+    'معدل ت 2',
+    'معدل ت 3',
     'المعدل السنوي',
     'مجموع',
     'المجموع',
@@ -125,9 +140,23 @@ const NON_SUBJECT_HEADERS = new Set(
   ].map((h) => normalizeArabic(h)),
 );
 
+/**
+ * Extracts term code ('T1', 'T2', or 'T3') from an Arabic or Latin term indicator in a header string.
+ * e.g. "الرياضيات ف 1" -> "T1", "فصل 2" -> "T2", "t3" -> "T3".
+ */
+export function parseHeaderTerm(header: string): 'T1' | 'T2' | 'T3' | null {
+  const norm = normalizeArabic(header);
+  const m = norm.match(/(?:^|\s)(?:ف|فصل|الفصل|t|trimestre)\s*([1-3])(?:\s|$)/i);
+  if (m) {
+    return `T${m[1]}` as 'T1' | 'T2' | 'T3';
+  }
+  return null;
+}
+
 export function extractSubjectColumns(
   headerRow: string[],
   columnIndex: Record<string, number>,
+  targetTerm?: string,
 ): Array<{ colIndex: number; header: string }> {
   const matchedCols = new Set(Object.values(columnIndex));
   const subjects: Array<{ colIndex: number; header: string }> = [];
@@ -136,7 +165,14 @@ export function extractSubjectColumns(
     if (matchedCols.has(c)) continue;
     const cell = headerRow[c];
     if (cell && cell.trim() !== '' && !NON_SUBJECT_HEADERS.has(normalizeArabic(cell))) {
-      subjects.push({ colIndex: c, header: cell.trim() });
+      const header = cell.trim();
+      if (targetTerm && (targetTerm === 'T1' || targetTerm === 'T2' || targetTerm === 'T3')) {
+        const headerTerm = parseHeaderTerm(header);
+        if (headerTerm !== null && headerTerm !== targetTerm) {
+          continue;
+        }
+      }
+      subjects.push({ colIndex: c, header });
     }
   }
 
@@ -180,8 +216,10 @@ export function extractGradeRowDynamic(
   row: string[],
   match: import('./types').HeaderMatch,
   headerRow: string[],
+  options?: unknown,
 ): { marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown; error?: 'MARK_OUT_OF_RANGE' | 'INVALID_MARK' }> } {
-  const subjectCols = extractSubjectColumns(headerRow, match.columnIndex);
+  const targetTerm = (options as { term?: string } | undefined)?.term;
+  const subjectCols = extractSubjectColumns(headerRow, match.columnIndex, targetTerm);
   const marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown; error?: 'MARK_OUT_OF_RANGE' | 'INVALID_MARK' }> = {};
   let anyCell = false;
   for (const sub of subjectCols) {

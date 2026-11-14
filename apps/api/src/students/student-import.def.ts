@@ -9,6 +9,7 @@ import {
   studentRowSchema,
 } from '@oriachad/shared';
 import { and, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { classes, enrollments, students } from '../db/schema/index';
@@ -21,6 +22,11 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
   readonly columns: ImportColumn[] = studentImportColumns;
   readonly rowSchema = studentRowSchema;
   readonly allowPreviousYear = false;
+  readonly optionsSchema = z
+    .object({
+      schoolType: z.enum(['PRIMARY', 'MIDDLE', 'SECONDARY']).optional(),
+    })
+    .optional();
 
   constructor(
     @Inject(DB) private readonly db: Database,

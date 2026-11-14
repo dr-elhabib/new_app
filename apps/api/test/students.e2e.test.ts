@@ -351,4 +351,55 @@ describe('students & classes domain and import', () => {
     const res = await agentB.get(`/api/students/${stdA!.id}`).set('x-oriachad', '1');
     expect(res.status).toBe(404);
   });
+
+  it('imports secondary students and creates classes with level and stream from Ministry export format', async () => {
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, user.email, password);
+
+    const workbook = await makeXlsx([
+      ['رقم التعريف', 'اللقب', 'الاسم', 'الجنس', 'تاريخ الازدياد', 'السنة', 'الشعبة', 'القسم'],
+      ['1000739280023200', 'قادري', 'فاطمة', 'أنثى', '2008-02-14', 'أولى', 'جدع مشترك آداب', '1'],
+      ['1000839280164100', 'بن علي', 'محمد', 'ذكر', '2007-11-24', 'ثانية', 'علوم تجريبية', '2'],
+    ]);
+
+    const uploadRes = await agent
+      .post('/api/files?kind=SPREADSHEET')
+      .set('x-oriachad', '1')
+      .attach('file', workbook, 'secondary_students.xlsx');
+    const fileId = uploadRes.body.id;
+
+    // Check
+    const checkRes = await agent
+      .post('/api/imports/STUDENTS/check')
+      .set('x-oriachad', '1')
+      .send({ fileId });
+    expect(checkRes.status).toBe(200);
+    expect(checkRes.body.canCommit).toBe(true);
+
+    // Commit
+    const commitRes = await agent
+      .post('/api/imports/STUDENTS/commit')
+      .set('x-oriachad', '1')
+      .send({ fileId });
+    expect(commitRes.status).toBe(200);
+    expect(commitRes.body.committed).toBe(2);
+
+    // Verify classes created in DB with secondary level and stream
+    const classRows = await t.db.select().from(classes);
+    expect(classRows).toHaveLength(2);
+
+    const class1 = classRows.find((c) => c.code === '1AS-L1');
+    expect(class1).toBeDefined();
+    expect(class1?.level).toBe('1AS');
+    expect(class1?.stream).toBe('L');
+
+    const class2 = classRows.find((c) => c.code === '2AS-SE2');
+    expect(class2).toBeDefined();
+    expect(class2?.level).toBe('2AS');
+    expect(class2?.stream).toBe('SE');
+  });
 });

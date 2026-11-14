@@ -121,11 +121,16 @@ export class ImportsService {
     fileId: number,
     options?: unknown,
   ): Promise<ImportReport<unknown>> {
-    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId, options);
+    const { grid, def, schoolType } = await this.loadAndVerifyFile(scope, kind, fileId, options);
 
-    let parsedOptions: unknown = options;
+    const mergedOptions =
+      schoolType && def.kind === 'STUDENTS'
+        ? { schoolType, ...(typeof options === 'object' && options !== null ? options : {}) }
+        : options;
+
+    let parsedOptions: unknown = mergedOptions;
     if (def.optionsSchema) {
-      const result = def.optionsSchema.safeParse(options);
+      const result = def.optionsSchema.safeParse(mergedOptions);
       if (!result.success) {
         throw new AppError(ErrorCode.VALIDATION, {
           field: 'options',
@@ -190,15 +195,20 @@ export class ImportsService {
     skipRows: number[] = [],
     options?: unknown,
   ): Promise<{ batchId: number; committed: number }> {
-    const { grid, def } = await this.loadAndVerifyFile(scope, kind, fileId, options);
+    const { grid, def, schoolType } = await this.loadAndVerifyFile(scope, kind, fileId, options);
 
     if (scope.readOnly && !(scope.isPreviousYear && def.allowPreviousYear)) {
       throw new AppError(ErrorCode.YEAR_READ_ONLY);
     }
 
-    let parsedOptions: unknown = options;
+    const mergedOptions =
+      schoolType && def.kind === 'STUDENTS'
+        ? { schoolType, ...(typeof options === 'object' && options !== null ? options : {}) }
+        : options;
+
+    let parsedOptions: unknown = mergedOptions;
     if (def.optionsSchema) {
-      const result = def.optionsSchema.safeParse(options);
+      const result = def.optionsSchema.safeParse(mergedOptions);
       if (!result.success) {
         throw new AppError(ErrorCode.VALIDATION, {
           field: 'options',
@@ -327,8 +337,8 @@ export class ImportsService {
       expectedType = user?.schoolType ?? null;
     }
 
+    const detectedType = detectFileSchoolType(grid, options);
     if (expectedType) {
-      const detectedType = detectFileSchoolType(grid, options);
       if (detectedType && detectedType !== expectedType) {
         throw new AppError(ErrorCode.FILE_SCHOOL_TYPE_MISMATCH, {
           expected: expectedType,
@@ -337,6 +347,8 @@ export class ImportsService {
       }
     }
 
-    return { file, buffer, grid, def };
+    const schoolType = expectedType ?? detectedType ?? null;
+
+    return { file, buffer, grid, def, schoolType };
   }
 }

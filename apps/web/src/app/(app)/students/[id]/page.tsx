@@ -14,8 +14,10 @@ import {
   OdooImageUploader,
   OdooMany2ManyTags,
   OdooStatButton,
+  OdooStatusbar,
   type TagItem,
 } from '@/components/odoo/inputs';
+import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { apiFetch } from '@/lib/api';
 
 function parseTags(str?: string | null): TagItem[] {
@@ -326,21 +328,15 @@ export default function StudentDetailPage({
                     : undefined
             }
             statusBadge={
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                  student.status === 'ACTIVE'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : student.status === 'TRANSFERRED'
-                      ? 'bg-purple-100 text-purple-800'
-                      : 'bg-rose-100 text-rose-800'
-                }`}
-              >
-                {student.status === 'ACTIVE'
-                  ? 'نشط'
-                  : student.status === 'TRANSFERRED'
-                    ? 'محول'
-                    : 'مشطوب'}
-              </span>
+              <OdooStatusbar
+                stages={[
+                  { value: 'ACTIVE', label: 'نشط' },
+                  { value: 'TRANSFERRED', label: 'محول' },
+                  { value: 'REMOVED', label: 'مشطوب' },
+                ]}
+                currentValue={student.status}
+                readOnly
+              />
             }
             headerActions={
               <div className="flex items-center gap-1.5">
@@ -426,32 +422,36 @@ export default function StudentDetailPage({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                      <div className="rounded-lg border border-border bg-card p-3">
-                        <span className="text-muted-foreground block text-[11px]">القسم الحالي</span>
-                        <span className="text-sm font-bold text-foreground mt-0.5 block">
-                          {student.classCode || 'غير مسجل بقسم'}
-                        </span>
+                    <OdooGroup title="المعلومات المدنية">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">القسم الحالي</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.classCode || 'غير مسجل بقسم'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">تاريخ الميلاد</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.birthDate}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">الجنس</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.sex === 'M' ? 'ذكر' : 'أنثى'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">صفة التلميذ</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.repeating ? 'معيد' : 'جديد'}
+                          </span>
+                        </div>
                       </div>
-                      <div className="rounded-lg border border-border bg-card p-3">
-                        <span className="text-muted-foreground block text-[11px]">تاريخ الميلاد</span>
-                        <span className="text-sm font-bold text-foreground mt-0.5 block">
-                          {student.birthDate}
-                        </span>
-                      </div>
-                      <div className="rounded-lg border border-border bg-card p-3">
-                        <span className="text-muted-foreground block text-[11px]">الجنس</span>
-                        <span className="text-sm font-bold text-foreground mt-0.5 block">
-                          {student.sex === 'M' ? 'ذكر' : 'أنثى'}
-                        </span>
-                      </div>
-                      <div className="rounded-lg border border-border bg-card p-3">
-                        <span className="text-muted-foreground block text-[11px]">صفة التلميذ</span>
-                        <span className="text-sm font-bold text-foreground mt-0.5 block">
-                          {student.repeating ? 'معيد' : 'جديد'}
-                        </span>
-                      </div>
-                    </div>
+                    </OdooGroup>
+
+                    <OdooSeparator />
 
                     {student.leftOn && (
                       <div className="p-3 bg-amber-50 rounded-lg text-xs text-amber-800 border border-amber-200">

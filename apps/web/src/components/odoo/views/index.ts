@@ -8,3 +8,9 @@ export {
   type OdooCalendarViewProps,
   type OdooCalendarEvent,
 } from './OdooCalendarView';
+export {
+  OdooPivotTable,
+  type OdooPivotTableProps,
+  type OdooPivotDimension,
+  type OdooPivotMeasure,
+} from './OdooPivotTable';

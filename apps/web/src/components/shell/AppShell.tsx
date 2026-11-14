@@ -1,10 +1,11 @@
 'use client';
 
 import { menuFor, type SessionInfo } from '@oriachad/shared';
-import { GraduationCap, Menu } from 'lucide-react';
+import { GraduationCap, Menu, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { CommandPalette } from '@/components/odoo/CommandPalette';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -58,10 +59,12 @@ function initialsOf(fullName: string): string {
 function Header({
   session,
   onMenu,
+  onOpenPalette,
   menuButtonRef,
 }: {
   session: SessionInfo;
   onMenu: () => void;
+  onOpenPalette: () => void;
   menuButtonRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   return (
@@ -79,6 +82,19 @@ function Header({
           <Menu aria-hidden="true" className="size-5" />
         </Button>
         <Brand />
+
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="hidden md:inline-flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ms-4 select-none"
+          aria-label="البحث العام (Ctrl+K)"
+        >
+          <Search className="size-3.5" aria-hidden="true" />
+          <span>البحث السريع…</span>
+          <kbd className="pointer-events-none ms-1 inline-flex h-4 select-none items-center gap-0.5 rounded border border-border bg-card px-1 font-mono text-[10px] font-medium text-muted-foreground">
+            Ctrl K
+          </kbd>
+        </button>
       </div>
       <div className="flex items-center gap-2">
         <NotificationBell />
@@ -116,6 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { session } = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -162,11 +179,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </DialogContent>
       </Dialog>
 
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+
       <div className="flex min-w-0 flex-1 flex-col">
         <div data-shell>
           <Header
             session={session}
             onMenu={() => setDrawerOpen(true)}
+            onOpenPalette={() => setPaletteOpen(true)}
             menuButtonRef={menuButtonRef}
           />
           {readOnly && (

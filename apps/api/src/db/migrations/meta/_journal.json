@@ -197,6 +197,13 @@
       "when": 1794668599239,
       "tag": "0027_naive_liz_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794687968491,
+      "tag": "0028_flippant_magneto",
+      "breakpoints": true
     }
   ]
 }

@@ -274,6 +274,11 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       />
 
       <OdooSheet
+        ribbon={
+          interview.status === 'CANCELLED'
+            ? { text: 'ملغاة', variant: 'danger' }
+            : undefined
+        }
         stages={[
           { id: 'SCHEDULED', label: 'مبرمجة' },
           { id: 'CONDUCT', label: 'قيد الإجراء' },

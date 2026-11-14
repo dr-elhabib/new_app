@@ -75,4 +75,17 @@ describe('OdooSheet Component', () => {
     await user.click(academicTab);
     expect(screen.getByText('مسار دراسي')).toBeInTheDocument();
   });
+
+  it('renders corner ribbon when ribbon prop is provided', async () => {
+    const { OdooSheet } = await import('./OdooSheet');
+    render(
+      <OdooSheet ribbon={{ text: 'مشطوب', variant: 'danger' }}>
+        <div>محتوى أساسي</div>
+      </OdooSheet>,
+    );
+
+    const ribbon = screen.getByText('مشطوب');
+    expect(ribbon).toBeInTheDocument();
+    expect(ribbon.closest('[data-ribbon]')).toHaveClass('bg-red-500');
+  });
 });

@@ -3,10 +3,16 @@
 import Link from 'next/link';
 import { type ComponentType, type ReactNode, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { OdooRibbon, type OdooRibbonVariant } from './OdooRibbon';
 
 export interface SheetStage {
   id: string;
   label: string;
+}
+
+export interface OdooRibbonConfig {
+  text: string;
+  variant?: OdooRibbonVariant;
 }
 
 export interface SmartButton {
@@ -31,6 +37,7 @@ export interface OdooSheetProps {
   onStageChange?: (id: string) => void;
   statusBadge?: ReactNode;
   headerActions?: ReactNode;
+  ribbon?: OdooRibbonConfig;
   smartButtons?: SmartButton[];
   tabs?: SheetTab[];
   defaultTab?: string;
@@ -44,6 +51,7 @@ export function OdooSheet({
   onStageChange,
   statusBadge,
   headerActions,
+  ribbon,
   smartButtons = [],
   tabs = [],
   defaultTab,
@@ -62,6 +70,9 @@ export function OdooSheet({
         className,
       )}
     >
+      {/* 0. Corner Ribbon if present */}
+      {ribbon && <OdooRibbon text={ribbon.text} variant={ribbon.variant} />}
+
       {/* 1. Header Ribbon (Statusbar Chevrons or StatusBadge + Header Actions) */}
       {(stages.length > 0 || statusBadge || headerActions) && (
         <div className="-mx-6 -mt-6 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-6 py-2.5">

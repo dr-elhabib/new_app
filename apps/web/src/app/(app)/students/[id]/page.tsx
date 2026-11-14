@@ -236,6 +236,15 @@ export default function StudentDetailPage({
       <div className="flex flex-col gap-4 lg:flex-row items-start">
         <div className="flex-1 w-full min-w-0">
           <OdooSheet
+            ribbon={
+              student.status === 'REMOVED'
+                ? { text: 'مشطوب', variant: 'danger' }
+                : student.status === 'TRANSFERRED'
+                  ? { text: 'محول', variant: 'info' }
+                  : student.repeating
+                    ? { text: 'معيد', variant: 'warning' }
+                    : undefined
+            }
             statusBadge={
               <span
                 className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${

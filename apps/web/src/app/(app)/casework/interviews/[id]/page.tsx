@@ -18,9 +18,12 @@ import { SyncPill } from '@/components/casework/SyncPill';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
+import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
+import { OdooConfirmDialog, OdooSignature } from '@/components/odoo/widgets';
 import {
   OdooBadgeSelect,
   type OdooBadgeSelectOption,
+  OdooMany2ManyCheckboxes,
   OdooTextarea,
 } from '@/components/odoo/inputs';
 
@@ -49,6 +52,8 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [followUpPromptOpen, setFollowUpPromptOpen] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [counselorSignature, setCounselorSignature] = useState<string | null>(null);
 
   // Conduct form
   const [conductOpen, setConductOpen] = useState(false);
@@ -171,12 +176,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   };
 
   const handleCancel = async () => {
-    if (!confirm('هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟')) return;
     try {
       const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/cancel`, {
         method: 'POST',
       });
       setInterview(updated);
+      setCancelConfirmOpen(false);
       setMsg({ type: 'ok', text: 'تم إلغاء المقابلة.' });
     } catch (err: unknown) {
       setMsg({
@@ -356,251 +361,286 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
               <SyncPill onSynced={loadInterview} />
             </div>
           </div>
-        <div className="flex gap-2">
-          {interview.followUpId ? (
-            <Link
-              href={`/casework/follow-ups/${interview.followUpId}`}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          <div className="flex gap-2">
+            {interview.followUpId ? (
+              <Link
+                href={`/casework/follow-ups/${interview.followUpId}`}
+                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                عرض المتابعة
+              </Link>
+            ) : (
+              interview.studentId && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setFollowUpPromptOpen(true)}
+                    className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                  >
+                    فتح متابعة
+                  </button>
+                  <PromptDialog
+                    open={followUpPromptOpen}
+                    onOpenChange={setFollowUpPromptOpen}
+                    title="فتح متابعة"
+                    fields={[{ name: 'titleAr', label: 'عنوان المتابعة', required: true }]}
+                    onSubmit={async (values) => {
+                      const titleAr = values.titleAr?.trim();
+                      if (!titleAr) return;
+                      try {
+                        const fu = await apiFetch<{ id: number }>('/follow-ups', {
+                          method: 'POST',
+                          body: JSON.stringify({
+                            studentId: interview.studentId,
+                            titleAr,
+                            fromInterviewId: interview.id,
+                          }),
+                        });
+                        window.location.href = `/casework/follow-ups/${fu.id}`;
+                      } catch (e: unknown) {
+                        setMsg({
+                          type: 'err',
+                          text: e instanceof Error ? e.message : 'تعذّر فتح المتابعة.',
+                        });
+                      }
+                    }}
+                  />
+                </>
+              )
+            )}
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
             >
-              عرض المتابعة
-            </Link>
-          ) : (
-            interview.studentId && (
+              طباعة
+            </button>
+            {interview.status === 'SCHEDULED' && (
               <>
                 <button
                   type="button"
-                  onClick={() => setFollowUpPromptOpen(true)}
-                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  onClick={openEditForm}
+                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                 >
-                  فتح متابعة
+                  تعديل
                 </button>
-                <PromptDialog
-                  open={followUpPromptOpen}
-                  onOpenChange={setFollowUpPromptOpen}
-                  title="فتح متابعة"
-                  fields={[{ name: 'titleAr', label: 'عنوان المتابعة', required: true }]}
-                  onSubmit={async (values) => {
-                    const titleAr = values.titleAr?.trim();
-                    if (!titleAr) return;
-                    try {
-                      const fu = await apiFetch<{ id: number }>('/follow-ups', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                          studentId: interview.studentId,
-                          titleAr,
-                          fromInterviewId: interview.id,
-                        }),
-                      });
-                      window.location.href = `/casework/follow-ups/${fu.id}`;
-                    } catch (e: unknown) {
-                      setMsg({
-                        type: 'err',
-                        text: e instanceof Error ? e.message : 'تعذّر فتح المتابعة.',
-                      });
-                    }
-                  }}
-                />
+                <button
+                  type="button"
+                  onClick={() => setConductOpen(true)}
+                  className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors"
+                >
+                  تسجيل الإنجاز
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCancelConfirmOpen(true)}
+                  className="rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  إلغاء
+                </button>
               </>
-            )
-          )}
-          <button
-            onClick={handlePrint}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            طباعة
-          </button>
-          {interview.status === 'SCHEDULED' && (
-            <>
+            )}
+            {interview.status === 'DONE' && (
               <button
+                type="button"
                 onClick={openEditForm}
-                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
               >
                 تعديل
               </button>
-              <button
-                onClick={() => setConductOpen(true)}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-              >
-                تسجيل الإنجاز
-              </button>
-              <button
-                onClick={handleCancel}
-                className="rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-              >
-                إلغاء
-              </button>
+            )}
+          </div>
+        </div>
+
+        {msg && (
+          <div
+            className={`rounded-lg p-4 text-sm ${
+              msg.type === 'ok'
+                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                : 'bg-red-50 text-red-800 border border-red-200'
+            }`}
+          >
+            {msg.text}
+          </div>
+        )}
+
+        {/* Details Section inside OdooGroup */}
+        <div className="space-y-6 pt-4">
+          <OdooGroup title="معلومات المقابلة">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {interview.student && (
+                <div>
+                  <dt className="text-xs font-medium text-muted-foreground">التلميذ المعني</dt>
+                  <dd className="mt-1 text-sm text-foreground">
+                    <Link
+                      href={`/students/${interview.student.id}`}
+                      className="text-primary hover:underline font-medium"
+                    >
+                      {interview.student.fullName}
+                    </Link>
+                    {interview.student.classCode && (
+                      <span className="ms-2 text-xs text-muted-foreground">
+                        ({interview.student.classCode})
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {interview.scheduledAt && (
+                <div>
+                  <dt className="text-xs font-medium text-muted-foreground">تاريخ البرمجة</dt>
+                  <dd className="mt-1 text-sm text-foreground tabular-nums">
+                    {new Date(interview.scheduledAt).toLocaleString('ar-DZ')}
+                  </dd>
+                </div>
+              )}
+              {interview.conductedAt && (
+                <div>
+                  <dt className="text-xs font-medium text-muted-foreground">تاريخ الإنجاز</dt>
+                  <dd className="mt-1 text-sm text-foreground tabular-nums">
+                    {new Date(interview.conductedAt).toLocaleString('ar-DZ')}
+                  </dd>
+                </div>
+              )}
+              {interview.outcome && (
+                <div>
+                  <dt className="text-xs font-medium text-muted-foreground">النتيجة</dt>
+                  <dd className="mt-1 text-sm text-foreground">{outcomeLabel(interview.outcome)}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-xs font-medium text-muted-foreground">تاريخ الإنشاء</dt>
+                <dd className="mt-1 text-sm text-foreground tabular-nums">
+                  {new Date(interview.createdAt).toLocaleString('ar-DZ')}
+                </dd>
+              </div>
+            </dl>
+          </OdooGroup>
+
+          <OdooSeparator />
+
+          {/* Diagnosis Snapshot */}
+          {interview.diagnosisSnapshot && (
+            <>
+              <OdooGroup title="التشخيص المحدد">
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {interview.diagnosisSnapshot.titleAr}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{interview.diagnosisSnapshot.categoryAr}</p>
+                </div>
+                {interview.tickedSupportKeys.length > 0 &&
+                  interview.diagnosisSnapshot.supports.length > 0 && (
+                    <div className="mt-3 space-y-1.5">
+                      <h3 className="text-xs font-medium text-foreground">الدعامات المحددة</h3>
+                      <OdooMany2ManyCheckboxes
+                        options={interview.diagnosisSnapshot.supports.map((s) => ({
+                          value: s.key,
+                          label: s.titleAr,
+                        }))}
+                        selectedValues={interview.tickedSupportKeys}
+                        onChange={() => undefined}
+                        disabled
+                      />
+                    </div>
+                  )}
+              </OdooGroup>
+              <OdooSeparator />
             </>
           )}
-          {interview.status === 'DONE' && (
-            <button
-              onClick={openEditForm}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              تعديل
-            </button>
-          )}
-        </div>
-      </div>
 
-      {msg && (
-        <div
-          className={`rounded-lg p-4 text-sm ${
-            msg.type === 'ok'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-red-50 text-red-800 border border-red-200'
-          }`}
-        >
-          {msg.text}
-        </div>
-      )}
-
-      {/* Details Card */}
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-gray-900">معلومات المقابلة</h2>
-        <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {interview.student && (
-            <div>
-              <dt className="text-xs font-medium text-gray-500">التلميذ المعني</dt>
-              <dd className="mt-1 text-sm text-gray-900">
-                <Link
-                  href={`/students/${interview.student.id}`}
-                  className="text-emerald-600 hover:underline"
-                >
-                  {interview.student.fullName}
-                </Link>
-                {interview.student.classCode && (
-                  <span className="ms-2 text-xs text-gray-400">
-                    ({interview.student.classCode})
-                  </span>
+          {/* Notes */}
+          {(interview.notes || interview.confidentialNotes) && (
+            <>
+              <OdooGroup title="الملاحظات">
+                {interview.notes && (
+                  <div>
+                    <p className="whitespace-pre-wrap text-sm text-foreground">{interview.notes}</p>
+                  </div>
                 )}
-              </dd>
-            </div>
+                {interview.confidentialNotes && (
+                  <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-4">
+                    <h3 className="text-sm font-medium text-red-800">ملاحظات سرية</h3>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-red-700">
+                      {interview.confidentialNotes}
+                    </p>
+                  </div>
+                )}
+              </OdooGroup>
+              <OdooSeparator />
+            </>
           )}
-          {interview.scheduledAt && (
-            <div>
-              <dt className="text-xs font-medium text-gray-500">تاريخ البرمجة</dt>
-              <dd className="mt-1 text-sm text-gray-900">
-                {new Date(interview.scheduledAt).toLocaleString('ar-DZ')}
-              </dd>
-            </div>
-          )}
-          {interview.conductedAt && (
-            <div>
-              <dt className="text-xs font-medium text-gray-500">تاريخ الإنجاز</dt>
-              <dd className="mt-1 text-sm text-gray-900">
-                {new Date(interview.conductedAt).toLocaleString('ar-DZ')}
-              </dd>
-            </div>
-          )}
-          {interview.outcome && (
-            <div>
-              <dt className="text-xs font-medium text-gray-500">النتيجة</dt>
-              <dd className="mt-1 text-sm text-gray-900">{outcomeLabel(interview.outcome)}</dd>
-            </div>
-          )}
-          <div>
-            <dt className="text-xs font-medium text-gray-500">تاريخ الإنشاء</dt>
-            <dd className="mt-1 text-sm text-gray-900">
-              {new Date(interview.createdAt).toLocaleString('ar-DZ')}
-            </dd>
-          </div>
-        </dl>
-      </div>
 
-      {/* Diagnosis Snapshot */}
-      {interview.diagnosisSnapshot && (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">التشخيص المحدد</h2>
-          <div className="mt-3">
-            <p className="text-sm font-medium text-gray-900">
-              {interview.diagnosisSnapshot.titleAr}
-            </p>
-            <p className="text-xs text-gray-500">{interview.diagnosisSnapshot.categoryAr}</p>
-          </div>
-          {interview.tickedSupportKeys.length > 0 &&
-            interview.diagnosisSnapshot.supports.length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-sm font-medium text-gray-700">الدعامات المحددة</h3>
-                <ul className="mt-2 space-y-1">
-                  {interview.diagnosisSnapshot.supports
-                    .filter((s) => interview.tickedSupportKeys.includes(s.key))
-                    .map((s) => (
-                      <li key={s.key} className="flex items-start gap-2 text-sm text-gray-700">
-                        <span className="mt-0.5 text-emerald-500">&#10003;</span>
-                        <span>{s.titleAr}</span>
-                      </li>
+          {/* Next Step */}
+          {interview.nextStep && (
+            <>
+              <OdooGroup title="الخطوة التالية">
+                <p className="text-sm text-foreground">{interview.nextStep}</p>
+              </OdooGroup>
+              <OdooSeparator />
+            </>
+          )}
+
+          {/* Attendance (group interviews) */}
+          {interview.attendance && interview.attendance.length > 0 && (
+            <>
+              <OdooGroup title="سجل الحضور">
+                <table className="min-w-full divide-y divide-border text-right text-sm">
+                  <thead className="bg-muted/40 text-xs font-semibold text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2">التلميذ</th>
+                      <th className="px-4 py-2">الحضور</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {interview.attendance.map((a) => (
+                      <tr key={a.studentId}>
+                        <td className="px-4 py-2 text-foreground">{a.fullName ?? `#${a.studentId}`}</td>
+                        <td className="px-4 py-2">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                              a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {a.present ? 'حاضر' : 'غائب'}
+                          </span>
+                        </td>
+                      </tr>
                     ))}
-                </ul>
-              </div>
-            )}
-        </div>
-      )}
-
-      {/* Notes */}
-      {(interview.notes || interview.confidentialNotes) && (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">الملاحظات</h2>
-          {interview.notes && (
-            <div className="mt-3">
-              <p className="whitespace-pre-wrap text-sm text-gray-700">{interview.notes}</p>
-            </div>
+                  </tbody>
+                </table>
+              </OdooGroup>
+              <OdooSeparator />
+            </>
           )}
-          {interview.confidentialNotes && (
-            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
-              <h3 className="text-sm font-medium text-red-800">ملاحظات سرية</h3>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-red-700">
-                {interview.confidentialNotes}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* Next Step */}
-      {interview.nextStep && (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">الخطوة التالية</h2>
-          <p className="mt-2 text-sm text-gray-700">{interview.nextStep}</p>
+          {/* Signature Pad */}
+          <OdooGroup title="توقيع المشرف / المستشار">
+            <OdooSignature
+              value={counselorSignature}
+              onChange={setCounselorSignature}
+              readOnly={interview.status === 'DONE'}
+            />
+          </OdooGroup>
         </div>
-      )}
-
-      {/* Attendance (group interviews) */}
-      {interview.attendance && interview.attendance.length > 0 && (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">سجل الحضور</h2>
-          <table className="mt-3 min-w-full divide-y divide-gray-200 text-right text-sm">
-            <thead className="bg-gray-50 text-xs font-semibold text-gray-500">
-              <tr>
-                <th className="px-4 py-2">التلميذ</th>
-                <th className="px-4 py-2">الحضور</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {interview.attendance.map((a) => (
-                <tr key={a.studentId}>
-                  <td className="px-4 py-2 text-gray-900">{a.fullName ?? `#${a.studentId}`}</td>
-                  <td className="px-4 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                        a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-                      }`}
-                    >
-                      {a.present ? 'حاضر' : 'غائب'}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
       </OdooSheet>
+
+      {/* Cancellation Confirmation Dialog */}
+      <OdooConfirmDialog
+        open={cancelConfirmOpen}
+        onOpenChange={setCancelConfirmOpen}
+        variant="danger"
+        title="إلغاء المقابلة"
+        description="هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟ لن تتمكن من التراجع عن هذه الخطوة."
+        confirmLabel="تأكيد الإلغاء"
+        onConfirm={handleCancel}
+      />
 
       {/* Conduct Modal */}
       {conductOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-gray-900">تسجيل إنجاز المقابلة</h2>
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-card p-6 shadow-xl border border-border">
+            <h2 className="text-lg font-bold text-foreground">تسجيل إنجاز المقابلة</h2>
             <form onSubmit={handleConduct} className="mt-4 space-y-4">
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-foreground">النتيجة</label>
@@ -614,29 +654,18 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
               </div>
 
               {interview.diagnosisSnapshot && interview.diagnosisSnapshot.supports.length > 0 && (
-                <div>
-                  <label className="block text-xs font-medium text-gray-700">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-foreground">
                     الدعامات المنفذة
                   </label>
-                  <div className="mt-2 space-y-2">
-                    {interview.diagnosisSnapshot.supports.map((s) => (
-                      <label key={s.key} className="flex items-center gap-2 text-sm text-gray-700">
-                        <input
-                          type="checkbox"
-                          checked={conductTickedKeys.includes(s.key)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setConductTickedKeys([...conductTickedKeys, s.key]);
-                            } else {
-                              setConductTickedKeys(conductTickedKeys.filter((k) => k !== s.key));
-                            }
-                          }}
-                          className="rounded border-gray-300"
-                        />
-                        {s.titleAr}
-                      </label>
-                    ))}
-                  </div>
+                  <OdooMany2ManyCheckboxes
+                    options={interview.diagnosisSnapshot.supports.map((s) => ({
+                      value: s.key,
+                      label: s.titleAr,
+                    }))}
+                    selectedValues={conductTickedKeys}
+                    onChange={setConductTickedKeys}
+                  />
                 </div>
               )}
 
@@ -657,7 +686,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   value={conductConfidential}
                   onChange={(e) => setConductConfidential(e.target.value)}
                   onClear={() => setConductConfidential('')}
-                  placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة..."
+                  placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة…"
                 />
               </div>
 
@@ -675,14 +704,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 <button
                   type="button"
                   onClick={() => setConductOpen(false)}
-                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={conducting}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
                 >
                   {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
                 </button>
@@ -695,8 +724,8 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       {/* Edit Modal */}
       {editOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-gray-900">تعديل المقابلة</h2>
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-card p-6 shadow-xl border border-border">
+            <h2 className="text-lg font-bold text-foreground">تعديل المقابلة</h2>
             <form onSubmit={handleUpdate} className="mt-4 space-y-4">
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-foreground">ملاحظات</label>
@@ -743,14 +772,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 <button
                   type="button"
                   onClick={() => setEditOpen(false)}
-                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
                 >
                   {saving ? 'جاري الحفظ…' : 'حفظ التعديلات'}
                 </button>

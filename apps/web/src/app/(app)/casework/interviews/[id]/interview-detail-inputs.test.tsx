@@ -63,11 +63,17 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
           nextStep: 'جلسة تقييم لاحقة',
         });
       }
+      if (url === '/interviews/101/cancel') {
+        return Promise.resolve({
+          ...mockInterview,
+          status: 'CANCELLED',
+        });
+      }
       return Promise.resolve({});
     });
   });
 
-  it('renders conduct modal with OdooBadgeSelect and OdooTextarea and submits successfully', async () => {
+  it('renders conduct modal with OdooBadgeSelect, OdooMany2ManyCheckboxes, and OdooTextarea and submits successfully', async () => {
     const user = userEvent.setup();
     const { default: InterviewDetailPage } = await import('./page');
 
@@ -112,6 +118,38 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
         method: 'POST',
         body: expect.stringContaining('"outcome":"CONTINUE"'),
       }),
+    );
+  });
+
+  it('opens OdooConfirmDialog when canceling and renders OdooSignature pad', async () => {
+    const user = userEvent.setup();
+    const { default: InterviewDetailPage } = await import('./page');
+
+    render(
+      <InterviewDetailPage
+        params={{ id: '101' } as unknown as Promise<{ id: string }>}
+      />,
+    );
+
+    await screen.findAllByText('أمين بن يحيى');
+
+    // Signature pad exists
+    expect(screen.getByLabelText('توقيع إلكتروني')).toBeInTheDocument();
+
+    // Open cancel confirm dialog
+    const cancelBtn = screen.getByRole('button', { name: 'إلغاء' });
+    await user.click(cancelBtn);
+
+    expect(
+      screen.getByText('هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟ لن تتمكن من التراجع عن هذه الخطوة.'),
+    ).toBeInTheDocument();
+
+    const confirmCancelBtn = screen.getByRole('button', { name: 'تأكيد الإلغاء' });
+    await user.click(confirmCancelBtn);
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/interviews/101/cancel',
+      expect.objectContaining({ method: 'POST' }),
     );
   });
 });

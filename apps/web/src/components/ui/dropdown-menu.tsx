@@ -10,14 +10,14 @@ const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, align = 'end', ...props }, ref) => (
+>(({ className, sideOffset = 6, align = 'end', ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        'absolute z-50 mt-2 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card p-1 shadow-xl',
+        'z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card p-1 shadow-xl',
         className,
       )}
       {...props}

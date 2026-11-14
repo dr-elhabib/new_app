@@ -146,7 +146,7 @@ function ProfessorsContent() {
     setSavingAssignments(true);
     setAssignError(null);
     try {
-      await apiFetch<ProfessorRow>(`/professors/${assignModalProf.id}/classes`, {
+      await apiFetch<ProfessorRow>(`/professors/${assignModalProf.id}/assignments`, {
         method: 'PUT',
         body: JSON.stringify({ classIds: selectedClassIds }),
       });
@@ -154,7 +154,16 @@ function ProfessorsContent() {
       setMsg({ type: 'ok', text: 'تم تحديث الإسناد التربوي بنجاح.' });
       loadData();
     } catch (err: unknown) {
-      setAssignError(err instanceof Error ? err.message : 'فشل حفظ الإسناد التربوي.');
+      const errorObj = err as { code?: string; details?: { classId?: number } };
+      if (errorObj?.code === 'CONFLICT') {
+        const conflictClassId = errorObj?.details?.classId;
+        const cls = classesList.find((c) => c.id === conflictClassId);
+        setAssignError(
+          `القسم ${cls ? cls.code : conflictClassId} مسند بالفعل لأستاذ آخر في نفس المادة لهذا الموسم.`,
+        );
+      } else {
+        setAssignError(err instanceof Error ? err.message : 'فشل حفظ الإسناد التربوي.');
+      }
     } finally {
       setSavingAssignments(false);
     }

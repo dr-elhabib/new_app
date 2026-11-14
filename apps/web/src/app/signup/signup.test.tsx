@@ -34,4 +34,12 @@ describe('SignupPage', () => {
     expect(alert).toHaveTextContent('يرجى اختيار المؤسسة التعليمية');
     await waitFor(() => expect(document.activeElement).toBe(alert));
   });
+
+  it('configures proper autocomplete attributes on all identity fields', () => {
+    render(<SignupPage />);
+    expect(screen.getByLabelText('الاسم واللقب')).toHaveAttribute('autoComplete', 'name');
+    expect(screen.getByLabelText('رقم الهاتف')).toHaveAttribute('autoComplete', 'tel');
+    expect(screen.getByLabelText('البريد الإلكتروني')).toHaveAttribute('autoComplete', 'email');
+    expect(screen.getByLabelText('كلمة السر')).toHaveAttribute('autoComplete', 'new-password');
+  });
 });

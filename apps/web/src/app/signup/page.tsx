@@ -136,6 +136,7 @@ export default function SignupPage() {
             id="fullName"
             type="text"
             required
+            autoComplete="name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
           />
@@ -147,6 +148,7 @@ export default function SignupPage() {
             id="phone"
             type="tel"
             required
+            autoComplete="tel"
             placeholder="0551234567"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -160,6 +162,7 @@ export default function SignupPage() {
             id="signup-email"
             type="email"
             required
+            autoComplete="email"
             spellCheck={false}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -173,6 +176,7 @@ export default function SignupPage() {
             id="signup-password"
             type="password"
             required
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             dir="ltr"

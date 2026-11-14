@@ -195,7 +195,7 @@ export default function CardEditorPage() {
   if (loading) {
     return (
       <div className="p-12 text-center text-muted-foreground text-sm">
-        جاري تحميل تفاصيل البطاقة...
+        جاري تحميل تفاصيل البطاقة…
       </div>
     );
   }
@@ -480,7 +480,7 @@ export default function CardEditorPage() {
             disabled={saving}
             className="px-6 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition"
           >
-            {saving ? 'جاري الحفظ...' : isNew ? 'إنشاء البطاقة' : 'حفظ التعديلات'}
+            {saving ? 'جاري الحفظ…' : isNew ? 'إنشاء البطاقة' : 'حفظ التعديلات'}
           </button>
         </div>
       </form>

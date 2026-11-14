@@ -52,7 +52,7 @@ export default function GroupPage() {
 
   if (!group)
     return (
-      <p className="p-12 text-center text-sm text-muted-foreground">{error ?? 'جاري التحميل...'}</p>
+      <p className="p-12 text-center text-sm text-muted-foreground">{error ?? 'جاري التحميل…'}</p>
     );
 
   return (

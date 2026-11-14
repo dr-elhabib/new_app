@@ -242,7 +242,7 @@ export default function ProfilePage() {
   };
 
   if (loading) {
-    return <p className="py-12 text-center text-slate-500">جاري تحميل الملف الشخصي...</p>;
+    return <p className="py-12 text-center text-slate-500">جاري تحميل الملف الشخصي…</p>;
   }
 
   const sub = session?.subscription;
@@ -445,7 +445,7 @@ export default function ProfilePage() {
               disabled={savingProfile}
               className="rounded-md bg-brand px-6 py-2 text-sm font-semibold text-white shadow hover:bg-brand-dark disabled:opacity-50"
             >
-              {savingProfile ? 'جاري الحفظ...' : 'حفظ بيانات المؤسسة'}
+              {savingProfile ? 'جاري الحفظ…' : 'حفظ بيانات المؤسسة'}
             </button>
           </div>
         </form>
@@ -467,7 +467,7 @@ export default function ProfilePage() {
               disabled={copyingStaff}
               className="rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              {copyingStaff ? 'جاري النسخ...' : 'نسخ من السنة الماضية'}
+              {copyingStaff ? 'جاري النسخ…' : 'نسخ من السنة الماضية'}
             </button>
             <button
               type="button"
@@ -480,7 +480,7 @@ export default function ProfilePage() {
         </div>
 
         {staffLoading ? (
-          <p className="py-6 text-center text-xs text-slate-500">جاري تحميل الطاقم...</p>
+          <p className="py-6 text-center text-xs text-slate-500">جاري تحميل الطاقم…</p>
         ) : staff.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
             لا يوجد موظفون مسجلون لهذه السنة الدراسية. يمكنك إضافة موظف جديد أو نسخ طاقم السنة
@@ -616,7 +616,7 @@ export default function ProfilePage() {
                   disabled={savingStaff}
                   className="rounded bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
-                  {savingStaff ? 'جاري الحفظ...' : 'حفظ'}
+                  {savingStaff ? 'جاري الحفظ…' : 'حفظ'}
                 </button>
               </div>
             </form>

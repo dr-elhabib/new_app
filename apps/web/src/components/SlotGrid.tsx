@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  PERIOD_TIMES,
-  type Period,
-  type SchoolDay,
-  type SchoolSlot,
-} from '@oriachad/shared';
+import { PERIOD_TIMES, type Period, type SchoolDay, type SchoolSlot } from '@oriachad/shared';
 
 const DAYS: Array<{ day: SchoolDay; label: string }> = [
   { day: 0, label: 'الأحد' },
@@ -65,7 +60,9 @@ export function SlotGrid({
       <table className="w-full text-center border-collapse text-xs">
         <thead>
           <tr className="bg-gray-50 border-b border-gray-200 text-gray-700">
-            <th className="py-2.5 px-3 font-semibold text-right border-l border-gray-200 w-24">اليوم</th>
+            <th className="py-2.5 px-3 font-semibold text-right border-l border-gray-200 w-24">
+              اليوم
+            </th>
             {PERIODS.map((p) => (
               <th key={p} className="py-2 px-1 font-medium border-l border-gray-200">
                 <div className="font-bold text-gray-800">ح {p}</div>
@@ -91,7 +88,7 @@ export function SlotGrid({
                       disabled={readOnly}
                       onClick={() => toggleSlot(day, period)}
                       title={`${label} - الحصة ${period} (${PERIOD_TIMES[period].start} - ${PERIOD_TIMES[period].end})`}
-                      className={`w-full py-2.5 rounded-lg border text-[11px] font-medium transition-all ${
+                      className={`w-full py-2.5 rounded-lg border text-[11px] font-medium transition-colors ${
                         selected
                           ? 'bg-amber-100 border-amber-300 text-amber-900 shadow-sm'
                           : 'bg-white border-gray-200 text-gray-400 hover:border-gray-300 hover:bg-gray-50'

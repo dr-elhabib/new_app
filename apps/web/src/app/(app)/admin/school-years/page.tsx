@@ -228,7 +228,7 @@ export default function AdminSchoolYearsPage() {
       {error && <div className="rounded-md bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
 
       {loading ? (
-        <p className="py-8 text-center text-slate-500">جاري التحميل...</p>
+        <p className="py-8 text-center text-slate-500">جاري التحميل…</p>
       ) : years.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-slate-500">
           لا توجد سنوات دراسية مسجلة حاليًا
@@ -483,7 +483,7 @@ export default function AdminSchoolYearsPage() {
                   disabled={saving}
                   className="rounded bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
-                  {saving ? 'جاري الحفظ...' : 'حفظ'}
+                  {saving ? 'جاري الحفظ…' : 'حفظ'}
                 </button>
               </div>
             </form>
@@ -518,7 +518,7 @@ export default function AdminSchoolYearsPage() {
                 disabled={publishing}
                 className="rounded bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
               >
-                {publishing ? 'جاري النشر...' : 'نشر الآن'}
+                {publishing ? 'جاري النشر…' : 'نشر الآن'}
               </button>
             </div>
           </div>

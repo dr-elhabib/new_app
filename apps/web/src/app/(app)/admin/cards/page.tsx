@@ -167,7 +167,7 @@ export default function AdminReferenceCardsPage() {
       {/* Cards Table */}
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">
-          جاري تحميل البطاقات المرجعية...
+          جاري تحميل البطاقات المرجعية…
         </div>
       ) : cards.length === 0 ? (
         <div className="p-12 text-center text-muted-foreground text-sm border border-dashed rounded-lg bg-card">
@@ -376,7 +376,7 @@ export default function AdminReferenceCardsPage() {
                     disabled={publishing}
                     className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition"
                   >
-                    {publishing ? 'جاري النشر...' : 'تأكيد النشر'}
+                    {publishing ? 'جاري النشر…' : 'تأكيد النشر'}
                   </button>
                 </div>
               </form>

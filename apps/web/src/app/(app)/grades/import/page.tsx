@@ -224,7 +224,7 @@ export default function GradeImportPage() {
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">القسم التربوي</label>
             {loadingClasses ? (
-              <div className="text-xs text-gray-400 py-2">جاري تحميل الأقسام...</div>
+              <div className="text-xs text-gray-400 py-2">جاري تحميل الأقسام…</div>
             ) : (
               <select
                 value={selectedClassCode}
@@ -266,7 +266,7 @@ export default function GradeImportPage() {
             disabled={!selectedFile || !selectedClassCode || uploading}
             className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition shadow-sm"
           >
-            {uploading ? 'جاري الفحص والمطابقة...' : 'فحص كشف النقاط'}
+            {uploading ? 'جاري الفحص والمطابقة…' : 'فحص كشف النقاط'}
           </button>
         </div>
       </div>
@@ -421,7 +421,7 @@ export default function GradeImportPage() {
               disabled={!canConfirm || committing}
               className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition shadow-sm"
             >
-              {committing ? 'جاري تأكيد الاستيراد...' : 'تأكيد وحفظ النقاط في قاعدة البيانات'}
+              {committing ? 'جاري تأكيد الاستيراد…' : 'تأكيد وحفظ النقاط في قاعدة البيانات'}
             </button>
           </div>
         </div>

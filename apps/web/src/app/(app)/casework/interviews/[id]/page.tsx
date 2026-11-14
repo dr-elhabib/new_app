@@ -227,9 +227,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-sm text-gray-500">جاري تحميل بيانات المقابلة...</div>
-    );
+    return <div className="p-8 text-center text-sm text-gray-500">جاري تحميل بيانات المقابلة…</div>;
   }
 
   if (!interview) {
@@ -536,7 +534,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 <select
                   value={conductOutcome}
                   onChange={(e) => setConductOutcome(e.target.value as InterviewOutcome)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 >
                   <option value="RESOLVED">تم الحل</option>
                   <option value="CONTINUE">متابعة</option>
@@ -577,7 +575,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   rows={3}
                   value={conductNotes}
                   onChange={(e) => setConductNotes(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
 
@@ -588,7 +586,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   value={conductConfidential}
                   onChange={(e) => setConductConfidential(e.target.value)}
                   placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة..."
-                  className="mt-1 w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-400/20"
                 />
               </div>
 
@@ -598,7 +596,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   type="text"
                   value={conductNextStep}
                   onChange={(e) => setConductNextStep(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
 
@@ -615,7 +613,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   disabled={conducting}
                   className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {conducting ? 'جاري الحفظ...' : 'تسجيل الإنجاز'}
+                  {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
                 </button>
               </div>
             </form>
@@ -635,7 +633,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   rows={3}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
 
@@ -645,7 +643,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   rows={2}
                   value={editConfidential}
                   onChange={(e) => setEditConfidential(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-400/20"
                 />
               </div>
 
@@ -654,7 +652,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 <select
                   value={editOutcome}
                   onChange={(e) => setEditOutcome(e.target.value as InterviewOutcome | '')}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 >
                   <option value="">غير محددة</option>
                   <option value="RESOLVED">تم الحل</option>
@@ -669,7 +667,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   type="text"
                   value={editNextStep}
                   onChange={(e) => setEditNextStep(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
 
@@ -686,7 +684,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   disabled={saving}
                   className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {saving ? 'جاري الحفظ...' : 'حفظ التعديلات'}
+                  {saving ? 'جاري الحفظ…' : 'حفظ التعديلات'}
                 </button>
               </div>
             </form>

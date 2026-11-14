@@ -204,7 +204,7 @@ export default function GradeGridPage() {
               disabled={saving}
               className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition"
             >
-              {saving ? 'جاري الحفظ...' : 'حفظ التعديلات'}
+              {saving ? 'جاري الحفظ…' : 'حفظ التعديلات'}
             </button>
           </div>
         )}
@@ -213,7 +213,7 @@ export default function GradeGridPage() {
       {/* Grid Table */}
       {loading ? (
         <div className="p-12 text-center text-gray-500 bg-white rounded-2xl border border-gray-200">
-          جاري تحميل النقاط...
+          جاري تحميل النقاط…
         </div>
       ) : !gridData || gridData.rows.length === 0 ? (
         <div className="p-12 text-center text-gray-500 bg-white rounded-2xl border border-gray-200">
@@ -262,7 +262,7 @@ export default function GradeGridPage() {
                                 ? 'bg-amber-50 border-amber-400 font-bold text-amber-900 ring-1 ring-amber-300'
                                 : display === 'غ'
                                   ? 'bg-rose-50 text-rose-700 font-bold border-rose-200'
-                                  : 'border-gray-200 text-gray-800 hover:border-gray-300 focus:border-emerald-500 focus:bg-white focus:outline-none'
+                                  : 'border-gray-200 text-gray-800 hover:border-gray-300 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500'
                             }`}
                           />
                         </td>

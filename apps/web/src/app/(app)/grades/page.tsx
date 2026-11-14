@@ -212,7 +212,7 @@ export default function GradesCompletenessPage() {
       {/* Classes Grid */}
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">
-          جاري تحميل بيانات اكتمال النقاط...
+          جاري تحميل بيانات اكتمال النقاط…
         </div>
       ) : !data || data.classes.length === 0 ? (
         <div className="p-12 text-center text-muted-foreground text-sm border border-dashed rounded-lg bg-card">
@@ -244,7 +244,7 @@ export default function GradesCompletenessPage() {
               <div className="space-y-1">
                 <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
                   <div
-                    className={`h-2.5 rounded-full transition-all duration-300 ${
+                    className={`h-2.5 rounded-full transition-[width] duration-300 motion-reduce:transition-none ${
                       cls.percent === 100
                         ? 'bg-emerald-500'
                         : cls.percent >= 50

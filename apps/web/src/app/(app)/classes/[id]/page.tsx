@@ -62,7 +62,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات القسم...</div>
+      <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات القسم…</div>
     );
   }
 
@@ -175,7 +175,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
             onClick={handleSave}
             className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition shadow-sm"
           >
-            {saving ? 'جاري الحفظ...' : 'حفظ فترات الراحة'}
+            {saving ? 'جاري الحفظ…' : 'حفظ فترات الراحة'}
           </button>
         </div>
 

@@ -194,14 +194,14 @@ export default function InterviewsListPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="بحث برقم المقابلة أو اسم التلميذ..."
-            className="w-full max-w-sm rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+            className="w-full max-w-sm rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
           />
           <div className="flex items-center gap-1 text-sm text-gray-600">
             <span>الحالة:</span>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-emerald-500 focus:outline-none"
+              className="rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             >
               <option value="ALL">الكل</option>
               <option value="SCHEDULED">مبرمجة</option>
@@ -218,7 +218,7 @@ export default function InterviewsListPage() {
       {/* Table */}
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
         {loading ? (
-          <div className="p-8 text-center text-sm text-gray-500">جاري تحميل المقابلات...</div>
+          <div className="p-8 text-center text-sm text-gray-500">جاري تحميل المقابلات…</div>
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-sm text-gray-500">
             لا توجد مقابلات مسجلة تطابق معايير البحث.
@@ -395,7 +395,7 @@ export default function InterviewsListPage() {
                         value={studentQuery}
                         onChange={(e) => setStudentQuery(e.target.value)}
                         placeholder="ابحث بالاسم (حرفان على الأقل)"
-                        className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                        className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                       />
                       {studentResults.length > 0 && (
                         <ul className="mt-1 max-h-40 divide-y overflow-y-auto rounded-md border border-gray-200 bg-white text-sm">
@@ -426,7 +426,7 @@ export default function InterviewsListPage() {
                     onChange={(e) =>
                       setNewGroupId(e.target.value === '' ? '' : Number(e.target.value))
                     }
-                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
                     <option value="">— اختر الفوج —</option>
                     {groups.map((g) => (
@@ -454,7 +454,7 @@ export default function InterviewsListPage() {
                   onChange={(e) =>
                     setNewDiagnosisId(e.target.value === '' ? '' : Number(e.target.value))
                   }
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 >
                   <option value="">— بلا تشخيص —</option>
                   {diagnoses.map((d) => (
@@ -473,7 +473,7 @@ export default function InterviewsListPage() {
                   type="datetime-local"
                   value={newScheduledAt}
                   onChange={(e) => setNewScheduledAt(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
 
@@ -486,7 +486,7 @@ export default function InterviewsListPage() {
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   placeholder="موضوع أو سبب برمجة المقابلة..."
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
 
@@ -503,7 +503,7 @@ export default function InterviewsListPage() {
                   disabled={creating}
                   className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {creating ? 'جاري الحفظ...' : 'إنشاء المقابلة'}
+                  {creating ? 'جاري الحفظ…' : 'إنشاء المقابلة'}
                 </button>
               </div>
             </form>

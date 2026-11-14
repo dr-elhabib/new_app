@@ -79,7 +79,7 @@ export function SyncPill({ onSynced }: { onSynced?: () => void }) {
         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
         <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
       </span>
-      <span>{syncing ? 'جاري الإرسال...' : `غير مُرسَل (${unsentCount})`}</span>
+      <span>{syncing ? 'جاري الإرسال…' : `غير مُرسَل (${unsentCount})`}</span>
     </button>
   );
 }

@@ -213,7 +213,7 @@ export default function AdminMembersPage() {
             {loading && (
               <tr>
                 <td colSpan={7} className="p-6 text-center text-slate-500">
-                  جاري التحميل...
+                  جاري التحميل…
                 </td>
               </tr>
             )}
@@ -367,7 +367,7 @@ export default function AdminMembersPage() {
                 disabled={rejecting || rejectReason.trim().length < 3}
                 className="rounded bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
               >
-                {rejecting ? 'جاري الرفض...' : 'تأكيد الرفض'}
+                {rejecting ? 'جاري الرفض…' : 'تأكيد الرفض'}
               </button>
             </div>
           </form>

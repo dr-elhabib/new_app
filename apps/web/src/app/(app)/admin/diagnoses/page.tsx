@@ -250,7 +250,7 @@ export default function AdminDiagnosesPage() {
         <div className="space-y-4">
           {loading ? (
             <div className="p-12 text-center text-muted-foreground text-sm">
-              جاري تحميل الدليل الرسمي...
+              جاري تحميل الدليل الرسمي…
             </div>
           ) : diagnoses.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground text-sm border border-dashed rounded-lg bg-card">
@@ -317,7 +317,7 @@ export default function AdminDiagnosesPage() {
         <div className="space-y-4">
           {loadingSuggestions ? (
             <div className="p-12 text-center text-muted-foreground text-sm">
-              جاري تحميل المقترحات...
+              جاري تحميل المقترحات…
             </div>
           ) : suggestions.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground text-sm border border-dashed rounded-lg bg-card">
@@ -578,7 +578,7 @@ export default function AdminDiagnosesPage() {
                   disabled={savingDiag}
                   className="px-5 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition"
                 >
-                  {savingDiag ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إنشاء التشخيص'}
+                  {savingDiag ? 'جاري الحفظ…' : editingId ? 'حفظ التعديلات' : 'إنشاء التشخيص'}
                 </button>
               </div>
             </form>

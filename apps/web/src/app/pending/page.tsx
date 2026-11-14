@@ -103,7 +103,7 @@ export default function PendingPage() {
                 disabled={uploading}
                 className="w-full text-sm text-slate-600 file:me-4 file:rounded file:border-0 file:bg-brand file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-brand-dark"
               />
-              {uploading && <p className="mt-2 text-xs text-slate-500">جاري الرفع...</p>}
+              {uploading && <p className="mt-2 text-xs text-slate-500">جاري الرفع…</p>}
               {uploadSuccess && (
                 <p className="mt-2 text-xs text-emerald-600">تم رفع الشهادة وإعادة تقديم الطلب.</p>
               )}

@@ -61,7 +61,7 @@ export function HelpButton() {
               ) : error || !screenKey ? (
                 <p className="text-sm text-muted-foreground">لا توجد مقالة لهذه الصفحة بعد.</p>
               ) : (
-                <p className="text-sm text-muted-foreground">جاري التحميل...</p>
+                <p className="text-sm text-muted-foreground">جاري التحميل…</p>
               )}
             </div>
             <Link href="/help" onClick={() => setOpen(false)} className="mt-6 block text-sm underline">

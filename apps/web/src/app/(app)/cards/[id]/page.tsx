@@ -166,7 +166,7 @@ export default function AdviserCardPage() {
   if (!card) {
     return (
       <div className="p-12 text-center text-muted-foreground text-sm">
-        {msg?.text ?? 'جاري تحميل البطاقة...'}
+        {msg?.text ?? 'جاري تحميل البطاقة…'}
       </div>
     );
   }
@@ -394,7 +394,7 @@ export default function AdviserCardPage() {
             disabled={saving}
             className="px-6 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium disabled:opacity-50"
           >
-            {saving ? 'جاري الحفظ...' : 'حفظ'}
+            {saving ? 'جاري الحفظ…' : 'حفظ'}
           </button>
         </div>
       </form>

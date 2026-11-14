@@ -96,7 +96,7 @@ export default function TaskPage() {
   if (!task) {
     return (
       <div className="p-12 text-center text-sm text-muted-foreground">
-        {msg?.text ?? 'جاري التحميل...'}
+        {msg?.text ?? 'جاري التحميل…'}
       </div>
     );
   }

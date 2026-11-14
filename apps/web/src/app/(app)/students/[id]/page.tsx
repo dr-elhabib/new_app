@@ -160,7 +160,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات التلميذ...</div>
+      <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات التلميذ…</div>
     );
   }
 
@@ -256,7 +256,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 onClick={handleRestore}
                 className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium transition disabled:opacity-50"
               >
-                {restoring ? 'جاري الإدماج...' : 'إعادة إدماج (تنشيط)'}
+                {restoring ? 'جاري الإدماج…' : 'إعادة إدماج (تنشيط)'}
               </button>
             )}
           </div>
@@ -399,7 +399,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
               onClick={handleSaveSensitive}
               className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition"
             >
-              {savingSensitive ? 'جاري الحفظ...' : 'حفظ البيانات الحساسة'}
+              {savingSensitive ? 'جاري الحفظ…' : 'حفظ البيانات الحساسة'}
             </button>
           </div>
         </div>
@@ -442,7 +442,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 onClick={handleChangeClass}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-medium"
               >
-                {changingClass ? 'جاري التغيير...' : 'تأكيد التغيير'}
+                {changingClass ? 'جاري التغيير…' : 'تأكيد التغيير'}
               </button>
             </div>
           </div>
@@ -498,7 +498,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 onClick={handleRemove}
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg text-xs font-medium"
               >
-                {removing ? 'جاري التنفيذ...' : 'تأكيد العملية'}
+                {removing ? 'جاري التنفيذ…' : 'تأكيد العملية'}
               </button>
             </div>
           </div>

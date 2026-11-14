@@ -146,7 +146,7 @@ export default function CaseworkCataloguePage() {
       {/* Catalogue Cards Grid */}
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">
-          جاري تحميل دليل التشخيصات...
+          جاري تحميل دليل التشخيصات…
         </div>
       ) : diagnoses.length === 0 ? (
         <div className="p-12 text-center text-muted-foreground text-sm border border-dashed rounded-lg bg-card">
@@ -376,7 +376,7 @@ export default function CaseworkCataloguePage() {
                   disabled={savingSupport}
                   className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition"
                 >
-                  {savingSupport ? 'جاري الحفظ...' : 'حفظ الدعم'}
+                  {savingSupport ? 'جاري الحفظ…' : 'حفظ الدعم'}
                 </button>
               </div>
             </form>

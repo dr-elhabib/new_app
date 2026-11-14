@@ -74,7 +74,7 @@ export function AboutDialog() {
                 </ul>
               </>
             ) : (
-              <p className="mt-4 text-sm text-muted-foreground">جاري التحميل...</p>
+              <p className="mt-4 text-sm text-muted-foreground">جاري التحميل…</p>
             )}
           </div>
         </div>

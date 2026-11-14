@@ -45,13 +45,18 @@ export default function FollowUpsPage() {
               onClick={() => setTab(k)}
               className={`px-4 py-2 ${tab === k ? 'bg-muted font-semibold' : ''}`}
             >
-              {k === 'open' ? 'مفتوحة' : 'مغلقة'} ({rows.filter((r) => (k === 'open') === (r.status === 'OPEN')).length})
+              {k === 'open' ? 'مفتوحة' : 'مغلقة'} (
+              {rows.filter((r) => (k === 'open') === (r.status === 'OPEN')).length})
             </button>
           ))}
         </div>
       </div>
 
-      {error && <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">{error}</div>}
+      {error && (
+        <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">
+          {error}
+        </div>
+      )}
 
       {shown.length === 0 ? (
         <p className="p-10 text-center text-sm text-muted-foreground border border-dashed rounded-md">
@@ -63,13 +68,18 @@ export default function FollowUpsPage() {
         <ul className="divide-y border rounded-lg bg-card">
           {shown.map((r) => (
             <li key={r.id}>
-              <Link href={`/casework/follow-ups/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/40">
+              <Link
+                href={`/casework/follow-ups/${r.id}`}
+                className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/40"
+              >
                 <div>
                   <div className="font-semibold">{r.titleAr}</div>
                   <div className="text-sm text-muted-foreground">{r.studentName}</div>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
-                  {r.stale && <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800">متوقفة</span>}
+                  {r.stale && (
+                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800">متوقفة</span>
+                  )}
                   <span className="px-2 py-0.5 rounded bg-muted">{STATUS_AR[r.status]}</span>
                   <span className="text-muted-foreground">آخر نشاط {r.lastActivityOn}</span>
                 </div>

@@ -13,6 +13,7 @@ import {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { getSelectedYearId, useSession } from '@/lib/session';
+import { PromptDialog } from '@/components/ui/prompt-dialog';
 
 const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
 const PERIODS: Period[] = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -24,6 +25,7 @@ export default function WeekProgramPage() {
   const [data, setData] = useState<WeekView | null>(null);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [dragFrom, setDragFrom] = useState<WeekSlotView | null>(null);
+  const [customSlot, setCustomSlot] = useState<{ day: number; period: number } | null>(null);
 
   // Start on the school week that contains today.
   useEffect(() => {
@@ -40,7 +42,9 @@ export default function WeekProgramPage() {
     if (week === null) return;
     apiFetch<WeekView>(`/program/week/${week}`)
       .then(setData)
-      .catch((e: unknown) => setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }));
+      .catch((e: unknown) =>
+        setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
+      );
   }, [week]);
 
   useEffect(load, [load]);
@@ -58,12 +62,16 @@ export default function WeekProgramPage() {
 
   const fill = async () => {
     try {
-      const r = await apiFetch<AutoFillReport>(`/program/week/${week}/auto-fill`, { method: 'POST' });
+      const r = await apiFetch<AutoFillReport>(`/program/week/${week}/auto-fill`, {
+        method: 'POST',
+      });
       setMsg({
         type: r.unplaced.length ? 'err' : 'ok',
         text:
           `وُضعت ${r.placed} حصة.` +
-          (r.unplaced.length ? ` لم يجد مكانًا: ${r.unplaced.map((u) => u.titleAr).join('، ')}` : ''),
+          (r.unplaced.length
+            ? ` لم يجد مكانًا: ${r.unplaced.map((u) => u.titleAr).join('، ')}`
+            : ''),
       });
       load();
     } catch (e: unknown) {
@@ -72,10 +80,19 @@ export default function WeekProgramPage() {
   };
 
   const addCustom = (day: number, period: number) => {
-    const titleAr = prompt('عنوان النشاط:')?.trim();
+    setCustomSlot({ day, period });
+  };
+
+  const handleCustomSubmit = (values: Record<string, string>) => {
+    if (!customSlot) return;
+    const titleAr = values.titleAr?.trim();
     if (!titleAr) return;
-    const note = prompt('ملاحظة (اختياري):')?.trim() || null;
-    void act(`/slots/${day}/${period}`, { method: 'PUT', body: JSON.stringify({ titleAr, note }) });
+    const note = values.note?.trim() || null;
+    void act(`/slots/${customSlot.day}/${customSlot.period}`, {
+      method: 'PUT',
+      body: JSON.stringify({ titleAr, note }),
+    });
+    setCustomSlot(null);
   };
 
   const drop = (day: number, period: number) => {
@@ -112,7 +129,13 @@ export default function WeekProgramPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" aria-label="الأسبوع السابق" disabled={!week || week <= 1} onClick={() => setWeek((w) => (w ?? 1) - 1)} className="px-3 py-2 border rounded-md text-sm disabled:opacity-40">
+          <button
+            type="button"
+            aria-label="الأسبوع السابق"
+            disabled={!week || week <= 1}
+            onClick={() => setWeek((w) => (w ?? 1) - 1)}
+            className="px-3 py-2 border rounded-md text-sm disabled:opacity-40"
+          >
             →
           </button>
           <input
@@ -124,18 +147,33 @@ export default function WeekProgramPage() {
             onChange={(e) => setWeek(Math.max(1, Number(e.target.value) || 1))}
             className="w-16 border rounded-md p-2 text-sm bg-background text-center"
           />
-          <button type="button" aria-label="الأسبوع التالي" onClick={() => setWeek((w) => (w ?? 0) + 1)} className="px-3 py-2 border rounded-md text-sm">
+          <button
+            type="button"
+            aria-label="الأسبوع التالي"
+            onClick={() => setWeek((w) => (w ?? 0) + 1)}
+            className="px-3 py-2 border rounded-md text-sm"
+          >
             ←
           </button>
-          <button type="button" onClick={fill} className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm">
+          <button
+            type="button"
+            onClick={fill}
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
+          >
             ملء تلقائي
           </button>
           {week && (
             <>
-              <Link href={`/program/week/print?week=${week}`} className="px-3 py-2 border rounded-md text-sm hover:bg-muted">
+              <Link
+                href={`/program/week/print?week=${week}`}
+                className="px-3 py-2 border rounded-md text-sm hover:bg-muted"
+              >
                 طباعة
               </Link>
-              <a href={`/api/program/week/${week}/ics`} className="px-3 py-2 border rounded-md text-sm hover:bg-muted">
+              <a
+                href={`/api/program/week/${week}/ics`}
+                className="px-3 py-2 border rounded-md text-sm hover:bg-muted"
+              >
                 تصدير إلى التقويم
               </a>
             </>
@@ -144,7 +182,9 @@ export default function WeekProgramPage() {
       </div>
 
       {msg && (
-        <div className={`p-3 rounded-md text-sm border ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-200'}`}>
+        <div
+          className={`p-3 rounded-md text-sm border ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-200'}`}
+        >
           {msg.text}
         </div>
       )}
@@ -156,7 +196,10 @@ export default function WeekProgramPage() {
               <tr>
                 <th className="p-2 border bg-muted/50 w-24">الحصة</th>
                 {DAYS_AR.map((d, i) => (
-                  <th key={d} className={`p-2 border ${data.holidayDays[i] ? 'bg-zinc-200 text-zinc-500' : 'bg-muted/50'}`}>
+                  <th
+                    key={d}
+                    className={`p-2 border ${data.holidayDays[i] ? 'bg-zinc-200 text-zinc-500' : 'bg-muted/50'}`}
+                  >
                     {d}
                     <div className="text-xs font-normal">{data.dates[i]}</div>
                     {data.holidayDays[i] && <div className="text-xs font-normal">عطلة</div>}
@@ -220,6 +263,19 @@ export default function WeekProgramPage() {
           </table>
         </div>
       )}
+
+      <PromptDialog
+        open={customSlot !== null}
+        onOpenChange={(open) => {
+          if (!open) setCustomSlot(null);
+        }}
+        title="نشاط جديد"
+        fields={[
+          { name: 'titleAr', label: 'عنوان النشاط', required: true },
+          { name: 'note', label: 'ملاحظة (اختياري)', multiline: true },
+        ]}
+        onSubmit={handleCustomSubmit}
+      />
     </div>
   );
 }

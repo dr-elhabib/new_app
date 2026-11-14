@@ -78,9 +78,7 @@ export default function AdminMembersPage() {
   };
 
   const handleToggleRow = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const handleBulkActivate = async () => {
@@ -248,9 +246,7 @@ export default function AdminMembersPage() {
                     <div>{m.establishmentName || 'غير محدد'}</div>
                     <div className="text-xs text-slate-500">{m.wilaya}</div>
                   </td>
-                  <td className="p-3">
-                    {m.schoolType ? SCHOOL_TYPE_LABELS[m.schoolType] : '—'}
-                  </td>
+                  <td className="p-3">{m.schoolType ? SCHOOL_TYPE_LABELS[m.schoolType] : '—'}</td>
                   <td className="p-3 text-xs text-slate-600">
                     {new Date(m.createdAt).toLocaleDateString('ar-DZ')}
                   </td>

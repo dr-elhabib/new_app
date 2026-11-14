@@ -61,11 +61,7 @@ export default function GradeGridPage() {
     loadGrid();
   }, [loadGrid]);
 
-  const handleCellChange = (
-    studentId: number,
-    subjectCode: string,
-    valueStr: string,
-  ) => {
+  const handleCellChange = (studentId: number, subjectCode: string, valueStr: string) => {
     const key = `${studentId}-${subjectCode}`;
     const clean = valueStr.trim();
 
@@ -221,7 +217,8 @@ export default function GradeGridPage() {
         </div>
       ) : !gridData || gridData.rows.length === 0 ? (
         <div className="p-12 text-center text-gray-500 bg-white rounded-2xl border border-gray-200">
-          لا توجد نقاط مسجلة لهذا القسم في هذا الفصل. يمكنك استيراد النقاط من الرقمنة عبر الزر أعلاه.
+          لا توجد نقاط مسجلة لهذا القسم في هذا الفصل. يمكنك استيراد النقاط من الرقمنة عبر الزر
+          أعلاه.
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">

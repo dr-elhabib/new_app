@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { DiagnosisView, GroupRow, GroupView, InterviewView, StudentSearchResult } from '@oriachad/shared';
+import type {
+  DiagnosisView,
+  GroupRow,
+  GroupView,
+  InterviewView,
+  StudentSearchResult,
+} from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 export default function InterviewsListPage() {
@@ -50,8 +56,12 @@ export default function InterviewsListPage() {
   // Pickers load when the dialog opens.
   useEffect(() => {
     if (!newModalOpen) return;
-    apiFetch<DiagnosisView[]>('/diagnoses').then(setDiagnoses).catch(() => undefined);
-    apiFetch<GroupRow[]>('/groups').then(setGroups).catch(() => undefined);
+    apiFetch<DiagnosisView[]>('/diagnoses')
+      .then(setDiagnoses)
+      .catch(() => undefined);
+    apiFetch<GroupRow[]>('/groups')
+      .then(setGroups)
+      .catch(() => undefined);
   }, [newModalOpen]);
 
   useEffect(() => {
@@ -60,7 +70,9 @@ export default function InterviewsListPage() {
       return;
     }
     const timer = setTimeout(() => {
-      apiFetch<StudentSearchResult[]>(`/students/search?q=${encodeURIComponent(studentQuery.trim())}`)
+      apiFetch<StudentSearchResult[]>(
+        `/students/search?q=${encodeURIComponent(studentQuery.trim())}`,
+      )
         .then(setStudentResults)
         .catch(() => setStudentResults([]));
     }, 250);
@@ -364,9 +376,15 @@ export default function InterviewsListPage() {
                     <div className="mt-1 flex items-center justify-between rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm">
                       <span>
                         {newStudent.fullName}
-                        {newStudent.classCode && <span className="text-gray-500"> · {newStudent.classCode}</span>}
+                        {newStudent.classCode && (
+                          <span className="text-gray-500"> · {newStudent.classCode}</span>
+                        )}
                       </span>
-                      <button type="button" onClick={() => setNewStudent(null)} className="text-xs text-gray-600 underline">
+                      <button
+                        type="button"
+                        onClick={() => setNewStudent(null)}
+                        className="text-xs text-gray-600 underline"
+                      >
                         تغيير
                       </button>
                     </div>
@@ -383,9 +401,15 @@ export default function InterviewsListPage() {
                         <ul className="mt-1 max-h-40 divide-y overflow-y-auto rounded-md border border-gray-200 bg-white text-sm">
                           {studentResults.map((st) => (
                             <li key={st.id}>
-                              <button type="button" onClick={() => setNewStudent(st)} className="w-full px-3 py-2 text-start hover:bg-gray-50">
+                              <button
+                                type="button"
+                                onClick={() => setNewStudent(st)}
+                                className="w-full px-3 py-2 text-start hover:bg-gray-50"
+                              >
                                 {st.fullName}
-                                {st.classCode && <span className="text-gray-500"> · {st.classCode}</span>}
+                                {st.classCode && (
+                                  <span className="text-gray-500"> · {st.classCode}</span>
+                                )}
                               </button>
                             </li>
                           ))}
@@ -399,7 +423,9 @@ export default function InterviewsListPage() {
                   <label className="block text-xs font-medium text-gray-700">الفوج</label>
                   <select
                     value={newGroupId}
-                    onChange={(e) => setNewGroupId(e.target.value === '' ? '' : Number(e.target.value))}
+                    onChange={(e) =>
+                      setNewGroupId(e.target.value === '' ? '' : Number(e.target.value))
+                    }
                     className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
                   >
                     <option value="">— اختر الفوج —</option>
@@ -411,7 +437,11 @@ export default function InterviewsListPage() {
                   </select>
                   {groups.length === 0 && (
                     <p className="mt-1 text-xs text-gray-500">
-                      لا توجد أفواج بعد: أنشئ فوجًا من <Link href="/casework/groups" className="underline">صفحة الأفواج</Link>.
+                      لا توجد أفواج بعد: أنشئ فوجًا من{' '}
+                      <Link href="/casework/groups" className="underline">
+                        صفحة الأفواج
+                      </Link>
+                      .
                     </p>
                   )}
                 </div>
@@ -421,7 +451,9 @@ export default function InterviewsListPage() {
                 <label className="block text-xs font-medium text-gray-700">التشخيص (اختياري)</label>
                 <select
                   value={newDiagnosisId}
-                  onChange={(e) => setNewDiagnosisId(e.target.value === '' ? '' : Number(e.target.value))}
+                  onChange={(e) =>
+                    setNewDiagnosisId(e.target.value === '' ? '' : Number(e.target.value))
+                  }
                   className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
                 >
                   <option value="">— بلا تشخيص —</option>

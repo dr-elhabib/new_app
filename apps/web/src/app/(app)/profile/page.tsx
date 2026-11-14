@@ -11,6 +11,7 @@ import {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { toast } from '@/components/ui/use-toast';
 
 const REGIME_LABELS: Record<SchoolRegime, string> = {
   EXTERNAT: 'خارجي (نظام كلي خارجي)',
@@ -92,7 +93,10 @@ export default function ProfilePage() {
     loadStaff();
   }, []);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'logo' | 'stamp') => {
+  const handleFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    type: 'logo' | 'stamp',
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -112,7 +116,10 @@ export default function ProfilePage() {
         setStampUrl(`/api/files/${res.id}`);
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل رفع الصورة');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل رفع الصورة',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -206,7 +213,10 @@ export default function ProfilePage() {
       await apiFetch(`/staff/${id}/archive`, { method: 'POST' });
       loadStaff();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل أرشفة الموظف');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل أرشفة الموظف',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -216,10 +226,16 @@ export default function ProfilePage() {
       const res = await apiFetch<{ copied: number }>('/staff/copy-from-previous', {
         method: 'POST',
       });
-      alert(`تم نسخ ${res.copied} موظف من السنة الماضية بنجاح`);
+      toast({
+        title: `تم نسخ ${res.copied} موظف من السنة الماضية بنجاح`,
+        variant: 'success',
+      });
       loadStaff();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل نسخ الطاقم من السنة الماضية');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل نسخ الطاقم من السنة الماضية',
+        variant: 'destructive',
+      });
     } finally {
       setCopyingStaff(false);
     }
@@ -258,15 +274,15 @@ export default function ProfilePage() {
                   sub.state === 'ACTIVE'
                     ? 'text-emerald-700'
                     : sub.state === 'EXPIRING'
-                    ? 'text-amber-700'
-                    : 'text-rose-700'
+                      ? 'text-amber-700'
+                      : 'text-rose-700'
                 }`}
               >
                 {sub.state === 'ACTIVE'
                   ? 'نشط'
                   : sub.state === 'EXPIRING'
-                  ? 'قارب على الانتهاء'
-                  : 'منتهي الصلاحية'}
+                    ? 'قارب على الانتهاء'
+                    : 'منتهي الصلاحية'}
               </span>
             </div>
             <div className="rounded-lg bg-slate-50 p-3">
@@ -379,7 +395,9 @@ export default function ProfilePage() {
           {/* Logo & Stamp upload */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 pt-2 border-t border-slate-100">
             <div>
-              <label className="block text-sm font-medium text-slate-800">شعار المؤسسة (Logo)</label>
+              <label className="block text-sm font-medium text-slate-800">
+                شعار المؤسسة (Logo)
+              </label>
               <p className="text-xs text-slate-500">يظهر أعلى الوثائق الرسمية والمطبوعات</p>
               <div className="mt-3 flex items-center gap-4">
                 {logoUrl && (
@@ -399,7 +417,9 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-800">ختم المؤسسة (Stamp)</label>
+              <label className="block text-sm font-medium text-slate-800">
+                ختم المؤسسة (Stamp)
+              </label>
               <p className="text-xs text-slate-500">يظهر في تذييل المطبوعات عند التوقيع</p>
               <div className="mt-3 flex items-center gap-4">
                 {stampUrl && (
@@ -463,7 +483,8 @@ export default function ProfilePage() {
           <p className="py-6 text-center text-xs text-slate-500">جاري تحميل الطاقم...</p>
         ) : staff.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-            لا يوجد موظفون مسجلون لهذه السنة الدراسية. يمكنك إضافة موظف جديد أو نسخ طاقم السنة الماضية.
+            لا يوجد موظفون مسجلون لهذه السنة الدراسية. يمكنك إضافة موظف جديد أو نسخ طاقم السنة
+            الماضية.
           </div>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -540,9 +561,7 @@ export default function ProfilePage() {
                 >
                   <option value="DIRECTOR">{STAFF_ROLE_LABELS.DIRECTOR}</option>
                   <option value="DEPUTY_DIRECTOR">{STAFF_ROLE_LABELS.DEPUTY_DIRECTOR}</option>
-                  <option value="SUPERVISOR_GENERAL">
-                    {STAFF_ROLE_LABELS.SUPERVISOR_GENERAL}
-                  </option>
+                  <option value="SUPERVISOR_GENERAL">{STAFF_ROLE_LABELS.SUPERVISOR_GENERAL}</option>
                   <option value="SUPERVISOR">{STAFF_ROLE_LABELS.SUPERVISOR}</option>
                   <option value="OTHER">{STAFF_ROLE_LABELS.OTHER}</option>
                 </select>
@@ -572,7 +591,9 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">البريد الإلكتروني</label>
+                <label className="block text-xs font-medium text-slate-700">
+                  البريد الإلكتروني
+                </label>
                 <input
                   type="email"
                   value={staffEmail}

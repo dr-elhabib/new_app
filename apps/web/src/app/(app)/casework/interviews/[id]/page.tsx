@@ -14,12 +14,9 @@ import { escapeHtml } from '@/lib/escape-html';
 import { useSession } from '@/lib/session';
 import { OfflineCasework } from '@/lib/offline-casework';
 import { SyncPill } from '@/components/casework/SyncPill';
+import { PromptDialog } from '@/components/ui/prompt-dialog';
 
-export default function InterviewDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function InterviewDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const interviewId = Number(resolvedParams.id);
   const { session } = useSession();
@@ -27,6 +24,7 @@ export default function InterviewDetailPage({
   const [interview, setInterview] = useState<InterviewView | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [followUpPromptOpen, setFollowUpPromptOpen] = useState(false);
 
   // Conduct form
   const [conductOpen, setConductOpen] = useState(false);
@@ -75,10 +73,10 @@ export default function InterviewDetailPage({
         outcome: conductOutcome,
         nextStep: conductNextStep.trim() || null,
       };
-      const updated = await apiFetch<InterviewView>(
-        `/interviews/${interviewId}/conduct`,
-        { method: 'POST', body: JSON.stringify(body) },
-      );
+      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/conduct`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
       setInterview(updated);
       setConductOpen(false);
       setMsg({ type: 'ok', text: 'تم تسجيل إنجاز المقابلة بنجاح.' });
@@ -131,10 +129,10 @@ export default function InterviewDetailPage({
         outcome: editOutcome || null,
         nextStep: editNextStep.trim() || null,
       };
-      const updated = await apiFetch<InterviewView>(
-        `/interviews/${interviewId}`,
-        { method: 'PATCH', body: JSON.stringify(body) },
-      );
+      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
       setInterview(updated);
       setEditOpen(false);
       setMsg({ type: 'ok', text: 'تم حفظ التعديلات بنجاح.' });
@@ -151,10 +149,9 @@ export default function InterviewDetailPage({
   const handleCancel = async () => {
     if (!confirm('هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟')) return;
     try {
-      const updated = await apiFetch<InterviewView>(
-        `/interviews/${interviewId}/cancel`,
-        { method: 'POST' },
-      );
+      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/cancel`, {
+        method: 'POST',
+      });
       setInterview(updated);
       setMsg({ type: 'ok', text: 'تم إلغاء المقابلة.' });
     } catch (err: unknown) {
@@ -167,9 +164,7 @@ export default function InterviewDetailPage({
 
   const handlePrint = async () => {
     try {
-      const data = await apiFetch<InterviewExport>(
-        `/interviews/${interviewId}/print`,
-      );
+      const data = await apiFetch<InterviewExport>(`/interviews/${interviewId}/print`);
       const printWindow = window.open('', '_blank');
       if (!printWindow) return;
       printWindow.document.write(`
@@ -198,13 +193,17 @@ export default function InterviewDetailPage({
           ${data.notes ? `<div class="field"><span class="label">الملاحظات:</span> ${escapeHtml(data.notes)}</div>` : ''}
           ${data.outcome ? `<div class="field"><span class="label">النتيجة:</span> ${data.outcome === 'RESOLVED' ? 'تم الحل' : data.outcome === 'CONTINUE' ? 'متابعة' : 'تحويل'}</div>` : ''}
           ${data.nextStep ? `<div class="field"><span class="label">الخطوة التالية:</span> ${escapeHtml(data.nextStep)}</div>` : ''}
-          ${data.attendance && data.attendance.length > 0 ? `
+          ${
+            data.attendance && data.attendance.length > 0
+              ? `
             <h2 style="margin-top:24px;font-size:15px;">سجل الحضور</h2>
             <table>
               <thead><tr><th>التلميذ</th><th>الحضور</th></tr></thead>
               <tbody>${data.attendance.map((a) => `<tr><td>${escapeHtml(a.fullName ?? a.studentId)}</td><td>${a.present ? 'حاضر' : 'غائب'}</td></tr>`).join('')}</tbody>
             </table>
-          ` : ''}
+          `
+              : ''
+          }
         </body>
         </html>
       `);
@@ -228,14 +227,19 @@ export default function InterviewDetailPage({
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-sm text-gray-500">جاري تحميل بيانات المقابلة...</div>;
+    return (
+      <div className="p-8 text-center text-sm text-gray-500">جاري تحميل بيانات المقابلة...</div>
+    );
   }
 
   if (!interview) {
     return (
       <div className="p-8 text-center">
         <p className="text-gray-500">المقابلة غير موجودة أو لا تملك صلاحية الوصول إليها.</p>
-        <Link href="/casework/interviews" className="mt-4 inline-block text-sm text-emerald-600 hover:underline">
+        <Link
+          href="/casework/interviews"
+          className="mt-4 inline-block text-sm text-emerald-600 hover:underline"
+        >
           العودة لسجل المقابلات
         </Link>
       </div>
@@ -265,12 +269,18 @@ export default function InterviewDetailPage({
             المقابلة رقم {interview.formattedNumber ?? `#${interview.number}`}
           </h1>
           <div className="mt-1 flex items-center gap-2">
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor}`}>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor}`}
+            >
               {statusLabel}
             </span>
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-              interview.kind === 'INDIVIDUAL' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'
-            }`}>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                interview.kind === 'INDIVIDUAL'
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'bg-purple-50 text-purple-700'
+              }`}
+            >
               {interview.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
             </span>
             <SyncPill onSynced={loadInterview} />
@@ -286,29 +296,41 @@ export default function InterviewDetailPage({
             </Link>
           ) : (
             interview.studentId && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const titleAr = prompt('عنوان المتابعة:')?.trim();
-                  if (!titleAr) return;
-                  try {
-                    const fu = await apiFetch<{ id: number }>('/follow-ups', {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        studentId: interview.studentId,
-                        titleAr,
-                        fromInterviewId: interview.id,
-                      }),
-                    });
-                    window.location.href = `/casework/follow-ups/${fu.id}`;
-                  } catch (e: unknown) {
-                    setMsg({ type: 'err', text: e instanceof Error ? e.message : 'تعذّر فتح المتابعة.' });
-                  }
-                }}
-                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                فتح متابعة
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setFollowUpPromptOpen(true)}
+                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  فتح متابعة
+                </button>
+                <PromptDialog
+                  open={followUpPromptOpen}
+                  onOpenChange={setFollowUpPromptOpen}
+                  title="فتح متابعة"
+                  fields={[{ name: 'titleAr', label: 'عنوان المتابعة', required: true }]}
+                  onSubmit={async (values) => {
+                    const titleAr = values.titleAr?.trim();
+                    if (!titleAr) return;
+                    try {
+                      const fu = await apiFetch<{ id: number }>('/follow-ups', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                          studentId: interview.studentId,
+                          titleAr,
+                          fromInterviewId: interview.id,
+                        }),
+                      });
+                      window.location.href = `/casework/follow-ups/${fu.id}`;
+                    } catch (e: unknown) {
+                      setMsg({
+                        type: 'err',
+                        text: e instanceof Error ? e.message : 'تعذّر فتح المتابعة.',
+                      });
+                    }
+                  }}
+                />
+              </>
             )
           )}
           <button
@@ -351,11 +373,13 @@ export default function InterviewDetailPage({
       </div>
 
       {msg && (
-        <div className={`rounded-lg p-4 text-sm ${
-          msg.type === 'ok'
-            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-            : 'bg-red-50 text-red-800 border border-red-200'
-        }`}>
+        <div
+          className={`rounded-lg p-4 text-sm ${
+            msg.type === 'ok'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-red-50 text-red-800 border border-red-200'
+          }`}
+        >
           {msg.text}
         </div>
       )}
@@ -368,11 +392,16 @@ export default function InterviewDetailPage({
             <div>
               <dt className="text-xs font-medium text-gray-500">التلميذ المعني</dt>
               <dd className="mt-1 text-sm text-gray-900">
-                <Link href={`/students/${interview.student.id}`} className="text-emerald-600 hover:underline">
+                <Link
+                  href={`/students/${interview.student.id}`}
+                  className="text-emerald-600 hover:underline"
+                >
                   {interview.student.fullName}
                 </Link>
                 {interview.student.classCode && (
-                  <span className="ms-2 text-xs text-gray-400">({interview.student.classCode})</span>
+                  <span className="ms-2 text-xs text-gray-400">
+                    ({interview.student.classCode})
+                  </span>
                 )}
               </dd>
             </div>
@@ -413,24 +442,27 @@ export default function InterviewDetailPage({
         <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">التشخيص المحدد</h2>
           <div className="mt-3">
-            <p className="text-sm font-medium text-gray-900">{interview.diagnosisSnapshot.titleAr}</p>
+            <p className="text-sm font-medium text-gray-900">
+              {interview.diagnosisSnapshot.titleAr}
+            </p>
             <p className="text-xs text-gray-500">{interview.diagnosisSnapshot.categoryAr}</p>
           </div>
-          {interview.tickedSupportKeys.length > 0 && interview.diagnosisSnapshot.supports.length > 0 && (
-            <div className="mt-4">
-              <h3 className="text-sm font-medium text-gray-700">الدعامات المحددة</h3>
-              <ul className="mt-2 space-y-1">
-                {interview.diagnosisSnapshot.supports
-                  .filter((s) => interview.tickedSupportKeys.includes(s.key))
-                  .map((s) => (
-                    <li key={s.key} className="flex items-start gap-2 text-sm text-gray-700">
-                      <span className="mt-0.5 text-emerald-500">&#10003;</span>
-                      <span>{s.titleAr}</span>
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          )}
+          {interview.tickedSupportKeys.length > 0 &&
+            interview.diagnosisSnapshot.supports.length > 0 && (
+              <div className="mt-4">
+                <h3 className="text-sm font-medium text-gray-700">الدعامات المحددة</h3>
+                <ul className="mt-2 space-y-1">
+                  {interview.diagnosisSnapshot.supports
+                    .filter((s) => interview.tickedSupportKeys.includes(s.key))
+                    .map((s) => (
+                      <li key={s.key} className="flex items-start gap-2 text-sm text-gray-700">
+                        <span className="mt-0.5 text-emerald-500">&#10003;</span>
+                        <span>{s.titleAr}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
         </div>
       )}
 
@@ -446,7 +478,9 @@ export default function InterviewDetailPage({
           {interview.confidentialNotes && (
             <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
               <h3 className="text-sm font-medium text-red-800">ملاحظات سرية</h3>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-red-700">{interview.confidentialNotes}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-red-700">
+                {interview.confidentialNotes}
+              </p>
             </div>
           )}
         </div>
@@ -476,9 +510,11 @@ export default function InterviewDetailPage({
                 <tr key={a.studentId}>
                   <td className="px-4 py-2 text-gray-900">{a.fullName ?? `#${a.studentId}`}</td>
                   <td className="px-4 py-2">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                      a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-                    }`}>
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                        a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                      }`}
+                    >
                       {a.present ? 'حاضر' : 'غائب'}
                     </span>
                   </td>
@@ -510,7 +546,9 @@ export default function InterviewDetailPage({
 
               {interview.diagnosisSnapshot && interview.diagnosisSnapshot.supports.length > 0 && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700">الدعامات المنفذة</label>
+                  <label className="block text-xs font-medium text-gray-700">
+                    الدعامات المنفذة
+                  </label>
                   <div className="mt-2 space-y-2">
                     {interview.diagnosisSnapshot.supports.map((s) => (
                       <label key={s.key} className="flex items-center gap-2 text-sm text-gray-700">

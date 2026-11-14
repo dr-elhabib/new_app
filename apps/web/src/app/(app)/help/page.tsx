@@ -12,7 +12,9 @@ export default function HelpCentrePage() {
   const [openId, setOpenId] = useState<number | null>(null);
 
   useEffect(() => {
-    apiFetch<HelpArticleView[]>('/help/all').then(setAll).catch(() => undefined);
+    apiFetch<HelpArticleView[]>('/help/all')
+      .then(setAll)
+      .catch(() => undefined);
   }, []);
 
   // Search on the server so Arabic spelling variants match the same way everywhere.
@@ -22,7 +24,9 @@ export default function HelpCentrePage() {
       return;
     }
     const timer = setTimeout(() => {
-      apiFetch<HelpArticleView[]>(`/help/search?q=${encodeURIComponent(q)}`).then(setFound).catch(() => setFound([]));
+      apiFetch<HelpArticleView[]>(`/help/search?q=${encodeURIComponent(q)}`)
+        .then(setFound)
+        .catch(() => setFound([]));
     }, 250);
     return () => clearTimeout(timer);
   }, [q]);
@@ -46,7 +50,9 @@ export default function HelpCentrePage() {
         className="w-full border rounded-md p-3 bg-background"
       />
       {found !== null && found.length === 0 && (
-        <p className="p-8 text-center text-sm text-muted-foreground border border-dashed rounded-md">لا نتائج لـ «{q}».</p>
+        <p className="p-8 text-center text-sm text-muted-foreground border border-dashed rounded-md">
+          لا نتائج لـ «{q}».
+        </p>
       )}
       {byCategory.map(([category, articles]) => (
         <section key={category} className="space-y-2">

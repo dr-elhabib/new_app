@@ -3,12 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  type ClassRow,
-  type ImportReport,
-  type RowIssue,
-  Term,
-} from '@oriachad/shared';
+import { type ClassRow, type ImportReport, type RowIssue, Term } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 export default function GradeImportPage() {
@@ -99,9 +94,7 @@ export default function GradeImportPage() {
   const handleConfirmMatch = async (issue: RowIssue, studentId: number) => {
     setResolvingMatch(true);
     setErrorMsg(null);
-    const previewRow = checkReport?.preview?.[issue.row - 2] as
-      | { birthDate?: string }
-      | undefined;
+    const previewRow = checkReport?.preview?.[issue.row - 2] as { birthDate?: string } | undefined;
     const birthDate = previewRow?.birthDate || '';
 
     try {
@@ -260,7 +253,9 @@ export default function GradeImportPage() {
             className="text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
           />
           {selectedFile && (
-            <div className="text-xs text-gray-500 font-medium">الملف المختار: {selectedFile.name}</div>
+            <div className="text-xs text-gray-500 font-medium">
+              الملف المختار: {selectedFile.name}
+            </div>
           )}
         </div>
 
@@ -309,7 +304,9 @@ export default function GradeImportPage() {
             </div>
             <div className="p-3 bg-rose-50 rounded-xl border border-rose-100">
               <div className="text-xs text-rose-600">الملاحظات</div>
-              <div className="text-xl font-bold text-rose-700 mt-1">{checkReport.issues.length}</div>
+              <div className="text-xl font-bold text-rose-700 mt-1">
+                {checkReport.issues.length}
+              </div>
             </div>
           </div>
 
@@ -343,11 +340,12 @@ export default function GradeImportPage() {
                   }
 
                   if (iss.code === 'STUDENT_UNMATCHED') {
-                    const candidates = (iss.candidates as Array<{
-                      studentId: number;
-                      fullName: string;
-                      birthDate: string;
-                    }>) || [];
+                    const candidates =
+                      (iss.candidates as Array<{
+                        studentId: number;
+                        fullName: string;
+                        birthDate: string;
+                      }>) || [];
                     return (
                       <div
                         key={i}
@@ -377,7 +375,9 @@ export default function GradeImportPage() {
                             </div>
                           </div>
                         ) : (
-                          <div className="text-gray-500">لا يوجد مرشحون مقترحون في قاعدة البيانات.</div>
+                          <div className="text-gray-500">
+                            لا يوجد مرشحون مقترحون في قاعدة البيانات.
+                          </div>
                         )}
                       </div>
                     );
@@ -395,7 +395,11 @@ export default function GradeImportPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            setSkipRows((prev) => (prev.includes(iss.row) ? prev.filter((r) => r !== iss.row) : [...prev, iss.row]))
+                            setSkipRows((prev) =>
+                              prev.includes(iss.row)
+                                ? prev.filter((r) => r !== iss.row)
+                                : [...prev, iss.row],
+                            )
                           }
                           className="shrink-0 px-2 py-1 rounded border border-rose-300 bg-white hover:bg-rose-100"
                         >
@@ -433,7 +437,9 @@ export default function GradeImportPage() {
             </p>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">المادة المعيارية</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                المادة المعيارية
+              </label>
               <select
                 value={aliasCanonical}
                 onChange={(e) => setAliasCanonical(e.target.value)}

@@ -9,6 +9,7 @@ import type {
   DiagnosisView,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { toast } from '@/components/ui/use-toast';
 
 export default function AdminDiagnosesPage() {
   const [activeTab, setActiveTab] = useState<'catalogue' | 'suggestions'>('catalogue');
@@ -130,7 +131,10 @@ export default function AdminDiagnosesPage() {
       setDiagModalOpen(false);
       loadDiagnoses();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل حفظ التشخيص.');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل حفظ التشخيص.',
+        variant: 'destructive',
+      });
     } finally {
       setSavingDiag(false);
     }
@@ -143,7 +147,10 @@ export default function AdminDiagnosesPage() {
       setMsg({ type: 'ok', text: 'تمت أرشفة التشخيص بنجاح.' });
       loadDiagnoses();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل أرشفة التشخيص.');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل أرشفة التشخيص.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -153,7 +160,10 @@ export default function AdminDiagnosesPage() {
       setMsg({ type: 'ok', text: 'تم قبول المقترح وإدراجه ضمن الدليل الرسمي وإشعار المستشار.' });
       loadSuggestions();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل قبول المقترح.');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل قبول المقترح.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -164,7 +174,10 @@ export default function AdminDiagnosesPage() {
       setMsg({ type: 'ok', text: 'تم رفض المقترح وإشعار المستشار.' });
       loadSuggestions();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل رفض المقترح.');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل رفض المقترح.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -174,7 +187,8 @@ export default function AdminDiagnosesPage() {
         <div>
           <h1 className="text-2xl font-bold">إدارة دليل التشخيصات ومقترحات الدعم</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            إدارة الدليل الرسمي للتشخيصات النفسية والتربوية ومراجعة مقترحات أساليب الدعم المقدمة من المستشارين
+            إدارة الدليل الرسمي للتشخيصات النفسية والتربوية ومراجعة مقترحات أساليب الدعم المقدمة من
+            المستشارين
           </p>
         </div>
         {activeTab === 'catalogue' && (
@@ -261,7 +275,9 @@ export default function AdminDiagnosesPage() {
                       <td className="p-3 font-semibold text-xs">{d.categoryAr}</td>
                       <td className="p-3 font-medium">{d.titleAr}</td>
                       <td className="p-3 text-muted-foreground">{d.supports.length} أسلوب</td>
-                      <td className="p-3 text-muted-foreground">{d.legalProcedures.length} إجراء</td>
+                      <td className="p-3 text-muted-foreground">
+                        {d.legalProcedures.length} إجراء
+                      </td>
                       <td className="p-3 font-mono">v{d.version}</td>
                       <td className="p-3 text-left">
                         <div className="flex items-center justify-end gap-2">
@@ -310,15 +326,14 @@ export default function AdminDiagnosesPage() {
           ) : (
             <div className="space-y-3">
               {suggestions.map((sug) => (
-                <div
-                  key={sug.id}
-                  className="p-5 border rounded-lg bg-card space-y-3 shadow-xs"
-                >
+                <div key={sug.id} className="p-5 border rounded-lg bg-card space-y-3 shadow-xs">
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-xs text-muted-foreground">
                         مستشار #{sug.adviserId} | تاريخ الاقتراح:{' '}
-                        {sug.suggestedAt ? new Date(sug.suggestedAt).toLocaleDateString('ar-DZ') : ''}
+                        {sug.suggestedAt
+                          ? new Date(sug.suggestedAt).toLocaleDateString('ar-DZ')
+                          : ''}
                       </span>
                       <h3 className="text-base font-bold mt-1">{sug.titleAr}</h3>
                     </div>
@@ -409,7 +424,10 @@ export default function AdminDiagnosesPage() {
                 <label className="text-xs font-bold">أساليب الدعم التربوي المعتمدة:</label>
                 <div className="space-y-2">
                   {supports.map((s, idx) => (
-                    <div key={s.key} className="flex items-start justify-between p-2 bg-card border rounded text-xs">
+                    <div
+                      key={s.key}
+                      className="flex items-start justify-between p-2 bg-card border rounded text-xs"
+                    >
                       <div>
                         <span className="font-bold">{s.titleAr}</span>: {s.bodyAr}
                       </div>
@@ -473,7 +491,9 @@ export default function AdminDiagnosesPage() {
                       {proc}
                       <button
                         type="button"
-                        onClick={() => setLegalProcedures(legalProcedures.filter((_, idx) => idx !== i))}
+                        onClick={() =>
+                          setLegalProcedures(legalProcedures.filter((_, idx) => idx !== i))
+                        }
                         className="text-destructive font-bold"
                       >
                         ×

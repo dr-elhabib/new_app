@@ -4,12 +4,28 @@ const ANALYSES = [
   {
     href: '/analyses/past-schooling',
     titleAr: 'الماضي الدراسي',
-    descriptionAr: 'نتائج السنة الماضية لتلاميذ هذه السنة: من يحتاج إلى متابعة منذ سبتمبر، حسب التشخيص.',
+    descriptionAr:
+      'نتائج السنة الماضية لتلاميذ هذه السنة: من يحتاج إلى متابعة منذ سبتمبر، حسب التشخيص.',
     available: true,
   },
-  { href: '/soon', titleAr: 'تحليل النتائج', descriptionAr: 'تحليل نتائج الفصل.', available: false },
-  { href: '/soon', titleAr: 'التوجيه المسبق', descriptionAr: 'اقتراح الشعب حسب الرغبات والمعدلات.', available: false },
-  { href: '/soon', titleAr: 'التنظيم التربوي', descriptionAr: 'عدد الأقسام المطلوبة للسنة القادمة.', available: false },
+  {
+    href: '/soon',
+    titleAr: 'تحليل النتائج',
+    descriptionAr: 'تحليل نتائج الفصل.',
+    available: false,
+  },
+  {
+    href: '/soon',
+    titleAr: 'التوجيه المسبق',
+    descriptionAr: 'اقتراح الشعب حسب الرغبات والمعدلات.',
+    available: false,
+  },
+  {
+    href: '/soon',
+    titleAr: 'التنظيم التربوي',
+    descriptionAr: 'عدد الأقسام المطلوبة للسنة القادمة.',
+    available: false,
+  },
 ];
 
 /** مركز التوجيه: every analysis has its own page, usable with or without a task. */

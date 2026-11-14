@@ -1,6 +1,7 @@
 import { Cairo, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import type { Metadata } from 'next';
 import { SkipLink } from '@/components/a11y/skip-link';
+import { Toaster } from '@/components/ui/toaster';
 import './globals.css';
 
 const bodyFont = IBM_Plex_Sans_Arabic({
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans">
         <SkipLink />
         {children}
+        <Toaster />
       </body>
     </html>
   );

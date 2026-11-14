@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { HolidayInput, SchoolYearInput, TermInput } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { toast } from '@/components/ui/use-toast';
 
 interface TermRecord {
   id: number;
@@ -199,7 +200,10 @@ export default function AdminSchoolYearsPage() {
       setPublishingId(null);
       loadYears();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل نشر السنة الدراسية');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل نشر السنة الدراسية',
+        variant: 'destructive',
+      });
     } finally {
       setPublishing(false);
     }
@@ -210,9 +214,7 @@ export default function AdminSchoolYearsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">إدارة السنوات الدراسية</h1>
-          <p className="text-sm text-slate-500">
-            تهيئة الفصول، تواريخ الامتحانات والعطل الرسمية
-          </p>
+          <p className="text-sm text-slate-500">تهيئة الفصول، تواريخ الامتحانات والعطل الرسمية</p>
         </div>
         <button
           type="button"
@@ -223,9 +225,7 @@ export default function AdminSchoolYearsPage() {
         </button>
       </div>
 
-      {error && (
-        <div className="rounded-md bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
-      )}
+      {error && <div className="rounded-md bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
 
       {loading ? (
         <p className="py-8 text-center text-slate-500">جاري التحميل...</p>
@@ -388,9 +388,7 @@ export default function AdminSchoolYearsPage() {
                         <input
                           type="date"
                           value={t.examStartsOn || ''}
-                          onChange={(e) =>
-                            handleTermChange(idx, 'examStartsOn', e.target.value)
-                          }
+                          onChange={(e) => handleTermChange(idx, 'examStartsOn', e.target.value)}
                           className="mt-1 w-full rounded border border-slate-300 p-1.5 text-xs text-slate-900"
                         />
                       </div>
@@ -503,8 +501,8 @@ export default function AdminSchoolYearsPage() {
           <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl space-y-4">
             <h3 className="text-lg font-bold text-slate-900">تأكيد نشر السنة الدراسية</h3>
             <p className="text-sm text-slate-600">
-              هل أنت متأكد من نشر هذه السنة الدراسية؟ ستصبح متاحة لجميع المستشارين وتدخل حيز
-              التفعيل وفق جدولها الزمني.
+              هل أنت متأكد من نشر هذه السنة الدراسية؟ ستصبح متاحة لجميع المستشارين وتدخل حيز التفعيل
+              وفق جدولها الزمني.
             </p>
             <div className="flex justify-end gap-3 pt-2">
               <button

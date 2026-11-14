@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DiagnosisView, MergedSupportItem } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { toast } from '@/components/ui/use-toast';
 
 export default function CaseworkCataloguePage() {
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
@@ -69,7 +70,10 @@ export default function CaseworkCataloguePage() {
       setMsg({ type: 'ok', text: 'تمت إضافة إجراء الدعم الخاص بك بنجاح.' });
       loadCatalogue();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل حفظ إجراء الدعم.');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل حفظ إجراء الدعم.',
+        variant: 'destructive',
+      });
     } finally {
       setSavingSupport(false);
     }
@@ -81,7 +85,10 @@ export default function CaseworkCataloguePage() {
       setMsg({ type: 'ok', text: 'تم إرسال المقترح إلى الإدارة للمراجعة.' });
       loadCatalogue();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل إرسال المقترح.');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل إرسال المقترح.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -297,7 +304,9 @@ export default function CaseworkCataloguePage() {
               {/* Directions */}
               {selectedDiag.directions.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-muted-foreground">التوجيهات والجهات الخارجية:</h4>
+                  <h4 className="text-xs font-bold text-muted-foreground">
+                    التوجيهات والجهات الخارجية:
+                  </h4>
                   <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground">
                     {selectedDiag.directions.map((dir, i) => (
                       <li key={i}>{dir}</li>

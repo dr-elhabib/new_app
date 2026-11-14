@@ -94,10 +94,16 @@ export default function TaskPage() {
   };
 
   if (!task) {
-    return <div className="p-12 text-center text-sm text-muted-foreground">{msg?.text ?? 'جاري التحميل...'}</div>;
+    return (
+      <div className="p-12 text-center text-sm text-muted-foreground">
+        {msg?.text ?? 'جاري التحميل...'}
+      </div>
+    );
   }
 
-  const pct = task.progress.total ? Math.round((task.progress.done / task.progress.total) * 100) : 0;
+  const pct = task.progress.total
+    ? Math.round((task.progress.done / task.progress.total) * 100)
+    : 0;
   const inProgress = task.status === 'IN_PROGRESS';
 
   return (
@@ -112,17 +118,29 @@ export default function TaskPage() {
         </div>
         <div className="flex gap-2">
           {(task.status === 'PLANNED' || task.status === 'PAUSED') && (
-            <button type="button" onClick={() => call('/start')} className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm">
+            <button
+              type="button"
+              onClick={() => call('/start')}
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
+            >
               بدء المهمة
             </button>
           )}
           {inProgress && (
-            <button type="button" onClick={() => setFinishing(true)} className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm">
+            <button
+              type="button"
+              onClick={() => setFinishing(true)}
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
+            >
               إنهاء المهمة
             </button>
           )}
           {task.status === 'DONE' && (
-            <button type="button" onClick={() => call('/reopen')} className="px-4 py-2 border rounded-md text-sm hover:bg-muted">
+            <button
+              type="button"
+              onClick={() => call('/reopen')}
+              className="px-4 py-2 border rounded-md text-sm hover:bg-muted"
+            >
               إعادة فتح
             </button>
           )}
@@ -133,13 +151,21 @@ export default function TaskPage() {
       </div>
 
       {msg && (
-        <div className={`p-3 rounded-md text-sm border ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-destructive/10 text-destructive border-destructive/20'}`}>
+        <div
+          className={`p-3 rounded-md text-sm border ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-destructive/10 text-destructive border-destructive/20'}`}
+        >
           {msg.text}
         </div>
       )}
 
       <div>
-        <div className="h-2 bg-muted rounded" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div
+          className="h-2 bg-muted rounded"
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <div className="h-2 bg-emerald-500 rounded" style={{ width: `${pct}%` }} />
         </div>
         <p className="text-xs text-muted-foreground mt-1">
@@ -152,15 +178,38 @@ export default function TaskPage() {
           <h2 className="font-bold">إنهاء المهمة</h2>
           <label className="block text-sm">
             تاريخ الإنجاز
-            <input type="date" required value={doneOn} onChange={(e) => setDoneOn(e.target.value)} className="block mt-1 border rounded p-1.5 bg-background" />
+            <input
+              type="date"
+              required
+              value={doneOn}
+              onChange={(e) => setDoneOn(e.target.value)}
+              className="block mt-1 border rounded p-1.5 bg-background"
+            />
           </label>
           <label className="block text-sm">
             ملاحظات {task.steps.length === 0 && '(إلزامية لمهمة بلا خطوات)'}
-            <textarea required={task.steps.length === 0} value={feedback} onChange={(e) => setFeedback(e.target.value)} className="block w-full mt-1 border rounded p-1.5 bg-background" rows={3} />
+            <textarea
+              required={task.steps.length === 0}
+              value={feedback}
+              onChange={(e) => setFeedback(e.target.value)}
+              className="block w-full mt-1 border rounded p-1.5 bg-background"
+              rows={3}
+            />
           </label>
           <div className="flex gap-2 justify-end">
-            <button type="button" onClick={() => setFinishing(false)} className="px-3 py-1.5 border rounded text-sm">إلغاء</button>
-            <button type="submit" className="px-3 py-1.5 bg-primary text-primary-foreground rounded text-sm">تأكيد</button>
+            <button
+              type="button"
+              onClick={() => setFinishing(false)}
+              className="px-3 py-1.5 border rounded text-sm"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="px-3 py-1.5 bg-primary text-primary-foreground rounded text-sm"
+            >
+              تأكيد
+            </button>
           </div>
         </form>
       )}
@@ -181,11 +230,16 @@ export default function TaskPage() {
                     <span className={step.done ? 'line-through text-muted-foreground' : ''}>
                       {step.position}. {step.titleAr}
                     </span>
-                    {step.blocked && <span className="sr-only">مقفلة حتى إنجاز الخطوات السابقة</span>}
+                    {step.blocked && (
+                      <span className="sr-only">مقفلة حتى إنجاز الخطوات السابقة</span>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     {link && (
-                      <Link href={link.href} className="px-2 py-1 border rounded text-xs hover:bg-muted">
+                      <Link
+                        href={link.href}
+                        className="px-2 py-1 border rounded text-xs hover:bg-muted"
+                      >
                         {link.label}
                       </Link>
                     )}
@@ -195,14 +249,22 @@ export default function TaskPage() {
                       </span>
                     ) : step.done ? (
                       inProgress && (
-                        <button type="button" onClick={() => call(`/steps/${step.position}/undo`)} className="px-2 py-1 border rounded text-xs hover:bg-muted">
+                        <button
+                          type="button"
+                          onClick={() => call(`/steps/${step.position}/undo`)}
+                          className="px-2 py-1 border rounded text-xs hover:bg-muted"
+                        >
                           تراجع
                         </button>
                       )
                     ) : (
                       inProgress &&
                       !step.blocked && (
-                        <button type="button" onClick={() => setDoneFor(step.position)} className="px-2 py-1 bg-primary text-primary-foreground rounded text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setDoneFor(step.position)}
+                          className="px-2 py-1 bg-primary text-primary-foreground rounded text-xs"
+                        >
                           تم
                         </button>
                       )
@@ -211,26 +273,54 @@ export default function TaskPage() {
                 </div>
                 {step.done && (step.doneOn || step.note) && (
                   <p className="text-xs text-muted-foreground mt-1">
-                    {step.doneOn} {step.note && `— ${step.note}`} {step.attachmentFileId && '· مرفق'}
+                    {step.doneOn} {step.note && `— ${step.note}`}{' '}
+                    {step.attachmentFileId && '· مرفق'}
                   </p>
                 )}
                 {doneFor === step.position && (
                   <form onSubmit={submitStep} className="mt-3 space-y-2 border-t pt-3">
                     <label className="block text-sm">
                       التاريخ
-                      <input type="date" required value={doneOn} onChange={(e) => setDoneOn(e.target.value)} className="block mt-1 border rounded p-1.5 bg-background" />
+                      <input
+                        type="date"
+                        required
+                        value={doneOn}
+                        onChange={(e) => setDoneOn(e.target.value)}
+                        className="block mt-1 border rounded p-1.5 bg-background"
+                      />
                     </label>
                     <label className="block text-sm">
                       ملاحظة
-                      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="block w-full mt-1 border rounded p-1.5 bg-background" />
+                      <textarea
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        rows={2}
+                        className="block w-full mt-1 border rounded p-1.5 bg-background"
+                      />
                     </label>
                     <label className="block text-sm">
                       مرفق (اختياري)
-                      <input type="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block mt-1 text-xs" />
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.xlsx"
+                        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                        className="block mt-1 text-xs"
+                      />
                     </label>
                     <div className="flex gap-2 justify-end">
-                      <button type="button" onClick={() => setDoneFor(null)} className="px-3 py-1 border rounded text-xs">إلغاء</button>
-                      <button type="submit" className="px-3 py-1 bg-primary text-primary-foreground rounded text-xs">حفظ</button>
+                      <button
+                        type="button"
+                        onClick={() => setDoneFor(null)}
+                        className="px-3 py-1 border rounded text-xs"
+                      >
+                        إلغاء
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-3 py-1 bg-primary text-primary-foreground rounded text-xs"
+                      >
+                        حفظ
+                      </button>
                     </div>
                   </form>
                 )}

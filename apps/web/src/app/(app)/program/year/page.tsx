@@ -12,6 +12,7 @@ import {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { getSelectedYearId, useSession } from '@/lib/session';
+import { PromptDialog } from '@/components/ui/prompt-dialog';
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   PLANNED: 'مخطط',
@@ -32,8 +33,18 @@ const STATUS_COLORS: Record<TaskStatus, string> = {
 };
 
 const MONTHS_AR = [
-  'جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان',
-  'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  'جانفي',
+  'فيفري',
+  'مارس',
+  'أفريل',
+  'ماي',
+  'جوان',
+  'جويلية',
+  'أوت',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
 ];
 
 const WEEK_PX = 28;
@@ -68,13 +79,19 @@ export default function YearProgramPage() {
   const [statusFilter, setStatusFilter] = useState<TaskStatus | ''>('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [statusPrompt, setStatusPrompt] = useState<{
+    item: ProgramItemView;
+    status: TaskStatus;
+  } | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
   const load = useCallback(() => {
     const q = statusFilter ? `?status=${statusFilter}` : '';
     apiFetch<ProgramItemView[]>(`/program/year${q}`)
       .then(setItems)
-      .catch((e: unknown) => setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }));
+      .catch((e: unknown) =>
+        setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
+      );
   }, [statusFilter]);
 
   useEffect(load, [load]);
@@ -139,12 +156,11 @@ export default function YearProgramPage() {
   };
 
   const changeStatus = (item: ProgramItemView, status: TaskStatus) => {
-    let statusReason: string | null = null;
     if (status === 'CANCELLED' || status === 'NOT_COMPLETED') {
-      statusReason = prompt('السبب (إلزامي):')?.trim() || null;
-      if (!statusReason) return;
+      setStatusPrompt({ item, status });
+      return;
     }
-    void patch(item.id, { status, statusReason });
+    void patch(item.id, { status, statusReason: null });
   };
 
   // Pointer drag: whole weeks only. In RTL, moving the pointer left means later weeks.
@@ -269,12 +285,20 @@ export default function YearProgramPage() {
           البرنامج فارغ. اضغط «بناء من البطاقات» لوضع بطاقاتك على السنة.
         </div>
       ) : view === 'timeline' ? (
-        <div className="overflow-x-auto border rounded-lg" onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
+        <div
+          className="overflow-x-auto border rounded-lg"
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+        >
           <div style={{ width: 220 + weeks.length * WEEK_PX }} className="min-w-full">
             <div className="flex border-b text-xs font-semibold bg-muted/50">
               <div className="w-[220px] shrink-0 p-2">النشاط</div>
               {months.map((m, i) => (
-                <div key={i} style={{ width: m.span * WEEK_PX }} className="p-2 border-s text-center">
+                <div
+                  key={i}
+                  style={{ width: m.span * WEEK_PX }}
+                  className="p-2 border-s text-center"
+                >
                   {MONTHS_AR[m.month]}
                 </div>
               ))}
@@ -284,7 +308,11 @@ export default function YearProgramPage() {
               return (
                 <div key={item.id} className="flex border-b h-10 items-center">
                   <div className="w-[220px] shrink-0 px-2 text-sm truncate" title={item.titleAr}>
-                    {item.overdue && <span className="text-rose-600 me-1" title="متأخر">●</span>}
+                    {item.overdue && (
+                      <span className="text-rose-600 me-1" title="متأخر">
+                        ●
+                      </span>
+                    )}
                     <Link href={`/program/tasks/${item.id}`} className="hover:underline">
                       {item.titleAr}
                     </Link>
@@ -348,7 +376,9 @@ export default function YearProgramPage() {
                       {item.titleAr}
                     </Link>
                     {item.overdue && (
-                      <span className="ms-2 px-1.5 py-0.5 rounded text-xs bg-rose-100 text-rose-700">متأخر</span>
+                      <span className="ms-2 px-1.5 py-0.5 rounded text-xs bg-rose-100 text-rose-700">
+                        متأخر
+                      </span>
                     )}
                     {item.statusReason && (
                       <div className="text-xs text-muted-foreground">{item.statusReason}</div>
@@ -387,6 +417,21 @@ export default function YearProgramPage() {
           </tbody>
         </table>
       )}
+
+      <PromptDialog
+        open={statusPrompt !== null}
+        onOpenChange={(open) => {
+          if (!open) setStatusPrompt(null);
+        }}
+        title="تغيير حالة المهمة"
+        fields={[{ name: 'reason', label: 'السبب (إلزامي)', required: true }]}
+        onSubmit={(values) => {
+          if (!statusPrompt) return;
+          const statusReason = values.reason?.trim() || null;
+          void patch(statusPrompt.item.id, { status: statusPrompt.status, statusReason });
+          setStatusPrompt(null);
+        }}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { FilterBar } from '@/components/ui/filter-bar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/ui/page-header';
+import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
@@ -21,6 +22,7 @@ function CardsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   // URL-driven search
   const [q, setQ] = useUrlParam('q');
@@ -35,14 +37,14 @@ function CardsContent() {
 
   useEffect(load, [load]);
 
-  const createOwn = async () => {
-    const titleAr = prompt('عنوان البطاقة الجديدة:');
-    if (!titleAr?.trim()) return;
+  const handleCreateOwn = async (values: Record<string, string>) => {
+    const titleAr = values.titleAr?.trim();
+    if (!titleAr) return;
     setCreating(true);
     try {
       const card = await apiFetch<TechnicalCardDetail>('/cards', {
         method: 'POST',
-        body: JSON.stringify({ titleAr: titleAr.trim(), category: 'OTHER', steps: [] }),
+        body: JSON.stringify({ titleAr, category: 'OTHER', steps: [] }),
       });
       router.push(`/cards/${card.id}`);
     } catch (err: unknown) {
@@ -78,10 +80,18 @@ function CardsContent() {
           </>
         }
         actions={
-          <Button type="button" onClick={createOwn} disabled={creating}>
+          <Button type="button" onClick={() => setCreateOpen(true)} disabled={creating}>
             + بطاقة خاصة
           </Button>
         }
+      />
+
+      <PromptDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="عنوان البطاقة الجديدة"
+        fields={[{ name: 'titleAr', label: 'العنوان', required: true }]}
+        onSubmit={handleCreateOwn}
       />
 
       {error && (

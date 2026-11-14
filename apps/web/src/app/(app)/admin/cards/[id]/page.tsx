@@ -95,7 +95,9 @@ export default function CardEditorPage() {
     const updated = filtered.map((s, idx) => ({
       ...s,
       position: idx + 1,
-      dependsOnPositions: s.dependsOnPositions.filter((p) => p <= filtered.length && p !== s.position),
+      dependsOnPositions: s.dependsOnPositions.filter(
+        (p) => p <= filtered.length && p !== s.position,
+      ),
     }));
     setSteps(updated);
   };
@@ -130,7 +132,9 @@ export default function CardEditorPage() {
   const toggleDependency = (stepIndex: number, depPos: number) => {
     const current = steps[stepIndex]!.dependsOnPositions;
     const exists = current.includes(depPos);
-    const updated = exists ? current.filter((p) => p !== depPos) : [...current, depPos].sort((a, b) => a - b);
+    const updated = exists
+      ? current.filter((p) => p !== depPos)
+      : [...current, depPos].sort((a, b) => a - b);
     updateStepField(stepIndex, 'dependsOnPositions', updated);
   };
 
@@ -205,7 +209,8 @@ export default function CardEditorPage() {
           </h1>
           {!isNew && (
             <p className="text-sm text-muted-foreground mt-1">
-              الرمز: <span className="font-mono font-semibold">{code}</span> | الإصدار الحالي: v{version}
+              الرمز: <span className="font-mono font-semibold">{code}</span> | الإصدار الحالي: v
+              {version}
               {publishedVersion && ` (المنشور: v${publishedVersion})`}
             </p>
           )}
@@ -231,7 +236,9 @@ export default function CardEditorPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium">الرمز التعريفي (فريد، أحرف لاتينية كبيرة):</label>
+              <label className="text-sm font-medium">
+                الرمز التعريفي (فريد، أحرف لاتينية كبيرة):
+              </label>
               <input
                 type="text"
                 required
@@ -283,7 +290,9 @@ export default function CardEditorPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium">بداية الإنجاز الافتراضية (إزاحة بالأيام):</label>
+              <label className="text-sm font-medium">
+                بداية الإنجاز الافتراضية (إزاحة بالأيام):
+              </label>
               <input
                 type="number"
                 value={defaultStartOffsetDays}
@@ -410,7 +419,8 @@ export default function CardEditorPage() {
                   {step.kind !== 'MANUAL' && (
                     <div>
                       <label className="text-xs font-medium">
-                        الهدف / المعرّف المستهدف (مسار الرابط، رمز التحليل، رمز التحقق، أو معرّف الملف):
+                        الهدف / المعرّف المستهدف (مسار الرابط، رمز التحليل، رمز التحقق، أو معرّف
+                        الملف):
                       </label>
                       <input
                         type="text"

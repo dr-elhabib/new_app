@@ -9,6 +9,7 @@ import {
   SchoolType,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { toast } from '@/components/ui/use-toast';
 
 const AUDIENCE_NAMES: Record<string, string> = {
   ALL: 'جميع الأطوار',
@@ -96,7 +97,10 @@ export default function AdminReferenceCardsPage() {
       setPublishReport(rep);
       loadCards();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل نشر البطاقة.');
+      toast({
+        title: err instanceof Error ? err.message : 'فشل نشر البطاقة.',
+        variant: 'destructive',
+      });
     } finally {
       setPublishing(false);
     }
@@ -285,7 +289,9 @@ export default function AdminReferenceCardsPage() {
             ) : (
               <form onSubmit={handlePublishSubmit} className="space-y-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">ملاحظة الإصدار (تظهر في سجل التغييرات):</label>
+                  <label className="text-sm font-medium">
+                    ملاحظة الإصدار (تظهر في سجل التغييرات):
+                  </label>
                   <input
                     type="text"
                     required

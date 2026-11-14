@@ -34,7 +34,9 @@ export default function GroupPage() {
     try {
       const g = await apiFetch<GroupView>(`/groups/${id}/members`, {
         method: 'PUT',
-        body: JSON.stringify({ studentIds: group.members.map((m) => m.studentId).filter((s) => s !== studentId) }),
+        body: JSON.stringify({
+          studentIds: group.members.map((m) => m.studentId).filter((s) => s !== studentId),
+        }),
       });
       setGroup(g);
     } catch (e: unknown) {
@@ -48,7 +50,10 @@ export default function GroupPage() {
     router.push('/casework/groups');
   };
 
-  if (!group) return <p className="p-12 text-center text-sm text-muted-foreground">{error ?? 'جاري التحميل...'}</p>;
+  if (!group)
+    return (
+      <p className="p-12 text-center text-sm text-muted-foreground">{error ?? 'جاري التحميل...'}</p>
+    );
 
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-5">
@@ -60,17 +65,34 @@ export default function GroupPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={newSession} className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm">
+          <button
+            type="button"
+            onClick={newSession}
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
+          >
             حصة جديدة
           </button>
-          <button type="button" onClick={archive} className="px-4 py-2 border rounded-md text-sm text-destructive hover:bg-destructive/10">
+          <button
+            type="button"
+            onClick={archive}
+            className="px-4 py-2 border rounded-md text-sm text-destructive hover:bg-destructive/10"
+          >
             أرشفة
           </button>
-          <Link href="/casework/groups" className="px-4 py-2 border rounded-md text-sm hover:bg-muted">الأفواج</Link>
+          <Link
+            href="/casework/groups"
+            className="px-4 py-2 border rounded-md text-sm hover:bg-muted"
+          >
+            الأفواج
+          </Link>
         </div>
       </div>
 
-      {error && <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">{error}</div>}
+      {error && (
+        <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">
+          {error}
+        </div>
+      )}
 
       <div className="overflow-x-auto border rounded-lg">
         <table className="w-full text-sm">
@@ -95,13 +117,21 @@ export default function GroupPage() {
                 {group.sessions.map((s) => {
                   const a = s.attendance.find((x) => x.studentId === m.studentId);
                   return (
-                    <td key={s.interviewId} className="p-2 text-center" aria-label={a ? (a.present ? 'حاضر' : 'غائب') : 'غير مسجل'}>
+                    <td
+                      key={s.interviewId}
+                      className="p-2 text-center"
+                      aria-label={a ? (a.present ? 'حاضر' : 'غائب') : 'غير مسجل'}
+                    >
                       {s.status !== 'DONE' ? '·' : a ? (a.present ? '✓' : '✗') : '—'}
                     </td>
                   );
                 })}
                 <td className="p-2 text-end">
-                  <button type="button" onClick={() => removeMember(m.studentId)} className="text-xs text-muted-foreground hover:text-destructive">
+                  <button
+                    type="button"
+                    onClick={() => removeMember(m.studentId)}
+                    className="text-xs text-muted-foreground hover:text-destructive"
+                  >
                     إخراج
                   </button>
                 </td>
@@ -110,7 +140,9 @@ export default function GroupPage() {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">يُسجَّل الحضور عند إنجاز الحصة من صفحة المقابلة.</p>
+      <p className="text-xs text-muted-foreground">
+        يُسجَّل الحضور عند إنجاز الحصة من صفحة المقابلة.
+      </p>
     </div>
   );
 }

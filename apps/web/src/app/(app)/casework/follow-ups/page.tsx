@@ -3,7 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { FollowUpRow } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { KanbanPipeline } from '@/components/odoo/KanbanPipeline';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { apiFetch } from '@/lib/api';
+import { useUrlParam } from '@/lib/use-url-param';
 
 const STATUS_AR: Record<FollowUpRow['status'], string> = {
   OPEN: 'مفتوحة',
@@ -13,8 +17,16 @@ const STATUS_AR: Record<FollowUpRow['status'], string> = {
 
 export default function FollowUpsPage() {
   const [rows, setRows] = useState<FollowUpRow[]>([]);
-  const [tab, setTab] = useState<'open' | 'closed'>('open');
   const [error, setError] = useState<string | null>(null);
+
+  // Search & view filter
+  const [searchQuery, setSearchQuery] = useUrlParam('q', '');
+  const [viewParam, setViewParam] = useUrlParam('view', 'kanban');
+  const [currentView, setCurrentView] = useState<OdooViewType>(
+    (viewParam as OdooViewType) || 'kanban',
+  );
+
+  const [filterState, setFilterState] = useState<'all' | 'open' | 'stale' | 'closed'>('all');
 
   useEffect(() => {
     apiFetch<FollowUpRow[]>('/follow-ups')
@@ -22,71 +34,96 @@ export default function FollowUpsPage() {
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
   }, []);
 
-  const shown = rows.filter((r) => (tab === 'open' ? r.status === 'OPEN' : r.status !== 'OPEN'));
+  const handleViewChange = (v: OdooViewType) => {
+    setCurrentView(v);
+    setViewParam(v);
+  };
+
+  // Filter rows by search query and filter facet
+  const filteredRows = rows.filter((r) => {
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const matchTitle = r.titleAr.toLowerCase().includes(q);
+      const matchStudent = r.studentName.toLowerCase().includes(q);
+      if (!matchTitle && !matchStudent) return false;
+    }
+
+    if (filterState === 'open') return r.status === 'OPEN' && !r.stale;
+    if (filterState === 'stale') return r.status === 'OPEN' && r.stale;
+    if (filterState === 'closed') return r.status !== 'OPEN';
+    return true;
+  });
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">المتابعات</h1>
-          <p className="text-sm mt-1">
-            <Link href="/casework/interviews" className="underline">
-              المقابلات
-            </Link>
-          </p>
-        </div>
-        <div className="flex border rounded-md overflow-hidden text-sm" role="tablist">
-          {(['open', 'closed'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setTab(k)}
-              className={`px-4 py-2 ${tab === k ? 'bg-muted font-semibold' : ''}`}
-            >
-              {k === 'open' ? 'مفتوحة' : 'مغلقة'} (
-              {rows.filter((r) => (k === 'open') === (r.status === 'OPEN')).length})
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-4">
+      {/* 1. ControlPanel Header */}
+      <ControlPanel
+        breadcrumbs={[{ label: 'المتابعات' }]}
+        primaryAction={{
+          label: 'المقابلات الفردية',
+          href: '/casework/interviews',
+        }}
+        searchPlaceholder="بحث بعنوان المتابعة أو اسم التلميذ…"
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        filterOptions={[
+          { id: 'all', label: 'جميع الحالات', active: filterState === 'all' },
+          { id: 'open', label: 'مفتوحة ونشطة', active: filterState === 'open' },
+          { id: 'stale', label: 'متوقفة وبحاجة تدخل', active: filterState === 'stale' },
+          { id: 'closed', label: 'مكتملة ومحالة', active: filterState === 'closed' },
+        ]}
+        onFilterToggle={(id) => setFilterState(id as typeof filterState)}
+        currentView={currentView}
+        onViewChange={handleViewChange}
+        availableViews={['kanban', 'list']}
+      />
 
       {error && (
-        <div className="p-3 rounded-md text-sm border bg-destructive/10 text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
           {error}
         </div>
       )}
 
-      {shown.length === 0 ? (
-        <p className="p-10 text-center text-sm text-muted-foreground border border-dashed rounded-md">
-          {tab === 'open'
-            ? 'لا توجد متابعات مفتوحة. افتح متابعة من صفحة مقابلة أو من ملف التلميذ.'
-            : 'لا توجد متابعات مغلقة.'}
-        </p>
+      {/* 2. Main Content: Kanban Pipeline or List View */}
+      {currentView === 'kanban' ? (
+        <KanbanPipeline items={filteredRows} />
       ) : (
-        <ul className="divide-y border rounded-lg bg-card">
-          {shown.map((r) => (
-            <li key={r.id}>
-              <Link
-                href={`/casework/follow-ups/${r.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/40"
-              >
-                <div>
-                  <div className="font-semibold">{r.titleAr}</div>
-                  <div className="text-sm text-muted-foreground">{r.studentName}</div>
-                </div>
-                <div className="flex items-center gap-2 text-xs">
-                  {r.stale && (
-                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800">متوقفة</span>
-                  )}
-                  <span className="px-2 py-0.5 rounded bg-muted">{STATUS_AR[r.status]}</span>
-                  <span className="text-muted-foreground">آخر نشاط {r.lastActivityOn}</span>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+          {filteredRows.length === 0 ? (
+            <div className="p-10 text-center text-xs text-muted-foreground">
+              لا توجد متابعات مطابقة لشروط البحث
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {filteredRows.map((r) => (
+                <li key={r.id}>
+                  <Link
+                    href={`/casework/follow-ups/${r.id}`}
+                    className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-muted/40 transition-colors"
+                  >
+                    <div>
+                      <div className="font-bold text-sm text-foreground">{r.titleAr}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{r.studentName}</div>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs">
+                      {r.stale && (
+                        <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                          متوقفة
+                        </span>
+                      )}
+                      <span className="rounded bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">
+                        {STATUS_AR[r.status]}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        آخر نشاط: {r.lastActivityOn}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

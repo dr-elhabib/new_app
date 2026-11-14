@@ -28,6 +28,18 @@ describe('completeness', () => {
     });
   });
 
+  it('returns 0% when no subjects are expected', () => {
+    const expected = [{ classId: 3, subjects: [], students: 10 }];
+    const res = completeness(expected, []);
+    expect(res[0]).toEqual({
+      classId: 3,
+      subjectsComplete: 0,
+      subjectsTotal: 0,
+      percent: 0,
+      missingSubjects: [],
+    });
+  });
+
   it('absent counts as present', () => {
     // 25 marked + 5 absent = 30 accounted for in present count
     const subjects = ['MATH', 'ARAB'];

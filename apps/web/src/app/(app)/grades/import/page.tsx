@@ -383,6 +383,18 @@ export default function GradeImportPage() {
                     );
                   }
 
+                  if (iss.code === 'SUBJECT_NOT_IN_CURRICULUM') {
+                    return (
+                      <div
+                        key={i}
+                        className="p-3 rounded-lg bg-orange-50 border border-orange-200 text-xs text-orange-800"
+                      >
+                        <span className="font-semibold">مادة خارج المنهاج: </span>
+                        <span>«{iss.value}» ليست ضمن المنهاج الدراسي لهذا القسم — سيتم تجاهلها</span>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={i}

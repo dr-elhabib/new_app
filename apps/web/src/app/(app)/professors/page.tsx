@@ -6,14 +6,23 @@ import { Upload } from 'lucide-react';
 import type { ClassRow, ImportReport, ProfessorRow, SchoolSlot } from '@oriachad/shared';
 import { SlotGrid } from '@/components/SlotGrid';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { OdooAvatar } from '@/components/odoo/widgets';
+import {
+  OdooBinaryFile,
+  OdooEmptyState,
+  OdooMany2ManyCheckboxes,
+  OdooMany2ManyTags,
+} from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
+
+type ProfessorListItem = Omit<ProfessorRow, 'id'> & { id: string };
 
 function ProfessorsContent() {
   const [professors, setProfessors] = useState<ProfessorRow[]>([]);
@@ -221,15 +230,154 @@ function ProfessorsContent() {
     }
   };
 
-  // Group by subject
+  // Extract unique subjects
   const subjectsMap = new Map<string, ProfessorRow[]>();
   for (const prof of professors) {
     const list = subjectsMap.get(prof.subjectCode) ?? [];
     list.push(prof);
     subjectsMap.set(prof.subjectCode, list);
   }
-
   const uniqueSubjects = Array.from(subjectsMap.keys()).sort();
+
+  const columns: OdooListColumn<ProfessorListItem>[] = [
+    {
+      key: 'fullName',
+      label: 'الاسم واللقب',
+      sortable: true,
+      render: (_val, prof) => (
+        <div className="flex items-center gap-3">
+          <OdooAvatar name={prof.fullName} size="sm" />
+          <div>
+            <span className="font-medium text-foreground block">{prof.fullName}</span>
+            {prof.isCoordinator && (
+              <span className="text-xs text-amber-700 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 font-medium inline-block mt-0.5">
+                منسق المادة ★
+              </span>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'subjectCode',
+      label: 'المادة',
+      sortable: true,
+      render: (_val, prof) => (
+        <span className="inline-block rounded-md bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">
+          {prof.subjectNameAr || prof.subjectCode}
+        </span>
+      ),
+    },
+    {
+      key: 'classCodes',
+      label: 'الأقسام المسندة',
+      render: (_val, prof) => (
+        <div className="max-w-xs">
+          {prof.classCodes.length === 0 ? (
+            <span className="text-xs text-muted-foreground">غير مسند</span>
+          ) : (
+            <OdooMany2ManyTags
+              tags={prof.classCodes.map((code) => ({
+                id: code,
+                label: code,
+                color: 2,
+              }))}
+              readOnly
+            />
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'freeSlots',
+      label: 'الساعات الشاغرة',
+      render: (_val, prof) => {
+        const original = professors.find((p) => p.id === Number(prof.id)) ?? (prof as unknown as ProfessorRow);
+        return (
+          <button
+            type="button"
+            onClick={() => openSlotModal(original)}
+            className="text-xs text-primary hover:underline font-medium"
+          >
+            {prof.freeSlots && prof.freeSlots.length > 0 ? (
+              <span className="tabular-nums">{prof.freeSlots.length} فترات شاغرة</span>
+            ) : (
+              'تحديد الساعات الشاغرة'
+            )}
+          </button>
+        );
+      },
+    },
+    {
+      key: 'contact',
+      label: 'الاتصال',
+      render: (_val, prof) =>
+        prof.phone || prof.email ? (
+          <div className="text-xs text-muted-foreground space-y-0.5">
+            {prof.phone && <div>{prof.phone}</div>}
+            {prof.email && <div>{prof.email}</div>}
+          </div>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: 'isActive',
+      label: 'الحالة',
+      sortable: true,
+      render: (_val, prof) => (
+        <StatusBadge status={prof.isActive ? 'success' : 'muted'}>
+          {prof.isActive ? 'نشط' : 'غير نشط'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, prof) => {
+        const original = professors.find((p) => p.id === Number(prof.id)) ?? (prof as unknown as ProfessorRow);
+        return (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => openAssignModal(original)}
+              className="text-xs text-primary hover:text-primary"
+            >
+              تعديل الإسناد
+            </Button>
+            <span className="text-border">|</span>
+            <button
+              type="button"
+              onClick={() => toggleCoordinator(original)}
+              className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
+                prof.isCoordinator
+                  ? 'bg-amber-500/10 text-amber-800 border border-amber-500/20'
+                  : 'text-muted-foreground hover:bg-muted'
+              }`}
+            >
+              {prof.isCoordinator ? 'إلغاء التنسيق' : 'تعيين كمنسق'}
+            </button>
+            <span className="text-border">|</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => toggleActive(original)}
+              className={`text-xs ${
+                prof.isActive
+                  ? 'text-destructive hover:text-destructive'
+                  : 'text-emerald-700 hover:text-emerald-800'
+              }`}
+            >
+              {prof.isActive ? 'تعطيل' : 'تفعيل'}
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -325,146 +473,24 @@ function ProfessorsContent() {
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-24 w-full" />
           </div>
-        ) : uniqueSubjects.length === 0 ? (
-          <EmptyState
+        ) : professors.length === 0 ? (
+          <OdooEmptyState
             title="لا يوجد أساتذة مسجلين في هذا الموسم."
             description="يمكنك استيراد الأساتذة عبر ملف إكسل من منصة الرقمنة."
-            action={{ label: 'استيراد الأساتذة', href: '/professors' }}
+            actionLabel="استيراد الأساتذة"
+            onAction={() => {
+              setImportModalOpen(true);
+              setSelectedFile(null);
+              setCheckReport(null);
+              setImportError(null);
+            }}
           />
         ) : (
-          <div className="space-y-6">
-            {uniqueSubjects.map((subCode) => {
-              const profs = subjectsMap.get(subCode) ?? [];
-              return (
-                <div
-                  key={subCode}
-                  className="rounded-xl border border-border bg-card overflow-hidden"
-                >
-                  <div className="bg-muted/60 px-5 py-3 border-b border-border flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="font-display font-bold text-foreground text-base">
-                        {subCode}
-                      </span>
-                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground font-semibold tabular-nums">
-                        {profs.length} أستاذ
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-border text-sm">
-                      <thead className="bg-muted/30 text-muted-foreground text-xs font-medium">
-                        <tr>
-                          <th className="px-5 py-3 text-start">المنسق</th>
-                          <th className="px-5 py-3 text-start">الاسم واللقب</th>
-                          <th className="px-5 py-3 text-start">الأقسام المسندة</th>
-                          <th className="px-5 py-3 text-start">الساعات الشاغرة</th>
-                          <th className="px-5 py-3 text-start">الاتصال</th>
-                          <th className="px-5 py-3 text-start">الحالة</th>
-                          <th className="px-5 py-3 text-center">إجراءات</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {profs.map((prof) => (
-                          <tr key={prof.id} className="hover:bg-muted/40 transition-colors">
-                            <td className="px-5 py-3 whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => toggleCoordinator(prof)}
-                                className={`text-xs px-2 py-0.5 rounded font-medium transition ${
-                                  prof.isCoordinator
-                                    ? 'bg-amber-500/10 text-amber-800 border border-amber-500/20'
-                                    : 'text-muted-foreground hover:bg-muted'
-                                }`}
-                              >
-                                {prof.isCoordinator ? 'منسق المادة ★' : 'تعيين كمنسق'}
-                              </button>
-                            </td>
-                            <td className="px-5 py-3 font-medium text-foreground whitespace-nowrap">
-                              {prof.fullName}
-                            </td>
-                            <td className="px-5 py-3">
-                              <div className="flex flex-wrap gap-1 max-w-xs">
-                                {prof.classCodes.length === 0 ? (
-                                  <span className="text-xs text-muted-foreground">غير مسند</span>
-                                ) : (
-                                  prof.classCodes.map((code) => (
-                                    <span
-                                      key={code}
-                                      className="text-xs px-2 py-0.5 bg-secondary text-secondary-foreground rounded font-medium"
-                                    >
-                                      {code}
-                                    </span>
-                                  ))
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-5 py-3 whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => openSlotModal(prof)}
-                                className="text-xs text-primary hover:underline font-medium"
-                              >
-                                {prof.freeSlots && prof.freeSlots.length > 0 ? (
-                                  <span className="tabular-nums">
-                                    {prof.freeSlots.length} فترات شاغرة
-                                  </span>
-                                ) : (
-                                  'تحديد الساعات الشاغرة'
-                                )}
-                              </button>
-                            </td>
-                            <td className="px-5 py-3 whitespace-nowrap text-xs text-muted-foreground">
-                              {prof.phone || prof.email ? (
-                                <div>
-                                  {prof.phone && <div>{prof.phone}</div>}
-                                  {prof.email && <div>{prof.email}</div>}
-                                </div>
-                              ) : (
-                                '—'
-                              )}
-                            </td>
-                            <td className="px-5 py-3 whitespace-nowrap">
-                              <StatusBadge status={prof.isActive ? 'success' : 'muted'}>
-                                {prof.isActive ? 'نشط' : 'غير نشط'}
-                              </StatusBadge>
-                            </td>
-                            <td className="px-5 py-3 whitespace-nowrap text-center">
-                              <div className="flex items-center justify-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => openAssignModal(prof)}
-                                  className="text-xs text-primary hover:text-primary"
-                                >
-                                  تعديل الإسناد
-                                </Button>
-                                <span className="text-border">|</span>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => toggleActive(prof)}
-                                  className={`text-xs ${
-                                    prof.isActive
-                                      ? 'text-destructive hover:text-destructive'
-                                      : 'text-emerald-700 hover:text-emerald-800'
-                                  }`}
-                                >
-                                  {prof.isActive ? 'تعطيل' : 'تفعيل'}
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <OdooListView<ProfessorListItem>
+            columns={columns}
+            data={professors.map((p) => ({ ...p, id: String(p.id) }))}
+            emptyMessage="لا يوجد أساتذة مسجلين في هذا الموسم."
+          />
         )}
       </div>
 
@@ -539,31 +565,16 @@ function ProfessorsContent() {
               </div>
             )}
 
-            <div className="max-h-60 overflow-y-auto space-y-2 border border-border rounded-lg p-3">
-              {classesList.map((cls) => {
-                const checked = selectedClassIds.includes(cls.id);
-                return (
-                  <label
-                    key={cls.id}
-                    className="flex items-center gap-2 p-1.5 hover:bg-muted/50 rounded cursor-pointer text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setSelectedClassIds([...selectedClassIds, cls.id]);
-                        } else {
-                          setSelectedClassIds(selectedClassIds.filter((id) => id !== cls.id));
-                        }
-                      }}
-                      className="rounded border-input text-primary focus:ring-primary size-4"
-                    />
-                    <span className="font-medium text-foreground">{cls.code}</span>
-                    <span className="text-xs text-muted-foreground">({cls.headcount} تلميذ)</span>
-                  </label>
-                );
-              })}
+            <div className="max-h-60 overflow-y-auto border border-border rounded-lg p-3">
+              <OdooMany2ManyCheckboxes
+                options={classesList.map((cls) => ({
+                  value: String(cls.id),
+                  label: cls.code,
+                  description: `${cls.headcount} تلميذ`,
+                }))}
+                selectedValues={selectedClassIds.map(String)}
+                onChange={(vals) => setSelectedClassIds(vals.map(Number))}
+              />
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-border">
@@ -617,19 +628,13 @@ function ProfessorsContent() {
 
             {!checkReport ? (
               <div className="space-y-4">
-                <div className="border-2 border-dashed border-border rounded-xl p-8 text-center hover:border-primary transition">
-                  <input
-                    type="file"
-                    accept=".xlsx"
-                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                    className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-secondary file:text-secondary-foreground hover:file:bg-secondary/80 cursor-pointer"
-                  />
-                  {selectedFile && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      الملف المختار: {selectedFile.name}
-                    </p>
-                  )}
-                </div>
+                <OdooBinaryFile
+                  filename={selectedFile?.name}
+                  sizeBytes={selectedFile?.size}
+                  accept=".xlsx"
+                  onUpload={(file) => setSelectedFile(file)}
+                  onClear={() => setSelectedFile(null)}
+                />
 
                 <div className="flex justify-end gap-2 pt-2">
                   <Button

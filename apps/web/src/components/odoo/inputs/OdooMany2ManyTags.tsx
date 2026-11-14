@@ -13,7 +13,7 @@ export interface TagItem {
 
 export interface OdooMany2ManyTagsProps {
   tags: TagItem[];
-  onChange: (tags: TagItem[]) => void;
+  onChange?: (tags: TagItem[]) => void;
   availableTags?: TagItem[];
   readOnly?: boolean;
   disabled?: boolean;
@@ -62,12 +62,12 @@ export const OdooMany2ManyTags: React.FC<OdooMany2ManyTagsProps> = ({
 
   const handleRemoveTag = (tagId: string) => {
     if (disabled || readOnly) return;
-    onChange(tags.filter((t) => t.id !== tagId));
+    onChange?.(tags.filter((t) => t.id !== tagId));
   };
 
   const handleAddTag = (tag: TagItem) => {
     if (disabled || readOnly) return;
-    onChange([...tags, tag]);
+    onChange?.([...tags, tag]);
     setInputValue('');
     setIsOpen(false);
     setHighlightedIndex(-1);

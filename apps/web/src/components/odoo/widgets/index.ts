@@ -1,1 +1,3 @@
 export { OdooAvatar, type OdooAvatarProps } from './OdooAvatar';
+export { OdooHandle, type OdooHandleProps } from './OdooHandle';
+export { OdooOne2ManyList, type OdooOne2ManyListProps, type OdooOne2ManyColumn } from './OdooOne2ManyList';

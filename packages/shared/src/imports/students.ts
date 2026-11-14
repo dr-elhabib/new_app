@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SchoolType } from '../domain/enums';
 import { normalizeArabic } from '../text/normalize';
 import { parseExcelDate } from '../text/parse';
 import type { ImportColumn, ImportDefinition } from './types';
@@ -40,6 +41,11 @@ export const studentImportColumns: ImportColumn[] = [
     required: false,
   },
   {
+    key: 'stream',
+    headers: ['الشعبة', 'الجذع', 'المسار', 'الجذع المشترك', 'filiere', 'branche'],
+    required: false,
+  },
+  {
     key: 'repeating',
     headers: ['معيد', 'الإعادة', 'الاعادة', 'صفة التلميذ', 'redoublant'],
     required: false,
@@ -68,12 +74,34 @@ const YEAR_WORD_MAP: Record<string, string> = Object.fromEntries(
 
 function normalizeYearLabel(raw: string): string {
   const s = normalizeArabic(raw.trim());
-  return YEAR_WORD_MAP[s] ?? (s.replace(/[^\d]/g, '') || s);
+  if (YEAR_WORD_MAP[s]) return YEAR_WORD_MAP[s]!;
+  if (s.includes('خامس')) return '5';
+  if (s.includes('رابع')) return '4';
+  if (s.includes('ثالث')) return '3';
+  if (s.includes('ثان')) return '2';
+  if (s.includes('اول')) return '1';
+  return s.replace(/[^\d]/g, '') || s;
 }
 
-function buildArabicClassName(yearNum: string, section: string): string {
+function buildArabicClassName(
+  yearNum: string,
+  section: string,
+  schoolType?: SchoolType,
+  stream?: string,
+): string {
   const arabicYear = YEAR_NUM_TO_ARABIC[yearNum] ?? yearNum;
   const paddedSection = section.padStart(2, '0');
+
+  if (stream) {
+    const normStream = normalizeArabic(stream).replace(/جدع/g, 'جذع');
+    return `${arabicYear} ثانوي ${normStream} ${section}`;
+  }
+  if (schoolType === 'SECONDARY') {
+    return `${arabicYear} ثانوي ${paddedSection}`;
+  }
+  if (schoolType === 'PRIMARY') {
+    return `${arabicYear} ابتدائي ${paddedSection}`;
+  }
   return `${arabicYear} متوسط ${paddedSection}`;
 }
 
@@ -103,6 +131,11 @@ const rawStudentSchema = z.object({
   }, z.enum(['M', 'F'])),
   classLabel: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
   yearLabel: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
+  stream: z.preprocess((v) => String(v ?? '').trim(), z.string().optional().default('')),
+  schoolType: z.preprocess(
+    (v) => (v ? String(v).trim().toUpperCase() : undefined),
+    z.enum(['PRIMARY', 'MIDDLE', 'SECONDARY']).optional(),
+  ),
   repeating: z.preprocess((v) => {
     if (v === true || v === false) return v;
     if (typeof v === 'number') return v === 1;
@@ -139,13 +172,13 @@ export const studentRowSchema = rawStudentSchema.transform((row) => {
     throw new z.ZodError([{ code: 'custom', message: 'MISSING_NAME', path: ['fullName'] }]);
   }
 
-  // Combine yearLabel + classLabel into a full Arabic class name when they're separate
-  // e.g. yearLabel="أولى" + classLabel="1" → "أولى متوسط 01"
+  // Combine yearLabel + (stream) + classLabel into a full Arabic class name when they're separate
+  // e.g. yearLabel="أولى" + stream="جدع مشترك آداب" + classLabel="1" → "أولى ثانوي جذع مشترك آداب 1"
   let classLabel = row.classLabel;
   if (row.yearLabel && classLabel) {
     const yearNum = normalizeYearLabel(row.yearLabel);
     if (/^\d+$/.test(classLabel)) {
-      classLabel = buildArabicClassName(yearNum, classLabel);
+      classLabel = buildArabicClassName(yearNum, classLabel, row.schoolType, row.stream || undefined);
     }
   }
   if (!classLabel) {
@@ -163,8 +196,19 @@ export const studentRowSchema = rawStudentSchema.transform((row) => {
 
 export type StudentImportRow = z.infer<typeof studentRowSchema>;
 
+export function extractStudentRowDynamic(
+  _row: string[],
+  _match: import('./types').HeaderMatch,
+  _headerRow: string[],
+  options?: unknown,
+): { schoolType?: SchoolType } {
+  const schoolType = (options as { schoolType?: SchoolType } | undefined)?.schoolType;
+  return schoolType ? { schoolType } : {};
+}
+
 export const studentImportDef: ImportDefinition<StudentImportRow> = {
   kind: 'STUDENTS',
   columns: studentImportColumns,
   rowSchema: studentRowSchema,
+  extractDynamic: extractStudentRowDynamic,
 };

@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { Upload } from 'lucide-react';
 import type { ClassRow, ImportReport, StudentRow } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import { StudentKanbanCard } from '@/components/students/StudentKanbanCard';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FilterBar } from '@/components/ui/filter-bar';
@@ -27,6 +30,8 @@ function StudentsContent() {
   const [selectedClassId, setSelectedClassId] = useUrlParam('classId');
   const [statusFilter, setStatusFilter] = useUrlParam('status', 'ACTIVE');
   const [pageParam, setPageParam] = useUrlParam('page', '1');
+  const [viewParam, setViewParam] = useUrlParam('view', 'list');
+  const [view, setView] = useState<OdooViewType>(viewParam === 'kanban' ? 'kanban' : 'list');
   const page = parseInt(pageParam, 10) || 1;
   const limit = 25;
 
@@ -210,116 +215,99 @@ function StudentsContent() {
   ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="قائمة التلاميذ"
-        description="إدارة وتتبع تلاميذ المؤسسة واستيراد القوائم من منصة الرقمنة."
-        actions={
-          <Button
-            type="button"
-            onClick={() => {
-              setImportModalOpen(true);
-              setImportSuccessMsg(null);
-              setImportError(null);
-              setCheckReport(null);
-              setSelectedFile(null);
-            }}
-            className="gap-2"
-          >
-            <Upload className="size-4" aria-hidden="true" />
-            استيراد التلاميذ
-          </Button>
-        }
+    <div className="space-y-4">
+      {/* Accessible heading for screen readers & existing page title tests */}
+      <h1 className="sr-only">قائمة التلاميذ</h1>
+
+      {/* Modern Odoo ControlPanel */}
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'التلاميذ', href: '/students' },
+          { label: 'قائمة التلاميذ' },
+        ]}
+        searchQuery={q}
+        onSearchChange={(val) => {
+          setQ(val);
+          setPageParam('1');
+        }}
+        searchPlaceholder="بحث بالاسم أو رقم التعريف…"
+        currentView={view}
+        onViewChange={(v) => {
+          setView(v);
+          setViewParam(v);
+        }}
+        availableViews={['list', 'kanban']}
+        primaryAction={{
+          label: 'استيراد التلاميذ',
+          onClick: () => {
+            setImportModalOpen(true);
+            setImportSuccessMsg(null);
+            setImportError(null);
+            setCheckReport(null);
+            setSelectedFile(null);
+          },
+        }}
+        filterOptions={[
+          { id: 'ACTIVE', label: 'نشط فقط', active: statusFilter === 'ACTIVE' },
+          { id: 'TRANSFERRED', label: 'محول', active: statusFilter === 'TRANSFERRED' },
+          { id: 'REMOVED', label: 'مشطوب', active: statusFilter === 'REMOVED' },
+        ]}
+        onFilterToggle={(id) => {
+          setStatusFilter(statusFilter === id ? 'ALL' : id);
+          setPageParam('1');
+        }}
+        groupByOptions={classesList.map((c) => ({
+          id: String(c.id),
+          label: `قسم ${c.code}`,
+          active: selectedClassId === String(c.id),
+        }))}
+        onGroupByToggle={(id) => {
+          setSelectedClassId(selectedClassId === id ? '' : id);
+          setPageParam('1');
+        }}
+        activeFilters={[
+          ...(statusFilter && statusFilter !== 'ALL'
+            ? [
+                {
+                  id: 'status',
+                  label:
+                    statusFilter === 'ACTIVE'
+                      ? 'نشط'
+                      : statusFilter === 'TRANSFERRED'
+                        ? 'محول'
+                        : 'مشطوب',
+                },
+              ]
+            : []),
+          ...(selectedClassId
+            ? [
+                {
+                  id: 'class',
+                  label: classesList.find((c) => String(c.id) === selectedClassId)?.code || 'قسم',
+                },
+              ]
+            : []),
+        ]}
+        onFilterRemove={(id) => {
+          if (id === 'status') setStatusFilter('ALL');
+          if (id === 'class') setSelectedClassId('');
+          setPageParam('1');
+        }}
       />
 
       {importSuccessMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-sm flex items-center justify-between">
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center justify-between">
           <span>{importSuccessMsg}</span>
           <button
             onClick={() => setImportSuccessMsg(null)}
-            className="text-emerald-600 hover:text-emerald-800 font-bold"
+            className="text-emerald-600 hover:text-emerald-800 font-bold px-1"
           >
             ×
           </button>
         </div>
       )}
 
-      <FilterBar>
-        <div className="flex-1 min-w-[200px] space-y-1">
-          <Label htmlFor="student-search" className="text-xs font-medium">
-            بحث
-          </Label>
-          <Input
-            id="student-search"
-            type="search"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPageParam('1');
-            }}
-            placeholder="بحث بالاسم أو رقم التعريف…"
-            autoComplete="off"
-          />
-        </div>
-
-        <div className="w-48 space-y-1">
-          <Label htmlFor="class-filter" className="text-xs font-medium">
-            القسم
-          </Label>
-          <select
-            id="class-filter"
-            value={selectedClassId}
-            onChange={(e) => {
-              setSelectedClassId(e.target.value);
-              setPageParam('1');
-            }}
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="">جميع الأقسام</option>
-            {classesList.map((c) => (
-              <option key={c.id} value={String(c.id)}>
-                {c.code} ({c.headcount} تلميذ)
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <Label id="status-filter-label" className="text-xs font-medium">
-            الحالة
-          </Label>
-          <div
-            aria-labelledby="status-filter-label"
-            className="flex items-center gap-1 rounded-md bg-muted p-1"
-          >
-            {(
-              [
-                { id: 'ACTIVE', label: 'نشط' },
-                { id: 'TRANSFERRED', label: 'محول' },
-                { id: 'REMOVED', label: 'مشطوب' },
-                { id: 'ALL', label: 'الكل' },
-              ] as const
-            ).map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(s.id);
-                  setPageParam('1');
-                }}
-                className={`rounded px-3 py-1 text-xs font-medium transition ${
-                  statusFilter === s.id
-                    ? 'bg-background text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </FilterBar>
-
+      {/* Dual View Rendering: List or Kanban */}
       <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
         {loading ? (
           <div className="space-y-2 rounded-xl border border-border bg-card p-6">
@@ -328,19 +316,24 @@ function StudentsContent() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : students.length === 0 ? (
+          <EmptyState
+            title="لا يوجد تلاميذ مطابقين لمعايير البحث."
+            description="يمكنك تعديل معايير البحث أو استيراد تلاميذ جدد."
+            action={{ label: 'استيراد التلاميذ', href: '/students' }}
+          />
+        ) : view === 'kanban' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {students.map((std) => (
+              <StudentKanbanCard key={std.id} student={std} />
+            ))}
+          </div>
         ) : (
           <DataTable
             columns={columns}
             rows={students}
             rowKey={(std) => std.id}
             caption="قائمة التلاميذ"
-            empty={
-              <EmptyState
-                title="لا يوجد تلاميذ مطابقين لمعايير البحث."
-                description="يمكنك تعديل معايير البحث أو استيراد تلاميذ جدد."
-                action={{ label: 'استيراد التلاميذ', href: '/students' }}
-              />
-            }
           />
         )}
       </div>

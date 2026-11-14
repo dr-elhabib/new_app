@@ -92,4 +92,46 @@ describe('Students Page', () => {
       expect(screen.getByText(/صفحة 1 من 2/)).toBeInTheDocument();
     });
   });
+
+  it('toggles to Kanban view and renders student kanban cards', async () => {
+    const mockStudent = {
+      id: 99,
+      establishmentId: 1,
+      schoolYearId: 1,
+      classId: 1,
+      classCode: '4م1',
+      fullName: 'خالد التلميذ',
+      birthDate: '2009-05-20',
+      sex: 'M',
+      matricule: '2024-0099',
+      repeating: true,
+      status: 'ACTIVE',
+      leftOn: null,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url === '/classes') return Promise.resolve([{ id: 1, code: '4م1', level: 'M4' }]);
+      if (url.startsWith('/students')) {
+        return Promise.resolve({ items: [mockStudent], total: 1 });
+      }
+      return Promise.resolve(null);
+    });
+
+    const StudentsPage = (await import('./page')).default;
+    render(<StudentsPage />);
+
+    expect(await screen.findByText('خالد التلميذ')).toBeInTheDocument();
+
+    // Click Kanban view switcher
+    const kanbanBtn = screen.getByRole('button', { name: 'عرض البطاقات' });
+    fireEvent.click(kanbanBtn);
+
+    // Assert student kanban card is displayed with testid
+    const card = await screen.findByTestId('student-kanban-card');
+    expect(card).toBeInTheDocument();
+    expect(card).toHaveTextContent('خالد التلميذ');
+    expect(card).toHaveTextContent('معيد');
+  });
 });

@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common';
 import {
   type AuthPrincipal,
+  type CardLookupIdsInput,
+  cardLookupIdsSchema,
   createCardSchema,
   type CreateCardInput,
   publishCardSchema,
@@ -79,5 +81,45 @@ export class ReferenceCardsController {
     @Body(new ZodValidationPipe(publishCardSchema)) body: PublishCardInput,
   ): Promise<PublishReport> {
     return this.cardsService.publish(id, body.noteAr, body.target, user.userId);
+  }
+
+  @Put(':id/audiences')
+  async setAudiences(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(cardLookupIdsSchema)) body: CardLookupIdsInput,
+  ): Promise<ReferenceCardDto> {
+    return this.cardsService.setCardAudiences(id, body.ids);
+  }
+
+  @Put(':id/objectives')
+  async setObjectives(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(cardLookupIdsSchema)) body: CardLookupIdsInput,
+  ): Promise<ReferenceCardDto> {
+    return this.cardsService.setCardObjectives(id, body.ids);
+  }
+
+  @Put(':id/human-tools')
+  async setHumanTools(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(cardLookupIdsSchema)) body: CardLookupIdsInput,
+  ): Promise<ReferenceCardDto> {
+    return this.cardsService.setCardHumanTools(id, body.ids);
+  }
+
+  @Put(':id/diagnoses')
+  async setDiagnoses(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(cardLookupIdsSchema)) body: CardLookupIdsInput,
+  ): Promise<ReferenceCardDto> {
+    return this.cardsService.setCardDiagnoses(id, body.ids);
+  }
+
+  @Put(':id/official-texts')
+  async setOfficialTexts(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(cardLookupIdsSchema)) body: CardLookupIdsInput,
+  ): Promise<ReferenceCardDto> {
+    return this.cardsService.setCardOfficialTexts(id, body.ids);
   }
 }

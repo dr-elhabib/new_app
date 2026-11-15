@@ -1,25 +1,42 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AppError,
+  type AudienceDto,
   type CardChangelogEntry,
-  checkStepDependencies,
+  type CardDiagnosisDto,
   type CreateCardInput,
   ErrorCode,
+  type GeneralObjectiveDto,
+  type HumanToolDto,
+  type OfficialTextDto,
   type PublicationTarget,
   type PublishReport,
   type ReferenceCardDto,
+  type TcCategoryDto,
   type UpdateCardInput,
 } from '@oriachad/shared';
 import { and, eq, isNull } from 'drizzle-orm';
-import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  audiences,
   auditLog,
   cardPublications,
+  diagnoses,
+  generalObjectives,
+  humanTools,
+  officialTexts,
+  referenceCardAudiences,
+  referenceCardDiagnoses,
+  referenceCardHumanTools,
+  referenceCardObjectives,
+  referenceCardOfficialTexts,
   referenceCards,
   referenceCardSteps,
+  tcCategories,
 } from '../db/schema/index';
+import { AppEvents } from '../common/events.service';
+import { checkStepDependencies } from '@oriachad/shared';
 
 export const CARD_DISTRIBUTOR = 'CARD_DISTRIBUTOR';
 
@@ -64,7 +81,7 @@ export class ReferenceCardsService {
         .where(eq(referenceCardSteps.referenceCardId, card.id))
         .orderBy(referenceCardSteps.position);
 
-      result.push(this.toDto(card, steps));
+      result.push(await this.toDto(card, steps));
     }
 
     return result;
@@ -86,7 +103,7 @@ export class ReferenceCardsService {
       .where(eq(referenceCardSteps.referenceCardId, card.id))
       .orderBy(referenceCardSteps.position);
 
-    return this.toDto(card, steps);
+    return await this.toDto(card, steps);
   }
 
   async create(input: CreateCardInput, actorUserId?: number): Promise<ReferenceCardDto> {
@@ -99,15 +116,22 @@ export class ReferenceCardsService {
       );
     }
 
-    return await this.db.transaction(async (tx) => {
+    const result = await this.db.transaction(async (tx) => {
+      const timeType = input.timeType ?? (input.isPermanent ? 'PERMANENT' : 'TEMPORARY');
+      const isPermanent = timeType === 'PERMANENT' || !!input.isPermanent;
       const [card] = await tx
         .insert(referenceCards)
         .values({
           code: input.code,
           titleAr: input.titleAr,
-          category: input.category,
+          category: input.category ?? '',
+          categoryId: input.categoryId ?? null,
           audience: input.audience,
-          isPermanent: input.isPermanent ?? false,
+          timeType,
+          isPermanent,
+          materielToots: input.materielToots ?? null,
+          feedback: input.feedback ?? null,
+          image: input.image ?? null,
           defaultStartOffsetDays: input.defaultStartOffsetDays ?? 0,
           defaultDurationDays: input.defaultDurationDays ?? 7,
           version: 1,
@@ -137,6 +161,47 @@ export class ReferenceCardsService {
           .returning();
       }
 
+      if (input.audienceIds && input.audienceIds.length > 0) {
+        await tx.insert(referenceCardAudiences).values(
+          input.audienceIds.map((audienceId) => ({
+            referenceCardId: card.id,
+            audienceId,
+          })),
+        );
+      }
+      if (input.objectiveIds && input.objectiveIds.length > 0) {
+        await tx.insert(referenceCardObjectives).values(
+          input.objectiveIds.map((objectiveId) => ({
+            referenceCardId: card.id,
+            objectiveId,
+          })),
+        );
+      }
+      if (input.humanToolIds && input.humanToolIds.length > 0) {
+        await tx.insert(referenceCardHumanTools).values(
+          input.humanToolIds.map((humanToolId) => ({
+            referenceCardId: card.id,
+            humanToolId,
+          })),
+        );
+      }
+      if (input.diagnosisIds && input.diagnosisIds.length > 0) {
+        await tx.insert(referenceCardDiagnoses).values(
+          input.diagnosisIds.map((diagnosisId) => ({
+            referenceCardId: card.id,
+            diagnosisId,
+          })),
+        );
+      }
+      if (input.officialTextIds && input.officialTextIds.length > 0) {
+        await tx.insert(referenceCardOfficialTexts).values(
+          input.officialTextIds.map((officialTextId) => ({
+            referenceCardId: card.id,
+            officialTextId,
+          })),
+        );
+      }
+
       await tx.insert(auditLog).values({
         actorUserId: actorUserId ?? null,
         action: 'REFERENCE_CARD_CREATED',
@@ -144,8 +209,10 @@ export class ReferenceCardsService {
         targetId: String(card.id),
       });
 
-      return this.toDto(card, insertedSteps);
+      return { card, insertedSteps };
     });
+
+    return await this.toDto(result.card, result.insertedSteps);
   }
 
   async update(id: number, input: UpdateCardInput, actorUserId?: number): Promise<ReferenceCardDto> {
@@ -157,7 +224,7 @@ export class ReferenceCardsService {
       );
     }
 
-    return await this.db.transaction(async (tx) => {
+    const result = await this.db.transaction(async (tx) => {
       const [card] = await tx
         .select()
         .from(referenceCards)
@@ -173,13 +240,21 @@ export class ReferenceCardsService {
         newVersion = card.publishedVersion + 1;
       }
 
+      const timeType = input.timeType ?? card.timeType;
+      const isPermanent = timeType === 'PERMANENT' || !!input.isPermanent;
+
       const [updated] = await tx
         .update(referenceCards)
         .set({
           titleAr: input.titleAr,
-          category: input.category,
+          ...(input.category !== undefined ? { category: input.category } : {}),
+          ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
           audience: input.audience,
-          isPermanent: input.isPermanent ?? card.isPermanent,
+          timeType,
+          isPermanent,
+          ...(input.materielToots !== undefined ? { materielToots: input.materielToots } : {}),
+          ...(input.feedback !== undefined ? { feedback: input.feedback } : {}),
+          ...(input.image !== undefined ? { image: input.image } : {}),
           defaultStartOffsetDays: input.defaultStartOffsetDays ?? card.defaultStartOffsetDays,
           defaultDurationDays: input.defaultDurationDays ?? card.defaultDurationDays,
           version: newVersion,
@@ -210,6 +285,62 @@ export class ReferenceCardsService {
           .returning();
       }
 
+      if (input.audienceIds !== undefined) {
+        await tx.delete(referenceCardAudiences).where(eq(referenceCardAudiences.referenceCardId, id));
+        if (input.audienceIds.length > 0) {
+          await tx.insert(referenceCardAudiences).values(
+            input.audienceIds.map((audienceId) => ({
+              referenceCardId: id,
+              audienceId,
+            })),
+          );
+        }
+      }
+      if (input.objectiveIds !== undefined) {
+        await tx.delete(referenceCardObjectives).where(eq(referenceCardObjectives.referenceCardId, id));
+        if (input.objectiveIds.length > 0) {
+          await tx.insert(referenceCardObjectives).values(
+            input.objectiveIds.map((objectiveId) => ({
+              referenceCardId: id,
+              objectiveId,
+            })),
+          );
+        }
+      }
+      if (input.humanToolIds !== undefined) {
+        await tx.delete(referenceCardHumanTools).where(eq(referenceCardHumanTools.referenceCardId, id));
+        if (input.humanToolIds.length > 0) {
+          await tx.insert(referenceCardHumanTools).values(
+            input.humanToolIds.map((humanToolId) => ({
+              referenceCardId: id,
+              humanToolId,
+            })),
+          );
+        }
+      }
+      if (input.diagnosisIds !== undefined) {
+        await tx.delete(referenceCardDiagnoses).where(eq(referenceCardDiagnoses.referenceCardId, id));
+        if (input.diagnosisIds.length > 0) {
+          await tx.insert(referenceCardDiagnoses).values(
+            input.diagnosisIds.map((diagnosisId) => ({
+              referenceCardId: id,
+              diagnosisId,
+            })),
+          );
+        }
+      }
+      if (input.officialTextIds !== undefined) {
+        await tx.delete(referenceCardOfficialTexts).where(eq(referenceCardOfficialTexts.referenceCardId, id));
+        if (input.officialTextIds.length > 0) {
+          await tx.insert(referenceCardOfficialTexts).values(
+            input.officialTextIds.map((officialTextId) => ({
+              referenceCardId: id,
+              officialTextId,
+            })),
+          );
+        }
+      }
+
       await tx.insert(auditLog).values({
         actorUserId: actorUserId ?? null,
         action: 'REFERENCE_CARD_UPDATED',
@@ -217,8 +348,83 @@ export class ReferenceCardsService {
         targetId: String(id),
       });
 
-      return this.toDto(updated!, insertedSteps);
+      return { updated, insertedSteps };
     });
+
+    return await this.toDto(result.updated!, result.insertedSteps);
+  }
+
+  async setCardAudiences(cardId: number, ids: number[]): Promise<ReferenceCardDto> {
+    await this.ensureCardExists(cardId);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(referenceCardAudiences).where(eq(referenceCardAudiences.referenceCardId, cardId));
+      if (ids.length > 0) {
+        await tx.insert(referenceCardAudiences).values(
+          ids.map((audienceId) => ({ referenceCardId: cardId, audienceId })),
+        );
+      }
+    });
+    return this.getById(cardId);
+  }
+
+  async setCardObjectives(cardId: number, ids: number[]): Promise<ReferenceCardDto> {
+    await this.ensureCardExists(cardId);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(referenceCardObjectives).where(eq(referenceCardObjectives.referenceCardId, cardId));
+      if (ids.length > 0) {
+        await tx.insert(referenceCardObjectives).values(
+          ids.map((objectiveId) => ({ referenceCardId: cardId, objectiveId })),
+        );
+      }
+    });
+    return this.getById(cardId);
+  }
+
+  async setCardHumanTools(cardId: number, ids: number[]): Promise<ReferenceCardDto> {
+    await this.ensureCardExists(cardId);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(referenceCardHumanTools).where(eq(referenceCardHumanTools.referenceCardId, cardId));
+      if (ids.length > 0) {
+        await tx.insert(referenceCardHumanTools).values(
+          ids.map((humanToolId) => ({ referenceCardId: cardId, humanToolId })),
+        );
+      }
+    });
+    return this.getById(cardId);
+  }
+
+  async setCardDiagnoses(cardId: number, ids: number[]): Promise<ReferenceCardDto> {
+    await this.ensureCardExists(cardId);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(referenceCardDiagnoses).where(eq(referenceCardDiagnoses.referenceCardId, cardId));
+      if (ids.length > 0) {
+        await tx.insert(referenceCardDiagnoses).values(
+          ids.map((diagnosisId) => ({ referenceCardId: cardId, diagnosisId })),
+        );
+      }
+    });
+    return this.getById(cardId);
+  }
+
+  async setCardOfficialTexts(cardId: number, ids: number[]): Promise<ReferenceCardDto> {
+    await this.ensureCardExists(cardId);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(referenceCardOfficialTexts).where(eq(referenceCardOfficialTexts.referenceCardId, cardId));
+      if (ids.length > 0) {
+        await tx.insert(referenceCardOfficialTexts).values(
+          ids.map((officialTextId) => ({ referenceCardId: cardId, officialTextId })),
+        );
+      }
+    });
+    return this.getById(cardId);
+  }
+
+  private async ensureCardExists(cardId: number): Promise<void> {
+    const [card] = await this.db
+      .select({ id: referenceCards.id })
+      .from(referenceCards)
+      .where(and(eq(referenceCards.id, cardId), isNull(referenceCards.archivedAt)));
+    if (!card) throw new AppError(ErrorCode.NOT_FOUND);
   }
 
   async archive(id: number, actorUserId?: number): Promise<void> {
@@ -304,18 +510,102 @@ export class ReferenceCardsService {
     return report;
   }
 
-  private toDto(
+  private async toDto(
     card: typeof referenceCards.$inferSelect,
     steps: Array<typeof referenceCardSteps.$inferSelect>,
-  ): ReferenceCardDto {
+    executor: any = this.db,
+  ): Promise<ReferenceCardDto> {
+    const [
+      categoryRow,
+      audienceRows,
+      objectiveRows,
+      humanToolRows,
+      diagnosisRows,
+      officialTextRows,
+    ] = await Promise.all([
+      card.categoryId
+        ? executor
+            .select()
+            .from(tcCategories)
+            .where(eq(tcCategories.id, card.categoryId))
+            .then((r: any[]) => r[0] ?? null)
+        : null,
+      executor
+        .select({
+          id: audiences.id,
+          nameAr: audiences.nameAr,
+          archivedAt: audiences.archivedAt,
+        })
+        .from(referenceCardAudiences)
+        .innerJoin(audiences, eq(referenceCardAudiences.audienceId, audiences.id))
+        .where(eq(referenceCardAudiences.referenceCardId, card.id)),
+      executor
+        .select({
+          id: generalObjectives.id,
+          contentAr: generalObjectives.contentAr,
+          archivedAt: generalObjectives.archivedAt,
+        })
+        .from(referenceCardObjectives)
+        .innerJoin(generalObjectives, eq(referenceCardObjectives.objectiveId, generalObjectives.id))
+        .where(eq(referenceCardObjectives.referenceCardId, card.id)),
+      executor
+        .select({
+          id: humanTools.id,
+          firstName: humanTools.firstName,
+          lastName: humanTools.lastName,
+          address: humanTools.address,
+          archivedAt: humanTools.archivedAt,
+        })
+        .from(referenceCardHumanTools)
+        .innerJoin(humanTools, eq(referenceCardHumanTools.humanToolId, humanTools.id))
+        .where(eq(referenceCardHumanTools.referenceCardId, card.id)),
+      executor
+        .select({
+          id: diagnoses.id,
+          titleAr: diagnoses.titleAr,
+          categoryAr: diagnoses.categoryAr,
+          archivedAt: diagnoses.archivedAt,
+        })
+        .from(referenceCardDiagnoses)
+        .innerJoin(diagnoses, eq(referenceCardDiagnoses.diagnosisId, diagnoses.id))
+        .where(eq(referenceCardDiagnoses.referenceCardId, card.id)),
+      executor
+        .select({
+          id: officialTexts.id,
+          number: officialTexts.number,
+          titleAr: officialTexts.titleAr,
+          date: officialTexts.date,
+          categoryId: officialTexts.categoryId,
+          archivedAt: officialTexts.archivedAt,
+        })
+        .from(referenceCardOfficialTexts)
+        .innerJoin(officialTexts, eq(referenceCardOfficialTexts.officialTextId, officialTexts.id))
+        .where(eq(referenceCardOfficialTexts.referenceCardId, card.id)),
+    ]);
+
+    const categoryLookup: TcCategoryDto | null = categoryRow
+      ? {
+          id: categoryRow.id,
+          nameAr: categoryRow.nameAr,
+          code: categoryRow.code,
+          nameEn: categoryRow.nameEn,
+          archivedAt: categoryRow.archivedAt ? categoryRow.archivedAt.toISOString() : null,
+        }
+      : null;
+
     return {
       id: card.id,
       code: card.code,
       titleAr: card.titleAr,
       category: card.category,
+      categoryId: card.categoryId,
+      categoryLookup,
       audience: card.audience as never,
       timeType: card.timeType,
       isPermanent: card.isPermanent,
+      materielToots: card.materielToots,
+      feedback: card.feedback,
+      image: card.image,
       defaultStartOffsetDays: card.defaultStartOffsetDays,
       defaultDurationDays: card.defaultDurationDays,
       version: card.version,
@@ -329,6 +619,37 @@ export class ReferenceCardsService {
         kind: s.kind as never,
         target: s.target,
         dependsOnPositions: s.dependsOnPositions ?? [],
+      })),
+      audiences: audienceRows.map((a) => ({
+        id: a.id,
+        nameAr: a.nameAr,
+        archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
+      })),
+      objectives: objectiveRows.map((o) => ({
+        id: o.id,
+        contentAr: o.contentAr,
+        archivedAt: o.archivedAt ? o.archivedAt.toISOString() : null,
+      })),
+      humanTools: humanToolRows.map((h) => ({
+        id: h.id,
+        firstName: h.firstName,
+        lastName: h.lastName,
+        address: h.address,
+        archivedAt: h.archivedAt ? h.archivedAt.toISOString() : null,
+      })),
+      diagnoses: diagnosisRows.map((d) => ({
+        id: d.id,
+        titleAr: d.titleAr,
+        categoryAr: d.categoryAr,
+        archivedAt: d.archivedAt ? d.archivedAt.toISOString() : null,
+      })),
+      officialTexts: officialTextRows.map((ot) => ({
+        id: ot.id,
+        number: ot.number,
+        titleAr: ot.titleAr,
+        date: ot.date,
+        categoryId: ot.categoryId,
+        archivedAt: ot.archivedAt ? ot.archivedAt.toISOString() : null,
       })),
     };
   }

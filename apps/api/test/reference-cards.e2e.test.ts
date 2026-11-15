@@ -211,6 +211,80 @@ describe('Reference Cards Editor & Publishing (2.12)', () => {
     expect(card.body.changelog[0].noteAr).toBe('نشر للثانوي');
   });
 
+  it('reference card CRUD includes lookup data and link endpoints', async () => {
+    const { user: admin, password: adminPass } = await createUser(t.db, {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, admin.email, adminPass);
+
+    const cat = await agent
+      .post('/api/admin/tc-categories')
+      .send({ nameAr: 'توجيه', code: 'ORIENT', nameEn: 'Orientation' });
+    const aud = await agent.post('/api/admin/audiences').send({ nameAr: 'التلاميذ' });
+    const obj = await agent.post('/api/admin/general-objectives').send({ contentAr: 'هدف عام' });
+    const ht = await agent
+      .post('/api/admin/human-tools')
+      .send({ firstName: 'علي', lastName: 'محمد' });
+    const offCat = await agent
+      .post('/api/admin/official-text-categories')
+      .send({ nameAr: 'مناشير' });
+    const offText = await agent.post('/api/admin/official-texts').send({
+      number: '99/2024',
+      titleAr: 'منشور',
+      date: '2024-01-01',
+      categoryId: offCat.body.id,
+    });
+    const diag = await agent.post('/api/admin/diagnoses').send({
+      categoryAr: 'عام',
+      titleAr: 'تشخيص صعوبة',
+      descriptionAr: 'وصف',
+      supports: [],
+      legalProcedures: [],
+      directions: [],
+    });
+
+    const card = await agent.post('/api/admin/cards').send({
+      code: 'CARD_1',
+      titleAr: 'بطاقة شاملة',
+      categoryId: cat.body.id,
+      audience: 'ALL',
+      timeType: 'PERMANENT',
+      materielToots: 'أدوات مادية',
+      feedback: 'ملاحظات وتغذية راجعة',
+      image: 'https://example.com/image.png',
+      steps: [],
+      audienceIds: [aud.body.id],
+      objectiveIds: [obj.body.id],
+      humanToolIds: [ht.body.id],
+      diagnosisIds: [diag.body.id],
+      officialTextIds: [offText.body.id],
+    });
+
+    expect(card.status).toBe(201);
+    expect(card.body.timeType).toBe('PERMANENT');
+    expect(card.body.materielToots).toBe('أدوات مادية');
+    expect(card.body.feedback).toBe('ملاحظات وتغذية راجعة');
+    expect(card.body.image).toBe('https://example.com/image.png');
+    expect(card.body.categoryLookup?.id).toBe(cat.body.id);
+    expect(card.body.audiences).toHaveLength(1);
+    expect(card.body.audiences[0].nameAr).toBe('التلاميذ');
+    expect(card.body.objectives).toHaveLength(1);
+    expect(card.body.humanTools).toHaveLength(1);
+    expect(card.body.diagnoses).toHaveLength(1);
+    expect(card.body.diagnoses[0].titleAr).toBe('تشخيص صعوبة');
+    expect(card.body.officialTexts).toHaveLength(1);
+
+    // Test explicit link endpoint
+    const aud2 = await agent.post('/api/admin/audiences').send({ nameAr: 'المعلمون' });
+    const linkRes = await agent
+      .put(`/api/admin/cards/${card.body.id}/audiences`)
+      .send({ ids: [aud.body.id, aud2.body.id] });
+    expect(linkRes.status).toBe(200);
+    expect(linkRes.body.audiences).toHaveLength(2);
+  });
+
   it('adviser gets 403', async () => {
     const { user: adviser, password } = await createUser(t.db, {
       role: 'ADVISER',

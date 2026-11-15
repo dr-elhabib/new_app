@@ -30,7 +30,7 @@ describe('menuFor', () => {
       menuFor('ADMIN', null)
         .filter((i) => i.available)
         .map((i) => i.key),
-    ).toEqual(['home', 'members', 'reference-cards', 'diagnoses', 'diagnosis-resources', 'school-years', 'help']);
+    ).toEqual(['home', 'members', 'reference-cards', 'card-lookups', 'diagnoses', 'diagnosis-resources', 'school-years', 'help']);
     expect(
       menuFor('ADVISER', 'PRIMARY')
         .filter((i) => i.available)

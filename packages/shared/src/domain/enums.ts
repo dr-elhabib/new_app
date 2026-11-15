@@ -132,3 +132,11 @@ export const ALLOWED_MIME_BY_KIND: Record<FileKind, readonly string[]> = {
   [FileKind.SPREADSHEET]: [MIME.XLSX, MIME.HTML_XLS],
   [FileKind.ATTACHMENT]: [MIME.PDF, MIME.PNG, MIME.JPEG, MIME.XLSX],
 };
+
+export const TimeType = {
+  TEMPORARY: 'TEMPORARY',
+  PERMANENT: 'PERMANENT',
+  ON_ORDER: 'ON_ORDER',
+} as const;
+export type TimeType = (typeof TimeType)[keyof typeof TimeType];
+

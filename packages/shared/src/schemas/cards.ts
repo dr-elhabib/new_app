@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { AnalysisCode, SchoolType, Term } from '../domain/enums';
+import { AnalysisCode, SchoolType, Term, TimeType } from '../domain/enums';
+import type {
+  AudienceDto,
+  DifficultyDto,
+  GeneralObjectiveDto,
+  HumanToolDto,
+  OfficialTextDto,
+  TcCategoryDto,
+} from './card-lookups';
 
 export const cardStepKindSchema = z.enum([
   'MANUAL',
@@ -142,9 +150,19 @@ export const createCardSchema = z.object({
     .max(30)
     .regex(/^[A-Z0-9_]+$/, 'يجب أن يتكون الرمز من أحرف لاتينية كبيرة وأرقام و _ فقط'),
   titleAr: z.string().min(1).max(255),
-  category: z.string().min(1).max(40),
+  category: z.string().min(1).max(40).optional(),
+  categoryId: z.number().int().positive().optional(),
   audience: schoolTypeOrAllSchema,
-  isPermanent: z.boolean().default(false),
+  timeType: z.nativeEnum(TimeType).default(TimeType.TEMPORARY),
+  isPermanent: z.boolean().optional(),
+  materielToots: z.string().max(5000).nullable().optional(),
+  feedback: z.string().max(5000).nullable().optional(),
+  image: z.string().max(500).nullable().optional(),
+  audienceIds: z.array(z.number().int().positive()).default([]),
+  objectiveIds: z.array(z.number().int().positive()).default([]),
+  humanToolIds: z.array(z.number().int().positive()).default([]),
+  difficultyIds: z.array(z.number().int().positive()).default([]),
+  officialTextIds: z.array(z.number().int().positive()).default([]),
   defaultStartOffsetDays: z.number().int().default(0),
   defaultDurationDays: z.number().int().positive().default(7),
   steps: z.array(cardStepSchema).default([]),
@@ -154,9 +172,19 @@ export type CreateCardInput = z.infer<typeof createCardSchema>;
 
 export const updateCardSchema = z.object({
   titleAr: z.string().min(1).max(255),
-  category: z.string().min(1).max(40),
+  category: z.string().min(1).max(40).optional(),
+  categoryId: z.number().int().positive().optional(),
   audience: schoolTypeOrAllSchema,
-  isPermanent: z.boolean().default(false),
+  timeType: z.nativeEnum(TimeType).default(TimeType.TEMPORARY),
+  isPermanent: z.boolean().optional(),
+  materielToots: z.string().max(5000).nullable().optional(),
+  feedback: z.string().max(5000).nullable().optional(),
+  image: z.string().max(500).nullable().optional(),
+  audienceIds: z.array(z.number().int().positive()).default([]),
+  objectiveIds: z.array(z.number().int().positive()).default([]),
+  humanToolIds: z.array(z.number().int().positive()).default([]),
+  difficultyIds: z.array(z.number().int().positive()).default([]),
+  officialTextIds: z.array(z.number().int().positive()).default([]),
   defaultStartOffsetDays: z.number().int().default(0),
   defaultDurationDays: z.number().int().positive().default(7),
   steps: z.array(cardStepSchema),
@@ -183,8 +211,14 @@ export interface ReferenceCardDto {
   code: string;
   titleAr: string;
   category: string;
+  categoryId?: number | null;
+  categoryLookup?: TcCategoryDto | null;
   audience: SchoolTypeOrAll;
-  isPermanent: boolean;
+  timeType: TimeType;
+  isPermanent?: boolean;
+  materielToots?: string | null;
+  feedback?: string | null;
+  image?: string | null;
   defaultStartOffsetDays: number;
   defaultDurationDays: number;
   version: number;
@@ -192,6 +226,11 @@ export interface ReferenceCardDto {
   changelog: CardChangelogEntry[];
   archivedAt: string | null;
   steps: ReferenceCardStepDto[];
+  audiences?: AudienceDto[];
+  objectives?: GeneralObjectiveDto[];
+  humanTools?: HumanToolDto[];
+  difficulties?: DifficultyDto[];
+  officialTexts?: OfficialTextDto[];
 }
 
 // --- Technical cards (adviser copies) ---
@@ -210,8 +249,18 @@ export const technicalCardStepSchema = z
 
 export const createTechnicalCardSchema = z.object({
   titleAr: z.string().min(1).max(255),
-  category: z.string().min(1).max(40),
-  isPermanent: z.boolean().default(false),
+  category: z.string().min(1).max(40).optional(),
+  categoryId: z.number().int().positive().optional(),
+  timeType: z.nativeEnum(TimeType).default(TimeType.TEMPORARY),
+  isPermanent: z.boolean().optional(),
+  materielToots: z.string().max(5000).nullable().optional(),
+  feedback: z.string().max(5000).nullable().optional(),
+  image: z.string().max(500).nullable().optional(),
+  audienceIds: z.array(z.number().int().positive()).default([]),
+  objectiveIds: z.array(z.number().int().positive()).default([]),
+  humanToolIds: z.array(z.number().int().positive()).default([]),
+  difficultyIds: z.array(z.number().int().positive()).default([]),
+  officialTextIds: z.array(z.number().int().positive()).default([]),
   plannedStart: z.string().nullable().optional(),
   plannedEnd: z.string().nullable().optional(),
   steps: z.array(technicalCardStepSchema).default([]),
@@ -220,6 +269,18 @@ export type CreateTechnicalCardInput = z.infer<typeof createTechnicalCardSchema>
 
 export const updateTechnicalCardSchema = z.object({
   titleAr: z.string().min(1).max(255),
+  category: z.string().min(1).max(40).optional(),
+  categoryId: z.number().int().positive().optional(),
+  timeType: z.nativeEnum(TimeType).optional(),
+  isPermanent: z.boolean().optional(),
+  materielToots: z.string().max(5000).nullable().optional(),
+  feedback: z.string().max(5000).nullable().optional(),
+  image: z.string().max(500).nullable().optional(),
+  audienceIds: z.array(z.number().int().positive()).optional(),
+  objectiveIds: z.array(z.number().int().positive()).optional(),
+  humanToolIds: z.array(z.number().int().positive()).optional(),
+  difficultyIds: z.array(z.number().int().positive()).optional(),
+  officialTextIds: z.array(z.number().int().positive()).optional(),
   steps: z.array(technicalCardStepSchema),
   plannedStart: z.string().nullable().optional(),
   plannedEnd: z.string().nullable().optional(),
@@ -240,10 +301,14 @@ export interface TechnicalCardRow {
   id: number;
   titleAr: string;
   category: string;
+  categoryId?: number | null;
   origin: TechnicalCardOrigin;
+  timeType?: TimeType;
+  isPermanent?: boolean;
   isModified: boolean;
   updateAvailable: boolean;
   stepsCount: number;
+  audiences?: AudienceDto[];
 }
 
 export interface TechnicalCardDetail {
@@ -256,10 +321,21 @@ export interface TechnicalCardDetail {
   origin: TechnicalCardOrigin;
   titleAr: string;
   category: string;
-  isPermanent: boolean;
+  categoryId?: number | null;
+  categoryLookup?: TcCategoryDto | null;
+  timeType: TimeType;
+  isPermanent?: boolean;
+  materielToots?: string | null;
+  feedback?: string | null;
+  image?: string | null;
   plannedStart: string | null;
   plannedEnd: string | null;
   steps: TechnicalCardStepDto[];
+  audiences?: AudienceDto[];
+  objectives?: GeneralObjectiveDto[];
+  humanTools?: HumanToolDto[];
+  difficulties?: DifficultyDto[];
+  officialTexts?: OfficialTextDto[];
   /** Source reference card has a newer published version (REFERENCE copies only). */
   updateAvailable: boolean;
   /** The source reference card's changelog, shown in the reset confirm; empty for own cards and clones. */

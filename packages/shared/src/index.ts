@@ -12,6 +12,7 @@ export * from './schemas/classes';
 export * from './schemas/professors';
 export * from './schemas/grades';
 export * from './schemas/cards';
+export * from './schemas/card-lookups';
 export * from './schemas/casework';
 export * from './schemas/diagnosis-resources';
 export * from './schemas/programs';

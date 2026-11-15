@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './support/app';
 import { createEstablishment, createUser, loginAgent } from './support/users';
+import { seedCardLookups } from '../src/db/seeds/card-lookups';
 
 describe('Admin Card Lookups', () => {
   let t: TestApp;
@@ -151,5 +152,20 @@ describe('Admin Card Lookups', () => {
   it('adviser cannot access admin lookup endpoints', async () => {
     const res = await adviserAgent.get('/api/admin/tc-categories');
     expect(res.status).toBe(403);
+  });
+
+  it('seedCardLookups seeds default categories, audiences, and official text categories idempotently', async () => {
+    await seedCardLookups(t.db);
+    const cats = await adminAgent.get('/api/admin/tc-categories');
+    expect(cats.body).toHaveLength(5);
+    const auds = await adminAgent.get('/api/admin/audiences');
+    expect(auds.body).toHaveLength(5);
+    const offCats = await adminAgent.get('/api/admin/official-text-categories');
+    expect(offCats.body).toHaveLength(3);
+
+    // Idempotent: running again does not duplicate or throw
+    await seedCardLookups(t.db);
+    const cats2 = await adminAgent.get('/api/admin/tc-categories');
+    expect(cats2.body).toHaveLength(5);
   });
 });

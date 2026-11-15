@@ -225,6 +225,13 @@
       "when": 1794769432359,
       "tag": "0031_nebulous_northstar",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794771175318,
+      "tag": "0032_colorful_daredevil",
+      "breakpoints": true
     }
   ]
 }

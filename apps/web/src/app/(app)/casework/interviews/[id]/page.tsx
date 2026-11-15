@@ -726,147 +726,165 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       {/* Conduct Modal */}
       {conductOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-card p-6 shadow-xl border border-border">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-card p-6 shadow-xl border border-border">
             <h2 className="text-lg font-bold text-foreground">تسجيل إنجاز المقابلة</h2>
             <form onSubmit={handleConduct} className="mt-4 space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-foreground">النتيجة</label>
-                <div>
-                  <OdooBadgeSelect
-                    options={OUTCOME_OPTIONS}
-                    value={conductOutcome}
-                    onChange={(val) => setConductOutcome(val as InterviewOutcome)}
-                  />
-                </div>
-              </div>
-
-              {interview.diagnosisSnapshot && interview.diagnosisSnapshot.supports.length > 0 && (
+              <OdooGroup title="تقييم المقابلة والنتيجة" colSpan={1}>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">
-                    الدعامات المنفذة
-                  </label>
-                  <OdooMany2ManyCheckboxes
-                    options={interview.diagnosisSnapshot.supports.map((s) => ({
-                      value: s.key,
-                      label: s.titleAr,
-                    }))}
-                    selectedValues={conductTickedKeys}
-                    onChange={setConductTickedKeys}
-                  />
+                  <label className="block text-xs font-semibold text-foreground">النتيجة</label>
+                  <div>
+                    <OdooBadgeSelect
+                      options={OUTCOME_OPTIONS}
+                      value={conductOutcome}
+                      onChange={(val) => setConductOutcome(val as InterviewOutcome)}
+                    />
+                  </div>
                 </div>
+              </OdooGroup>
+
+              {/* Resource & Support Sections if snapshot has any */}
+              {interview.diagnosisSnapshot && (
+                ((interview.diagnosisSnapshot.supports?.length ?? 0) > 0 ||
+                 (interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 ||
+                 (interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 ||
+                 (interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 ||
+                 (interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0)
+              ) && (
+                <>
+                  <OdooSeparator />
+                  <OdooGroup title="الدعامات والتدابير المعتمدة أثناء المقابلة" colSpan={2}>
+                    {interview.diagnosisSnapshot.supports.length > 0 && (
+                      <div className="space-y-1.5 col-span-full">
+                        <label className="block text-xs font-semibold text-foreground">
+                          الدعامات المنفذة
+                        </label>
+                        <OdooMany2ManyCheckboxes
+                          options={interview.diagnosisSnapshot.supports.map((s) => ({
+                            value: s.key,
+                            label: s.titleAr,
+                          }))}
+                          selectedValues={conductTickedKeys}
+                          onChange={setConductTickedKeys}
+                        />
+                      </div>
+                    )}
+
+                    {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
+                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                        <label className="block text-xs font-semibold text-foreground">
+                          دعامات التلميذ المنفذة
+                        </label>
+                        <OdooMany2ManyCheckboxes
+                          options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
+                            value: String(s.id),
+                            label: s.nameAr,
+                          }))}
+                          selectedValues={conductSupportStudentIds}
+                          onChange={setConductSupportStudentIds}
+                        />
+                      </div>
+                    )}
+
+                    {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
+                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                        <label className="block text-xs font-semibold text-foreground">
+                          دعامات المستشار المنفذة
+                        </label>
+                        <OdooMany2ManyCheckboxes
+                          options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
+                            value: String(s.id),
+                            label: s.nameAr,
+                          }))}
+                          selectedValues={conductSupportCounselorIds}
+                          onChange={setConductSupportCounselorIds}
+                        />
+                      </div>
+                    )}
+
+                    {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
+                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                        <label className="block text-xs font-semibold text-foreground">
+                          الإجراءات المطلوبة المتخذة
+                        </label>
+                        <OdooMany2ManyCheckboxes
+                          options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
+                            value: String(p.id),
+                            label: p.nameAr,
+                          }))}
+                          selectedValues={conductRequiredProcedureIds}
+                          onChange={setConductRequiredProcedureIds}
+                        />
+                      </div>
+                    )}
+
+                    {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
+                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                        <label className="block text-xs font-semibold text-foreground">
+                          التوجيهات المعتمدة
+                        </label>
+                        <OdooMany2ManyCheckboxes
+                          options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
+                            value: String(d.id),
+                            label: d.nameAr,
+                          }))}
+                          selectedValues={conductDirectionShedIds}
+                          onChange={setConductDirectionShedIds}
+                        />
+                      </div>
+                    )}
+                  </OdooGroup>
+                </>
               )}
 
-              {/* Support Students Selection */}
-              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
+              <OdooSeparator />
+
+              <OdooGroup title="الملاحظات والتوصيات" colSpan={1}>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">
-                    دعامات التلميذ المنفذة
-                  </label>
-                  <OdooMany2ManyCheckboxes
-                    options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
-                      value: String(s.id),
-                      label: s.nameAr,
-                    }))}
-                    selectedValues={conductSupportStudentIds}
-                    onChange={setConductSupportStudentIds}
+                  <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
+                  <OdooTextarea
+                    rows={3}
+                    value={conductNotes}
+                    onChange={(e) => setConductNotes(e.target.value)}
+                    onClear={() => setConductNotes('')}
+                    placeholder="ملاحظات حول سير المقابلة والتفاعل..."
                   />
                 </div>
-              )}
 
-              {/* Support Counselors Selection */}
-              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">
-                    دعامات المستشار المنفذة
-                  </label>
-                  <OdooMany2ManyCheckboxes
-                    options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
-                      value: String(s.id),
-                      label: s.nameAr,
-                    }))}
-                    selectedValues={conductSupportCounselorIds}
-                    onChange={setConductSupportCounselorIds}
+                <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
+                  <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
+                  <OdooTextarea
+                    rows={2}
+                    value={conductConfidential}
+                    onChange={(e) => setConductConfidential(e.target.value)}
+                    onClear={() => setConductConfidential('')}
+                    placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة…"
                   />
                 </div>
-              )}
 
-              {/* Required Procedures Selection */}
-              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">
-                    الإجراءات المطلوبة المتخذة
-                  </label>
-                  <OdooMany2ManyCheckboxes
-                    options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
-                      value: String(p.id),
-                      label: p.nameAr,
-                    }))}
-                    selectedValues={conductRequiredProcedureIds}
-                    onChange={setConductRequiredProcedureIds}
+                  <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
+                  <OdooTextarea
+                    rows={2}
+                    value={conductNextStep}
+                    onChange={(e) => setConductNextStep(e.target.value)}
+                    onClear={() => setConductNextStep('')}
+                    placeholder="الإجراء أو المتابعة القادمة..."
                   />
                 </div>
-              )}
+              </OdooGroup>
 
-              {/* Direction Sheds Selection */}
-              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">
-                    التوجيهات المعتمدة
-                  </label>
-                  <OdooMany2ManyCheckboxes
-                    options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
-                      value: String(d.id),
-                      label: d.nameAr,
-                    }))}
-                    selectedValues={conductDirectionShedIds}
-                    onChange={setConductDirectionShedIds}
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-foreground">ملاحظات</label>
-                <OdooTextarea
-                  rows={3}
-                  value={conductNotes}
-                  onChange={(e) => setConductNotes(e.target.value)}
-                  onClear={() => setConductNotes('')}
-                />
-              </div>
-
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-1.5">
-                <label className="block text-xs font-medium text-red-800">ملاحظات سرية</label>
-                <OdooTextarea
-                  rows={2}
-                  value={conductConfidential}
-                  onChange={(e) => setConductConfidential(e.target.value)}
-                  onClear={() => setConductConfidential('')}
-                  placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة…"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-foreground">الخطوة التالية</label>
-                <OdooTextarea
-                  rows={2}
-                  value={conductNextStep}
-                  onChange={(e) => setConductNextStep(e.target.value)}
-                  onClear={() => setConductNextStep('')}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setConductOpen(false)}
-                  className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={conducting}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                  className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
                 >
                   {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
                 </button>
@@ -882,59 +900,61 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-card p-6 shadow-xl border border-border">
             <h2 className="text-lg font-bold text-foreground">تعديل المقابلة</h2>
             <form onSubmit={handleUpdate} className="mt-4 space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-foreground">ملاحظات</label>
-                <OdooTextarea
-                  rows={3}
-                  value={editNotes}
-                  onChange={(e) => setEditNotes(e.target.value)}
-                  onClear={() => setEditNotes('')}
-                />
-              </div>
+              <OdooGroup title="تعديل بيانات المقابلة" colSpan={1}>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-foreground">النتيجة</label>
+                  <div>
+                    <OdooBadgeSelect
+                      options={EDIT_OUTCOME_OPTIONS}
+                      value={editOutcome}
+                      onChange={(val) => setEditOutcome(val as InterviewOutcome | '')}
+                    />
+                  </div>
+                </div>
 
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-1.5">
-                <label className="block text-xs font-medium text-red-800">ملاحظات سرية</label>
-                <OdooTextarea
-                  rows={2}
-                  value={editConfidential}
-                  onChange={(e) => setEditConfidential(e.target.value)}
-                  onClear={() => setEditConfidential('')}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-foreground">النتيجة</label>
-                <div>
-                  <OdooBadgeSelect
-                    options={EDIT_OUTCOME_OPTIONS}
-                    value={editOutcome}
-                    onChange={(val) => setEditOutcome(val as InterviewOutcome | '')}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
+                  <OdooTextarea
+                    rows={3}
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    onClear={() => setEditNotes('')}
                   />
                 </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-foreground">الخطوة التالية</label>
-                <OdooTextarea
-                  rows={2}
-                  value={editNextStep}
-                  onChange={(e) => setEditNextStep(e.target.value)}
-                  onClear={() => setEditNextStep('')}
-                />
-              </div>
+                <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
+                  <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
+                  <OdooTextarea
+                    rows={2}
+                    value={editConfidential}
+                    onChange={(e) => setEditConfidential(e.target.value)}
+                    onClear={() => setEditConfidential('')}
+                  />
+                </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
+                  <OdooTextarea
+                    rows={2}
+                    value={editNextStep}
+                    onChange={(e) => setEditNextStep(e.target.value)}
+                    onClear={() => setEditNextStep('')}
+                  />
+                </div>
+              </OdooGroup>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setEditOpen(false)}
-                  className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                  className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
                 >
                   {saving ? 'جاري الحفظ…' : 'حفظ التعديلات'}
                 </button>

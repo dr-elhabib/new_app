@@ -10,8 +10,8 @@ import type {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
-import { OdooBreadcrumb, OdooSettingsPage, type OdooSettingsSection } from '@/components/odoo/layout';
-import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooBreadcrumb, OdooGroup, OdooSeparator, OdooSettingsPage, type OdooSettingsSection } from '@/components/odoo/layout';
+import { OdooEmptyState, OdooInput, OdooUrl } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 
 type ResourceType = 'support-students' | 'support-counselors' | 'required-procedures' | 'direction-sheds';
@@ -275,52 +275,53 @@ export default function AdminDiagnosisResourcesPage() {
               {editingResource ? 'تعديل مورد' : 'إضافة مورد جديد'}
             </h2>
             <form onSubmit={handleSave} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">اسم المورد</label>
-                <input
-                  type="text"
-                  required
-                  value={nameAr}
-                  onChange={(e) => setNameAr(e.target.value)}
-                  placeholder="مثال: بطاقة التنظيم الذاتي"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-              </div>
+              <OdooGroup title="بيانات المورد" colSpan={1}>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">اسم المورد</label>
+                  <OdooInput
+                    type="text"
+                    required
+                    value={nameAr}
+                    onChange={(e) => setNameAr(e.target.value)}
+                    onClear={() => setNameAr('')}
+                    placeholder="مثال: بطاقة التنظيم الذاتي للتلميذ"
+                  />
+                </div>
+              </OdooGroup>
 
               {(modalType === 'support-students' || modalType === 'support-counselors') && (
                 <>
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-foreground">رابط الملف / الوثيقة (اختياري)</label>
-                    <input
-                      type="url"
-                      value={url}
-                      onChange={(e) => setUrl(e.target.value)}
-                      placeholder="https://example.com/doc.pdf"
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-foreground">اسم الملف (اختياري)</label>
-                      <input
+                  <OdooSeparator />
+                  <OdooGroup title="الملف والوثيقة المرفقة (اختياري)" colSpan={2}>
+                    <div className="space-y-1.5 col-span-full">
+                      <label className="text-xs font-semibold text-foreground">رابط الملف / الوثيقة</label>
+                      <OdooUrl
+                        value={url}
+                        onChange={setUrl}
+                        placeholder="https://example.com/guide.pdf"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-foreground">اسم الملف</label>
+                      <OdooInput
                         type="text"
                         value={fileName}
                         onChange={(e) => setFileName(e.target.value)}
+                        onClear={() => setFileName('')}
                         placeholder="guide.pdf"
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-foreground">نوع الملف (اختياري)</label>
-                      <input
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-foreground">نوع الملف</label>
+                      <OdooInput
                         type="text"
                         value={fileType}
                         onChange={(e) => setFileType(e.target.value)}
+                        onClear={() => setFileType('')}
                         placeholder="PDF"
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       />
                     </div>
-                  </div>
+                  </OdooGroup>
                 </>
               )}
 
@@ -328,7 +329,7 @@ export default function AdminDiagnosisResourcesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-xs font-medium hover:bg-muted transition-colors"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DiagnosisView, MergedSupportItem } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooEmptyState, OdooInput, OdooTextarea } from '@/components/odoo/inputs';
 import { OdooGroup } from '@/components/odoo/layout';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
@@ -391,42 +391,44 @@ export default function CaseworkCataloguePage() {
             </p>
 
             <form onSubmit={handleCreateSupport} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="مثال: تقنية البطاقات الملونة للتنظيم الذاتي"
-                  value={supportTitle}
-                  onChange={(e) => setSupportTitle(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-              </div>
+              <OdooGroup title="بيانات إجراء الدعم المقترح" colSpan={1}>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>
+                  <OdooInput
+                    type="text"
+                    required
+                    placeholder="مثال: تقنية البطاقات الملونة للتنظيم الذاتي"
+                    value={supportTitle}
+                    onChange={(e) => setSupportTitle(e.target.value)}
+                    onClear={() => setSupportTitle('')}
+                  />
+                </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">تفاصيل الإجراء وكيفية تطبيقه:</label>
-                <textarea
-                  required
-                  rows={4}
-                  placeholder="شرح الإجراء والخطوات العملية..."
-                  value={supportBody}
-                  onChange={(e) => setSupportBody(e.target.value)}
-                  className="flex w-full rounded-md border border-input bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-              </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">تفاصيل الإجراء وكيفية تطبيقه:</label>
+                  <OdooTextarea
+                    required
+                    rows={4}
+                    placeholder="شرح الإجراء والخطوات العملية..."
+                    value={supportBody}
+                    onChange={(e) => setSupportBody(e.target.value)}
+                    onClear={() => setSupportBody('')}
+                  />
+                </div>
+              </OdooGroup>
 
-              <div className="flex justify-end gap-3 pt-2 border-t border-border">
+              <div className="flex justify-end gap-3 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setSupportModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted transition-colors"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={savingSupport}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {savingSupport ? 'جاري الحفظ…' : 'حفظ الدعم'}
                 </button>

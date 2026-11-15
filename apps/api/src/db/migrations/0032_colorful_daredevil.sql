@@ -1,0 +1,1 @@
+ALTER TABLE "interviews" ALTER COLUMN "selected_resource_ids" SET DEFAULT '{"supportStudentIds":[],"supportCounselorIds":[],"requiredProcedureIds":[],"directionShedIds":[]}'::jsonb;

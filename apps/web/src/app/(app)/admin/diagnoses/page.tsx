@@ -15,8 +15,8 @@ import type {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
-import { OdooBreadcrumb, OdooSettingsPage, type OdooSettingsSection } from '@/components/odoo/layout';
-import { OdooEmptyState, OdooMany2ManyCheckboxes } from '@/components/odoo/inputs';
+import { OdooBreadcrumb, OdooGroup, OdooSeparator, OdooSettingsPage, type OdooSettingsSection } from '@/components/odoo/layout';
+import { OdooEmptyState, OdooInput, OdooMany2ManyCheckboxes, OdooTextarea } from '@/components/odoo/inputs';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog, OdooTagColorEdit, type OdooTag } from '@/components/odoo/widgets';
 
@@ -524,197 +524,123 @@ export default function AdminDiagnosesPage() {
             <h2 className="text-lg font-bold text-foreground">
               {editingId ? 'تعديل التشخيص الرسمي' : 'إنشاء تشخيص رسمي جديد'}
             </h2>
-            <form onSubmit={handleSaveDiag} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
+            <form onSubmit={handleSaveDiag} className="space-y-5">
+              <OdooGroup title="المعلومات الأساسية للتشخيص" colSpan={2}>
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground">الفئة الرئيسية</label>
-                  <input
+                  <OdooInput
                     type="text"
                     required
                     value={categoryAr}
                     onChange={(e) => setCategoryAr(e.target.value)}
+                    onClear={() => setCategoryAr('')}
                     placeholder="مثال: صعوبات التعلم"
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground">عنوان التشخيص</label>
-                  <input
+                  <OdooInput
                     type="text"
                     required
                     value={titleAr}
                     onChange={(e) => setTitleAr(e.target.value)}
+                    onClear={() => setTitleAr('')}
                     placeholder="مثال: صعوبة استيعاب الرياضيات"
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
-              </div>
+                <div className="space-y-1.5 col-span-full">
+                  <label className="text-xs font-semibold text-foreground">الوصف التفصيلي (اختياري)</label>
+                  <OdooTextarea
+                    rows={2}
+                    value={descriptionAr}
+                    onChange={(e) => setDescriptionAr(e.target.value)}
+                    onClear={() => setDescriptionAr('')}
+                    placeholder="الوصف التفصيلي لحالة التلميذ أو مؤشرات التشخيص..."
+                  />
+                </div>
+              </OdooGroup>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">الوصف التفصيلي (اختياري)</label>
-                <textarea
-                  rows={2}
-                  value={descriptionAr}
-                  onChange={(e) => setDescriptionAr(e.target.value)}
-                  className="flex w-full rounded-md border border-input bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-              </div>
+              <OdooSeparator />
 
               {/* Supports List */}
-              <div className="space-y-2 border-t border-border pt-3">
-                <label className="text-xs font-bold text-foreground">أساليب وتدابير الدعم المقترحة</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={tempSupportTitle}
-                    onChange={(e) => setTempSupportTitle(e.target.value)}
-                    placeholder="عنوان الأسلوب أو الإجراء…"
-                    className="flex h-8 flex-1 rounded-md border border-input bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                  <input
-                    type="text"
-                    value={tempSupportBody}
-                    onChange={(e) => setTempSupportBody(e.target.value)}
-                    placeholder="التفاصيل…"
-                    className="flex h-8 flex-1 rounded-md border border-input bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!tempSupportTitle.trim()) return;
-                      setSupports([
-                        ...supports,
-                        {
-                          key: `sup-${Date.now()}`,
-                          titleAr: tempSupportTitle.trim(),
-                          bodyAr: tempSupportBody.trim() || '',
-                        },
-                      ]);
-                      setTempSupportTitle('');
-                      setTempSupportBody('');
-                    }}
-                    className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
-                  >
-                    + إضافة
-                  </button>
-                </div>
-                {supports.length > 0 && (
-                  <ul className="space-y-1 max-h-32 overflow-y-auto">
-                    {supports.map((s, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center justify-between text-xs bg-muted/50 p-1.5 rounded-md border border-border"
-                      >
-                        <span>
-                          <strong>{s.titleAr}</strong> {s.bodyAr ? `(${s.bodyAr})` : ''}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setSupports(supports.filter((_, i) => i !== idx))}
-                          className="text-destructive font-bold px-1"
+              <OdooGroup title="تدابير وأساليب الدعم المقترحة" colSpan={1}>
+                <div className="space-y-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <OdooInput
+                      type="text"
+                      value={tempSupportTitle}
+                      onChange={(e) => setTempSupportTitle(e.target.value)}
+                      onClear={() => setTempSupportTitle('')}
+                      placeholder="عنوان الأسلوب أو الإجراء…"
+                      className="flex-1"
+                    />
+                    <OdooInput
+                      type="text"
+                      value={tempSupportBody}
+                      onChange={(e) => setTempSupportBody(e.target.value)}
+                      onClear={() => setTempSupportBody('')}
+                      placeholder="التفاصيل وكيفية التطبيق…"
+                      className="flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!tempSupportTitle.trim()) return;
+                        setSupports([
+                          ...supports,
+                          {
+                            key: `sup-${Date.now()}`,
+                            titleAr: tempSupportTitle.trim(),
+                            bodyAr: tempSupportBody.trim() || '',
+                          },
+                        ]);
+                        setTempSupportTitle('');
+                        setTempSupportBody('');
+                      }}
+                      className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+                    >
+                      + إضافة
+                    </button>
+                  </div>
+                  {supports.length > 0 && (
+                    <ul className="space-y-1.5 max-h-36 overflow-y-auto">
+                      {supports.map((s, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-center justify-between text-xs bg-muted/40 p-2 rounded-md border border-border"
                         >
-                          ×
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                          <span className="leading-tight">
+                            <strong className="text-foreground">{s.titleAr}</strong>{' '}
+                            {s.bodyAr && <span className="text-muted-foreground">({s.bodyAr})</span>}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSupports(supports.filter((_, i) => i !== idx))}
+                            className="text-destructive hover:text-destructive/80 font-bold px-1.5 py-0.5 rounded"
+                            title="حذف"
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </OdooGroup>
 
-              {/* Legal Procedures */}
-              <div className="space-y-2 border-t border-border pt-3">
-                <label className="text-xs font-bold text-foreground">الإجراءات والتدابير القانونية</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={tempProc}
-                    onChange={(e) => setTempProc(e.target.value)}
-                    placeholder="نص الإجراء القانوني…"
-                    className="flex h-8 flex-1 rounded-md border border-input bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!tempProc.trim()) return;
-                      setLegalProcedures([...legalProcedures, tempProc.trim()]);
-                      setTempProc('');
-                    }}
-                    className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
-                  >
-                    + إضافة
-                  </button>
-                </div>
-                {legalProcedures.length > 0 && (
-                  <ul className="space-y-1">
-                    {legalProcedures.map((p, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center justify-between text-xs bg-muted/50 p-1.5 rounded-md border border-border"
-                      >
-                        <span>{p}</span>
-                        <button
-                          type="button"
-                          onClick={() => setLegalProcedures(legalProcedures.filter((_, i) => i !== idx))}
-                          className="text-destructive font-bold px-1"
-                        >
-                          ×
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Directions */}
-              <div className="space-y-2 border-t border-border pt-3">
-                <label className="text-xs font-bold text-foreground">التوجيهات والإرشادات التربوية</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={tempDir}
-                    onChange={(e) => setTempDir(e.target.value)}
-                    placeholder="التوجيه التربوي…"
-                    className="flex h-8 flex-1 rounded-md border border-input bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!tempDir.trim()) return;
-                      setDirections([...directions, tempDir.trim()]);
-                      setTempDir('');
-                    }}
-                    className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
-                  >
-                    + إضافة
-                  </button>
-                </div>
-                {directions.length > 0 && (
-                  <ul className="space-y-1">
-                    {directions.map((d, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center justify-between text-xs bg-muted/50 p-1.5 rounded-md border border-border"
-                      >
-                        <span>{d}</span>
-                        <button
-                          type="button"
-                          onClick={() => setDirections(directions.filter((_, i) => i !== idx))}
-                          className="text-destructive font-bold px-1"
-                        >
-                          ×
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <OdooSeparator />
 
               {/* Resource Linking Sections */}
-              <div className="space-y-3 border-t border-border pt-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">دعامات التلميذ المرتبطة</label>
+              <OdooGroup title="الموارد والدعامات الملحقة" colSpan={2}>
+                <div className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">دعامات التلميذ</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      ({selectedSupportStudentIds.length} محددة)
+                    </span>
+                  </div>
                   {availableSupportStudents.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">لا توجد دعامات تلميذ متاحة.</p>
+                    <p className="text-xs text-muted-foreground">لا توجد دعامات تلميذ متاحة في النظام.</p>
                   ) : (
                     <OdooMany2ManyCheckboxes
                       options={availableSupportStudents.map((s) => ({ value: String(s.id), label: s.nameAr }))}
@@ -724,10 +650,15 @@ export default function AdminDiagnosesPage() {
                   )}
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">دعامات المستشار المرتبطة</label>
+                <div className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">دعامات المستشار</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      ({selectedSupportCounselorIds.length} محددة)
+                    </span>
+                  </div>
                   {availableSupportCounselors.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">لا توجد دعامات مستشار متاحة.</p>
+                    <p className="text-xs text-muted-foreground">لا توجد دعامات مستشار متاحة في النظام.</p>
                   ) : (
                     <OdooMany2ManyCheckboxes
                       options={availableSupportCounselors.map((s) => ({ value: String(s.id), label: s.nameAr }))}
@@ -737,10 +668,15 @@ export default function AdminDiagnosesPage() {
                   )}
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">الإجراءات المطلوبة المرتبطة</label>
+                <div className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">الإجراءات المطلوبة</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      ({selectedRequiredProcedureIds.length} محددة)
+                    </span>
+                  </div>
                   {availableRequiredProcedures.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">لا توجد إجراءات متاحة.</p>
+                    <p className="text-xs text-muted-foreground">لا توجد إجراءات متاحة في النظام.</p>
                   ) : (
                     <OdooMany2ManyCheckboxes
                       options={availableRequiredProcedures.map((p) => ({ value: String(p.id), label: p.nameAr }))}
@@ -750,10 +686,15 @@ export default function AdminDiagnosesPage() {
                   )}
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">التوجيهات المرتبطة</label>
+                <div className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">التوجيهات</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      ({selectedDirectionShedIds.length} محددة)
+                    </span>
+                  </div>
                   {availableDirectionSheds.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">لا توجد توجيهات متاحة.</p>
+                    <p className="text-xs text-muted-foreground">لا توجد توجيهات متاحة في النظام.</p>
                   ) : (
                     <OdooMany2ManyCheckboxes
                       options={availableDirectionSheds.map((d) => ({ value: String(d.id), label: d.nameAr }))}
@@ -762,13 +703,110 @@ export default function AdminDiagnosesPage() {
                     />
                   )}
                 </div>
-              </div>
+              </OdooGroup>
+
+              <OdooSeparator />
+
+              {/* Legal Procedures & Directions */}
+              <OdooGroup title="الإجراءات القانونية والتوجيهات الإرشادية" colSpan={2}>
+                {/* Legal Procedures */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-foreground">الإجراءات والتدابير القانونية</label>
+                  <div className="flex gap-2">
+                    <OdooInput
+                      type="text"
+                      value={tempProc}
+                      onChange={(e) => setTempProc(e.target.value)}
+                      onClear={() => setTempProc('')}
+                      placeholder="نص الإجراء القانوني…"
+                      className="flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!tempProc.trim()) return;
+                        setLegalProcedures([...legalProcedures, tempProc.trim()]);
+                        setTempProc('');
+                      }}
+                      className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input bg-card px-3 text-xs font-medium hover:bg-muted transition-colors"
+                    >
+                      + إضافة
+                    </button>
+                  </div>
+                  {legalProcedures.length > 0 && (
+                    <ul className="space-y-1">
+                      {legalProcedures.map((p, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-center justify-between text-xs bg-muted/40 p-1.5 rounded-md border border-border"
+                        >
+                          <span className="text-foreground">{p}</span>
+                          <button
+                            type="button"
+                            onClick={() => setLegalProcedures(legalProcedures.filter((_, i) => i !== idx))}
+                            className="text-destructive font-bold px-1"
+                            title="حذف"
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Directions */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-foreground">التوجيهات والإرشادات التربوية</label>
+                  <div className="flex gap-2">
+                    <OdooInput
+                      type="text"
+                      value={tempDir}
+                      onChange={(e) => setTempDir(e.target.value)}
+                      onClear={() => setTempDir('')}
+                      placeholder="التوجيه التربوي…"
+                      className="flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!tempDir.trim()) return;
+                        setDirections([...directions, tempDir.trim()]);
+                        setTempDir('');
+                      }}
+                      className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input bg-card px-3 text-xs font-medium hover:bg-muted transition-colors"
+                    >
+                      + إضافة
+                    </button>
+                  </div>
+                  {directions.length > 0 && (
+                    <ul className="space-y-1">
+                      {directions.map((d, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-center justify-between text-xs bg-muted/40 p-1.5 rounded-md border border-border"
+                        >
+                          <span className="text-foreground">{d}</span>
+                          <button
+                            type="button"
+                            onClick={() => setDirections(directions.filter((_, i) => i !== idx))}
+                            className="text-destructive font-bold px-1"
+                            title="حذف"
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </OdooGroup>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setDiagModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-xs font-medium hover:bg-muted transition-colors"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
                 >
                   إلغاء
                 </button>
@@ -777,7 +815,7 @@ export default function AdminDiagnosesPage() {
                   disabled={savingDiag}
                   className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
-                  {savingDiag ? 'جاري الحفظ…' : 'حفظ التشخيص'}
+                  {savingDiag ? 'جاري الحفظ…' : editingId ? 'حفظ التعديلات' : 'إنشاء التشخيص'}
                 </button>
               </div>
             </form>

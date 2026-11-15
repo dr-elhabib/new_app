@@ -384,8 +384,8 @@ export default function InterviewsListPage() {
 
       {/* New Interview Modal */}
       {newModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-lg font-bold text-foreground">برمجة مقابلة جديدة</h2>
@@ -403,8 +403,8 @@ export default function InterviewsListPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="flex flex-col flex-1 overflow-hidden">
-              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+            <form onSubmit={handleCreate} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
                 <OdooGroup title="نوع المقابلة" colSpan={1}>
                 <OdooRadioGroup
                   orientation="horizontal"

@@ -179,12 +179,7 @@ export default function GradesCompletenessPage() {
         }
       />
 
-      <div className="px-1 space-y-1">
-        <h1 className="text-2xl font-bold text-foreground">لوحة اكتمال النقاط واعتماد الفصل</h1>
-        <p className="text-sm text-muted-foreground">
-          متابعة نسبة اكتمال صب النقاط حسب الأقسام والمواد، وقفل أو إلغاء اعتماد الفصل.
-        </p>
-      </div>
+      <h1 className="sr-only">لوحة اكتمال النقاط واعتماد الفصل</h1>
 
       {msg && (
         <div

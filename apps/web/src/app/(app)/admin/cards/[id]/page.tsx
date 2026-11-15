@@ -12,6 +12,8 @@ import {
   type SchoolTypeOrAll,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooSheet } from '@/components/odoo/layout';
 
 const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
   { value: 'MANUAL', label: 'إجراء يدوي (MANUAL)' },
@@ -200,36 +202,60 @@ export default function CardEditorPage() {
     );
   }
 
+  const pageTitle = isNew ? 'إنشاء بطاقة مرجعية جديدة' : `تعديل البطاقة: ${titleAr}`;
+
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">
-            {isNew ? 'إنشاء بطاقة مرجعية جديدة' : `تعديل البطاقة: ${titleAr}`}
-          </h1>
-          {!isNew && (
-            <p className="text-sm text-muted-foreground mt-1">
-              الرمز: <span className="font-mono font-semibold">{code}</span> | الإصدار الحالي: v
-              {version}
-              {publishedVersion && ` (المنشور: v${publishedVersion})`}
-            </p>
-          )}
-        </div>
-        <Link
-          href="/admin/cards"
-          className="px-3 py-1.5 border rounded text-sm hover:bg-muted transition"
-        >
-          العودة للقائمة
-        </Link>
-      </div>
+    <div className="space-y-4">
+      <h1 className="sr-only">{pageTitle}</h1>
+
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'الإدارة' },
+          { label: 'البطاقات المرجعية', href: '/admin/cards' },
+          { label: isNew ? 'بطاقة جديدة' : titleAr },
+        ]}
+        primaryAction={{
+          label: saving ? 'جاري الحفظ…' : isNew ? 'إنشاء البطاقة' : 'حفظ التعديلات',
+          onClick: () => {
+            const form = document.getElementById('card-form') as HTMLFormElement | null;
+            if (form) form.requestSubmit();
+          },
+          disabled: saving,
+        }}
+        secondaryActions={
+          <Link
+            href="/admin/cards"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+          >
+            العودة للقائمة
+          </Link>
+        }
+      />
 
       {error && (
-        <div className="p-4 rounded-md text-sm border bg-destructive/10 text-destructive border-destructive/20">
-          {error}
+        <div
+          role="alert"
+          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive flex items-center justify-between"
+        >
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <OdooSheet>
+        {!isNew && (
+          <div className="border-b border-border pb-4 mb-4">
+            <h2 className="text-xl font-bold text-foreground">{titleAr}</h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              الرمز: <span className="font-mono font-semibold">{code}</span> | الإصدار الحالي: v{version}
+              {publishedVersion && ` (المنشور: v${publishedVersion})`}
+            </p>
+          </div>
+        )}
+
+        <form id="card-form" onSubmit={handleSubmit} className="space-y-6">
         {/* Card Metadata Card */}
         <div className="p-5 border rounded-lg bg-card space-y-4">
           <h2 className="text-lg font-bold">المعلومات الأساسية</h2>
@@ -484,6 +510,7 @@ export default function CardEditorPage() {
           </button>
         </div>
       </form>
+      </OdooSheet>
     </div>
   );
 }

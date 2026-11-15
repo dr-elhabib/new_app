@@ -50,6 +50,7 @@ export interface ControlPanelProps {
     label: string;
     onClick?: () => void;
     href?: string;
+    disabled?: boolean;
   };
   secondaryActions?: ReactNode;
   systray?: ReactNode;
@@ -128,11 +129,11 @@ export function ControlPanel({
         <div className="flex items-center gap-2">
           {primaryAction &&
             (primaryAction.href ? (
-              <Button asChild size="sm">
+              <Button asChild size="sm" disabled={primaryAction.disabled}>
                 <Link href={primaryAction.href}>{primaryAction.label}</Link>
               </Button>
             ) : (
-              <Button size="sm" type="button" onClick={primaryAction.onClick}>
+              <Button size="sm" type="button" onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
                 {primaryAction.label}
               </Button>
             ))}

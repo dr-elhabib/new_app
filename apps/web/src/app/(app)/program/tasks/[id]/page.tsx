@@ -11,6 +11,8 @@ import {
   type TaskView,
   todayInAlgiers,
 } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooSheet } from '@/components/odoo/layout';
 import { apiFetch } from '@/lib/api';
 
 const ANALYSIS_ROUTES: Record<string, string> = {
@@ -89,7 +91,7 @@ export default function TaskPage() {
     e.preventDefault();
     if (await call('/done', { doneOn, feedback: feedback || null })) {
       setFinishing(false);
-      setMsg({ type: 'ok', text: 'أُنهيت المهمة.' });
+      setMsg({ type: 'ok', text: 'أُنهيت المهمة بنجاح.' });
     }
   };
 
@@ -106,228 +108,334 @@ export default function TaskPage() {
     : 0;
   const inProgress = task.status === 'IN_PROGRESS';
 
+  const stepToComplete = doneFor !== null ? task.steps.find((s) => s.position === doneFor) : null;
+
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">{task.titleAr}</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {task.plannedStart} → {task.plannedEnd}
-            {task.overdue && <span className="ms-2 text-rose-600">متأخرة</span>}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {(task.status === 'PLANNED' || task.status === 'PAUSED') && (
-            <button
-              type="button"
-              onClick={() => call('/start')}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
-            >
-              بدء المهمة
-            </button>
-          )}
-          {inProgress && (
-            <button
-              type="button"
-              onClick={() => setFinishing(true)}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
-            >
-              إنهاء المهمة
-            </button>
-          )}
-          {task.status === 'DONE' && (
-            <button
-              type="button"
-              onClick={() => call('/reopen')}
-              className="px-4 py-2 border rounded-md text-sm hover:bg-muted"
-            >
-              إعادة فتح
-            </button>
-          )}
-          <Link href="/program/year" className="px-4 py-2 border rounded-md text-sm hover:bg-muted">
-            البرنامج
+    <div className="space-y-4">
+      <h1 className="sr-only">{task.titleAr}</h1>
+
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'البرنامج السنوي', href: '/program/year' },
+          { label: task.titleAr },
+        ]}
+        primaryAction={
+          task.status === 'PLANNED' || task.status === 'PAUSED'
+            ? {
+                label: 'بدء المهمة',
+                onClick: () => call('/start'),
+              }
+            : inProgress
+              ? {
+                  label: 'إنهاء المهمة',
+                  onClick: () => setFinishing(true),
+                }
+              : task.status === 'DONE'
+                ? {
+                    label: 'إعادة فتح',
+                    onClick: () => call('/reopen'),
+                  }
+                : undefined
+        }
+        secondaryActions={
+          <Link
+            href="/program/year"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+          >
+            العودة للبرنامج
           </Link>
-        </div>
-      </div>
+        }
+      />
 
       {msg && (
         <div
-          className={`p-3 rounded-md text-sm border ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-destructive/10 text-destructive border-destructive/20'}`}
+          role="alert"
+          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
+            msg.type === 'ok'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
+          }`}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      <div>
-        <div
-          className="h-2 bg-muted rounded"
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div className="h-2 bg-emerald-500 rounded" style={{ width: `${pct}%` }} />
-        </div>
-        <p className="text-xs text-muted-foreground mt-1">
-          {task.progress.done}/{task.progress.total} خطوات
-        </p>
-      </div>
-
-      {finishing && (
-        <form onSubmit={finish} className="p-4 border rounded-lg bg-card space-y-3">
-          <h2 className="font-bold">إنهاء المهمة</h2>
-          <label className="block text-sm">
-            تاريخ الإنجاز
-            <input
-              type="date"
-              required
-              value={doneOn}
-              onChange={(e) => setDoneOn(e.target.value)}
-              className="block mt-1 border rounded p-1.5 bg-background"
-            />
-          </label>
-          <label className="block text-sm">
-            ملاحظات {task.steps.length === 0 && '(إلزامية لمهمة بلا خطوات)'}
-            <textarea
-              required={task.steps.length === 0}
-              value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
-              className="block w-full mt-1 border rounded p-1.5 bg-background"
-              rows={3}
-            />
-          </label>
-          <div className="flex gap-2 justify-end">
-            <button
-              type="button"
-              onClick={() => setFinishing(false)}
-              className="px-3 py-1.5 border rounded text-sm"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-3 py-1.5 bg-primary text-primary-foreground rounded text-sm"
-            >
-              تأكيد
-            </button>
+      {/* Main Sheet Container */}
+      <OdooSheet>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
+          <div>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xl font-bold text-foreground">{task.titleAr}</h2>
+              {task.overdue && (
+                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-700 border border-rose-500/20">
+                  متأخرة
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              الفترة المخططة: {task.plannedStart} ← {task.plannedEnd}
+            </p>
           </div>
-        </form>
+
+          <div className="w-full sm:w-64 space-y-1.5">
+            <div className="flex justify-between text-xs font-semibold tabular-nums text-foreground">
+              <span>نسبة الإنجاز</span>
+              <span>{pct}%</span>
+            </div>
+            <div
+              className="h-2 bg-muted rounded-full overflow-hidden"
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="h-full bg-emerald-500 transition-[width] duration-300 rounded-full"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground text-end">
+              {task.progress.done} من {task.progress.total} خطوات مكتملة
+            </p>
+          </div>
+        </div>
+
+        {/* Task Steps */}
+        <div className="space-y-3 pt-6">
+          <h3 className="text-sm font-bold text-foreground">خطوات المهمة</h3>
+
+          {task.status === 'PLANNED' ? (
+            <p className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
+              اضغط «بدء المهمة» في الشريط العلوي لتثبيت خطواتها والبدء في تنفيذها وتأكيد إنجازها.
+            </p>
+          ) : (
+            <ol className="space-y-2.5">
+              {task.steps.map((step) => {
+                const link = stepLink(step);
+                return (
+                  <li
+                    key={step.position}
+                    className="p-4 border border-border rounded-xl bg-muted/20 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span aria-hidden className="text-sm">
+                          {step.done ? '✅' : step.blocked ? '🔒' : '⬜'}
+                        </span>
+                        <span
+                          className={`text-xs font-medium ${
+                            step.done ? 'line-through text-muted-foreground' : 'text-foreground'
+                          }`}
+                        >
+                          {step.position}. {step.titleAr}
+                        </span>
+                        {step.blocked && (
+                          <span className="text-[11px] text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                            مقفلة حتى إنجاز ما قبلها
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {link && (
+                          <Link
+                            href={link.href}
+                            className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-card px-2.5 text-xs font-medium hover:bg-muted transition-colors"
+                          >
+                            {link.label}
+                          </Link>
+                        )}
+                        {step.kind === 'CHECK' ? (
+                          <span className="text-xs text-muted-foreground">
+                            {step.done ? '✓ تحقق تلقائي' : 'يُتحقق تلقائيًا'}
+                          </span>
+                        ) : step.done ? (
+                          inProgress && (
+                            <button
+                              type="button"
+                              onClick={() => call(`/steps/${step.position}/undo`)}
+                              className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-card px-2.5 text-xs font-medium hover:bg-muted transition-colors text-muted-foreground"
+                            >
+                              تراجع
+                            </button>
+                          )
+                        ) : (
+                          inProgress &&
+                          !step.blocked && (
+                            <button
+                              type="button"
+                              onClick={() => setDoneFor(step.position)}
+                              className="inline-flex h-7 items-center justify-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+                            >
+                              تأكيد الإنجاز
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+                    {step.done && (step.doneOn || step.note) && (
+                      <p className="text-[11px] text-muted-foreground pt-1 border-t border-border">
+                        أُنجزت بتاريخ: {step.doneOn} {step.note && `— ${step.note}`}{' '}
+                        {step.attachmentFileId && '· (مرفق متوفر)'}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      </OdooSheet>
+
+      {/* Complete Step Modal */}
+      {doneFor !== null && stepToComplete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">
+                تأكيد إنجاز الخطوة #{stepToComplete.position}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setDoneFor(null)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={submitStep} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                <p className="text-xs font-medium text-foreground">
+                  {stepToComplete.titleAr}
+                </p>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-foreground">
+                    تاريخ الإنجاز
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={doneOn}
+                    onChange={(e) => setDoneOn(e.target.value)}
+                    className="block w-full rounded-md border border-input bg-background p-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-foreground">
+                    ملاحظة توضيحية (اختياري)
+                  </label>
+                  <textarea
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    rows={3}
+                    placeholder="ملاحظات حول تنفيذ هذه الخطوة..."
+                    className="block w-full rounded-md border border-input bg-background p-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-foreground">
+                    مرفق أو وثيقة إثبات (اختياري)
+                  </label>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.xlsx"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    className="block w-full text-xs text-muted-foreground file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-input file:text-xs file:font-medium file:bg-muted hover:file:bg-muted/80 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setDoneFor(null)}
+                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+                >
+                  تأكيد الإنجاز
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
-      {task.status === 'PLANNED' ? (
-        <p className="p-6 text-center text-sm text-muted-foreground border border-dashed rounded-md">
-          ابدأ المهمة لتثبيت خطواتها والعمل عليها.
-        </p>
-      ) : (
-        <ol className="space-y-2">
-          {task.steps.map((step) => {
-            const link = stepLink(step);
-            return (
-              <li key={step.position} className="p-3 border rounded-lg bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span aria-hidden>{step.done ? '✅' : step.blocked ? '🔒' : '⬜'}</span>
-                    <span className={step.done ? 'line-through text-muted-foreground' : ''}>
-                      {step.position}. {step.titleAr}
-                    </span>
-                    {step.blocked && (
-                      <span className="sr-only">مقفلة حتى إنجاز الخطوات السابقة</span>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    {link && (
-                      <Link
-                        href={link.href}
-                        className="px-2 py-1 border rounded text-xs hover:bg-muted"
-                      >
-                        {link.label}
-                      </Link>
-                    )}
-                    {step.kind === 'CHECK' ? (
-                      <span className="px-2 py-1 text-xs text-muted-foreground">
-                        {step.done ? 'تحقق تلقائيًا' : 'يُتحقق تلقائيًا'}
-                      </span>
-                    ) : step.done ? (
-                      inProgress && (
-                        <button
-                          type="button"
-                          onClick={() => call(`/steps/${step.position}/undo`)}
-                          className="px-2 py-1 border rounded text-xs hover:bg-muted"
-                        >
-                          تراجع
-                        </button>
-                      )
-                    ) : (
-                      inProgress &&
-                      !step.blocked && (
-                        <button
-                          type="button"
-                          onClick={() => setDoneFor(step.position)}
-                          className="px-2 py-1 bg-primary text-primary-foreground rounded text-xs"
-                        >
-                          تم
-                        </button>
-                      )
-                    )}
-                  </div>
+      {/* Finish Task Modal */}
+      {finishing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">إنهاء المهمة واعتمادها</h2>
+              <button
+                type="button"
+                onClick={() => setFinishing(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={finish} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-foreground">
+                    تاريخ الإنجاز النهائي
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={doneOn}
+                    onChange={(e) => setDoneOn(e.target.value)}
+                    className="block w-full rounded-md border border-input bg-background p-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
                 </div>
-                {step.done && (step.doneOn || step.note) && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {step.doneOn} {step.note && `— ${step.note}`}{' '}
-                    {step.attachmentFileId && '· مرفق'}
-                  </p>
-                )}
-                {doneFor === step.position && (
-                  <form onSubmit={submitStep} className="mt-3 space-y-2 border-t pt-3">
-                    <label className="block text-sm">
-                      التاريخ
-                      <input
-                        type="date"
-                        required
-                        value={doneOn}
-                        onChange={(e) => setDoneOn(e.target.value)}
-                        className="block mt-1 border rounded p-1.5 bg-background"
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      ملاحظة
-                      <textarea
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        rows={2}
-                        className="block w-full mt-1 border rounded p-1.5 bg-background"
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      مرفق (اختياري)
-                      <input
-                        type="file"
-                        accept=".pdf,.png,.jpg,.jpeg,.xlsx"
-                        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                        className="block mt-1 text-xs"
-                      />
-                    </label>
-                    <div className="flex gap-2 justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setDoneFor(null)}
-                        className="px-3 py-1 border rounded text-xs"
-                      >
-                        إلغاء
-                      </button>
-                      <button
-                        type="submit"
-                        className="px-3 py-1 bg-primary text-primary-foreground rounded text-xs"
-                      >
-                        حفظ
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-foreground">
+                    تقرير / ملاحظات ختامية {task.steps.length === 0 && '(إلزامية لمهمة بلا خطوات)'}
+                  </label>
+                  <textarea
+                    required={task.steps.length === 0}
+                    value={feedback}
+                    onChange={(e) => setFeedback(e.target.value)}
+                    rows={4}
+                    placeholder="خلاصة إنجاز المهمة..."
+                    className="block w-full rounded-md border border-input bg-background p-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFinishing(false)}
+                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+                >
+                  تأكيد إنهاء المهمة
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -64,6 +64,7 @@ function CardsContent() {
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">البطاقات التقنية</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'البطاقات التقنية' }]}
         searchPlaceholder="بحث بعنوان البطاقة…"

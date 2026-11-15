@@ -138,12 +138,7 @@ export default function PastSchoolingPage() {
         ]}
       />
 
-      <div className="px-1 space-y-1">
-        <h1 className="text-2xl font-bold text-foreground">الماضي الدراسي</h1>
-        <p className="text-sm text-muted-foreground">
-          نتائج السنة الماضية لتلاميذ هذه السنة، مقارنة بشروط كل تشخيص.
-        </p>
-      </div>
+      <h1 className="sr-only">الماضي الدراسي</h1>
 
       {msg && (
         <div

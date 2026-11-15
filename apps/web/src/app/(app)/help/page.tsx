@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { HelpArticleView } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { Markdown } from '@/components/help/Markdown';
 import { apiFetch } from '@/lib/api';
 
@@ -39,37 +40,38 @@ export default function HelpCentrePage() {
   }, [shown]);
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-5">
-      <h1 className="text-2xl font-bold border-b pb-4">مركز المساعدة</h1>
-      <input
-        type="search"
-        aria-label="ابحث في المساعدة"
-        placeholder="ابحث: شطب، استيراد، اعتماد..."
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        className="w-full border rounded-md p-3 bg-background"
+    <div className="space-y-4">
+      <h1 className="sr-only">مركز المساعدة</h1>
+      <ControlPanel
+        breadcrumbs={[{ label: 'مركز المساعدة' }]}
+        searchQuery={q}
+        onSearchChange={setQ}
+        searchPlaceholder="ابحث في أدلة المساعدة: شطب، استيراد، اعتماد، تشخيص..."
       />
+
       {found !== null && found.length === 0 && (
-        <p className="p-8 text-center text-sm text-muted-foreground border border-dashed rounded-md">
-          لا نتائج لـ «{q}».
+        <p className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
+          لا توجد نتائج مطابقة لـ «{q}».
         </p>
       )}
+
       {byCategory.map(([category, articles]) => (
         <section key={category} className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground">{category}</h2>
-          <ul className="divide-y border rounded-lg bg-card">
+          <h2 className="text-xs font-bold text-muted-foreground px-1">{category}</h2>
+          <ul className="divide-y divide-border border border-border rounded-xl bg-card shadow-2xs overflow-hidden">
             {articles.map((a) => (
               <li key={a.id}>
                 <button
                   type="button"
                   aria-expanded={openId === a.id}
                   onClick={() => setOpenId(openId === a.id ? null : a.id)}
-                  className="w-full p-4 text-start font-medium hover:bg-muted/40"
+                  className="w-full p-4 text-start font-medium text-foreground hover:bg-muted/40 transition-colors flex items-center justify-between"
                 >
-                  {a.titleAr}
+                  <span className="text-sm font-semibold">{a.titleAr}</span>
+                  <span className="text-xs text-muted-foreground">{openId === a.id ? '▲' : '▼'}</span>
                 </button>
                 {openId === a.id && (
-                  <div className="px-4 pb-4">
+                  <div className="px-6 pb-6 pt-2 border-t border-border/50 text-xs leading-relaxed">
                     <Markdown source={a.bodyMd} />
                   </div>
                 )}

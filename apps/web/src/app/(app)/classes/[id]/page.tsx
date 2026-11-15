@@ -2,9 +2,17 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { type ClassDetail, type PatchClassInput, type SchoolSlot, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
+import {
+  type ClassDetail,
+  type PatchClassInput,
+  type SchoolSlot,
+  formatClassCodeAr,
+  formatLevelAr,
+} from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooSheet } from '@/components/odoo/layout';
 import { SlotGrid } from '@/components/SlotGrid';
+import { apiFetch } from '@/lib/api';
 
 export default function ClassDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -62,15 +70,15 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-gray-500 text-sm">جاري تحميل بيانات القسم…</div>
+      <div className="py-12 text-center text-muted-foreground text-sm">جاري تحميل بيانات القسم…</div>
     );
   }
 
   if (!cls) {
     return (
       <div className="py-12 text-center space-y-4">
-        <p className="text-gray-500">القسم غير موجود أو تمت أرشفته.</p>
-        <Link href="/classes" className="text-emerald-600 hover:underline text-sm">
+        <p className="text-muted-foreground">القسم غير موجود أو تمت أرشفته.</p>
+        <Link href="/classes" className="text-primary hover:underline text-sm font-medium">
           ← العودة لقائمة الأقسام
         </Link>
       </div>
@@ -78,114 +86,119 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top breadcrumb & back */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/classes"
-          className="text-sm font-medium text-gray-500 hover:text-gray-800 transition flex items-center gap-1"
-        >
-          <span>→</span> العودة لقائمة الأقسام
-        </Link>
-        <Link
-          href={`/students?classId=${cls.id}`}
-          className="text-xs font-semibold px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg transition"
-        >
-          عرض تلاميذ هذا القسم ({cls.headcount}) ←
-        </Link>
-      </div>
+    <div className="space-y-4">
+      <h1 className="sr-only">{formatClassCodeAr(cls.code)}</h1>
+
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'الأقسام التربوية', href: '/classes' },
+          { label: formatClassCodeAr(cls.code) },
+        ]}
+        primaryAction={{
+          label: saving ? 'جاري الحفظ…' : 'حفظ فترات الراحة',
+          onClick: handleSave,
+          disabled: saving,
+        }}
+        secondaryActions={
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/students?classId=${cls.id}`}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted transition-colors"
+            >
+              عرض تلاميذ القسم ({cls.headcount}) ←
+            </Link>
+            <Link
+              href="/classes"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted transition-colors"
+            >
+              العودة للأقسام
+            </Link>
+          </div>
+        }
+      />
 
       {msg && (
         <div
+          role="alert"
           className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
             msg.type === 'ok'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
           }`}
         >
           <span>{msg.text}</span>
-          <button onClick={() => setMsg(null)} className="font-bold">
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
             ×
           </button>
         </div>
       )}
 
-      {/* Class Overview Header */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+      {/* Main Sheet Container */}
+      <OdooSheet>
+        {/* Class Overview Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900">{formatClassCodeAr(cls.code)}</h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">
+              <h2 className="text-2xl font-bold text-foreground">{formatClassCodeAr(cls.code)}</h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold">
                 {formatLevelAr(cls.level)}
               </span>
             </div>
-            <p className="text-sm text-gray-500 mt-1">
-              الشعبة: <span className="font-medium text-gray-800">{cls.stream || 'عام'}</span>
+            <p className="text-xs text-muted-foreground mt-1.5">
+              الشعبة: <span className="font-medium text-foreground">{cls.stream || 'عام'}</span>
             </p>
           </div>
 
-          <div className="flex items-center gap-4 text-xs">
-            <div className="bg-gray-50 px-3 py-2 rounded-lg border text-center">
-              <span className="text-gray-500 block">إجمالي التلاميذ</span>
-              <strong className="text-base text-gray-900">{cls.headcount}</strong>
+          <div className="flex items-center gap-2 text-xs">
+            <div className="bg-muted/40 px-3.5 py-2 rounded-xl border border-border text-center">
+              <span className="text-muted-foreground block text-[11px]">إجمالي التلاميذ</span>
+              <strong className="text-sm font-bold text-foreground tabular-nums">{cls.headcount}</strong>
             </div>
-            <div className="bg-blue-50 px-3 py-2 rounded-lg border border-blue-100 text-center text-blue-800">
-              <span className="block">ذكور</span>
-              <strong className="text-base">{cls.boys}</strong>
+            <div className="bg-blue-500/10 px-3.5 py-2 rounded-xl border border-blue-500/20 text-center text-blue-700">
+              <span className="block text-[11px]">ذكور</span>
+              <strong className="text-sm font-bold tabular-nums">{cls.boys}</strong>
             </div>
-            <div className="bg-pink-50 px-3 py-2 rounded-lg border border-pink-100 text-center text-pink-800">
-              <span className="block">إناث</span>
-              <strong className="text-base">{cls.girls}</strong>
+            <div className="bg-pink-500/10 px-3.5 py-2 rounded-xl border border-pink-500/20 text-center text-pink-700">
+              <span className="block text-[11px]">إناث</span>
+              <strong className="text-sm font-bold tabular-nums">{cls.girls}</strong>
             </div>
-            <div className="bg-amber-50 px-3 py-2 rounded-lg border border-amber-100 text-center text-amber-800">
-              <span className="block">معيدين</span>
-              <strong className="text-base">{cls.repeaters}</strong>
+            <div className="bg-amber-500/10 px-3.5 py-2 rounded-xl border border-amber-500/20 text-center text-amber-700">
+              <span className="block text-[11px]">معيدين</span>
+              <strong className="text-sm font-bold tabular-nums">{cls.repeaters}</strong>
             </div>
           </div>
         </div>
 
         {/* Head Teacher info */}
-        <div className="pt-4 flex items-center justify-between text-sm">
+        <div className="py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div>
-            <span className="text-gray-500 text-xs block">الأستاذ الرئيسي المنسق:</span>
-            <span className="font-semibold text-gray-800">
+            <span className="text-muted-foreground block">الأستاذ الرئيسي المنسق:</span>
+            <span className="font-semibold text-foreground text-sm">
               {cls.headTeacher ? cls.headTeacher.fullName : 'لم يتم تعيين أستاذ رئيسي بعد'}
             </span>
           </div>
-          <p className="text-xs text-gray-400">
+          <p className="text-[11px] text-muted-foreground">
             (يتاح تعيين الأساتذة والمسؤولين عند استيراد قائمة الأساتذة)
           </p>
         </div>
-      </div>
 
-      {/* Break Slots Grid Section */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        {/* Break Slots Grid Section */}
+        <div className="space-y-4 pt-4">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">فترات الراحة الأسبوعية للقسم</h2>
-            <p className="text-xs text-gray-500">
-              حدد الحصص التي لا يدرس فيها القسم (فترات فراغ / راحة أسبوعية) لتنظيم أنشطة التوجيه
-              والمقابلات الجماعية.
+            <h3 className="text-sm font-bold text-foreground">فترات الراحة الأسبوعية للقسم</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              حدد الحصص التي لا يدرس فيها القسم (فترات فراغ / راحة أسبوعية) لتنظيم أنشطة التوجيه والمقابلات الجماعية.
             </p>
           </div>
 
-          <button
-            disabled={saving}
-            onClick={handleSave}
-            className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition shadow-sm"
-          >
-            {saving ? 'جاري الحفظ…' : 'حفظ فترات الراحة'}
-          </button>
+          <SlotGrid
+            value={breakSlots}
+            onChange={setBreakSlots}
+            activeLabel="فترة فراغ / راحة"
+            inactiveLabel="حصة دراسة"
+          />
         </div>
-
-        <SlotGrid
-          value={breakSlots}
-          onChange={setBreakSlots}
-          activeLabel="فترة فراغ / راحة"
-          inactiveLabel="حصة دراسة"
-        />
-      </div>
+      </OdooSheet>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ClassRow, type ImportReport, type RowIssue, Term, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
 
 export default function GradeImportPage() {
   const router = useRouter();
@@ -173,22 +174,30 @@ export default function GradeImportPage() {
   };
 
   return (
-    <div className="space-y-6 text-right max-w-4xl mx-auto">
-      {/* Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">استيراد كشوف النقاط</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            رفع ملفات نتائج الفصول من الرقمنة (إكسل) وربطها تلقائيًا مع هوية التلاميذ والمواد.
-          </p>
-        </div>
-        <Link
-          href="/grades/grid"
-          className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white hover:bg-gray-50 transition"
-        >
-          جدول النقاط العام
-        </Link>
-      </div>
+    <div className="space-y-4">
+      <h1 className="sr-only">استيراد كشوف النقاط</h1>
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'النقاط', href: '/grades' },
+          { label: 'استيراد كشوف النقاط' },
+        ]}
+        secondaryActions={
+          <div className="flex items-center gap-2">
+            <Link
+              href="/grades/grid"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              جدول النقاط العام
+            </Link>
+            <Link
+              href="/grades"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              لوحة اكتمال النقاط
+            </Link>
+          </div>
+        }
+      />
 
       {/* Messages */}
       {errorMsg && (
@@ -428,54 +437,67 @@ export default function GradeImportPage() {
 
       {/* Alias Modal */}
       {aliasModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 text-right space-y-4">
-            <h2 className="text-lg font-bold text-gray-900">ربط المادة في قاعدة البيانات</h2>
-            <p className="text-xs text-gray-600">
-              اربط التسمية الواردة في الملف «{aliasSubjectRaw}» مع الرمز المعياري للمادة:
-            </p>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                المادة المعيارية
-              </label>
-              <select
-                value={aliasCanonical}
-                onChange={(e) => setAliasCanonical(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50"
-              >
-                <option value="__IGNORE__">تجاهل هذا العمود (ليس مادة)</option>
-                <option value="MATH">الرياضيات (MATH)</option>
-                <option value="PHY">العلوم الفيزيائية والتكنولوجيا (PHY)</option>
-                <option value="SVT">علوم الطبيعة والحياة (SVT)</option>
-                <option value="AR">اللغة العربية (AR)</option>
-                <option value="FR">اللغة الفرنسية (FR)</option>
-                <option value="EN">اللغة الإنجليزية (EN)</option>
-                <option value="HG">التاريخ والجغرافيا (HG)</option>
-                <option value="ISL">التربية الإسلامية (ISL)</option>
-                <option value="CIV">التربية المدنية (CIV)</option>
-                <option value="PHIL">الفلسفة (PHIL)</option>
-                <option value="TECH">التكنولوجيا (TECH)</option>
-                <option value="ECO">الاقتصاد والمانجمنت (ECO)</option>
-                <option value="GEST">القانون والمالية (GEST)</option>
-                <option value="TAM">اللغة الأمازيغية (TAM)</option>
-                <option value="ART">التربية التشكيلية والموسيقية (ART)</option>
-                <option value="SPORT">التربية البدنية والرياضية (SPORT)</option>
-              </select>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">ربط المادة في قاعدة البيانات</h2>
               <button
                 type="button"
                 onClick={() => setAliasModalOpen(false)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+              <p className="text-xs text-muted-foreground">
+                اربط التسمية الواردة في الملف «<span className="font-semibold text-foreground">{aliasSubjectRaw}</span>» مع الرمز المعياري للمادة:
+              </p>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  المادة المعيارية
+                </label>
+                <select
+                  value={aliasCanonical}
+                  onChange={(e) => setAliasCanonical(e.target.value)}
+                  className="w-full px-3 py-2 border border-input rounded-md text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                >
+                  <option value="__IGNORE__">تجاهل هذا العمود (ليس مادة)</option>
+                  <option value="MATH">الرياضيات (MATH)</option>
+                  <option value="PHY">العلوم الفيزيائية والتكنولوجيا (PHY)</option>
+                  <option value="SVT">علوم الطبيعة والحياة (SVT)</option>
+                  <option value="AR">اللغة العربية (AR)</option>
+                  <option value="FR">اللغة الفرنسية (FR)</option>
+                  <option value="EN">اللغة الإنجليزية (EN)</option>
+                  <option value="HG">التاريخ والجغرافيا (HG)</option>
+                  <option value="ISL">التربية الإسلامية (ISL)</option>
+                  <option value="CIV">التربية المدنية (CIV)</option>
+                  <option value="PHIL">الفلسفة (PHIL)</option>
+                  <option value="TECH">التكنولوجيا (TECH)</option>
+                  <option value="ECO">الاقتصاد والمانجمنت (ECO)</option>
+                  <option value="GEST">القانون والمالية (GEST)</option>
+                  <option value="TAM">اللغة الأمازيغية (TAM)</option>
+                  <option value="ART">التربية التشكيلية والموسيقية (ART)</option>
+                  <option value="SPORT">التربية البدنية والرياضية (SPORT)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setAliasModalOpen(false)}
+                className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
               >
                 إلغاء
               </button>
               <button
                 type="button"
                 onClick={handleSaveAlias}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold"
+                className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
               >
                 حفظ الربط
               </button>

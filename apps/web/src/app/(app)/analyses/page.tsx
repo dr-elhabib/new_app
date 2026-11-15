@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
 
 const ANALYSES = [
   {
@@ -11,19 +14,19 @@ const ANALYSES = [
   {
     href: '/soon',
     titleAr: 'تحليل النتائج',
-    descriptionAr: 'تحليل نتائج الفصل.',
+    descriptionAr: 'تحليل نتائج الفصل واكتشاف الفروق والتحصيل.',
     available: false,
   },
   {
     href: '/soon',
     titleAr: 'التوجيه المسبق',
-    descriptionAr: 'اقتراح الشعب حسب الرغبات والمعدلات.',
+    descriptionAr: 'اقتراح الشعب والمسارات حسب الرغبات والمعدلات.',
     available: false,
   },
   {
     href: '/soon',
     titleAr: 'التنظيم التربوي',
-    descriptionAr: 'عدد الأقسام المطلوبة للسنة القادمة.',
+    descriptionAr: 'عدد الأقسام المطلوبة وتقدير الخريطة التربوية للسنة القادمة.',
     available: false,
   },
 ];
@@ -31,19 +34,31 @@ const ANALYSES = [
 /** مركز التوجيه: every analysis has its own page, usable with or without a task. */
 export default function OrientationCentrePage() {
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
-      <h1 className="text-2xl font-bold border-b pb-4">مركز التوجيه</h1>
-      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div className="space-y-4">
+      <h1 className="sr-only">مركز التوجيه</h1>
+      <ControlPanel breadcrumbs={[{ label: 'مركز التوجيه' }]} />
+
+      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
         {ANALYSES.map((a) => (
           <li key={a.titleAr}>
             <Link
               href={a.href}
               aria-disabled={!a.available}
-              className={`block p-5 border rounded-lg bg-card h-full ${a.available ? 'hover:bg-muted/40' : 'opacity-60'}`}
+              className={`block p-5 border border-border rounded-xl bg-card shadow-2xs h-full transition-colors ${
+                a.available
+                  ? 'hover:border-primary/50 hover:shadow-xs'
+                  : 'opacity-60 cursor-not-allowed'
+              }`}
             >
-              <div className="font-semibold">{a.titleAr}</div>
-              <p className="text-sm text-muted-foreground mt-1">{a.descriptionAr}</p>
-              {!a.available && <span className="text-xs">قريبًا</span>}
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-foreground text-base">{a.titleAr}</span>
+                {!a.available && (
+                  <span className="text-[11px] font-medium bg-muted px-2 py-0.5 rounded text-muted-foreground">
+                    قريبًا
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{a.descriptionAr}</p>
             </Link>
           </li>
         ))}

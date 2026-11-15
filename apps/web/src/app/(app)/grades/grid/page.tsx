@@ -13,6 +13,7 @@ import {
   formatLevelAr,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
 
 export default function GradeGridPage() {
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
@@ -131,24 +132,39 @@ export default function GradeGridPage() {
   };
 
   return (
-    <div className="space-y-6 text-right">
-      {/* Title & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">جدول النقاط العام</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            عرض وتعديل نقاط التلاميذ حسب القسم والفصل الدراسي.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/grades/import"
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold transition shadow-sm"
-          >
-            استيراد كشف النقاط (إكسل)
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <h1 className="sr-only">جدول النقاط العام</h1>
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'النقاط', href: '/grades' },
+          { label: 'جدول النقاط العام' },
+        ]}
+        primaryAction={
+          dirtyMarks.size > 0
+            ? {
+                label: saving ? 'جاري الحفظ…' : `حفظ التعديلات (${dirtyMarks.size})`,
+                onClick: saveBatch,
+                disabled: saving,
+              }
+            : undefined
+        }
+        secondaryActions={
+          <div className="flex items-center gap-2">
+            <Link
+              href="/grades/import"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              استيراد كشف النقاط (إكسل)
+            </Link>
+            <Link
+              href="/grades"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              لوحة اكتمال النقاط
+            </Link>
+          </div>
+        }
+      />
 
       {/* Messages */}
       {msg && (

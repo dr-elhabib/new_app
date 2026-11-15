@@ -174,6 +174,7 @@ export default function JournalPage() {
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">سجل النشاطات</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'سجل النشاطات' }]}
         currentView={view}
@@ -190,13 +191,13 @@ export default function JournalPage() {
               aria-label="الشهر"
               value={month}
               onChange={(e) => e.target.value && setMonth(e.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
             />
             <select
               aria-label="نوع النشاط"
               value={type}
               onChange={(e) => setType(e.target.value as JournalActivityType | '')}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <option value="">كل الأنواع</option>
               {JOURNAL_ACTIVITY_TYPES.map((t) => (
@@ -209,132 +210,190 @@ export default function JournalPage() {
         }
       />
 
-      <div className="flex flex-wrap gap-2 text-sm px-1">
-        <span className="text-muted-foreground">التقارير:</span>
-        <Link href={`/journal/print/daily?period=${todayInAlgiers()}`} className="text-primary hover:underline">
-          اليومي
-        </Link>
-        <Link href={`/journal/print/monthly?period=${month}`} className="text-primary hover:underline">
-          الشهري
-        </Link>
-        <Link href="/journal/print/term?period=T1" className="text-primary hover:underline">
-          الفصل 1
-        </Link>
-        <Link href="/journal/print/term?period=T2" className="text-primary hover:underline">
-          الفصل 2
-        </Link>
-        <Link href="/journal/print/term?period=T3" className="text-primary hover:underline">
-          الفصل 3
-        </Link>
-        <Link href="/journal/print/annual" className="text-primary hover:underline">
-          الحصيلة السنوية
-        </Link>
+      {/* Reports Sub-bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-2xs text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-muted-foreground">التقارير:</span>
+          <Link
+            href={`/journal/print/daily?period=${todayInAlgiers()}`}
+            className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
+          >
+            اليومي
+          </Link>
+          <Link
+            href={`/journal/print/monthly?period=${month}`}
+            className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
+          >
+            الشهري
+          </Link>
+          <Link
+            href="/journal/print/term?period=T1"
+            className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
+          >
+            الفصل 1
+          </Link>
+          <Link
+            href="/journal/print/term?period=T2"
+            className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
+          >
+            الفصل 2
+          </Link>
+          <Link
+            href="/journal/print/term?period=T3"
+            className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
+          >
+            الفصل 3
+          </Link>
+          <Link
+            href="/journal/print/annual"
+            className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
+          >
+            الحصيلة السنوية
+          </Link>
+        </div>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive"
+          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive flex items-center justify-between"
         >
-          {error}
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
+      {/* New Activity Modal */}
       {adding && (
-        <form
-          onSubmit={add}
-          className="p-5 border border-border rounded-xl bg-card grid grid-cols-1 md:grid-cols-3 gap-3 text-sm shadow-2xs"
-        >
-          <label className="text-foreground">
-            التاريخ
-            <input
-              type="date"
-              required
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <label className="text-foreground">
-            النوع
-            <select
-              value={form.activityType}
-              onChange={(e) =>
-                setForm({ ...form, activityType: e.target.value as JournalActivityType })
-              }
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            >
-              {JOURNAL_ACTIVITY_TYPES.filter(
-                (t) => t !== 'TASK' && t !== 'INTERVIEW' && t !== 'GROUP_SESSION',
-              ).map((t) => (
-                <option key={t} value={t}>
-                  {JOURNAL_ACTIVITY_AR[t]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-foreground">
-            الفئة المستهدفة
-            <input
-              value={form.audience}
-              onChange={(e) => setForm({ ...form, audience: e.target.value })}
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <label className="md:col-span-3 text-foreground">
-            العنوان
-            <input
-              required
-              value={form.titleAr}
-              onChange={(e) => setForm({ ...form, titleAr: e.target.value })}
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <label className="text-foreground">
-            عدد المستفيدين
-            <input
-              type="number"
-              min={0}
-              value={form.beneficiaries}
-              onChange={(e) => setForm({ ...form, beneficiaries: Number(e.target.value) })}
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <label className="text-foreground">
-            المدة (دقيقة)
-            <input
-              type="number"
-              min={0}
-              value={form.durationMinutes}
-              onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })}
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <label className="md:col-span-3 text-foreground">
-            ملاحظات
-            <textarea
-              rows={2}
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <div className="md:col-span-3 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setAdding(false)}
-              className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              حفظ
-            </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">تسجيل نشاط جديد في السجل</h2>
+              <button
+                type="button"
+                onClick={() => setAdding(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={add} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <label className="text-foreground font-semibold">
+                    التاريخ
+                    <input
+                      type="date"
+                      required
+                      value={form.date}
+                      onChange={(e) => setForm({ ...form, date: e.target.value })}
+                      className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </label>
+                  <label className="text-foreground font-semibold">
+                    النوع
+                    <select
+                      value={form.activityType}
+                      onChange={(e) =>
+                        setForm({ ...form, activityType: e.target.value as JournalActivityType })
+                      }
+                      className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      {JOURNAL_ACTIVITY_TYPES.filter(
+                        (t) => t !== 'TASK' && t !== 'INTERVIEW' && t !== 'GROUP_SESSION',
+                      ).map((t) => (
+                        <option key={t} value={t}>
+                          {JOURNAL_ACTIVITY_AR[t]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">
+                    الفئة المستهدفة
+                  </label>
+                  <input
+                    value={form.audience}
+                    onChange={(e) => setForm({ ...form, audience: e.target.value })}
+                    placeholder="مثال: تلاميذ السنة الرابعة متوسط"
+                    className="block w-full rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">
+                    العنوان
+                  </label>
+                  <input
+                    required
+                    value={form.titleAr}
+                    onChange={(e) => setForm({ ...form, titleAr: e.target.value })}
+                    placeholder="موضوع النشاط..."
+                    className="block w-full rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <label className="text-foreground font-semibold">
+                    عدد المستفيدين
+                    <input
+                      type="number"
+                      min={0}
+                      value={form.beneficiaries}
+                      onChange={(e) => setForm({ ...form, beneficiaries: Number(e.target.value) })}
+                      className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </label>
+                  <label className="text-foreground font-semibold">
+                    المدة (دقيقة)
+                    <input
+                      type="number"
+                      min={0}
+                      value={form.durationMinutes}
+                      onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })}
+                      className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">
+                    ملاحظات
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.notes}
+                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                    placeholder="ملاحظات وتفاصيل إضافية عن النشاط..."
+                    className="block w-full rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAdding(false)}
+                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+                >
+                  حفظ النشاط
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       {view === 'list' ? (

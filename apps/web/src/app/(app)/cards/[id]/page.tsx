@@ -8,6 +8,9 @@ import {
   checkStepDependencies,
   type TechnicalCardDetail,
 } from '@oriachad/shared';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooSheet } from '@/components/odoo/layout';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
 import { originBadge } from '../origin-badge';
 
@@ -41,6 +44,7 @@ export default function AdviserCardPage() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [showReset, setShowReset] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
 
   const apply = (c: TechnicalCardDetail) => {
     setCard(c);
@@ -99,30 +103,27 @@ export default function AdviserCardPage() {
         }));
     });
 
-  const toggleDep = (idx: number, pos: number) => {
-    const deps = steps[idx]!.dependsOnPositions;
-    updateStep(idx, {
-      dependsOnPositions: deps.includes(pos)
-        ? deps.filter((p) => p !== pos)
-        : [...deps, pos].sort((a, b) => a - b),
-    });
+  const toggleDep = (idx: number, depPos: number) => {
+    const cur = steps[idx]!.dependsOnPositions;
+    const next = cur.includes(depPos) ? cur.filter((p) => p !== depPos) : [...cur, depPos].sort();
+    updateStep(idx, { dependsOnPositions: next });
   };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMsg(null);
-    const dep = checkStepDependencies(steps);
-    if (!dep.ok) {
+  const save = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const chk = checkStepDependencies(steps);
+    if (!chk.ok) {
       setMsg({
         type: 'err',
         text:
-          dep.code === 'STEP_CYCLE'
-            ? `تعارض دائري في الخطوة رقم ${dep.position}`
-            : `الخطوة رقم ${dep.position} تعتمد على خطوة غير موجودة`,
+          chk.code === 'STEP_CYCLE'
+            ? `تعارض دائري في الخطوة #${chk.position}.`
+            : `الخطوة #${chk.position} تعتمد على خطوة غير موجودة.`,
       });
       return;
     }
     setSaving(true);
+    setMsg(null);
     try {
       const updated = await apiFetch<TechnicalCardDetail>(`/cards/${id}`, {
         method: 'PUT',
@@ -153,8 +154,7 @@ export default function AdviserCardPage() {
     }
   };
 
-  const archive = async () => {
-    if (!confirm('أرشفة هذه البطاقة؟')) return;
+  const handleArchive = async () => {
     try {
       await apiFetch(`/cards/${id}/archive`, { method: 'POST' });
       router.push('/cards');
@@ -174,230 +174,258 @@ export default function AdviserCardPage() {
   const badge = originBadge(card);
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div className="space-y-1">
+    <div className="space-y-4">
+      <h1 className="sr-only">{card.titleAr}</h1>
+
+      <ControlPanel
+        breadcrumbs={[
+          { label: 'البطاقات التقنية', href: '/cards' },
+          { label: card.titleAr },
+        ]}
+        primaryAction={{
+          label: saving ? 'جاري الحفظ…' : 'حفظ التعديلات',
+          onClick: () => save(),
+          disabled: saving,
+        }}
+        secondaryActions={
           <div className="flex items-center gap-2">
-            <span className={`px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
-              {badge.label}
-            </span>
-            {card.updateAvailable && (
-              <span className="px-2 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-800">
-                تحديث متوفر
-              </span>
+            {card.origin === 'REFERENCE' && (
+              <button
+                type="button"
+                onClick={() => setShowReset(true)}
+                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+              >
+                إعادة إلى المرجعية
+              </button>
             )}
-          </div>
-          <h1 className="text-2xl font-bold">{card.titleAr}</h1>
-          {card.origin === 'REFERENCE' && card.sourceVersion !== null && (
-            <p className="text-sm text-muted-foreground">
-              نسختك مبنية على الإصدار v{card.sourceVersion}
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          {card.origin === 'REFERENCE' && (
             <button
               type="button"
-              onClick={() => setShowReset(true)}
-              className="px-3 py-1.5 border rounded text-sm hover:bg-muted"
+              onClick={() => setShowArchive(true)}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-destructive/30 bg-destructive/5 px-3 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors"
             >
-              إعادة إلى المرجعية
+              أرشفة
             </button>
-          )}
-          <button
-            type="button"
-            onClick={archive}
-            className="px-3 py-1.5 border rounded text-sm text-destructive hover:bg-destructive/10"
-          >
-            أرشفة
-          </button>
-          <Link href="/cards" className="px-3 py-1.5 border rounded text-sm hover:bg-muted">
-            العودة
-          </Link>
-        </div>
-      </div>
+            <Link
+              href="/cards"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              العودة للبطاقات
+            </Link>
+          </div>
+        }
+      />
 
       {msg && (
         <div
-          className={`p-4 rounded-md text-sm border ${
+          role="alert"
+          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
             msg.type === 'ok'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-destructive/10 text-destructive border-destructive/20'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
+              : 'bg-destructive/10 border-destructive/20 text-destructive'
           }`}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" onClick={() => setMsg(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
-      {showReset && (
-        <div role="dialog" aria-modal="true" className="p-5 border rounded-lg bg-card space-y-3">
-          <h2 className="font-bold">إعادة البطاقة إلى النسخة المرجعية؟</h2>
-          <p className="text-sm text-muted-foreground">
-            ستُستبدل عناوين خطواتك وتعديلاتك بخطوات أحدث إصدار منشور. لا يمكن التراجع.
-          </p>
-          {card.changelog.length > 0 && (
-            <ul className="text-sm space-y-1 border-t pt-2">
+      {/* Main Sheet Container */}
+      <OdooSheet>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className={`px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
+                {badge.label}
+              </span>
+              {card.updateAvailable && (
+                <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-800 border border-amber-500/20">
+                  تحديث متوفر
+                </span>
+              )}
+            </div>
+            <h2 className="text-xl font-bold text-foreground">{card.titleAr}</h2>
+            {card.origin === 'REFERENCE' && card.sourceVersion !== null && (
+              <p className="text-xs text-muted-foreground">
+                نسختك مبنية على الإصدار v{card.sourceVersion}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <form onSubmit={save} className="space-y-6 pt-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="md:col-span-3 text-xs font-semibold text-foreground">
+              العنوان
+              <input
+                required
+                value={titleAr}
+                onChange={(e) => setTitleAr(e.target.value)}
+                className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+            </label>
+            <label className="text-xs font-semibold text-foreground">
+              البداية المخططة
+              <input
+                type="date"
+                value={plannedStart}
+                onChange={(e) => setPlannedStart(e.target.value)}
+                className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+            </label>
+            <label className="text-xs font-semibold text-foreground">
+              النهاية المخططة
+              <input
+                type="date"
+                value={plannedEnd}
+                min={plannedStart || undefined}
+                onChange={(e) => setPlannedEnd(e.target.value)}
+                className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+            </label>
+          </div>
+
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-foreground">الخطوات الإجرائية</h3>
+              <button
+                type="button"
+                onClick={addStep}
+                className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+              >
+                + إضافة خطوة
+              </button>
+            </div>
+            {steps.length === 0 && (
+              <p className="p-6 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
+                لا توجد خطوات. يمكن إنهاء مهمة بلا خطوات مباشرةً مع ملاحظة.
+              </p>
+            )}
+            {steps.map((step, idx) => (
+              <div key={step.position} className="p-4 border border-border rounded-xl bg-muted/20 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-xs text-foreground">
+                    الخطوة #{step.position}
+                    {step.origin === 'OWN' && (
+                      <span className="ms-2 px-1.5 py-0.5 rounded text-[11px] bg-violet-500/10 text-violet-700 border border-violet-500/20">
+                        خطوة خاصة
+                      </span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeStep(idx)}
+                    className="px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10 rounded transition-colors font-medium"
+                  >
+                    حذف
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <input
+                    required
+                    aria-label="عنوان الخطوة"
+                    value={step.titleAr}
+                    onChange={(e) => updateStep(idx, { titleAr: e.target.value })}
+                    placeholder="عنوان الخطوة..."
+                    className="md:col-span-2 border border-input rounded-md p-2 text-xs bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <select
+                    aria-label="نوع الخطوة"
+                    value={step.kind}
+                    onChange={(e) => updateStep(idx, { kind: e.target.value as CardStepKind })}
+                    className="border border-input rounded-md p-2 text-xs bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    {STEP_KINDS.map((k) => (
+                      <option key={k.value} value={k.value}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {step.kind !== 'MANUAL' && (
+                  <input
+                    aria-label="الهدف"
+                    placeholder="/grades أو TERM_ANALYSIS?term=T1 أو grades.complete"
+                    value={step.target ?? ''}
+                    onChange={(e) => updateStep(idx, { target: e.target.value })}
+                    className="w-full border border-input rounded-md p-2 text-xs bg-background font-mono shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    dir="ltr"
+                  />
+                )}
+                {steps.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-muted-foreground">تعتمد على:</span>
+                    {steps
+                      .filter((o) => o.position !== step.position)
+                      .map((o) => {
+                        const on = step.dependsOnPositions.includes(o.position);
+                        return (
+                          <button
+                            key={o.position}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleDep(idx, o.position)}
+                            className={`px-2 py-0.5 text-xs rounded border transition-colors ${
+                              on ? 'bg-primary text-primary-foreground border-primary font-medium' : 'bg-background border-input text-muted-foreground'
+                            }`}
+                          >
+                            #{o.position}
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end pt-4 border-t border-border">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-6 text-xs font-medium text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {saving ? 'جاري الحفظ…' : 'حفظ التعديلات'}
+            </button>
+          </div>
+        </form>
+      </OdooSheet>
+
+      {/* Reset to Reference Modal */}
+      <OdooConfirmDialog
+        open={showReset}
+        onOpenChange={setShowReset}
+        variant="warning"
+        title="إعادة البطاقة إلى النسخة المرجعية؟"
+        description="ستُستبدل عناوين خطواتك وتعديلاتك بخطوات أحدث إصدار منشور. لا يمكن التراجع عن هذه العملية."
+        confirmLabel="تأكيد الإعادة"
+        onConfirm={reset}
+      >
+        {card.changelog.length > 0 && (
+          <div className="space-y-1.5 text-xs text-muted-foreground border-t border-border pt-2 mt-2">
+            <span className="font-semibold text-foreground block">سجل التغييرات:</span>
+            <ul className="space-y-1">
               {card.changelog.map((c) => (
                 <li key={c.version}>
-                  <span className="font-mono">v{c.version}</span> — {c.noteAr}
+                  <span className="font-mono font-semibold">v{c.version}</span> — {c.noteAr}
                 </li>
               ))}
             </ul>
-          )}
-          <div className="flex gap-2 justify-end">
-            <button
-              type="button"
-              onClick={() => setShowReset(false)}
-              className="px-3 py-1.5 border rounded text-sm hover:bg-muted"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={reset}
-              className="px-3 py-1.5 bg-primary text-primary-foreground rounded text-sm"
-            >
-              تأكيد الإعادة
-            </button>
           </div>
-        </div>
-      )}
+        )}
+      </OdooConfirmDialog>
 
-      <form onSubmit={save} className="space-y-6">
-        <div className="p-5 border rounded-lg bg-card grid grid-cols-1 md:grid-cols-3 gap-4">
-          <label className="md:col-span-3 text-sm font-medium">
-            العنوان
-            <input
-              required
-              value={titleAr}
-              onChange={(e) => setTitleAr(e.target.value)}
-              className="w-full mt-1 border rounded-md p-2 text-sm bg-background"
-            />
-          </label>
-          <label className="text-sm font-medium">
-            البداية المخططة
-            <input
-              type="date"
-              value={plannedStart}
-              onChange={(e) => setPlannedStart(e.target.value)}
-              className="w-full mt-1 border rounded-md p-2 text-sm bg-background"
-            />
-          </label>
-          <label className="text-sm font-medium">
-            النهاية المخططة
-            <input
-              type="date"
-              value={plannedEnd}
-              min={plannedStart || undefined}
-              onChange={(e) => setPlannedEnd(e.target.value)}
-              className="w-full mt-1 border rounded-md p-2 text-sm bg-background"
-            />
-          </label>
-        </div>
-
-        <div className="p-5 border rounded-lg bg-card space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold">الخطوات</h2>
-            <button
-              type="button"
-              onClick={addStep}
-              className="px-3 py-1.5 border rounded text-sm hover:bg-muted"
-            >
-              + إضافة خطوة
-            </button>
-          </div>
-          {steps.length === 0 && (
-            <p className="p-6 text-center text-sm text-muted-foreground border border-dashed rounded-md">
-              لا توجد خطوات. يمكن إنهاء مهمة بلا خطوات مباشرةً مع ملاحظة.
-            </p>
-          )}
-          {steps.map((step, idx) => (
-            <div key={step.position} className="p-4 border rounded-lg bg-background space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-sm">
-                  الخطوة #{step.position}
-                  {step.origin === 'OWN' && (
-                    <span className="ms-2 px-1.5 py-0.5 rounded text-xs bg-violet-100 text-violet-800">
-                      خطوة خاصة
-                    </span>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => removeStep(idx)}
-                  className="px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10 rounded"
-                >
-                  حذف
-                </button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input
-                  required
-                  aria-label="عنوان الخطوة"
-                  value={step.titleAr}
-                  onChange={(e) => updateStep(idx, { titleAr: e.target.value })}
-                  className="md:col-span-2 border rounded p-1.5 text-sm bg-background"
-                />
-                <select
-                  aria-label="نوع الخطوة"
-                  value={step.kind}
-                  onChange={(e) => updateStep(idx, { kind: e.target.value as CardStepKind })}
-                  className="border rounded p-1.5 text-sm bg-background"
-                >
-                  {STEP_KINDS.map((k) => (
-                    <option key={k.value} value={k.value}>
-                      {k.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {step.kind !== 'MANUAL' && (
-                <input
-                  aria-label="الهدف"
-                  placeholder="/grades أو TERM_ANALYSIS?term=T1 أو grades.complete"
-                  value={step.target ?? ''}
-                  onChange={(e) => updateStep(idx, { target: e.target.value })}
-                  className="w-full border rounded p-1.5 text-sm bg-background font-mono"
-                  dir="ltr"
-                />
-              )}
-              {steps.length > 1 && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="text-xs text-muted-foreground">تعتمد على:</span>
-                  {steps
-                    .filter((o) => o.position !== step.position)
-                    .map((o) => {
-                      const on = step.dependsOnPositions.includes(o.position);
-                      return (
-                        <button
-                          key={o.position}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => toggleDep(idx, o.position)}
-                          className={`px-2 py-0.5 text-xs rounded border ${
-                            on ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted'
-                          }`}
-                        >
-                          #{o.position}
-                        </button>
-                      );
-                    })}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium disabled:opacity-50"
-          >
-            {saving ? 'جاري الحفظ…' : 'حفظ'}
-          </button>
-        </div>
-      </form>
+      {/* Archive Modal */}
+      <OdooConfirmDialog
+        open={showArchive}
+        onOpenChange={setShowArchive}
+        variant="danger"
+        title="أرشفة هذه البطاقة"
+        description="هل أنت متأكد من رغبتك في أرشفة هذه البطاقة؟"
+        confirmLabel="تأكيد الأرشفة"
+        onConfirm={handleArchive}
+      />
     </div>
   );
 }

@@ -3,25 +3,37 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ClassRow, type DiagnosisView, type GroupRow, type GroupView, type StudentRow, formatClassCodeAr } from '@oriachad/shared';
+import {
+  type ClassRow,
+  type DiagnosisView,
+  type GroupRow,
+  type GroupView,
+  type StudentRow,
+  formatClassCodeAr,
+} from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { apiFetch } from '@/lib/api';
 
 const SOURCE_AR: Record<GroupRow['source'], string> = {
   CLASS: 'من قسم',
-  LIST: 'قائمة',
+  LIST: 'قائمة مخصصة',
   DIAGNOSIS: 'من تشخيص',
   ANALYSIS: 'من تحليل',
 };
 
 type Mode = 'CLASS' | 'LIST' | 'DIAGNOSIS';
 
+type GroupListItem = Omit<GroupRow, 'id'> & { id: string };
+
 export default function GroupsPage() {
   const router = useRouter();
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [currentView, setCurrentView] = useState<OdooViewType>('kanban');
   const [mode, setMode] = useState<Mode>('CLASS');
   const [nameAr, setNameAr] = useState('');
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -73,19 +85,82 @@ export default function GroupsPage() {
         method: 'POST',
         body: JSON.stringify(body),
       });
+      setCreating(false);
       router.push(`/casework/groups/${g.id}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'تعذّر إنشاء الفوج.');
     }
   };
 
+  const columns: OdooListColumn<GroupListItem>[] = [
+    {
+      key: 'nameAr',
+      label: 'اسم الفوج',
+      sortable: true,
+      render: (_val, item) => (
+        <Link
+          href={`/casework/groups/${item.id}`}
+          className="font-bold text-foreground hover:text-primary transition-colors"
+        >
+          {item.nameAr}
+        </Link>
+      ),
+    },
+    {
+      key: 'source',
+      label: 'المصدر',
+      sortable: true,
+      render: (_val, item) => (
+        <span className="inline-block rounded-md bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
+          {SOURCE_AR[item.source]}
+        </span>
+      ),
+    },
+    {
+      key: 'membersCount',
+      label: 'عدد التلاميذ',
+      sortable: true,
+      render: (_val, item) => (
+        <span className="inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold tabular-nums text-secondary-foreground">
+          {item.membersCount}
+        </span>
+      ),
+    },
+    {
+      key: 'sessionsCount',
+      label: 'الحصص المنجزة',
+      sortable: true,
+      render: (_val, item) => (
+        <span className="text-xs font-medium tabular-nums text-muted-foreground">
+          {item.sessionsCount} حصة
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, item) => (
+        <Link
+          href={`/casework/groups/${item.id}`}
+          className="text-xs font-medium text-primary hover:underline"
+        >
+          فتح الفوج ←
+        </Link>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">أفواج الإرشاد</h1>
       <ControlPanel
         breadcrumbs={[
           { label: 'الإرشاد' },
           { label: 'أفواج الإرشاد' },
         ]}
+        currentView={currentView}
+        onViewChange={setCurrentView}
+        availableViews={['kanban', 'list']}
         primaryAction={{
           label: '+ فوج جديد',
           onClick: () => setCreating(true),
@@ -111,121 +186,169 @@ export default function GroupsPage() {
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive"
+          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive flex items-center justify-between"
         >
-          {error}
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="font-bold">
+            ×
+          </button>
         </div>
       )}
 
+      {/* New Group Modal */}
       {creating && (
-        <form onSubmit={submit} className="p-5 border border-border rounded-xl bg-card space-y-4 shadow-2xs">
-          <h2 className="font-bold text-foreground">فوج جديد</h2>
-          <label className="block text-sm text-foreground">
-            اسم الفوج
-            <input
-              required
-              value={nameAr}
-              onChange={(e) => setNameAr(e.target.value)}
-              className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <div className="flex bg-muted/60 p-1 rounded-lg border border-border w-fit" role="tablist">
-            {(['CLASS', 'LIST', 'DIAGNOSIS'] as const).map((m) => (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">إنشاء فوج إرشاد جديد</h2>
               <button
-                key={m}
                 type="button"
-                role="tab"
-                aria-selected={mode === m}
-                onClick={() => setMode(m)}
-                className={`px-3 py-1.5 text-sm rounded-md font-medium transition-colors ${
-                  mode === m
-                    ? 'bg-background shadow-xs text-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                onClick={() => setCreating(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
               >
-                {m === 'CLASS' ? 'من قسم' : m === 'LIST' ? 'اختيار التلاميذ' : 'من تشخيص'}
+                ✕
               </button>
-            ))}
-          </div>
-
-          {mode === 'CLASS' && (
-            <div className="flex flex-wrap gap-2">
-              {classes.map((c) => (
-                <label
-                  key={c.id}
-                  className="flex items-center gap-1 px-2 py-1 border border-border rounded-md text-sm bg-background hover:bg-muted/40 transition-colors cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={classIds.includes(c.id)}
-                    onChange={() => toggle(classIds, setClassIds, c.id)}
-                  />
-                  {formatClassCodeAr(c.code)}
-                </label>
-              ))}
-              {classes.length === 0 && (
-                <p className="text-sm text-muted-foreground">لا توجد أقسام.</p>
-              )}
             </div>
-          )}
-          {mode === 'LIST' && (
-            <div className="space-y-2">
-              <input
-                placeholder="بحث بالاسم"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-              <div className="max-h-64 overflow-y-auto border border-border rounded-lg divide-y divide-border bg-background">
-                {studentsList.map((s) => (
-                  <label key={s.id} className="flex items-center gap-2 p-2 text-sm hover:bg-muted/40 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={studentIds.includes(s.id)}
-                      onChange={() => toggle(studentIds, setStudentIds, s.id)}
-                    />
-                    {s.fullName}
+
+            <form onSubmit={submit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                    اسم الفوج
                   </label>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">{studentIds.length} مختار</p>
-            </div>
-          )}
-          {mode === 'DIAGNOSIS' && (
-            <label className="block text-sm text-foreground">
-              التشخيص (التلاميذ الذين آخر مقابلة منجزة لهم هذا العام بهذا التشخيص)
-              <select
-                required
-                value={diagnosisId}
-                onChange={(e) => setDiagnosisId(Number(e.target.value) || '')}
-                className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-              >
-                <option value="">—</option>
-                {diagnoses.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.categoryAr} — {d.titleAr}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+                  <input
+                    required
+                    value={nameAr}
+                    onChange={(e) => setNameAr(e.target.value)}
+                    placeholder="مثال: فوج المتأخرين دراسياً في مادة الرياضيات"
+                    className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
 
-          <div className="flex gap-2 justify-end">
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              إنشاء
-            </button>
+                <div>
+                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                    طريقة تحديد أعضاء الفوج
+                  </label>
+                  <div className="flex bg-muted/60 p-1 rounded-lg border border-border w-fit" role="tablist">
+                    {(['CLASS', 'LIST', 'DIAGNOSIS'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        role="tab"
+                        aria-selected={mode === m}
+                        onClick={() => setMode(m)}
+                        className={`px-3 py-1.5 text-xs rounded-md font-medium transition-colors ${
+                          mode === m
+                            ? 'bg-background shadow-xs text-foreground'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {m === 'CLASS' ? 'من قسم' : m === 'LIST' ? 'اختيار التلاميذ' : 'من تشخيص'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {mode === 'CLASS' && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">اختر الأقسام</label>
+                    <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-2 border border-border rounded-lg bg-background">
+                      {classes.map((c) => (
+                        <label
+                          key={c.id}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 border border-border rounded-md text-xs bg-card hover:bg-muted/40 transition-colors cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={classIds.includes(c.id)}
+                            onChange={() => toggle(classIds, setClassIds, c.id)}
+                            className="rounded"
+                          />
+                          {formatClassCodeAr(c.code)}
+                        </label>
+                      ))}
+                      {classes.length === 0 && (
+                        <p className="text-xs text-muted-foreground">لا توجد أقسام مسجلة.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {mode === 'LIST' && (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-foreground">
+                      بحث وتحديد التلاميذ
+                    </label>
+                    <input
+                      placeholder="بحث باسم التلميذ…"
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <div className="max-h-56 overflow-y-auto border border-border rounded-lg divide-y divide-border bg-background">
+                      {studentsList.map((s) => (
+                        <label
+                          key={s.id}
+                          className="flex items-center gap-2 p-2.5 text-xs hover:bg-muted/40 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={studentIds.includes(s.id)}
+                            onChange={() => toggle(studentIds, setStudentIds, s.id)}
+                            className="rounded"
+                          />
+                          <span className="font-medium text-foreground">{s.fullName}</span>
+                          {s.classCode && (
+                            <span className="text-muted-foreground">· {formatClassCodeAr(s.classCode)}</span>
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{studentIds.length} تلميذ محدد</p>
+                  </div>
+                )}
+
+                {mode === 'DIAGNOSIS' && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">
+                      التشخيص (التلاميذ الذين آخر مقابلة منجزة لهم هذا العام بهذا التشخيص)
+                    </label>
+                    <select
+                      required
+                      value={diagnosisId}
+                      onChange={(e) => setDiagnosisId(Number(e.target.value) || '')}
+                      className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="">— اختر التشخيص —</option>
+                      {diagnoses.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.categoryAr} — {d.titleAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setCreating(false)}
+                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+                >
+                  إنشاء الفوج
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       {groups.length === 0 ? (
@@ -235,8 +358,14 @@ export default function GroupsPage() {
           actionLabel="+ فوج جديد"
           onAction={() => setCreating(true)}
         />
+      ) : currentView === 'list' ? (
+        <OdooListView<GroupListItem>
+          columns={columns}
+          data={groups.map((g) => ({ ...g, id: String(g.id) }))}
+          emptyMessage="لا توجد أفواج مسجلة."
+        />
       ) : (
-        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {groups.map((g) => (
             <li key={g.id}>
               <Link
@@ -244,8 +373,14 @@ export default function GroupsPage() {
                 className="block p-4 border border-border rounded-xl bg-card hover:border-primary/50 transition-colors shadow-2xs"
               >
                 <div className="font-semibold text-foreground">{g.nameAr}</div>
-                <div className="text-xs text-muted-foreground mt-1">
-                  {SOURCE_AR[g.source]} · {g.membersCount} تلميذ · {g.sessionsCount} حصة
+                <div className="text-xs text-muted-foreground mt-1.5 flex items-center gap-2">
+                  <span className="inline-block rounded bg-muted px-1.5 py-0.5 font-medium">
+                    {SOURCE_AR[g.source]}
+                  </span>
+                  <span>·</span>
+                  <span>{g.membersCount} تلميذ</span>
+                  <span>·</span>
+                  <span>{g.sessionsCount} حصة</span>
                 </div>
               </Link>
             </li>

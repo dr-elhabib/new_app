@@ -12,6 +12,7 @@ import {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { getSelectedYearId, useSession } from '@/lib/session';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
@@ -215,58 +216,60 @@ export default function YearProgramPage() {
   };
 
   return (
-    <div className="p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold">البرنامج السنوي</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {year ? `السنة الدراسية ${year.label}` : ''} ·{' '}
-            <Link href="/cards" className="underline">
-              البطاقات التقنية
-            </Link>{' '}
-            ·{' '}
-            <Link href="/program/week" className="underline">
+    <div className="space-y-4">
+      <h1 className="sr-only">البرنامج السنوي</h1>
+      <ControlPanel
+        breadcrumbs={[{ label: 'البرنامج السنوي' }]}
+        primaryAction={{
+          label: 'بناء من البطاقات',
+          onClick: build,
+        }}
+        secondaryActions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex border border-input rounded-md overflow-hidden text-xs bg-card" role="tablist">
+              {(['timeline', 'list'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => setView(v)}
+                  className={`px-3 py-1.5 font-medium transition-colors ${
+                    view === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  {v === 'timeline' ? 'الخط الزمني' : 'القائمة'}
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label="تصفية حسب الحالة"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as TaskStatus | '')}
+              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <option value="">كل الحالات</option>
+              {Object.entries(STATUS_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+            <Link
+              href="/program/week"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
               البرنامج الأسبوعي
             </Link>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={build}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium"
-          >
-            بناء من البطاقات
-          </button>
-          <div className="flex border rounded-md overflow-hidden text-sm" role="tablist">
-            {(['timeline', 'list'] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={view === v}
-                onClick={() => setView(v)}
-                className={`px-3 py-2 ${view === v ? 'bg-muted font-semibold' : ''}`}
-              >
-                {v === 'timeline' ? 'الخط الزمني' : 'القائمة'}
-              </button>
-            ))}
+            <Link
+              href="/cards"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              البطاقات التقنية
+            </Link>
           </div>
-          <select
-            aria-label="تصفية حسب الحالة"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as TaskStatus | '')}
-            className="border rounded-md p-2 text-sm bg-background"
-          >
-            <option value="">كل الحالات</option>
-            {Object.entries(STATUS_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+        }
+      />
 
       {msg && (
         <div

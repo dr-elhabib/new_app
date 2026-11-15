@@ -41,32 +41,48 @@ export function HelpButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="مساعدة حول هذه الصفحة"
-        className="h-8 w-8 rounded-full border border-slate-300 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+        className="h-8 w-8 rounded-full border border-border text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors flex items-center justify-center"
       >
         ؟
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="المساعدة">
-          <button type="button" aria-label="إغلاق المساعدة" className="flex-1 bg-black/30" onClick={() => setOpen(false)} />
-          <aside className="w-full max-w-md overflow-y-auto bg-white p-5 shadow-xl">
-            <div className="flex items-start justify-between gap-3 border-b pb-3">
-              <h2 className="text-lg font-bold">{article?.titleAr ?? 'المساعدة'}</h2>
-              <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="text-slate-500 hover:text-slate-900">
-                ×
+          <button
+            type="button"
+            aria-label="إغلاق المساعدة"
+            className="flex-1 bg-black/50 backdrop-blur-xs"
+            onClick={() => setOpen(false)}
+          />
+          <aside className="w-full max-w-md flex flex-col bg-card border-s border-border shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/20 px-6 py-4 shrink-0">
+              <h2 className="text-base font-bold text-foreground">{article?.titleAr ?? 'المساعدة'}</h2>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="إغلاق"
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-0.5 rounded-md hover:bg-muted transition-colors"
+              >
+                ✕
               </button>
             </div>
-            <div className="mt-4">
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 text-xs leading-relaxed space-y-4">
               {article ? (
                 <Markdown source={article.bodyMd} />
               ) : error || !screenKey ? (
-                <p className="text-sm text-muted-foreground">لا توجد مقالة لهذه الصفحة بعد.</p>
+                <p className="text-xs text-muted-foreground">لا توجد مقالة مساعدة مخصصة لهذه الصفحة بعد.</p>
               ) : (
-                <p className="text-sm text-muted-foreground">جاري التحميل…</p>
+                <p className="text-xs text-muted-foreground">جاري تحميل دليل المساعدة…</p>
               )}
             </div>
-            <Link href="/help" onClick={() => setOpen(false)} className="mt-6 block text-sm underline">
-              مركز المساعدة
-            </Link>
+            <div className="border-t border-border bg-muted/20 px-6 py-3.5 shrink-0">
+              <Link
+                href="/help"
+                onClick={() => setOpen(false)}
+                className="text-xs text-primary font-semibold hover:underline block"
+              >
+                الانتقال إلى مركز المساعدة الكامل ←
+              </Link>
+            </div>
           </aside>
         </div>
       )}

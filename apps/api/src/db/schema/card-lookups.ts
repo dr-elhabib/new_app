@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { timestamps } from './columns';
 import { referenceCards, technicalCards } from './cards';
+import { diagnoses } from './casework';
 
 // ── 1. Standalone card lookup tables ─────────────────────────────────
 
@@ -46,12 +47,6 @@ export const humanTools = pgTable('human_tools', {
   ...timestamps,
 });
 
-export const difficulties = pgTable('difficulties', {
-  id: serial('id').primaryKey(),
-  titleAr: varchar('title_ar', { length: 255 }).notNull(),
-  archivedAt: timestamp('archived_at', { withTimezone: true }),
-  ...timestamps,
-});
 
 export const officialTextCategories = pgTable('official_text_categories', {
   id: serial('id').primaryKey(),
@@ -122,19 +117,19 @@ export const referenceCardHumanTools = pgTable(
   ],
 );
 
-export const referenceCardDifficulties = pgTable(
-  'reference_card_difficulties',
+export const referenceCardDiagnoses = pgTable(
+  'reference_card_diagnoses',
   {
     referenceCardId: integer('reference_card_id')
       .notNull()
       .references(() => referenceCards.id, { onDelete: 'cascade' }),
-    difficultyId: integer('difficulty_id')
+    diagnosisId: integer('diagnosis_id')
       .notNull()
-      .references(() => difficulties.id, { onDelete: 'cascade' }),
+      .references(() => diagnoses.id, { onDelete: 'cascade' }),
   },
   (t) => [
-    primaryKey({ columns: [t.referenceCardId, t.difficultyId] }),
-    index('ref_card_diff_card_idx').on(t.referenceCardId),
+    primaryKey({ columns: [t.referenceCardId, t.diagnosisId] }),
+    index('ref_card_diag_card_idx').on(t.referenceCardId),
   ],
 );
 
@@ -204,19 +199,19 @@ export const technicalCardHumanTools = pgTable(
   ],
 );
 
-export const technicalCardDifficulties = pgTable(
-  'technical_card_difficulties',
+export const technicalCardDiagnoses = pgTable(
+  'technical_card_diagnoses',
   {
     technicalCardId: integer('technical_card_id')
       .notNull()
       .references(() => technicalCards.id, { onDelete: 'cascade' }),
-    difficultyId: integer('difficulty_id')
+    diagnosisId: integer('diagnosis_id')
       .notNull()
-      .references(() => difficulties.id, { onDelete: 'cascade' }),
+      .references(() => diagnoses.id, { onDelete: 'cascade' }),
   },
   (t) => [
-    primaryKey({ columns: [t.technicalCardId, t.difficultyId] }),
-    index('tech_card_diff_card_idx').on(t.technicalCardId),
+    primaryKey({ columns: [t.technicalCardId, t.diagnosisId] }),
+    index('tech_card_diag_card_idx').on(t.technicalCardId),
   ],
 );
 
@@ -256,11 +251,6 @@ export const generalObjectivesRelations = relations(generalObjectives, ({ many }
 export const humanToolsRelations = relations(humanTools, ({ many }) => ({
   referenceCards: many(referenceCardHumanTools),
   technicalCards: many(technicalCardHumanTools),
-}));
-
-export const difficultiesRelations = relations(difficulties, ({ many }) => ({
-  referenceCards: many(referenceCardDifficulties),
-  technicalCards: many(technicalCardDifficulties),
 }));
 
 export const officialTextCategoriesRelations = relations(
@@ -321,16 +311,16 @@ export const referenceCardHumanToolsRelations = relations(
   }),
 );
 
-export const referenceCardDifficultiesRelations = relations(
-  referenceCardDifficulties,
+export const referenceCardDiagnosesRelations = relations(
+  referenceCardDiagnoses,
   ({ one }) => ({
     referenceCard: one(referenceCards, {
-      fields: [referenceCardDifficulties.referenceCardId],
+      fields: [referenceCardDiagnoses.referenceCardId],
       references: [referenceCards.id],
     }),
-    difficulty: one(difficulties, {
-      fields: [referenceCardDifficulties.difficultyId],
-      references: [difficulties.id],
+    diagnosis: one(diagnoses, {
+      fields: [referenceCardDiagnoses.diagnosisId],
+      references: [diagnoses.id],
     }),
   }),
 );
@@ -391,16 +381,16 @@ export const technicalCardHumanToolsRelations = relations(
   }),
 );
 
-export const technicalCardDifficultiesRelations = relations(
-  technicalCardDifficulties,
+export const technicalCardDiagnosesRelations = relations(
+  technicalCardDiagnoses,
   ({ one }) => ({
     technicalCard: one(technicalCards, {
-      fields: [technicalCardDifficulties.technicalCardId],
+      fields: [technicalCardDiagnoses.technicalCardId],
       references: [technicalCards.id],
     }),
-    difficulty: one(difficulties, {
-      fields: [technicalCardDifficulties.difficultyId],
-      references: [difficulties.id],
+    diagnosis: one(diagnoses, {
+      fields: [technicalCardDiagnoses.diagnosisId],
+      references: [diagnoses.id],
     }),
   }),
 );

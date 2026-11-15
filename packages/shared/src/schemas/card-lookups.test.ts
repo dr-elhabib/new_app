@@ -5,11 +5,11 @@ import {
   createAudienceSchema,
   createGeneralObjectiveSchema,
   createHumanToolSchema,
-  createDifficultySchema,
   createOfficialTextCategorySchema,
   createOfficialTextSchema,
   cardLookupIdsSchema,
 } from './card-lookups';
+
 
 describe('TimeType enum', () => {
   it('has TEMPORARY, PERMANENT, ON_ORDER', () => {
@@ -36,10 +36,6 @@ describe('card lookup schemas', () => {
   it('humanTool requires firstName, lastName', () => {
     expect(createHumanToolSchema.parse({ firstName: 'أحمد', lastName: 'بن' })).toBeDefined();
     expect(() => createHumanToolSchema.parse({ firstName: 'أحمد' })).toThrow();
-  });
-
-  it('difficulty requires titleAr', () => {
-    expect(createDifficultySchema.parse({ titleAr: 'صعوبة' })).toBeDefined();
   });
 
   it('officialTextCategory requires nameAr', () => {

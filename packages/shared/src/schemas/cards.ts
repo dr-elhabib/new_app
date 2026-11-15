@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { AnalysisCode, SchoolType, Term, TimeType } from '../domain/enums';
 import type {
   AudienceDto,
-  DifficultyDto,
+  CardDiagnosisDto,
   GeneralObjectiveDto,
   HumanToolDto,
   OfficialTextDto,
@@ -161,7 +161,7 @@ export const createCardSchema = z.object({
   audienceIds: z.array(z.number().int().positive()).default([]),
   objectiveIds: z.array(z.number().int().positive()).default([]),
   humanToolIds: z.array(z.number().int().positive()).default([]),
-  difficultyIds: z.array(z.number().int().positive()).default([]),
+  diagnosisIds: z.array(z.number().int().positive()).default([]),
   officialTextIds: z.array(z.number().int().positive()).default([]),
   defaultStartOffsetDays: z.number().int().default(0),
   defaultDurationDays: z.number().int().positive().default(7),
@@ -183,7 +183,7 @@ export const updateCardSchema = z.object({
   audienceIds: z.array(z.number().int().positive()).default([]),
   objectiveIds: z.array(z.number().int().positive()).default([]),
   humanToolIds: z.array(z.number().int().positive()).default([]),
-  difficultyIds: z.array(z.number().int().positive()).default([]),
+  diagnosisIds: z.array(z.number().int().positive()).default([]),
   officialTextIds: z.array(z.number().int().positive()).default([]),
   defaultStartOffsetDays: z.number().int().default(0),
   defaultDurationDays: z.number().int().positive().default(7),
@@ -229,7 +229,7 @@ export interface ReferenceCardDto {
   audiences?: AudienceDto[];
   objectives?: GeneralObjectiveDto[];
   humanTools?: HumanToolDto[];
-  difficulties?: DifficultyDto[];
+  diagnoses?: CardDiagnosisDto[];
   officialTexts?: OfficialTextDto[];
 }
 
@@ -259,7 +259,7 @@ export const createTechnicalCardSchema = z.object({
   audienceIds: z.array(z.number().int().positive()).default([]),
   objectiveIds: z.array(z.number().int().positive()).default([]),
   humanToolIds: z.array(z.number().int().positive()).default([]),
-  difficultyIds: z.array(z.number().int().positive()).default([]),
+  diagnosisIds: z.array(z.number().int().positive()).default([]),
   officialTextIds: z.array(z.number().int().positive()).default([]),
   plannedStart: z.string().nullable().optional(),
   plannedEnd: z.string().nullable().optional(),
@@ -279,7 +279,7 @@ export const updateTechnicalCardSchema = z.object({
   audienceIds: z.array(z.number().int().positive()).optional(),
   objectiveIds: z.array(z.number().int().positive()).optional(),
   humanToolIds: z.array(z.number().int().positive()).optional(),
-  difficultyIds: z.array(z.number().int().positive()).optional(),
+  diagnosisIds: z.array(z.number().int().positive()).optional(),
   officialTextIds: z.array(z.number().int().positive()).optional(),
   steps: z.array(technicalCardStepSchema),
   plannedStart: z.string().nullable().optional(),
@@ -334,7 +334,7 @@ export interface TechnicalCardDetail {
   audiences?: AudienceDto[];
   objectives?: GeneralObjectiveDto[];
   humanTools?: HumanToolDto[];
-  difficulties?: DifficultyDto[];
+  diagnoses?: CardDiagnosisDto[];
   officialTexts?: OfficialTextDto[];
   /** Source reference card has a newer published version (REFERENCE copies only). */
   updateAvailable: boolean;

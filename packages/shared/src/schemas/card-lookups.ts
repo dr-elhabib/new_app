@@ -93,23 +93,15 @@ export interface HumanToolDto {
   archivedAt: string | null;
 }
 
-// ── 5. Difficulties ───────────────────────────────────────────────────
+// ── 5. Card Diagnoses DTO ─────────────────────────────────────────────
 
-export const createDifficultySchema = z.object({
-  titleAr: z.string().min(1).max(255),
-});
-export type CreateDifficultyInput = z.infer<typeof createDifficultySchema>;
-
-export const updateDifficultySchema = z.object({
-  titleAr: z.string().min(1).max(255).optional(),
-});
-export type UpdateDifficultyInput = z.infer<typeof updateDifficultySchema>;
-
-export interface DifficultyDto {
+export interface CardDiagnosisDto {
   id: number;
   titleAr: string;
-  archivedAt: string | null;
+  categoryAr: string;
+  archivedAt?: string | null;
 }
+
 
 // ── 6. Official Text Categories ───────────────────────────────────────
 

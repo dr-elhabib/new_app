@@ -19,12 +19,12 @@ import {
   referenceCardAudiences,
   referenceCardObjectives,
   referenceCardHumanTools,
-  referenceCardDifficulties,
+  referenceCardDiagnoses,
   referenceCardOfficialTexts,
   technicalCardAudiences,
   technicalCardObjectives,
   technicalCardHumanTools,
-  technicalCardDifficulties,
+  technicalCardDiagnoses,
   technicalCardOfficialTexts,
 } from './card-lookups';
 
@@ -174,7 +174,7 @@ export const referenceCardsRelations = relations(referenceCards, ({ one, many })
   audiences: many(referenceCardAudiences),
   objectives: many(referenceCardObjectives),
   humanTools: many(referenceCardHumanTools),
-  difficulties: many(referenceCardDifficulties),
+  diagnoses: many(referenceCardDiagnoses),
   officialTexts: many(referenceCardOfficialTexts),
 }));
 
@@ -202,7 +202,7 @@ export const technicalCardsRelations = relations(technicalCards, ({ one, many })
   audiences: many(technicalCardAudiences),
   objectives: many(technicalCardObjectives),
   humanTools: many(technicalCardHumanTools),
-  difficulties: many(technicalCardDifficulties),
+  diagnoses: many(technicalCardDiagnoses),
   officialTexts: many(technicalCardOfficialTexts),
 }));
 

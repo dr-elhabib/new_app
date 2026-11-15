@@ -151,4 +151,70 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
       expect.objectContaining({ method: 'POST' }),
     );
   });
+
+  it('renders resource checkboxes in conduct modal and displays them when done', async () => {
+    const user = userEvent.setup();
+    const interviewWithResources = {
+      ...mockInterview,
+      diagnosisSnapshot: {
+        ...mockInterview.diagnosisSnapshot,
+        titleAr: 'صعوبة في مادة الرياضيات',
+        categoryAr: 'صعوبات تعلم',
+        supportStudents: [{ id: 5, nameAr: 'بطاقة الرياضيات للتلميذ' }],
+        supportCounselors: [{ id: 6, nameAr: 'دليل المستشار' }],
+        requiredProcedures: [{ id: 7, nameAr: 'إشعار الولي' }],
+        directionSheds: [{ id: 8, nameAr: 'توجيه خارجي' }],
+      },
+    };
+
+    apiFetchMock.mockImplementation((url: string) => {
+      if (url === '/interviews/101') return Promise.resolve(interviewWithResources);
+      if (url === '/interviews/101/conduct') {
+        return Promise.resolve({
+          ...interviewWithResources,
+          status: 'DONE',
+          outcome: 'RESOLVED',
+          selectedResourceIds: {
+            supportStudentIds: [5],
+            supportCounselorIds: [6],
+            requiredProcedureIds: [7],
+            directionShedIds: [8],
+          },
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    const { default: InterviewDetailPage } = await import('./page');
+    render(
+      <InterviewDetailPage
+        params={{ id: '101' } as unknown as Promise<{ id: string }>}
+      />,
+    );
+
+    await screen.findAllByText('أمين بن يحيى');
+
+    // Open conduct modal
+    const openConductBtn = screen.getByRole('button', { name: 'تسجيل الإنجاز' });
+    await user.click(openConductBtn);
+
+    // Verify resource checkboxes exist in modal
+    expect(screen.getByText('دعامات التلميذ المنفذة')).toBeInTheDocument();
+    expect(screen.getByText('بطاقة الرياضيات للتلميذ')).toBeInTheDocument();
+
+    const checkbox = screen.getByLabelText(/بطاقة الرياضيات للتلميذ/);
+    await user.click(checkbox);
+
+    // Submit conduct
+    const submitBtns = screen.getAllByRole('button', { name: 'تسجيل الإنجاز' });
+    await user.click(submitBtns[submitBtns.length - 1]!);
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/interviews/101/conduct',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"supportStudentIds":[5]'),
+      }),
+    );
+  });
 });

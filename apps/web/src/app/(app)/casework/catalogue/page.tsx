@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { DiagnosisView, MergedSupportItem } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooGroup } from '@/components/odoo/layout';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 
@@ -265,6 +266,80 @@ export default function CaseworkCataloguePage() {
                   ))}
                 </div>
               </div>
+
+              {/* Support Students */}
+              {(selectedDiag.supportStudents?.length ?? 0) > 0 && (
+                <OdooGroup title={`دعامات التلميذ (${selectedDiag.supportStudents.length})`}>
+                  <div className="space-y-1.5 col-span-2">
+                    {selectedDiag.supportStudents.map((ss) => (
+                      <div
+                        key={ss.id}
+                        className="flex items-center justify-between p-2 rounded-md border border-border bg-card text-xs"
+                      >
+                        <span className="font-semibold text-foreground">{ss.nameAr}</span>
+                        {ss.url && (
+                          <a
+                            href={ss.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary hover:underline font-medium text-[11px]"
+                          >
+                            معاينة الوثيقة
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </OdooGroup>
+              )}
+
+              {/* Support Counselors */}
+              {(selectedDiag.supportCounselors?.length ?? 0) > 0 && (
+                <OdooGroup title={`دعامات المستشار (${selectedDiag.supportCounselors.length})`}>
+                  <div className="space-y-1.5 col-span-2">
+                    {selectedDiag.supportCounselors.map((sc) => (
+                      <div
+                        key={sc.id}
+                        className="flex items-center justify-between p-2 rounded-md border border-border bg-card text-xs"
+                      >
+                        <span className="font-semibold text-foreground">{sc.nameAr}</span>
+                        {sc.url && (
+                          <a
+                            href={sc.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary hover:underline font-medium text-[11px]"
+                          >
+                            معاينة الوثيقة
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </OdooGroup>
+              )}
+
+              {/* Required Procedures */}
+              {(selectedDiag.requiredProcedures?.length ?? 0) > 0 && (
+                <OdooGroup title={`الإجراءات المطلوبة (${selectedDiag.requiredProcedures.length})`}>
+                  <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground col-span-2">
+                    {selectedDiag.requiredProcedures.map((rp) => (
+                      <li key={rp.id}>{rp.nameAr}</li>
+                    ))}
+                  </ul>
+                </OdooGroup>
+              )}
+
+              {/* Direction Sheds */}
+              {(selectedDiag.directionSheds?.length ?? 0) > 0 && (
+                <OdooGroup title={`التوجيهات (${selectedDiag.directionSheds.length})`}>
+                  <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground col-span-2">
+                    {selectedDiag.directionSheds.map((ds) => (
+                      <li key={ds.id}>{ds.nameAr}</li>
+                    ))}
+                  </ul>
+                </OdooGroup>
+              )}
 
               {selectedDiag.legalProcedures.length > 0 && (
                 <div className="space-y-1">

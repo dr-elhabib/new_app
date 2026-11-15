@@ -63,7 +63,8 @@ describe('Admin Diagnosis Resources Page', () => {
 
     await screen.findByText('بطاقة التنظيم الذاتي للتلميذ');
     const archiveBtn = screen.getAllByTitle('أرشفة')[0];
-    await user.click(archiveBtn);
+    expect(archiveBtn).toBeDefined();
+    await user.click(archiveBtn!);
 
     expect(screen.getByText('هل أنت متأكد من رغبتك في أرشفة هذا المورد؟')).toBeInTheDocument();
     const confirmBtn = screen.getByRole('button', { name: 'تأكيد الأرشفة' });

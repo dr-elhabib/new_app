@@ -63,6 +63,10 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [conductConfidential, setConductConfidential] = useState('');
   const [conductNextStep, setConductNextStep] = useState('');
   const [conductTickedKeys, setConductTickedKeys] = useState<string[]>([]);
+  const [conductSupportStudentIds, setConductSupportStudentIds] = useState<string[]>([]);
+  const [conductSupportCounselorIds, setConductSupportCounselorIds] = useState<string[]>([]);
+  const [conductRequiredProcedureIds, setConductRequiredProcedureIds] = useState<string[]>([]);
+  const [conductDirectionShedIds, setConductDirectionShedIds] = useState<string[]>([]);
   const [conducting, setConducting] = useState(false);
 
   // Edit form
@@ -76,7 +80,15 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const loadInterview = useCallback(() => {
     setLoading(true);
     apiFetch<InterviewView>(`/interviews/${interviewId}`)
-      .then((data) => setInterview(data))
+      .then((data) => {
+        setInterview(data);
+        if (data.selectedResourceIds) {
+          setConductSupportStudentIds((data.selectedResourceIds.supportStudentIds ?? []).map(String));
+          setConductSupportCounselorIds((data.selectedResourceIds.supportCounselorIds ?? []).map(String));
+          setConductRequiredProcedureIds((data.selectedResourceIds.requiredProcedureIds ?? []).map(String));
+          setConductDirectionShedIds((data.selectedResourceIds.directionShedIds ?? []).map(String));
+        }
+      })
       .catch((err: unknown) => {
         setMsg({
           type: 'err',
@@ -98,6 +110,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       const body: InterviewConductInput = {
         conductedAt: new Date().toISOString(),
         tickedSupportKeys: conductTickedKeys,
+        selectedResourceIds: {
+          supportStudentIds: conductSupportStudentIds.map(Number),
+          supportCounselorIds: conductSupportCounselorIds.map(Number),
+          requiredProcedureIds: conductRequiredProcedureIds.map(Number),
+          directionShedIds: conductDirectionShedIds.map(Number),
+        },
         notes: conductNotes.trim() || null,
         confidentialNotes: conductConfidential.trim() || null,
         outcome: conductOutcome,
@@ -545,6 +563,74 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                       />
                     </div>
                   )}
+
+                {/* Selected Student Resources */}
+                {interview.status === 'DONE' && (interview.selectedResourceIds?.supportStudentIds?.length ?? 0) > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    <h4 className="text-xs font-medium text-foreground">دعامات التلميذ المطبقة</h4>
+                    <div className="space-y-1">
+                      {interview.selectedResourceIds.supportStudentIds.map((id) => {
+                        const res = interview.diagnosisSnapshot?.supportStudents?.find((s) => s.id === id);
+                        return (
+                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
+                            {res ? res.nameAr : `مورد #${id}`}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Selected Counselor Resources */}
+                {interview.status === 'DONE' && (interview.selectedResourceIds?.supportCounselorIds?.length ?? 0) > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    <h4 className="text-xs font-medium text-foreground">دعامات المستشار المطبقة</h4>
+                    <div className="space-y-1">
+                      {interview.selectedResourceIds.supportCounselorIds.map((id) => {
+                        const res = interview.diagnosisSnapshot?.supportCounselors?.find((s) => s.id === id);
+                        return (
+                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
+                            {res ? res.nameAr : `مورد #${id}`}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Selected Required Procedures */}
+                {interview.status === 'DONE' && (interview.selectedResourceIds?.requiredProcedureIds?.length ?? 0) > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    <h4 className="text-xs font-medium text-foreground">الإجراءات المتخذة</h4>
+                    <div className="space-y-1">
+                      {interview.selectedResourceIds.requiredProcedureIds.map((id) => {
+                        const res = interview.diagnosisSnapshot?.requiredProcedures?.find((p) => p.id === id);
+                        return (
+                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
+                            {res ? res.nameAr : `إجراء #${id}`}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Selected Direction Sheds */}
+                {interview.status === 'DONE' && (interview.selectedResourceIds?.directionShedIds?.length ?? 0) > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    <h4 className="text-xs font-medium text-foreground">التوجيهات المعتمدة</h4>
+                    <div className="space-y-1">
+                      {interview.selectedResourceIds.directionShedIds.map((id) => {
+                        const res = interview.diagnosisSnapshot?.directionSheds?.find((d) => d.id === id);
+                        return (
+                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
+                            {res ? res.nameAr : `توجيه #${id}`}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </OdooGroup>
               <OdooSeparator />
             </>
@@ -666,6 +752,74 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     }))}
                     selectedValues={conductTickedKeys}
                     onChange={setConductTickedKeys}
+                  />
+                </div>
+              )}
+
+              {/* Support Students Selection */}
+              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-foreground">
+                    دعامات التلميذ المنفذة
+                  </label>
+                  <OdooMany2ManyCheckboxes
+                    options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
+                      value: String(s.id),
+                      label: s.nameAr,
+                    }))}
+                    selectedValues={conductSupportStudentIds}
+                    onChange={setConductSupportStudentIds}
+                  />
+                </div>
+              )}
+
+              {/* Support Counselors Selection */}
+              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-foreground">
+                    دعامات المستشار المنفذة
+                  </label>
+                  <OdooMany2ManyCheckboxes
+                    options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
+                      value: String(s.id),
+                      label: s.nameAr,
+                    }))}
+                    selectedValues={conductSupportCounselorIds}
+                    onChange={setConductSupportCounselorIds}
+                  />
+                </div>
+              )}
+
+              {/* Required Procedures Selection */}
+              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-foreground">
+                    الإجراءات المطلوبة المتخذة
+                  </label>
+                  <OdooMany2ManyCheckboxes
+                    options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
+                      value: String(p.id),
+                      label: p.nameAr,
+                    }))}
+                    selectedValues={conductRequiredProcedureIds}
+                    onChange={setConductRequiredProcedureIds}
+                  />
+                </div>
+              )}
+
+              {/* Direction Sheds Selection */}
+              {interview.diagnosisSnapshot && (interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-foreground">
+                    التوجيهات المعتمدة
+                  </label>
+                  <OdooMany2ManyCheckboxes
+                    options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
+                      value: String(d.id),
+                      label: d.nameAr,
+                    }))}
+                    selectedValues={conductDirectionShedIds}
+                    onChange={setConductDirectionShedIds}
                   />
                 </div>
               )}

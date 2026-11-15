@@ -149,9 +149,37 @@ describe('Admin Card Lookups', () => {
     expect(afterCat.body).toHaveLength(0);
   });
 
-  it('adviser cannot access admin lookup endpoints', async () => {
-    const res = await adviserAgent.get('/api/admin/tc-categories');
-    expect(res.status).toBe(403);
+  it('adviser can read lookups but cannot mutate them', async () => {
+    // 1. Adviser can read all 6 lookup tables
+    const [resCats, resAuds, resObjs, resHts, resOffCats, resOffTexts] = await Promise.all([
+      adviserAgent.get('/api/admin/tc-categories'),
+      adviserAgent.get('/api/admin/audiences'),
+      adviserAgent.get('/api/admin/general-objectives'),
+      adviserAgent.get('/api/admin/human-tools'),
+      adviserAgent.get('/api/admin/official-text-categories'),
+      adviserAgent.get('/api/admin/official-texts'),
+    ]);
+    expect(resCats.status).toBe(200);
+    expect(resAuds.status).toBe(200);
+    expect(resObjs.status).toBe(200);
+    expect(resHts.status).toBe(200);
+    expect(resOffCats.status).toBe(200);
+    expect(resOffTexts.status).toBe(200);
+
+    // 2. Adviser gets 403 on mutations
+    const createCat = await adviserAgent
+      .post('/api/admin/tc-categories')
+      .send({ nameAr: 'توجيه', code: 'TEST_ADV', nameEn: 'Test' });
+    expect(createCat.status).toBe(403);
+
+    const createAud = await adviserAgent
+      .post('/api/admin/audiences')
+      .send({ nameAr: 'جمهور' });
+    expect(createAud.status).toBe(403);
+
+    const archiveCat = await adviserAgent
+      .post('/api/admin/tc-categories/1/archive');
+    expect(archiveCat.status).toBe(403);
   });
 
   it('seedCardLookups seeds default categories, audiences, and official text categories idempotently', async () => {

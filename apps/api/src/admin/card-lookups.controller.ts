@@ -54,11 +54,13 @@ export class CardLookupsController {
   // ── 1. TC Categories ────────────────────────────────────────────────
 
   @Get('tc-categories')
+  @Roles(UserRole.ADMIN, UserRole.ADVISER)
   listTcCategories(): Promise<TcCategoryDto[]> {
     return this.svc.listTcCategories();
   }
 
   @Post('tc-categories')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   createTcCategory(
     @Body(new ZodValidationPipe(createTcCategorySchema)) body: CreateTcCategoryInput,
@@ -67,6 +69,7 @@ export class CardLookupsController {
   }
 
   @Put('tc-categories/:id')
+  @Roles(UserRole.ADMIN)
   updateTcCategory(
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateTcCategorySchema)) body: UpdateTcCategoryInput,
@@ -75,6 +78,7 @@ export class CardLookupsController {
   }
 
   @Post('tc-categories/:id/archive')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   archiveTcCategory(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.svc.archiveTcCategory(id);
@@ -83,11 +87,13 @@ export class CardLookupsController {
   // ── 2. Audiences ────────────────────────────────────────────────────
 
   @Get('audiences')
+  @Roles(UserRole.ADMIN, UserRole.ADVISER)
   listAudiences(): Promise<AudienceDto[]> {
     return this.svc.listAudiences();
   }
 
   @Post('audiences')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   createAudience(
     @Body(new ZodValidationPipe(createAudienceSchema)) body: CreateAudienceInput,
@@ -96,6 +102,7 @@ export class CardLookupsController {
   }
 
   @Put('audiences/:id')
+  @Roles(UserRole.ADMIN)
   updateAudience(
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateAudienceSchema)) body: UpdateAudienceInput,
@@ -104,6 +111,7 @@ export class CardLookupsController {
   }
 
   @Post('audiences/:id/archive')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   archiveAudience(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.svc.archiveAudience(id);
@@ -112,11 +120,13 @@ export class CardLookupsController {
   // ── 3. General Objectives ───────────────────────────────────────────
 
   @Get('general-objectives')
+  @Roles(UserRole.ADMIN, UserRole.ADVISER)
   listGeneralObjectives(): Promise<GeneralObjectiveDto[]> {
     return this.svc.listGeneralObjectives();
   }
 
   @Post('general-objectives')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   createGeneralObjective(
     @Body(new ZodValidationPipe(createGeneralObjectiveSchema)) body: CreateGeneralObjectiveInput,
@@ -125,6 +135,7 @@ export class CardLookupsController {
   }
 
   @Put('general-objectives/:id')
+  @Roles(UserRole.ADMIN)
   updateGeneralObjective(
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateGeneralObjectiveSchema)) body: UpdateGeneralObjectiveInput,
@@ -133,6 +144,7 @@ export class CardLookupsController {
   }
 
   @Post('general-objectives/:id/archive')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   archiveGeneralObjective(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.svc.archiveGeneralObjective(id);
@@ -141,11 +153,13 @@ export class CardLookupsController {
   // ── 4. Human Tools ──────────────────────────────────────────────────
 
   @Get('human-tools')
+  @Roles(UserRole.ADMIN, UserRole.ADVISER)
   listHumanTools(): Promise<HumanToolDto[]> {
     return this.svc.listHumanTools();
   }
 
   @Post('human-tools')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   createHumanTool(
     @Body(new ZodValidationPipe(createHumanToolSchema)) body: CreateHumanToolInput,
@@ -154,6 +168,7 @@ export class CardLookupsController {
   }
 
   @Put('human-tools/:id')
+  @Roles(UserRole.ADMIN)
   updateHumanTool(
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateHumanToolSchema)) body: UpdateHumanToolInput,
@@ -162,6 +177,7 @@ export class CardLookupsController {
   }
 
   @Post('human-tools/:id/archive')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   archiveHumanTool(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.svc.archiveHumanTool(id);
@@ -170,11 +186,13 @@ export class CardLookupsController {
   // ── 5. Official Text Categories ─────────────────────────────────────
 
   @Get('official-text-categories')
+  @Roles(UserRole.ADMIN, UserRole.ADVISER)
   listOfficialTextCategories(): Promise<OfficialTextCategoryDto[]> {
     return this.svc.listOfficialTextCategories();
   }
 
   @Post('official-text-categories')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   createOfficialTextCategory(
     @Body(new ZodValidationPipe(createOfficialTextCategorySchema))
@@ -184,6 +202,7 @@ export class CardLookupsController {
   }
 
   @Put('official-text-categories/:id')
+  @Roles(UserRole.ADMIN)
   updateOfficialTextCategory(
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateOfficialTextCategorySchema))
@@ -193,6 +212,7 @@ export class CardLookupsController {
   }
 
   @Post('official-text-categories/:id/archive')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   archiveOfficialTextCategory(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.svc.archiveOfficialTextCategory(id);
@@ -201,11 +221,13 @@ export class CardLookupsController {
   // ── 6. Official Texts ───────────────────────────────────────────────
 
   @Get('official-texts')
+  @Roles(UserRole.ADMIN, UserRole.ADVISER)
   listOfficialTexts(): Promise<OfficialTextDto[]> {
     return this.svc.listOfficialTexts();
   }
 
   @Post('official-texts')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   createOfficialText(
     @Body(new ZodValidationPipe(createOfficialTextSchema)) body: CreateOfficialTextInput,
@@ -214,6 +236,7 @@ export class CardLookupsController {
   }
 
   @Put('official-texts/:id')
+  @Roles(UserRole.ADMIN)
   updateOfficialText(
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateOfficialTextSchema)) body: UpdateOfficialTextInput,
@@ -222,6 +245,7 @@ export class CardLookupsController {
   }
 
   @Post('official-texts/:id/archive')
+  @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   archiveOfficialText(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.svc.archiveOfficialText(id);

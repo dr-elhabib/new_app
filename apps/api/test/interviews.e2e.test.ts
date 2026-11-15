@@ -325,4 +325,60 @@ describe('Interviews (2.22)', () => {
       expect(res.body).toMatchObject({ id: planned.body.id, status: 'DONE' });
     });
   });
+
+  it('diagnosis snapshot includes resources and conduct saves selectedResourceIds', async () => {
+    const { user: admin, password: adminPass } = await createUser(t.db, {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const adminAgent = await loginAgent(t, admin.email, adminPass);
+
+    const diagRes = await adminAgent.post('/api/admin/diagnoses').send({
+      categoryAr: 'صعوبات التعلم',
+      titleAr: 'عسر القراءة',
+      supports: [{ key: 's1', titleAr: 'أسلوب دعم', bodyAr: 'شرح' }],
+    });
+    const diagId = diagRes.body.id;
+
+    const ssRes = await adminAgent.post('/api/admin/support-students').send({
+      nameAr: 'بطاقة القراءة',
+    });
+    const ssId = ssRes.body.id;
+    await adminAgent.put(`/api/admin/diagnoses/${diagId}/support-students`).send({ ids: [ssId] });
+
+    const { user: adv, password: advPass } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const advAgent = await loginAgent(t, adv.email, advPass);
+
+    const intRes = await advAgent.post('/api/interviews').send({
+      kind: 'INDIVIDUAL',
+      diagnosisId: diagId,
+    });
+    expect(intRes.status).toBe(201);
+    const intId = intRes.body.id;
+    expect(intRes.body.diagnosisSnapshot.supportStudents).toHaveLength(1);
+    expect(intRes.body.diagnosisSnapshot.supportStudents[0].nameAr).toBe('بطاقة القراءة');
+
+    const conductRes = await advAgent.post(`/api/interviews/${intId}/conduct`).send({
+      conductedAt: new Date().toISOString(),
+      tickedSupportKeys: [],
+      selectedResourceIds: {
+        supportStudentIds: [ssId],
+        supportCounselorIds: [],
+        requiredProcedureIds: [],
+        directionShedIds: [],
+      },
+      outcome: 'RESOLVED',
+    });
+    expect(conductRes.status).toBe(200);
+    expect(conductRes.body.selectedResourceIds.supportStudentIds).toEqual([ssId]);
+
+    const getRes = await advAgent.get(`/api/interviews/${intId}`);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.selectedResourceIds.supportStudentIds).toEqual([ssId]);
+  });
 });

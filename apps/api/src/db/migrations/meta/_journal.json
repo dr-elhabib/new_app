@@ -218,6 +218,13 @@
       "when": 1794768783003,
       "tag": "0030_military_synch",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794769432359,
+      "tag": "0031_nebulous_northstar",
+      "breakpoints": true
     }
   ]
 }

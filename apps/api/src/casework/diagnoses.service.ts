@@ -128,12 +128,15 @@ export class DiagnosesService {
       throw new AppError(ErrorCode.NOT_FOUND);
     }
 
+    const resources = await this.resourcesService.getResourcesForDiagnosis(diagnosisId);
+
     return {
       id: row.id,
       version: row.version,
       titleAr: row.titleAr,
       categoryAr: row.categoryAr,
       supports: row.supports ?? [],
+      ...resources,
     };
   }
 

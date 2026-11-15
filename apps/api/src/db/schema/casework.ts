@@ -21,7 +21,9 @@ import type {
   InterviewKind,
   InterviewOutcome,
   InterviewStatus,
+  SelectedResourceIds,
 } from '@oriachad/shared';
+import { EMPTY_SELECTED_RESOURCE_IDS } from '@oriachad/shared';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
 import { students } from './students';
@@ -194,6 +196,10 @@ export const interviews = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    selectedResourceIds: jsonb('selected_resource_ids')
+      .$type<SelectedResourceIds>()
+      .notNull()
+      .default(EMPTY_SELECTED_RESOURCE_IDS),
     notes: text('notes'),
     confidentialNotes: text('confidential_notes'),
     outcome: varchar('outcome', { length: 20 }).$type<InterviewOutcome>(),

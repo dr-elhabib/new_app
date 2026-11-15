@@ -76,6 +76,10 @@ export interface DiagnosisSnapshot {
   titleAr: string;
   categoryAr: string;
   supports: DiagnosisSupport[];
+  supportStudents: SupportStudentDto[];
+  supportCounselors: SupportCounselorDto[];
+  requiredProcedures: RequiredProcedureDto[];
+  directionSheds: DirectionShedDto[];
 }
 
 export interface AdviserSupportDto {
@@ -127,9 +131,25 @@ export const interviewUpdateSchema = z.object({
 });
 export type InterviewUpdateInput = z.infer<typeof interviewUpdateSchema>;
 
+export const selectedResourceIdsSchema = z.object({
+  supportStudentIds: z.array(z.number().int().positive()).default([]),
+  supportCounselorIds: z.array(z.number().int().positive()).default([]),
+  requiredProcedureIds: z.array(z.number().int().positive()).default([]),
+  directionShedIds: z.array(z.number().int().positive()).default([]),
+});
+export type SelectedResourceIds = z.infer<typeof selectedResourceIdsSchema>;
+
+export const EMPTY_SELECTED_RESOURCE_IDS: SelectedResourceIds = {
+  supportStudentIds: [],
+  supportCounselorIds: [],
+  requiredProcedureIds: [],
+  directionShedIds: [],
+};
+
 export const interviewConductSchema = z.object({
   conductedAt: z.string().datetime().optional(),
   tickedSupportKeys: z.array(z.string()).default([]),
+  selectedResourceIds: selectedResourceIdsSchema.optional(),
   notes: z.string().nullable().optional(),
   confidentialNotes: z.string().nullable().optional(),
   outcome: interviewOutcomeEnum,
@@ -158,6 +178,7 @@ export interface InterviewView {
   status: InterviewStatus;
   diagnosisSnapshot: DiagnosisSnapshot | null;
   tickedSupportKeys: string[];
+  selectedResourceIds: SelectedResourceIds;
   notes: string | null;
   confidentialNotes?: string | null;
   outcome: InterviewOutcome | null;

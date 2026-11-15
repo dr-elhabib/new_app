@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AppError,
+  EMPTY_SELECTED_RESOURCE_IDS,
   ErrorCode,
   formatInterviewNumber,
   type InterviewConductInput,
@@ -284,6 +285,7 @@ export class InterviewsService {
           status: 'DONE',
           conductedAt,
           tickedSupportKeys: input.tickedSupportKeys ?? [],
+          selectedResourceIds: input.selectedResourceIds ?? EMPTY_SELECTED_RESOURCE_IDS,
           notes: input.notes !== undefined ? input.notes : existing.notes,
           confidentialNotes:
             input.confidentialNotes !== undefined
@@ -516,6 +518,7 @@ export class InterviewsService {
       status: row.status,
       diagnosisSnapshot: row.diagnosisSnapshot,
       tickedSupportKeys: row.tickedSupportKeys ?? [],
+      selectedResourceIds: row.selectedResourceIds ?? EMPTY_SELECTED_RESOURCE_IDS,
       notes: row.notes,
       confidentialNotes: row.confidentialNotes,
       outcome: row.outcome,

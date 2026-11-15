@@ -1,0 +1,1 @@
+ALTER TABLE "interviews" ADD COLUMN "selected_resource_ids" jsonb DEFAULT '{}'::jsonb NOT NULL;

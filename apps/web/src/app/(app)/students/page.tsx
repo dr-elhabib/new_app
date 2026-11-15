@@ -352,119 +352,129 @@ function StudentsContent() {
 
       {/* Import Modal */}
       {importModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-border max-h-[90vh] overflow-y-auto space-y-5 text-start">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-lg font-bold text-foreground">استيراد قائمة التلاميذ</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">استيراد قائمة التلاميذ</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  رفع ملف Excel (.xlsx أو .xls) المستخرج من الأرضية الرقمية لوزارة التربية الوطنية.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setImportModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-xl font-bold"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
               >
-                ×
+                ✕
               </button>
             </div>
 
-            <p className="text-sm text-muted-foreground">
-              قم برفع ملف Excel (.xlsx أو .xls) المستخرج من الأرضية الرقمية لوزارة التربية الوطنية.
-            </p>
+            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+              {importError && (
+                <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-xl text-xs font-medium">
+                  {importError}
+                </div>
+              )}
 
-            {importError && (
-              <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-sm">
-                {importError}
-              </div>
-            )}
+              {!checkReport ? (
+                <div className="space-y-4">
+                  <OdooBinaryFile
+                    filename={selectedFile?.name}
+                    sizeBytes={selectedFile?.size}
+                    accept=".xlsx,.xls"
+                    onUpload={(file) => setSelectedFile(file)}
+                    onClear={() => setSelectedFile(null)}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div className="bg-muted/50 p-3 rounded-xl border border-border text-center">
+                      <div className="text-xs text-muted-foreground">إجمالي الصفوف</div>
+                      <div className="text-lg font-bold text-foreground tabular-nums">
+                        {checkReport.totalRows}
+                      </div>
+                    </div>
+                    <div className="bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20 text-center">
+                      <div className="text-xs text-emerald-700">الصفوف الصالحة</div>
+                      <div className="text-lg font-bold text-emerald-800 tabular-nums">
+                        {checkReport.validRows}
+                      </div>
+                    </div>
+                    <div className="bg-amber-500/10 p-3 rounded-xl border border-amber-500/20 text-center">
+                      <div className="text-xs text-amber-700">التنبيهات والملاحظات</div>
+                      <div className="text-lg font-bold text-amber-800 tabular-nums">
+                        {checkReport.issues.length}
+                      </div>
+                    </div>
+                  </div>
 
-            {!checkReport ? (
-              <div className="space-y-4">
-                <OdooBinaryFile
-                  filename={selectedFile?.name}
-                  sizeBytes={selectedFile?.size}
-                  accept=".xlsx,.xls"
-                  onUpload={(file) => setSelectedFile(file)}
-                  onClear={() => setSelectedFile(null)}
-                />
+                  {checkReport.issues.filter((i) => i.code === 'CLASS_MISSING').length > 0 && (
+                    <div className="p-3.5 bg-secondary border border-border text-secondary-foreground rounded-xl text-xs space-y-1.5">
+                      <div className="font-bold flex items-center gap-1">
+                        <span>ℹ️</span> أقسام جديدة سيتم إنشاؤها تلقائيًا:
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {checkReport.issues
+                          .filter((i) => i.code === 'CLASS_MISSING')
+                          .map((i, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 bg-background border border-border rounded-md text-foreground font-semibold shadow-2xs"
+                            >
+                              {i.value ? formatClassCodeAr(i.value) : ''}
+                            </span>
+                          ))}
+                      </div>
+                    </div>
+                  )}
 
-                <div className="flex justify-end gap-3 pt-2">
-                  <Button type="button" variant="outline" onClick={() => setImportModalOpen(false)}>
+                  {checkReport.issues.filter((i) => i.code !== 'CLASS_MISSING').length > 0 && (
+                    <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-xl text-xs space-y-1">
+                      <div className="font-bold">أخطاء في البيانات تمنع الاستيراد:</div>
+                      <ul className="list-disc list-inside space-y-0.5 max-h-36 overflow-y-auto">
+                        {checkReport.issues
+                          .filter((i) => i.code !== 'CLASS_MISSING')
+                          .map((i, idx) => (
+                            <li key={idx}>
+                              صف {i.row}: {i.column ? `عمود ${i.column} - ` : ''}
+                              {i.code} {i.value ? `(${i.value})` : ''}
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Pinned Footer */}
+            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-between items-center shrink-0">
+              {!checkReport ? (
+                <div className="flex justify-end gap-2 w-full">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setImportModalOpen(false)}>
                     إلغاء
                   </Button>
                   <Button
                     type="button"
+                    size="sm"
                     disabled={!selectedFile || uploading}
                     onClick={handleCheckFile}
                   >
                     {uploading ? 'جاري الفحص…' : 'فحص الملف'}
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="bg-muted/50 p-3 rounded-lg border border-border text-center">
-                    <div className="text-xs text-muted-foreground">إجمالي الصفوف</div>
-                    <div className="text-lg font-bold text-foreground tabular-nums">
-                      {checkReport.totalRows}
-                    </div>
-                  </div>
-                  <div className="bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20 text-center">
-                    <div className="text-xs text-emerald-700">الصفوف الصالحة</div>
-                    <div className="text-lg font-bold text-emerald-800 tabular-nums">
-                      {checkReport.validRows}
-                    </div>
-                  </div>
-                  <div className="bg-amber-500/10 p-3 rounded-lg border border-amber-500/20 text-center">
-                    <div className="text-xs text-amber-700">التنبيهات والملاحظات</div>
-                    <div className="text-lg font-bold text-amber-800 tabular-nums">
-                      {checkReport.issues.length}
-                    </div>
-                  </div>
-                </div>
-
-                {checkReport.issues.filter((i) => i.code === 'CLASS_MISSING').length > 0 && (
-                  <div className="p-3 bg-secondary border border-border text-secondary-foreground rounded-lg text-xs space-y-1">
-                    <div className="font-bold flex items-center gap-1">
-                      <span>ℹ️</span> أقسام جديدة سيتم إنشاؤها تلقائيًا:
-                    </div>
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {checkReport.issues
-                        .filter((i) => i.code === 'CLASS_MISSING')
-                        .map((i, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2 py-0.5 bg-background border border-border rounded text-foreground font-semibold"
-                          >
-                            {i.value ? formatClassCodeAr(i.value) : ''}
-                          </span>
-                        ))}
-                    </div>
-                  </div>
-                )}
-
-                {checkReport.issues.filter((i) => i.code !== 'CLASS_MISSING').length > 0 && (
-                  <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-xs space-y-1">
-                    <div className="font-bold">أخطاء في البيانات تمنع الاستيراد:</div>
-                    <ul className="list-disc list-inside space-y-0.5 max-h-32 overflow-y-auto">
-                      {checkReport.issues
-                        .filter((i) => i.code !== 'CLASS_MISSING')
-                        .map((i, idx) => (
-                          <li key={idx}>
-                            صف {i.row}: {i.column ? `عمود ${i.column} - ` : ''}
-                            {i.code} {i.value ? `(${i.value})` : ''}
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="flex justify-between items-center pt-3 border-t border-border">
+              ) : (
+                <>
                   <button
                     type="button"
                     onClick={() => {
                       setCheckReport(null);
                       setSelectedFile(null);
                     }}
-                    className="text-xs text-muted-foreground hover:text-foreground"
+                    className="text-xs text-muted-foreground hover:text-foreground font-medium"
                   >
                     ← اختيار ملف آخر
                   </button>
@@ -473,30 +483,32 @@ function StudentsContent() {
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       onClick={() => setImportModalOpen(false)}
                     >
                       إلغاء
                     </Button>
                     <Button
                       type="button"
+                      size="sm"
                       disabled={!checkReport.canCommit || committing}
                       onClick={() => setConfirmCommitOpen(true)}
                     >
                       {committing ? 'جاري الحفظ…' : 'تأكيد واستيراد'}
                     </Button>
                   </div>
-                </div>
+                </>
+              )}
+            </div>
 
-                <OdooConfirmDialog
-                  open={confirmCommitOpen}
-                  onOpenChange={setConfirmCommitOpen}
-                  title="تأكيد اعتماد الاستيراد"
-                  description={`سيتم استيراد ${checkReport.validRows} تلميذ وحفظهم في قاعدة البيانات.`}
-                  confirmLabel="تأكيد واستيراد"
-                  onConfirm={handleCommit}
-                />
-              </div>
-            )}
+            <OdooConfirmDialog
+              open={confirmCommitOpen}
+              onOpenChange={setConfirmCommitOpen}
+              title="تأكيد اعتماد الاستيراد"
+              description={`سيتم استيراد ${checkReport?.validRows ?? 0} تلميذ وحفظهم في قاعدة البيانات.`}
+              confirmLabel="تأكيد واستيراد"
+              onConfirm={handleCommit}
+            />
           </div>
         </div>
       )}

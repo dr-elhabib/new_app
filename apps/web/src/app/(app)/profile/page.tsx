@@ -612,88 +612,119 @@ export default function ProfilePage() {
       {/* Staff Modal */}
       {staffModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-lg bg-card p-6 shadow-xl space-y-4 border border-border">
-            <h3 className="text-lg font-bold text-foreground">
-              {editingStaffId ? 'تعديل بيانات موظف' : 'إضافة موظف إلى الطاقم'}
-            </h3>
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                  {editingStaffId ? '✎' : '+'}
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-foreground">
+                    {editingStaffId ? 'تعديل بيانات موظف' : 'إضافة موظف إلى الطاقم'}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    إدارة أعضاء الطاقم الإداري والتربوي بالمؤسسة.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStaffModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
 
-            {staffError && (
-              <div className="rounded bg-rose-50 p-2.5 text-xs text-rose-700">{staffError}</div>
-            )}
+            <form onSubmit={handleSaveStaff} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+                {staffError && (
+                  <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-xs text-destructive font-medium">
+                    {staffError}
+                  </div>
+                )}
 
-            <form onSubmit={handleSaveStaff} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-foreground mb-1">
-                  الرتبة / الصفة
-                </label>
-                <OdooSelection
-                  value={staffRole}
-                  onChange={(val) => setStaffRole(val as StaffRole)}
-                  options={[
-                    { value: 'DIRECTOR', label: STAFF_ROLE_LABELS.DIRECTOR },
-                    { value: 'DEPUTY_DIRECTOR', label: STAFF_ROLE_LABELS.DEPUTY_DIRECTOR },
-                    { value: 'SUPERVISOR_GENERAL', label: STAFF_ROLE_LABELS.SUPERVISOR_GENERAL },
-                    { value: 'SUPERVISOR', label: STAFF_ROLE_LABELS.SUPERVISOR },
-                    { value: 'OTHER', label: STAFF_ROLE_LABELS.OTHER },
-                  ]}
-                />
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-foreground">
+                    الرتبة / الصفة <span className="text-destructive">*</span>
+                  </label>
+                  <OdooSelection
+                    value={staffRole}
+                    onChange={(val) => setStaffRole(val as StaffRole)}
+                    options={[
+                      { value: 'DIRECTOR', label: STAFF_ROLE_LABELS.DIRECTOR },
+                      { value: 'DEPUTY_DIRECTOR', label: STAFF_ROLE_LABELS.DEPUTY_DIRECTOR },
+                      { value: 'SUPERVISOR_GENERAL', label: STAFF_ROLE_LABELS.SUPERVISOR_GENERAL },
+                      { value: 'SUPERVISOR', label: STAFF_ROLE_LABELS.SUPERVISOR },
+                      { value: 'OTHER', label: STAFF_ROLE_LABELS.OTHER },
+                    ]}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-foreground">
+                    الاسم واللقب <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={staffName}
+                    onChange={(e) => setStaffName(e.target.value)}
+                    placeholder="محمد بلقاسم"
+                    className="w-full rounded-lg border border-input bg-background p-2.5 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-foreground">
+                    رقم الهاتف
+                  </label>
+                  <OdooPhone
+                    value={staffPhone}
+                    onChange={setStaffPhone}
+                    placeholder="06XX XX XX XX"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-foreground">
+                    البريد الإلكتروني
+                  </label>
+                  <OdooEmail
+                    value={staffEmail}
+                    onChange={setStaffEmail}
+                    placeholder="staff@example.dz"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-foreground mb-1">
-                  الاسم واللقب
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={staffName}
-                  onChange={(e) => setStaffName(e.target.value)}
-                  placeholder="محمد بلقاسم"
-                  className="w-full rounded-md border border-input bg-background p-2 text-sm text-foreground transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:border-ring"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-foreground mb-1">
-                  رقم الهاتف
-                </label>
-                <OdooPhone
-                  value={staffPhone}
-                  onChange={setStaffPhone}
-                  placeholder="06XX XX XX XX"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-foreground mb-1">
-                  البريد الإلكتروني
-                </label>
-                <OdooEmail
-                  value={staffEmail}
-                  onChange={setStaffEmail}
-                  placeholder="staff@example.dz"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setStaffModalOpen(false)}
-                  className="rounded border border-border px-4 py-2 text-xs text-foreground hover:bg-muted/40"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingStaff}
-                  className="rounded bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-                >
-                  {savingStaff ? 'جاري الحفظ…' : 'حفظ'}
-                </button>
+              {/* Pinned Footer */}
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                <span className="text-xs text-muted-foreground text-center sm:text-start">
+                  بيانات الموظف تظهر في تقارير ومراسلات المؤسسة.
+                </span>
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setStaffModalOpen(false)}
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingStaff}
+                    className="inline-flex h-9 items-center justify-center rounded-lg bg-primary text-primary-foreground px-5 text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-xs"
+                  >
+                    {savingStaff ? 'جاري الحفظ…' : 'حفظ'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

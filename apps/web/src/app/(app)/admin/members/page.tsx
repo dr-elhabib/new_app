@@ -369,43 +369,66 @@ export default function AdminMembersPage() {
 
       {/* Reject Reason Modal */}
       {rejectingUserId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form
-            onSubmit={handleConfirmReject}
-            className="w-full max-w-md rounded-xl bg-card border border-border p-6 shadow-xl"
-          >
-            <h2 className="mb-3 text-lg font-bold text-foreground">رفض طلب التسجيل</h2>
-            <p className="mb-4 text-xs text-muted-foreground">
-              يرجى كتابة سبب الرفض؛ سيصل هذا السبب في رسالة بريد إلكتروني للمستشار.
-            </p>
-            <textarea
-              required
-              rows={4}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="مثال: شهادة العمل غير واضحة المعالم، يرجى إعادة رفع مسح ضوئي عالي الجودة."
-              className="w-full rounded-md border border-input bg-background p-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-            <div className="mt-4 flex justify-end gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h2 className="text-base font-bold text-foreground">رفض طلب التسجيل</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  يرجى كتابة سبب الرفض؛ سيصل هذا السبب في رسالة بريد إلكتروني للمستشار.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   setRejectingUserId(null);
                   setRejectReason('');
                 }}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm text-muted-foreground hover:bg-muted transition-colors"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
               >
-                إلغاء
-              </button>
-              <button
-                type="submit"
-                disabled={rejecting || rejectReason.trim().length < 3}
-                className="inline-flex h-9 items-center justify-center rounded-md bg-destructive text-destructive-foreground px-4 text-sm font-semibold hover:bg-destructive/90 disabled:opacity-50 transition-colors"
-              >
-                {rejecting ? 'جاري الرفض…' : 'تأكيد الرفض'}
+                ✕
               </button>
             </div>
-          </form>
+
+            <form onSubmit={handleConfirmReject} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">
+                    سبب الرفض <span className="text-destructive">*</span>
+                  </label>
+                  <textarea
+                    required
+                    rows={4}
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="مثال: شهادة العمل غير واضحة المعالم، يرجى إعادة رفع مسح ضوئي عالي الجودة."
+                    className="w-full rounded-lg border border-input bg-background p-3 text-sm text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRejectingUserId(null);
+                    setRejectReason('');
+                  }}
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={rejecting || rejectReason.trim().length < 3}
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-destructive text-destructive-foreground px-5 text-xs font-semibold hover:bg-destructive/90 disabled:opacity-50 transition-colors shadow-xs"
+                >
+                  {rejecting ? 'جاري الرفض…' : 'تأكيد الرفض'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

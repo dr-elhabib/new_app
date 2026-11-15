@@ -554,31 +554,51 @@ export default function StudentDetailPage({
 
       {/* Change Class Modal */}
       {changeClassModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-card border border-border rounded-xl p-6 max-w-md w-full space-y-4 shadow-lg">
-            <h3 className="text-base font-bold text-foreground">تغيير قسم التلميذ</h3>
-            <p className="text-xs text-muted-foreground">
-              اختر القسم الجديد لنقل التلميذ إليه:
-            </p>
-            <select
-              value={targetClassId}
-              onChange={(e) => setTargetClassId(Number(e.target.value))}
-              className="w-full text-xs rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <option value="">اختر القسم…</option>
-              {classesList.map((cls) => (
-                <option key={cls.id} value={cls.id}>
-                  {formatClassCodeAr(cls.code)} ({formatLevelAr(cls.level)})
-                </option>
-              ))}
-            </select>
-            <div className="flex justify-end gap-2 pt-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-base font-bold text-foreground">تغيير قسم التلميذ</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  نقل التلميذ إلى قسم آخر داخل المؤسسة.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChangeClassModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-foreground">
+                  القسم الجديد <span className="text-destructive">*</span>
+                </label>
+                <select
+                  value={targetClassId}
+                  onChange={(e) => setTargetClassId(Number(e.target.value))}
+                  className="w-full text-sm rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none shadow-xs"
+                >
+                  <option value="">اختر القسم الجديد…</option>
+                  {classesList.map((cls) => (
+                    <option key={cls.id} value={cls.id}>
+                      {formatClassCodeAr(cls.code)} ({formatLevelAr(cls.level)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setChangeClassModalOpen(false)}
                 disabled={changingClass}
-                className="text-xs"
               >
                 إلغاء
               </Button>
@@ -586,7 +606,6 @@ export default function StudentDetailPage({
                 size="sm"
                 onClick={handleChangeClass}
                 disabled={changingClass || !targetClassId}
-                className="text-xs"
               >
                 {changingClass ? 'جاري النقل…' : 'تأكيد النقل'}
               </Button>
@@ -597,14 +616,30 @@ export default function StudentDetailPage({
 
       {/* Remove / Transfer Modal */}
       {removeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-card border border-border rounded-xl p-6 max-w-md w-full space-y-4 shadow-lg">
-            <h3 className="text-base font-bold text-foreground">تسجيل مغادرة أو شطب</h3>
-            <div className="space-y-3 text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
-                <label className="block text-xs font-medium text-foreground mb-1">نوع العملية</label>
-                <div className="flex gap-4">
-                  <label className="flex items-center gap-1.5 cursor-pointer">
+                <h3 className="text-base font-bold text-foreground">تسجيل مغادرة أو شطب التلميذ</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  تسجيل انتقال التلميذ إلى مؤسسة أخرى أو شطبه من السجلات.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRemoveModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0 text-xs">
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-foreground">نوع العملية</label>
+                <div className="flex flex-col sm:flex-row gap-3 bg-muted/20 p-3 rounded-xl border border-border">
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground">
                     <input
                       type="radio"
                       name="removeKind"
@@ -613,36 +648,35 @@ export default function StudentDetailPage({
                     />
                     <span>تحويل إلى مؤسسة أخرى</span>
                   </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground">
                     <input
                       type="radio"
                       name="removeKind"
                       checked={removeKind === 'REMOVED'}
                       onChange={() => setRemoveKind('REMOVED')}
                     />
-                    <span>شطب نهائي</span>
+                    <span>شطب نهائي من المؤسسة</span>
                   </label>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-foreground mb-1">تاريخ العملية</label>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-foreground">تاريخ العملية</label>
                 <input
                   type="date"
                   value={leftOn}
                   onChange={(e) => setLeftOn(e.target.value)}
-                  className="w-full text-xs rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="w-full text-xs rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none shadow-xs"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setRemoveModalOpen(false)}
                 disabled={removing}
-                className="text-xs"
               >
                 إلغاء
               </Button>
@@ -651,9 +685,8 @@ export default function StudentDetailPage({
                 size="sm"
                 onClick={handleRemove}
                 disabled={removing}
-                className="text-xs"
               >
-                {removing ? 'جاري الحفظ…' : 'تأكيد'}
+                {removing ? 'جاري الحفظ…' : 'تأكيد العملية'}
               </Button>
             </div>
           </div>

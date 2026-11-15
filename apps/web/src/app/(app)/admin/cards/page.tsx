@@ -304,14 +304,35 @@ export default function AdminReferenceCardsPage() {
 
       {/* Publish Modal */}
       {publishCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-card border border-border rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
-            <h3 className="text-lg font-bold text-foreground">
-              نشر البطاقة: {publishCard.titleAr} (v{publishCard.version})
-            </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                  🚀
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-foreground">
+                    نشر البطاقة: {publishCard.titleAr}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    الإصدار الحالي: v{publishCard.version} · رمز البطاقة: {publishCard.code}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPublishCard(null)}
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
 
             {publishReport ? (
-              <div className="space-y-4">
+              <div className="p-6 space-y-4">
                 <div className="p-4 rounded-xl bg-emerald-500/10 text-emerald-800 border border-emerald-500/20 text-sm">
                   ✓ تم نشر البطاقة بنجاح!
                   <ul className="list-disc list-inside mt-2 space-y-1">
@@ -320,108 +341,115 @@ export default function AdminReferenceCardsPage() {
                     <li>تم تخطي: {publishReport.skipped} مستشار</li>
                   </ul>
                 </div>
-                <div className="flex justify-end">
+                <div className="flex justify-end pt-3 border-t border-border">
                   <button
                     type="button"
                     onClick={() => setPublishCard(null)}
-                    className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
+                    className="inline-flex h-9 items-center justify-center rounded-lg bg-primary text-primary-foreground px-5 text-xs font-semibold hover:bg-primary/90 transition-colors shadow-xs"
                   >
                     إغلاق
                   </button>
                 </div>
               </div>
             ) : (
-              <form onSubmit={handlePublishSubmit} className="space-y-4">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium text-foreground">
-                    ملاحظة الإصدار (تظهر في سجل التغييرات):
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="مثال: إضافة خطوة تحميل استمارة الرغبات"
-                    value={publishNote}
-                    onChange={(e) => setPublishNote(e.target.value)}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-foreground">الفئة المستهدفة بالنشر:</label>
-                  <div className="space-y-2 text-sm">
-                    <label className="flex items-center gap-2 cursor-pointer text-foreground">
-                      <input
-                        type="radio"
-                        name="targetKind"
-                        checked={targetKind === 'ALL'}
-                        onChange={() => setTargetKind('ALL')}
-                      />
-                      <span>جميع المستشارين المشتركين</span>
+              <form onSubmit={handlePublishSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+                <div className="px-6 py-6 space-y-5 overflow-y-auto flex-1 min-h-0">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">
+                      ملاحظة الإصدار (تظهر في سجل التغييرات) <span className="text-destructive">*</span>
                     </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="مثال: إضافة خطوة تحميل استمارة الرغبات"
+                      value={publishNote}
+                      onChange={(e) => setPublishNote(e.target.value)}
+                      className="flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    />
+                  </div>
 
-                    <label className="flex items-center gap-2 cursor-pointer text-foreground">
-                      <input
-                        type="radio"
-                        name="targetKind"
-                        checked={targetKind === 'SCHOOL_TYPE'}
-                        onChange={() => setTargetKind('SCHOOL_TYPE')}
-                      />
-                      <span>حسب الطور التعليمي للمؤسسة</span>
-                    </label>
-
-                    {targetKind === 'SCHOOL_TYPE' && (
-                      <div className="pr-6">
-                        <select
-                          value={targetSchoolType}
-                          onChange={(e) => setTargetSchoolType(e.target.value as SchoolType)}
-                          className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                          <option value={SchoolType.PRIMARY}>الابتدائي</option>
-                          <option value={SchoolType.MIDDLE}>المتوسط</option>
-                          <option value={SchoolType.SECONDARY}>الثانوي</option>
-                        </select>
-                      </div>
-                    )}
-
-                    <label className="flex items-center gap-2 cursor-pointer text-foreground">
-                      <input
-                        type="radio"
-                        name="targetKind"
-                        checked={targetKind === 'ADVISERS'}
-                        onChange={() => setTargetKind('ADVISERS')}
-                      />
-                      <span>مستشارون محددون (معرّفات)</span>
-                    </label>
-
-                    {targetKind === 'ADVISERS' && (
-                      <div className="pr-6">
+                  <div className="space-y-3 pt-2">
+                    <label className="text-xs font-semibold text-foreground">الفئة المستهدفة بالنشر:</label>
+                    <div className="space-y-2 text-sm bg-muted/20 p-4 rounded-xl border border-border">
+                      <label className="flex items-center gap-2 cursor-pointer text-foreground">
                         <input
-                          type="text"
-                          placeholder="أدخل معرّفات المستخدمين مفصولة بفاصلة: 1, 2, 5"
-                          value={targetUserIds}
-                          onChange={(e) => setTargetUserIds(e.target.value)}
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          type="radio"
+                          name="targetKind"
+                          checked={targetKind === 'ALL'}
+                          onChange={() => setTargetKind('ALL')}
                         />
-                      </div>
-                    )}
+                        <span>جميع المستشارين المشتركين في المنصة</span>
+                      </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                        <input
+                          type="radio"
+                          name="targetKind"
+                          checked={targetKind === 'SCHOOL_TYPE'}
+                          onChange={() => setTargetKind('SCHOOL_TYPE')}
+                        />
+                        <span>حسب الطور التعليمي للمؤسسة</span>
+                      </label>
+
+                      {targetKind === 'SCHOOL_TYPE' && (
+                        <div className="pr-6 pt-1">
+                          <select
+                            value={targetSchoolType}
+                            onChange={(e) => setTargetSchoolType(e.target.value as SchoolType)}
+                            className="flex h-9 rounded-lg border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          >
+                            <option value={SchoolType.PRIMARY}>الابتدائي</option>
+                            <option value={SchoolType.MIDDLE}>المتوسط</option>
+                            <option value={SchoolType.SECONDARY}>الثانوي</option>
+                          </select>
+                        </div>
+                      )}
+
+                      <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                        <input
+                          type="radio"
+                          name="targetKind"
+                          checked={targetKind === 'ADVISERS'}
+                          onChange={() => setTargetKind('ADVISERS')}
+                        />
+                        <span>مستشارون محددون (معرّفات)</span>
+                      </label>
+
+                      {targetKind === 'ADVISERS' && (
+                        <div className="pr-6 pt-1">
+                          <input
+                            type="text"
+                            placeholder="أدخل معرّفات المستخدمين مفصولة بفاصلة: 1, 2, 5"
+                            value={targetUserIds}
+                            onChange={(e) => setTargetUserIds(e.target.value)}
+                            className="flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-3 border-t border-border">
-                  <button
-                    type="button"
-                    onClick={() => setPublishCard(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted transition-colors"
-                  >
-                    إلغاء
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={publishing}
-                    className="inline-flex h-9 items-center justify-center rounded-md bg-primary text-primary-foreground px-4 text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                  >
-                    {publishing ? 'جاري النشر…' : 'تأكيد النشر'}
-                  </button>
+                <div className="px-6 py-4 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                  <span className="text-xs text-muted-foreground text-center sm:text-start">
+                    سيتم إرسال إشعارات فورية لجميع المستشارين المستهدفين.
+                  </span>
+                  <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setPublishCard(null)}
+                      className="inline-flex h-9 items-center justify-center rounded-lg border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={publishing || !publishNote.trim()}
+                      className="inline-flex h-9 items-center justify-center rounded-lg bg-primary text-primary-foreground px-5 text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-xs"
+                    >
+                      {publishing ? 'جاري النشر…' : 'تأكيد النشر'}
+                    </button>
+                  </div>
                 </div>
               </form>
             )}

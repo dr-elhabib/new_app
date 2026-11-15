@@ -9,7 +9,8 @@ import {
 } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
-import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooEmptyState, OdooInput } from '@/components/odoo/inputs';
+import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { ApiClientError, apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
@@ -382,199 +383,241 @@ export default function AdminSchoolYearsPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-card border border-border p-6 shadow-xl">
-            <h2 className="text-xl font-bold text-foreground">
-              {editingId ? 'تعديل السنة الدراسية' : 'إضافة سنة دراسية جديدة'}
-            </h2>
-
-            {formError && (
-              <div className="mt-4 rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive flex items-center gap-2 font-medium">
-                <span className="text-base select-none">⚠️</span>
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <form onSubmit={saveYear} className="mt-4 space-y-6">
-              {/* Year details */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="w-full max-w-4xl lg:max-w-5xl h-[90vh] max-h-[840px] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                  {editingId ? '✎' : '+'}
+                </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground">
-                    السنة (مثال: 2027/2028)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="2027/2028"
-                    value={label}
-                    onChange={(e) => setLabel(e.target.value)}
-                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    صيغة السنة: عام/عام (مثال: 2027/2028)
+                  <h2 className="text-lg font-bold text-foreground">
+                    {editingId ? 'تعديل السنة الدراسية' : 'إضافة سنة دراسية جديدة'}
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    تحديد مواعيد الفصول الدراسية الثلاثة وفترات الامتحانات والعطل الرسمية المبرمجة.
                   </p>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">
-                    تاريخ بداية السنة
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={startsOn}
-                    onChange={(e) => setStartsOn(e.target.value)}
-                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">
-                    تاريخ نهاية السنة
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={endsOn}
-                    onChange={(e) => setEndsOn(e.target.value)}
-                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
 
-              {/* Terms */}
-              <div className="space-y-3">
-                <h3 className="font-semibold text-foreground">الفصول الدراسية</h3>
-                {terms.map((t, idx) => (
-                  <div
-                    key={t.term}
-                    className="rounded-xl border border-border bg-muted/50 p-4 space-y-3"
-                  >
-                    <span className="font-medium text-primary">{TERM_NAMES[t.term]}</span>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                      <div>
-                        <label className="block text-xs text-muted-foreground">بداية الفصل</label>
-                        <input
-                          type="date"
-                          required
-                          value={t.startsOn}
-                          onChange={(e) => handleTermChange(idx, 'startsOn', e.target.value)}
-                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-muted-foreground">نهاية الفصل</label>
-                        <input
-                          type="date"
-                          required
-                          value={t.endsOn}
-                          onChange={(e) => handleTermChange(idx, 'endsOn', e.target.value)}
-                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-muted-foreground">بداية الامتحانات</label>
-                        <input
-                          type="date"
-                          value={t.examStartsOn || ''}
-                          onChange={(e) => handleTermChange(idx, 'examStartsOn', e.target.value)}
-                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-muted-foreground">نهاية الامتحانات</label>
-                        <input
-                          type="date"
-                          value={t.examEndsOn || ''}
-                          onChange={(e) => handleTermChange(idx, 'examEndsOn', e.target.value)}
-                          className="mt-1 flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        />
-                      </div>
+            {/* Modal Form */}
+            <form onSubmit={saveYear} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="px-6 py-6 space-y-6 overflow-y-auto flex-1 min-h-0">
+                {formError && (
+                  <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive flex items-center gap-2 font-medium">
+                    <span className="text-base select-none">⚠️</span>
+                    <span>{formError}</span>
+                  </div>
+                )}
+
+                {/* 1. Year details */}
+                <OdooGroup title="البيانات العامة للسنة الدراسية" colSpan={2}>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 col-span-full">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-foreground">
+                        السنة الدراسية <span className="text-destructive">*</span>
+                      </label>
+                      <OdooInput
+                        type="text"
+                        required
+                        placeholder="2027/2028"
+                        value={label}
+                        onChange={(e) => setLabel(e.target.value)}
+                        onClear={() => setLabel('')}
+                      />
+                      <p className="text-[11px] text-muted-foreground">صيغة السنة: عام/عام (مثال: 2027/2028)</p>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-foreground">
+                        تاريخ بداية السنة <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={startsOn}
+                        onChange={(e) => setStartsOn(e.target.value)}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-foreground">
+                        تاريخ نهاية السنة <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={endsOn}
+                        onChange={(e) => setEndsOn(e.target.value)}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      />
                     </div>
                   </div>
-                ))}
-              </div>
+                </OdooGroup>
 
-              {/* Holidays */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-foreground">العطل الرسمية</h3>
-                  <button
-                    type="button"
-                    onClick={addHoliday}
-                    className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted transition-colors"
-                  >
-                    + إضافة عطلة
-                  </button>
-                </div>
+                <OdooSeparator />
 
-                {holidays.length === 0 ? (
-                  <p className="text-xs text-muted-foreground italic">لا توجد عطل مضافة</p>
-                ) : (
-                  <div className="space-y-2">
-                    {holidays.map((h, hIdx) => (
+                {/* 2. Terms */}
+                <OdooGroup title="الفصول الدراسية الثلاثة" colSpan={2}>
+                  <div className="space-y-3 col-span-full">
+                    {terms.map((t, idx) => (
                       <div
-                        key={hIdx}
-                        className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-3"
+                        key={t.term}
+                        className="rounded-xl border border-border bg-card/60 p-4 space-y-3 shadow-2xs"
                       >
-                        <div className="flex-1 min-w-[150px]">
-                          <input
-                            type="text"
-                            required
-                            placeholder="اسم العطلة (مثل: عطلة الشتاء)"
-                            value={h.label}
-                            onChange={(e) => updateHoliday(hIdx, 'label', e.target.value)}
-                            className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                          />
+                        <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary inline-block">
+                          {TERM_NAMES[t.term]}
+                        </span>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                          <div className="space-y-1">
+                            <label className="block text-xs font-medium text-muted-foreground">بداية الفصل</label>
+                            <input
+                              type="date"
+                              required
+                              value={t.startsOn}
+                              onChange={(e) => handleTermChange(idx, 'startsOn', e.target.value)}
+                              className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-xs font-medium text-muted-foreground">نهاية الفصل</label>
+                            <input
+                              type="date"
+                              required
+                              value={t.endsOn}
+                              onChange={(e) => handleTermChange(idx, 'endsOn', e.target.value)}
+                              className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-xs font-medium text-muted-foreground">بداية الامتحانات</label>
+                            <input
+                              type="date"
+                              value={t.examStartsOn || ''}
+                              onChange={(e) => handleTermChange(idx, 'examStartsOn', e.target.value)}
+                              className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-xs font-medium text-muted-foreground">نهاية الامتحانات</label>
+                            <input
+                              type="date"
+                              value={t.examEndsOn || ''}
+                              onChange={(e) => handleTermChange(idx, 'examEndsOn', e.target.value)}
+                              className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <input
-                            type="date"
-                            required
-                            value={h.startsOn}
-                            onChange={(e) => updateHoliday(hIdx, 'startsOn', e.target.value)}
-                            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                          />
-                        </div>
-                        <div>
-                          <input
-                            type="date"
-                            required
-                            value={h.endsOn}
-                            onChange={(e) => updateHoliday(hIdx, 'endsOn', e.target.value)}
-                            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeHoliday(hIdx)}
-                          className="text-xs text-destructive hover:underline"
-                        >
-                          حذف
-                        </button>
                       </div>
                     ))}
                   </div>
-                )}
+                </OdooGroup>
+
+                <OdooSeparator />
+
+                {/* 3. Holidays */}
+                <OdooGroup title="العطل الرسمية المبرمجة" colSpan={2}>
+                  <div className="space-y-3 col-span-full">
+                    <div className="flex items-center justify-between pb-1">
+                      <span className="text-xs text-muted-foreground">
+                        عدد العطل المسجلة: <strong className="text-foreground tabular-nums">{holidays.length}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={addHoliday}
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold hover:bg-muted transition-colors shadow-2xs"
+                      >
+                        + إضافة عطلة
+                      </button>
+                    </div>
+
+                    {holidays.length === 0 ? (
+                      <p className="text-xs text-muted-foreground italic bg-muted/20 p-3 rounded-lg border border-dashed border-border text-center">
+                        لا توجد عطل رسمية مضافة بعد.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {holidays.map((h, hIdx) => (
+                          <div
+                            key={hIdx}
+                            className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-2xs"
+                          >
+                            <div className="flex-1 min-w-[180px]">
+                              <OdooInput
+                                type="text"
+                                required
+                                placeholder="اسم العطلة (مثل: عطلة الشتاء)"
+                                value={h.label}
+                                onChange={(e) => updateHoliday(hIdx, 'label', e.target.value)}
+                                onClear={() => updateHoliday(hIdx, 'label', '')}
+                              />
+                            </div>
+                            <div className="w-36">
+                              <input
+                                type="date"
+                                required
+                                value={h.startsOn}
+                                onChange={(e) => updateHoliday(hIdx, 'startsOn', e.target.value)}
+                                className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              />
+                            </div>
+                            <div className="w-36">
+                              <input
+                                type="date"
+                                required
+                                value={h.endsOn}
+                                onChange={(e) => updateHoliday(hIdx, 'endsOn', e.target.value)}
+                                className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-xs shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeHoliday(hIdx)}
+                              className="text-xs text-destructive hover:bg-destructive/10 px-2 py-1.5 rounded font-medium transition-colors"
+                            >
+                              حذف
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </OdooGroup>
               </div>
 
-              {/* Actions */}
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm text-muted-foreground hover:bg-muted transition-colors"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary text-primary-foreground px-5 text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                >
-                  {saving ? 'جاري الحفظ…' : 'حفظ'}
-                </button>
+              {/* Pinned Modal Footer */}
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                <span className="text-xs text-muted-foreground text-center sm:text-start">
+                  نشر السنة الدراسية يجعلها السنة النشطة المعتمدة في كافة سجلات المؤسسة.
+                </span>
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex h-9 items-center justify-center rounded-lg bg-primary text-primary-foreground px-5 text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-xs"
+                  >
+                    {saving ? 'جاري الحفظ…' : 'حفظ السنة الدراسية'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

@@ -511,31 +511,32 @@ function ProfessorsContent() {
 
       {/* Free Slots Modal */}
       {slotModalProf && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl max-w-lg w-full p-6 shadow-xl border border-border space-y-4 text-start">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="font-display text-base font-bold text-foreground">
-                الساعات الشاغرة للأستاذ: {slotModalProf.fullName}
-              </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="font-display text-base font-bold text-foreground">
+                  الساعات الشاغرة للأستاذ: {slotModalProf.fullName}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  حدد الفترات الزمنية الأسبوعية التي يكون فيها الأستاذ متاحاً لمقابلات التوجيه أو التنسيق.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setSlotModalProf(null)}
-                className="text-muted-foreground hover:text-foreground text-xl font-bold"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
               >
-                ×
+                ✕
               </button>
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              حدد الفترات الزمنية الأسبوعية التي يكون فيها الأستاذ متاحاً لمقابلات التوجيه أو
-              التنسيق.
-            </p>
-
-            <div className="pt-2">
+            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
               <SlotGrid value={currentSlots} onChange={setCurrentSlots} />
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
               <Button
                 type="button"
                 variant="outline"
@@ -554,45 +555,48 @@ function ProfessorsContent() {
 
       {/* Assignment Modal */}
       {assignModalProf && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl max-w-md w-full p-6 shadow-xl border border-border space-y-4 text-start">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="font-display text-base font-bold text-foreground">
-                إسناد الأقسام للأستاذ: {assignModalProf.fullName}
-              </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="font-display text-base font-bold text-foreground">
+                  إسناد الأقسام للأستاذ: {assignModalProf.fullName}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  المادة: <strong>{assignModalProf.subjectCode}</strong>. اختر الأقسام التي يدرّسها هذا الأستاذ.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setAssignModalProf(null)}
-                className="text-muted-foreground hover:text-foreground text-xl font-bold"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
               >
-                ×
+                ✕
               </button>
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              المادة: <strong>{assignModalProf.subjectCode}</strong>. اختر الأقسام التي يدرّسها هذا
-              الأستاذ.
-            </p>
+            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+              {assignError && (
+                <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-xs font-medium">
+                  {assignError}
+                </div>
+              )}
 
-            {assignError && (
-              <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-xs">
-                {assignError}
+              <div className="border border-border rounded-xl p-3 bg-muted/10">
+                <OdooMany2ManyCheckboxes
+                  options={classesList.map((cls) => ({
+                    value: String(cls.id),
+                    label: formatClassCodeAr(cls.code),
+                    description: `${cls.headcount} تلميذ`,
+                  }))}
+                  selectedValues={selectedClassIds.map(String)}
+                  onChange={(vals) => setSelectedClassIds(vals.map(Number))}
+                />
               </div>
-            )}
-
-            <div className="max-h-60 overflow-y-auto border border-border rounded-lg p-3">
-              <OdooMany2ManyCheckboxes
-                options={classesList.map((cls) => ({
-                  value: String(cls.id),
-                  label: formatClassCodeAr(cls.code),
-                  description: `${cls.headcount} تلميذ`,
-                }))}
-                selectedValues={selectedClassIds.map(String)}
-                onChange={(vals) => setSelectedClassIds(vals.map(Number))}
-              />
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
               <Button
                 type="button"
                 variant="outline"
@@ -616,42 +620,87 @@ function ProfessorsContent() {
 
       {/* Import Modal */}
       {importModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl max-w-xl w-full p-6 shadow-xl border border-border space-y-4 text-start">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="font-display text-base font-bold text-foreground">
-                استيراد قائمة الأساتذة والإسناد
-              </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="font-display text-base font-bold text-foreground">
+                  استيراد قائمة الأساتذة والإسناد
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  قم برفع ملف Excel (.xlsx) الخاص بقائمة الأساتذة والإسناد التربوي المستخرج من الرقمنة.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setImportModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-xl font-bold"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
+                title="إغلاق"
               >
-                ×
+                ✕
               </button>
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              قم برفع ملف Excel (.xlsx) الخاص بقائمة الأساتذة والإسناد التربوي المستخرج من الرقمنة.
-            </p>
+            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+              {importError && (
+                <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-xs font-medium">
+                  {importError}
+                </div>
+              )}
 
-            {importError && (
-              <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-lg text-xs">
-                {importError}
-              </div>
-            )}
+              {!checkReport ? (
+                <div className="space-y-4">
+                  <OdooBinaryFile
+                    filename={selectedFile?.name}
+                    sizeBytes={selectedFile?.size}
+                    accept=".xlsx,.xls"
+                    onUpload={(file) => setSelectedFile(file)}
+                    onClear={() => setSelectedFile(null)}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-muted/50 p-2.5 rounded-lg border border-border">
+                      <div className="text-xs text-muted-foreground">إجمالي الصفوف</div>
+                      <div className="text-base font-bold tabular-nums text-foreground">
+                        {checkReport.totalRows}
+                      </div>
+                    </div>
+                    <div className="bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+                      <div className="text-xs text-emerald-700">صالحة</div>
+                      <div className="text-base font-bold tabular-nums text-emerald-800">
+                        {checkReport.validRows}
+                      </div>
+                    </div>
+                    <div className="bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
+                      <div className="text-xs text-amber-700">ملاحظات</div>
+                      <div className="text-base font-bold tabular-nums text-amber-800">
+                        {checkReport.issues.length}
+                      </div>
+                    </div>
+                  </div>
 
-            {!checkReport ? (
-              <div className="space-y-4">
-                <OdooBinaryFile
-                  filename={selectedFile?.name}
-                  sizeBytes={selectedFile?.size}
-                  accept=".xlsx,.xls"
-                  onUpload={(file) => setSelectedFile(file)}
-                  onClear={() => setSelectedFile(null)}
-                />
+                  {checkReport.issues.length > 0 && (
+                    <div className="p-3 bg-muted/60 border border-border rounded-lg text-xs max-h-36 overflow-y-auto space-y-1">
+                      <div className="font-semibold text-foreground">ملاحظات الفحص:</div>
+                      <ul className="list-disc list-inside space-y-0.5 text-muted-foreground">
+                        {checkReport.issues.map((i, idx) => (
+                          <li key={idx}>
+                            صف {i.row}: {i.code} {i.value ? `(${i.value})` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
-                <div className="flex justify-end gap-2 pt-2">
+            {/* Pinned Footer */}
+            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-between items-center shrink-0">
+              {!checkReport ? (
+                <div className="flex justify-end gap-2 w-full">
                   <Button
                     type="button"
                     variant="outline"
@@ -669,53 +718,17 @@ function ProfessorsContent() {
                     {uploading ? 'جاري الفحص…' : 'فحص الملف'}
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="bg-muted/50 p-2.5 rounded-lg border border-border">
-                    <div className="text-xs text-muted-foreground">إجمالي الصفوف</div>
-                    <div className="text-base font-bold tabular-nums text-foreground">
-                      {checkReport.totalRows}
-                    </div>
-                  </div>
-                  <div className="bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
-                    <div className="text-xs text-emerald-700">صالحة</div>
-                    <div className="text-base font-bold tabular-nums text-emerald-800">
-                      {checkReport.validRows}
-                    </div>
-                  </div>
-                  <div className="bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
-                    <div className="text-xs text-amber-700">ملاحظات</div>
-                    <div className="text-base font-bold tabular-nums text-amber-800">
-                      {checkReport.issues.length}
-                    </div>
-                  </div>
-                </div>
-
-                {checkReport.issues.length > 0 && (
-                  <div className="p-3 bg-muted/60 border border-border rounded-lg text-xs max-h-32 overflow-y-auto space-y-1">
-                    <div className="font-semibold text-foreground">ملاحظات الفحص:</div>
-                    <ul className="list-disc list-inside space-y-0.5 text-muted-foreground">
-                      {checkReport.issues.map((i, idx) => (
-                        <li key={idx}>
-                          صف {i.row}: {i.code} {i.value ? `(${i.value})` : ''}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="flex justify-between items-center pt-3 border-t border-border">
+              ) : (
+                <>
                   <button
                     type="button"
                     onClick={() => {
                       setCheckReport(null);
                       setSelectedFile(null);
                     }}
-                    className="text-xs text-muted-foreground hover:text-foreground"
+                    className="text-xs text-muted-foreground hover:text-foreground font-medium"
                   >
-                    ← ملف آخر
+                    ← اختيار ملف آخر
                   </button>
 
                   <div className="flex gap-2">
@@ -736,9 +749,9 @@ function ProfessorsContent() {
                       {committing ? 'جاري الحفظ…' : 'تأكيد واستيراد'}
                     </Button>
                   </div>
-                </div>
-              </div>
-            )}
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

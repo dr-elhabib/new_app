@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, FileText, Compass, ClipboardCheck, Plus, Trash2, Edit } from 'lucide-react';
 import type {
   DirectionShedDto,
@@ -10,7 +10,8 @@ import type {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
-import { OdooBreadcrumb, OdooGroup, OdooSeparator, OdooSettingsPage, type OdooSettingsSection } from '@/components/odoo/layout';
+import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { OdooGroup, OdooNotebook, OdooSeparator } from '@/components/odoo/layout';
 import { OdooEmptyState, OdooInput, OdooUrl } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 
@@ -24,8 +25,16 @@ interface BaseResource {
   fileType?: string | null;
 }
 
+const RESOURCE_TITLES: Record<ResourceType, string> = {
+  'support-students': 'دعامة تلميذ',
+  'support-counselors': 'دعامة مستشار',
+  'required-procedures': 'إجراء مطلوب',
+  'direction-sheds': 'توجيه تربوي',
+};
+
 export default function AdminDiagnosisResourcesPage() {
   const [activeTab, setActiveTab] = useState<ResourceType>('support-students');
+  const [search, setSearch] = useState('');
 
   // Resource lists
   const [supportStudents, setSupportStudents] = useState<SupportStudentDto[]>([]);
@@ -56,10 +65,10 @@ export default function AdminDiagnosisResourcesPage() {
       apiFetch<DirectionShedDto[]>('/admin/direction-sheds'),
     ])
       .then(([ss, sc, rp, ds]) => {
-        setSupportStudents(ss);
-        setSupportCounselors(sc);
-        setRequiredProcedures(rp);
-        setDirectionSheds(ds);
+        setSupportStudents(Array.isArray(ss) ? ss : []);
+        setSupportCounselors(Array.isArray(sc) ? sc : []);
+        setRequiredProcedures(Array.isArray(rp) ? rp : []);
+        setDirectionSheds(Array.isArray(ds) ? ds : []);
       })
       .catch((err: unknown) => {
         toast({
@@ -153,45 +162,74 @@ export default function AdminDiagnosisResourcesPage() {
     }
   };
 
+  const filterBySearch = useCallback(
+    <T extends BaseResource>(list: T[]): T[] => {
+      const q = search.trim().toLowerCase();
+      if (!q) return list;
+      return list.filter(
+        (item) =>
+          item.nameAr.toLowerCase().includes(q) ||
+          (item.fileName && item.fileName.toLowerCase().includes(q)) ||
+          (item.fileType && item.fileType.toLowerCase().includes(q)),
+      );
+    },
+    [search],
+  );
+
+  const filteredSupportStudents = useMemo(() => filterBySearch(supportStudents), [filterBySearch, supportStudents]);
+  const filteredSupportCounselors = useMemo(() => filterBySearch(supportCounselors), [filterBySearch, supportCounselors]);
+  const filteredRequiredProcedures = useMemo(() => filterBySearch(requiredProcedures), [filterBySearch, requiredProcedures]);
+  const filteredDirectionSheds = useMemo(() => filterBySearch(directionSheds), [filterBySearch, directionSheds]);
+
   const renderResourceList = (type: ResourceType, items: BaseResource[], isSupport: boolean) => (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <span className="text-sm text-muted-foreground">{items.length} عنصر</span>
+    <div className="space-y-4 pt-3">
+      <div className="flex justify-between items-center pb-1">
+        <span className="text-xs text-muted-foreground">
+          إجمالي العناصر: <strong className="text-foreground tabular-nums">{items.length}</strong>
+        </span>
         <button
           type="button"
           onClick={() => openAddModal(type)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
         >
           <Plus className="h-3.5 w-3.5" />
-          <span>إضافة مورد</span>
+          <span>+ إضافة {RESOURCE_TITLES[type]}</span>
         </button>
       </div>
 
-      {items.length === 0 ? (
+      {loading ? (
+        <div className="p-12 text-center text-muted-foreground text-sm">جاري تحميل الموارد…</div>
+      ) : items.length === 0 ? (
         <OdooEmptyState
-          title="لا توجد عناصر مسجلة"
-          description="لم تتم إضافة أي موارد من هذا النوع بعد."
+          title={search ? 'لا توجد عناصر تطابق بحثك' : 'لا توجد عناصر مسجلة'}
+          description={search ? 'جرب البحث بكلمات أخرى.' : 'لم تتم إضافة أي موارد من هذا النوع بعد.'}
+          actionLabel={`+ إضافة ${RESOURCE_TITLES[type]}`}
+          onAction={() => openAddModal(type)}
         />
       ) : (
-        <div className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card">
+        <div className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card shadow-2xs">
           {items.map((item) => (
             <div
               key={item.id}
-              className="p-3.5 flex items-center justify-between hover:bg-muted/30 transition-colors gap-3"
+              className="p-4 flex items-center justify-between hover:bg-muted/30 transition-colors gap-3"
             >
-              <div className="space-y-0.5 min-w-0">
+              <div className="space-y-1 min-w-0">
                 <p className="font-semibold text-sm text-foreground truncate">{item.nameAr}</p>
                 {isSupport && (item.url || item.fileName) && (
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {item.fileName && <span>الملف: {item.fileName}</span>}
+                  <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+                    {item.fileName && (
+                      <span className="bg-muted px-2 py-0.5 rounded text-[11px] font-mono">
+                        الملف: {item.fileName} {item.fileType ? `(${item.fileType})` : ''}
+                      </span>
+                    )}
                     {item.url && (
                       <a
                         href={item.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-primary hover:underline"
+                        className="text-primary hover:underline inline-flex items-center gap-1 text-[11px] font-medium"
                       >
-                        معاينة الرابط
+                        معاينة الرابط ↗
                       </a>
                     )}
                   </div>
@@ -201,7 +239,7 @@ export default function AdminDiagnosisResourcesPage() {
                 <button
                   type="button"
                   onClick={() => openEditModal(type, item)}
-                  className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                  className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors border border-transparent hover:border-border"
                   title="تعديل"
                 >
                   <Edit className="h-4 w-4" />
@@ -209,7 +247,7 @@ export default function AdminDiagnosisResourcesPage() {
                 <button
                   type="button"
                   onClick={() => setArchiveTarget({ type, id: item.id })}
-                  className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                  className="p-2 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors border border-transparent hover:border-destructive/20"
                   title="أرشفة"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -222,40 +260,47 @@ export default function AdminDiagnosisResourcesPage() {
     </div>
   );
 
-  const sections: OdooSettingsSection[] = [
+  const notebookTabs = [
     {
       id: 'support-students',
-      title: `دعامات التلميذ (${supportStudents.length})`,
-      icon: <BookOpen className="h-4 w-4" />,
-      content: renderResourceList('support-students', supportStudents, true),
+      label: `دعامات التلميذ`,
+      badge: filteredSupportStudents.length,
+      content: renderResourceList('support-students', filteredSupportStudents, true),
     },
     {
       id: 'support-counselors',
-      title: `دعامات المستشار (${supportCounselors.length})`,
-      icon: <FileText className="h-4 w-4" />,
-      content: renderResourceList('support-counselors', supportCounselors, true),
+      label: `دعامات المستشار`,
+      badge: filteredSupportCounselors.length,
+      content: renderResourceList('support-counselors', filteredSupportCounselors, true),
     },
     {
       id: 'required-procedures',
-      title: `الإجراءات المطلوبة (${requiredProcedures.length})`,
-      icon: <ClipboardCheck className="h-4 w-4" />,
-      content: renderResourceList('required-procedures', requiredProcedures, false),
+      label: `الإجراءات المطلوبة`,
+      badge: filteredRequiredProcedures.length,
+      content: renderResourceList('required-procedures', filteredRequiredProcedures, false),
     },
     {
       id: 'direction-sheds',
-      title: `التوجيهات (${directionSheds.length})`,
-      icon: <Compass className="h-4 w-4" />,
-      content: renderResourceList('direction-sheds', directionSheds, false),
+      label: `التوجيهات`,
+      badge: filteredDirectionSheds.length,
+      content: renderResourceList('direction-sheds', filteredDirectionSheds, false),
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <OdooBreadcrumb
-        items={[
+    <div className="space-y-4">
+      <ControlPanel
+        breadcrumbs={[
           { label: 'الإدارة', href: '/admin' },
           { label: 'موارد التشخيص والدعم' },
         ]}
+        searchPlaceholder="بحث في الموارد والدعامات..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        primaryAction={{
+          label: `+ إضافة ${RESOURCE_TITLES[activeTab]}`,
+          onClick: () => openAddModal(activeTab),
+        }}
       />
 
       <div className="px-1 space-y-1">
@@ -265,31 +310,52 @@ export default function AdminDiagnosisResourcesPage() {
         </p>
       </div>
 
-      <OdooSettingsPage sections={sections} searchable={false} />
+      {/* Main Full-Width Odoo Notebook Tabs */}
+      <div className="bg-card rounded-xl border border-border p-4 shadow-2xs">
+        <OdooNotebook
+          tabs={notebookTabs}
+          defaultTab={activeTab}
+          onChange={(tabId) => setActiveTab(tabId as ResourceType)}
+        />
+      </div>
 
       {/* Add / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            {/* Modal Header */}
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <h2 className="text-lg font-bold text-foreground">
-                {editingResource ? 'تعديل مورد' : 'إضافة مورد جديد'}
-              </h2>
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                  {editingResource ? '✎' : '+'}
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">
+                    {editingResource ? `تعديل ${RESOURCE_TITLES[modalType]}` : `إضافة ${RESOURCE_TITLES[modalType]} جديدة`}
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    إدارة الموارد والدعامات الملحقة بالتشخيصات التربوية والنفسية.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
                 title="إغلاق"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="flex flex-col flex-1 overflow-hidden">
-              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
-                <OdooGroup title="بيانات المورد" colSpan={1}>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-foreground">اسم المورد</label>
+            {/* Modal Form */}
+            <form onSubmit={handleSave} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="px-6 py-6 space-y-5 overflow-y-auto flex-1 min-h-0">
+                <OdooGroup title="بيانات المورد الأساسية" colSpan={1}>
+                  <div className="space-y-1.5 col-span-full">
+                    <label className="text-xs font-semibold text-foreground">
+                      اسم المورد <span className="text-destructive">*</span>
+                    </label>
                     <OdooInput
                       type="text"
                       required
@@ -338,21 +404,27 @@ export default function AdminDiagnosisResourcesPage() {
                 )}
               </div>
 
-              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                >
-                  {saving ? 'جاري الحفظ…' : 'حفظ المورد'}
-                </button>
+              {/* Pinned Modal Footer */}
+              <div className="px-6 py-4 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                <span className="text-xs text-muted-foreground text-center sm:text-start">
+                  الموارد المضافة تكون متاحة للربط بالتشخيصات الرسمية والخاصة.
+                </span>
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving || !nameAr.trim()}
+                    className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-xs"
+                  >
+                    {saving ? 'جاري الحفظ…' : editingResource ? 'حفظ التعديلات' : 'إنشاء المورد'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

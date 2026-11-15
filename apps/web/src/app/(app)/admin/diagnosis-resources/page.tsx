@@ -270,62 +270,75 @@ export default function AdminDiagnosisResourcesPage() {
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl max-w-lg w-full p-6 shadow-xl border border-border space-y-4 text-start">
-            <h2 className="text-lg font-bold text-foreground">
-              {editingResource ? 'تعديل مورد' : 'إضافة مورد جديد'}
-            </h2>
-            <form onSubmit={handleSave} className="space-y-4">
-              <OdooGroup title="بيانات المورد" colSpan={1}>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">اسم المورد</label>
-                  <OdooInput
-                    type="text"
-                    required
-                    value={nameAr}
-                    onChange={(e) => setNameAr(e.target.value)}
-                    onClear={() => setNameAr('')}
-                    placeholder="مثال: بطاقة التنظيم الذاتي للتلميذ"
-                  />
-                </div>
-              </OdooGroup>
+          <div className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">
+                {editingResource ? 'تعديل مورد' : 'إضافة مورد جديد'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
 
-              {(modalType === 'support-students' || modalType === 'support-counselors') && (
-                <>
-                  <OdooSeparator />
-                  <OdooGroup title="الملف والوثيقة المرفقة (اختياري)" colSpan={2}>
-                    <div className="space-y-1.5 col-span-full">
-                      <label className="text-xs font-semibold text-foreground">رابط الملف / الوثيقة</label>
-                      <OdooUrl
-                        value={url}
-                        onChange={setUrl}
-                        placeholder="https://example.com/guide.pdf"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-foreground">اسم الملف</label>
-                      <OdooInput
-                        type="text"
-                        value={fileName}
-                        onChange={(e) => setFileName(e.target.value)}
-                        onClear={() => setFileName('')}
-                        placeholder="guide.pdf"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-foreground">نوع الملف</label>
-                      <OdooInput
-                        type="text"
-                        value={fileType}
-                        onChange={(e) => setFileType(e.target.value)}
-                        onClear={() => setFileType('')}
-                        placeholder="PDF"
-                      />
-                    </div>
-                  </OdooGroup>
-                </>
-              )}
+            <form onSubmit={handleSave} className="flex flex-col flex-1 overflow-hidden">
+              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+                <OdooGroup title="بيانات المورد" colSpan={1}>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">اسم المورد</label>
+                    <OdooInput
+                      type="text"
+                      required
+                      value={nameAr}
+                      onChange={(e) => setNameAr(e.target.value)}
+                      onClear={() => setNameAr('')}
+                      placeholder="مثال: بطاقة التنظيم الذاتي للتلميذ"
+                    />
+                  </div>
+                </OdooGroup>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                {(modalType === 'support-students' || modalType === 'support-counselors') && (
+                  <>
+                    <OdooSeparator />
+                    <OdooGroup title="الملف والوثيقة المرفقة (اختياري)" colSpan={2}>
+                      <div className="space-y-1.5 col-span-full">
+                        <label className="text-xs font-semibold text-foreground">رابط الملف / الوثيقة</label>
+                        <OdooUrl
+                          value={url}
+                          onChange={setUrl}
+                          placeholder="https://example.com/guide.pdf"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-foreground">اسم الملف</label>
+                        <OdooInput
+                          type="text"
+                          value={fileName}
+                          onChange={(e) => setFileName(e.target.value)}
+                          onClear={() => setFileName('')}
+                          placeholder="guide.pdf"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-foreground">نوع الملف</label>
+                        <OdooInput
+                          type="text"
+                          value={fileType}
+                          onChange={(e) => setFileType(e.target.value)}
+                          onClear={() => setFileType('')}
+                          placeholder="PDF"
+                        />
+                      </div>
+                    </OdooGroup>
+                  </>
+                )}
+              </div>
+
+              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}

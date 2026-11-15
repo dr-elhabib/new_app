@@ -5,14 +5,18 @@ import type { DiagnosisView, MergedSupportItem } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooEmptyState, OdooInput, OdooTextarea } from '@/components/odoo/inputs';
 import { OdooGroup } from '@/components/odoo/layout';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+
+type DiagnosisListItem = Omit<DiagnosisView, 'id'> & { id: string };
 
 export default function CaseworkCataloguePage() {
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [currentView, setCurrentView] = useState<'kanban' | 'list'>('kanban');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [selectedDiag, setSelectedDiag] = useState<DiagnosisView | null>(null);
@@ -97,6 +101,89 @@ export default function CaseworkCataloguePage() {
     ...categories.map((c) => ({ id: c, label: c, active: categoryFilter === c })),
   ];
 
+  const diagColumns: OdooListColumn<DiagnosisListItem>[] = [
+    {
+      key: 'categoryAr',
+      label: 'الفئة',
+      sortable: true,
+      render: (_val, d) => (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary">
+          {d.categoryAr}
+        </span>
+      ),
+    },
+    {
+      key: 'titleAr',
+      label: 'عنوان التشخيص',
+      sortable: true,
+      render: (_val, d) => (
+        <button
+          type="button"
+          onClick={() => {
+            const original = diagnoses.find((diag) => diag.id === Number(d.id));
+            if (original) setSelectedDiag(original);
+          }}
+          className="font-semibold text-foreground text-start hover:text-primary hover:underline transition-colors block"
+        >
+          {d.titleAr}
+        </button>
+      ),
+    },
+    {
+      key: 'supports',
+      label: 'أساليب الدعم',
+      render: (_val, d) => {
+        const official = d.supports.filter((s) => s.origin === 'OFFICIAL').length;
+        const mine = d.supports.filter((s) => s.origin === 'MINE').length;
+        return (
+          <span className="text-xs text-muted-foreground">
+            {official} رسمي{mine > 0 ? ` + ${mine} خاص` : ''}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'resources',
+      label: 'الموارد والدعامات الملحقة',
+      render: (_val, d) => {
+        const total =
+          (d.supportStudents?.length ?? 0) +
+          (d.supportCounselors?.length ?? 0) +
+          (d.requiredProcedures?.length ?? 0) +
+          (d.directionSheds?.length ?? 0);
+        return (
+          <span className="text-xs text-muted-foreground">
+            {total > 0 ? `${total} مورد ملحق` : '—'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'version',
+      label: 'الإصدار',
+      sortable: true,
+      render: (_val, d) => (
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">v{d.version}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, d) => (
+        <button
+          type="button"
+          onClick={() => {
+            const original = diagnoses.find((diag) => diag.id === Number(d.id));
+            if (original) setSelectedDiag(original);
+          }}
+          className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+        >
+          معاينة وتفاصيل ←
+        </button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <ControlPanel
@@ -106,6 +193,9 @@ export default function CaseworkCataloguePage() {
         onSearchChange={setSearch}
         filterOptions={filterOptions}
         onFilterToggle={(id) => setCategoryFilter(id)}
+        currentView={currentView}
+        onViewChange={(v) => setCurrentView(v as 'kanban' | 'list')}
+        availableViews={['kanban', 'list']}
       />
 
       {msg && (
@@ -132,6 +222,12 @@ export default function CaseworkCataloguePage() {
         <OdooEmptyState
           title="لا توجد نتائج تطابق معايير البحث."
           description="حاول تعديل عبارة البحث أو تغيير الفئة المحددة."
+        />
+      ) : currentView === 'list' ? (
+        <OdooListView<DiagnosisListItem>
+          columns={diagColumns}
+          data={diagnoses.map((d) => ({ ...d, id: String(d.id) }))}
+          emptyMessage="لا توجد تشخيصات مسجلة حالياً."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -174,24 +270,25 @@ export default function CaseworkCataloguePage() {
       {/* Diagnosis Drawer / Preview Modal */}
       {selectedDiag && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-background border border-border rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col">
-            <div className="p-5 border-b border-border flex items-start justify-between gap-4">
+          <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-start justify-between gap-4 shrink-0">
               <div>
-                <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
                   {selectedDiag.categoryAr}
                 </span>
-                <h2 className="text-xl font-bold mt-1 text-foreground">{selectedDiag.titleAr}</h2>
+                <h2 className="text-xl font-bold mt-1.5 text-foreground">{selectedDiag.titleAr}</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedDiag(null)}
-                className="text-muted-foreground hover:text-foreground text-lg px-2"
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
               >
                 ✕
               </button>
             </div>
 
-            <div className="p-5 space-y-5 overflow-y-auto flex-1">
+            <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
               {selectedDiag.descriptionAr && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-bold text-muted-foreground">الوصف التشخيصي:</h4>
@@ -368,11 +465,12 @@ export default function CaseworkCataloguePage() {
               )}
             </div>
 
-            <div className="p-4 border-t border-border flex justify-end">
+            <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <span className="text-xs font-mono text-muted-foreground">الإصدار: v{selectedDiag.version}</span>
               <button
                 type="button"
                 onClick={() => setSelectedDiag(null)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted transition-colors"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium text-foreground hover:bg-muted transition-colors"
               >
                 إغلاق
               </button>
@@ -384,40 +482,54 @@ export default function CaseworkCataloguePage() {
       {/* Add Private Support Modal */}
       {supportModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-background border border-border rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-bold text-foreground">إضافة إجراء دعم خاص بك</h3>
-            <p className="text-xs text-muted-foreground">
-              هذا الإجراء سيكون متاحاً لك فقط أثناء المقابلات الفردية والجماعية لهذا التشخيص.
-            </p>
+          <div className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-lg font-bold text-foreground">إضافة إجراء دعم خاص بك</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  هذا الإجراء سيكون متاحاً لك فقط أثناء المقابلات الفردية والجماعية لهذا التشخيص.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSupportModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
 
-            <form onSubmit={handleCreateSupport} className="space-y-4">
-              <OdooGroup title="بيانات إجراء الدعم المقترح" colSpan={1}>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>
-                  <OdooInput
-                    type="text"
-                    required
-                    placeholder="مثال: تقنية البطاقات الملونة للتنظيم الذاتي"
-                    value={supportTitle}
-                    onChange={(e) => setSupportTitle(e.target.value)}
-                    onClear={() => setSupportTitle('')}
-                  />
-                </div>
+            <form onSubmit={handleCreateSupport} className="flex flex-col flex-1 overflow-hidden">
+              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+                <OdooGroup title="بيانات إجراء الدعم المقترح" colSpan={1}>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>
+                    <OdooInput
+                      type="text"
+                      required
+                      placeholder="مثال: تقنية البطاقات الملونة للتنظيم الذاتي"
+                      value={supportTitle}
+                      onChange={(e) => setSupportTitle(e.target.value)}
+                      onClear={() => setSupportTitle('')}
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">تفاصيل الإجراء وكيفية تطبيقه:</label>
-                  <OdooTextarea
-                    required
-                    rows={4}
-                    placeholder="شرح الإجراء والخطوات العملية..."
-                    value={supportBody}
-                    onChange={(e) => setSupportBody(e.target.value)}
-                    onClear={() => setSupportBody('')}
-                  />
-                </div>
-              </OdooGroup>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">تفاصيل الإجراء وكيفية تطبيقه:</label>
+                    <OdooTextarea
+                      required
+                      rows={4}
+                      placeholder="شرح الإجراء والخطوات العملية..."
+                      value={supportBody}
+                      onChange={(e) => setSupportBody(e.target.value)}
+                      onClear={() => setSupportBody('')}
+                    />
+                  </div>
+                </OdooGroup>
+              </div>
 
-              <div className="flex justify-end gap-3 pt-3 border-t border-border">
+              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => setSupportModalOpen(false)}

@@ -726,10 +726,21 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       {/* Conduct Modal */}
       {conductOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-card p-6 shadow-xl border border-border">
-            <h2 className="text-lg font-bold text-foreground">تسجيل إنجاز المقابلة</h2>
-            <form onSubmit={handleConduct} className="mt-4 space-y-4">
-              <OdooGroup title="تقييم المقابلة والنتيجة" colSpan={1}>
+          <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">تسجيل إنجاز المقابلة</h2>
+              <button
+                type="button"
+                onClick={() => setConductOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleConduct} className="flex flex-col flex-1 overflow-hidden">
+              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+                <OdooGroup title="تقييم المقابلة والنتيجة" colSpan={1}>
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-foreground">النتيجة</label>
                   <div>
@@ -872,78 +883,91 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   />
                 </div>
               </OdooGroup>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setConductOpen(false)}
-                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={conducting}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
-                >
-                  {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConductOpen(false)}
+                className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={conducting}
+                className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+              >
+                {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </div>
+    )}
 
       {/* Edit Modal */}
       {editOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-card p-6 shadow-xl border border-border">
-            <h2 className="text-lg font-bold text-foreground">تعديل المقابلة</h2>
-            <form onSubmit={handleUpdate} className="mt-4 space-y-4">
-              <OdooGroup title="تعديل بيانات المقابلة" colSpan={1}>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-foreground">النتيجة</label>
-                  <div>
-                    <OdooBadgeSelect
-                      options={EDIT_OUTCOME_OPTIONS}
-                      value={editOutcome}
-                      onChange={(val) => setEditOutcome(val as InterviewOutcome | '')}
+          <div className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-foreground">تعديل المقابلة</h2>
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleUpdate} className="flex flex-col flex-1 overflow-hidden">
+              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+                <OdooGroup title="تعديل بيانات المقابلة" colSpan={1}>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">النتيجة</label>
+                    <div>
+                      <OdooBadgeSelect
+                        options={EDIT_OUTCOME_OPTIONS}
+                        value={editOutcome}
+                        onChange={(val) => setEditOutcome(val as InterviewOutcome | '')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
+                    <OdooTextarea
+                      rows={3}
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      onClear={() => setEditNotes('')}
                     />
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
-                  <OdooTextarea
-                    rows={3}
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
-                    onClear={() => setEditNotes('')}
-                  />
-                </div>
+                  <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
+                    <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
+                    <OdooTextarea
+                      rows={2}
+                      value={editConfidential}
+                      onChange={(e) => setEditConfidential(e.target.value)}
+                      onClear={() => setEditConfidential('')}
+                    />
+                  </div>
 
-                <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
-                  <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
-                  <OdooTextarea
-                    rows={2}
-                    value={editConfidential}
-                    onChange={(e) => setEditConfidential(e.target.value)}
-                    onClear={() => setEditConfidential('')}
-                  />
-                </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
+                    <OdooTextarea
+                      rows={2}
+                      value={editNextStep}
+                      onChange={(e) => setEditNextStep(e.target.value)}
+                      onClear={() => setEditNextStep('')}
+                    />
+                  </div>
+                </OdooGroup>
+              </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
-                  <OdooTextarea
-                    rows={2}
-                    value={editNextStep}
-                    onChange={(e) => setEditNextStep(e.target.value)}
-                    onClear={() => setEditNextStep('')}
-                  />
-                </div>
-              </OdooGroup>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setEditOpen(false)}

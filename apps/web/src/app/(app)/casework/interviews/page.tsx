@@ -385,14 +385,27 @@ export default function InterviewsListPage() {
       {/* New Interview Modal */}
       {newModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-card border border-border p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-foreground">برمجة مقابلة جديدة</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً.
-            </p>
+          <div className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">برمجة مقابلة جديدة</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            </div>
 
-            <form onSubmit={handleCreate} className="mt-4 space-y-4">
-              <OdooGroup title="نوع المقابلة" colSpan={1}>
+            <form onSubmit={handleCreate} className="flex flex-col flex-1 overflow-hidden">
+              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+                <OdooGroup title="نوع المقابلة" colSpan={1}>
                 <OdooRadioGroup
                   orientation="horizontal"
                   options={[
@@ -522,27 +535,28 @@ export default function InterviewsListPage() {
                   />
                 </div>
               </OdooGroup>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setNewModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                >
-                  {creating ? 'جاري الحفظ…' : 'إنشاء المقابلة'}
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setNewModalOpen(false)}
+                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={creating}
+                className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+              >
+                {creating ? 'جاري الحفظ…' : 'إنشاء المقابلة'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </div>
+    )}
     </div>
   );
 }

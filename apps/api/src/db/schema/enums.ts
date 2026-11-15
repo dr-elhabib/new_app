@@ -9,4 +9,4 @@ export const accountStatusEnum = pgEnum('account_status', [
   'REJECTED',
   'SUSPENDED',
 ]);
-export const termEnum = pgEnum('term', ['T1', 'T2', 'T3', 'ANNUAL']);
+export const termEnum = pgEnum('term', ['T1', 'T2', 'T3']);

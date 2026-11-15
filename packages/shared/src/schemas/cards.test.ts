@@ -14,16 +14,17 @@ describe('parseStepTarget', () => {
       kind: 'OPEN_ANALYSIS',
       analysis: 'TERM_ANALYSIS',
     });
-    expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?term=ANNUAL')).toEqual({
+    expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?term=T1')).toEqual({
       kind: 'OPEN_ANALYSIS',
       analysis: 'TERM_ANALYSIS',
-      term: 'ANNUAL',
+      term: 'T1',
     });
   });
 
   it('rejects unknown analyses, bad terms and missing targets', () => {
     expect(parseStepTarget('OPEN_ANALYSIS', 'ORIENT_ANALYZE')).toBeNull();
     expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?term=T4')).toBeNull();
+    expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?term=ANNUAL')).toBeNull();
     expect(parseStepTarget('OPEN_ANALYSIS', 'TERM_ANALYSIS?year=1')).toBeNull();
     expect(parseStepTarget('OPEN_ANALYSIS', null)).toBeNull();
     expect(parseStepTarget('OPEN_ANALYSIS', '')).toBeNull();

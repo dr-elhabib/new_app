@@ -30,7 +30,7 @@ export const gradeFixedColumns: ImportColumn[] = [
 ];
 
 export const gradeImportOptionsSchema = z.object({
-  term: z.enum(['T1', 'T2', 'T3', 'ANNUAL']),
+  term: z.enum(['T1', 'T2', 'T3']),
   classCode: z.string().min(1, 'MISSING_CLASS_CODE'),
 });
 

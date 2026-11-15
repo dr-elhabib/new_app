@@ -175,7 +175,7 @@ describe('pilot journey: sign-up to a working year', () => {
     expect(commit.body.committed).toBe(1);
   });
 
-  it("6. last year's annual grades import into the previous year", async () => {
+  it("6. last year's grades import into the previous year", async () => {
     const fileId = await upload(
       adviser,
       [
@@ -184,9 +184,9 @@ describe('pilot journey: sign-up to a working year', () => {
         ['سارة بن عمر', '2008-03-02', '11', '13', '15'],
         ['ياسين مرابط', '2008-04-03', '8', '14', '15'],
       ],
-      'annual.xlsx',
+      'past-grades.xlsx',
     );
-    const options = { term: 'ANNUAL', classCode: '1AS1' };
+    const options = { term: 'T1', classCode: '1AS1' };
     const check = await adviser
       .post('/api/imports/GRADES/check')
       .set('x-school-year', String(pastId))

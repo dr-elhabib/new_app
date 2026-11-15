@@ -28,7 +28,7 @@ export interface PastSchoolingCounts {
 export const READINESS_AR: Record<ReadinessCode, string> = {
   NO_PREVIOUS_YEAR: 'لا توجد سنة دراسية سابقة',
   NO_CURRENT_ENROLLMENTS: 'لا يوجد تلاميذ مسجلون هذه السنة',
-  NO_LAST_YEAR_GRADES: 'لم تُستورد النتائج السنوية للسنة الماضية',
+  NO_LAST_YEAR_GRADES: 'لم تُستورد نتائج السنة الماضية',
   NO_RULES: 'لم يحدد المشرف شروط هذا التحليل بعد',
   STUDENTS_WITHOUT_LAST_YEAR_DATA: 'تلاميذ بلا نتائج في السنة الماضية (جدد أو منقولون)',
   NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR: 'لا توجد إسنادات الأساتذة للسنة الماضية: قسم الأساتذة غير متاح',
@@ -46,7 +46,7 @@ export function pastSchoolingReadiness(c: PastSchoolingCounts): ReadinessItem[] 
     item('NO_PREVIOUS_YEAR', !c.hasPreviousYear, 'BLOCKING'),
     item('NO_CURRENT_ENROLLMENTS', c.currentStudents === 0, 'BLOCKING', { fixHref: '/students' }),
     item('NO_LAST_YEAR_GRADES', c.lastYearGrades === 0, 'BLOCKING', {
-      fixHref: '/grades/import?year=previous&term=ANNUAL',
+      fixHref: '/grades/import?year=previous',
     }),
     item('NO_RULES', c.rules === 0, 'BLOCKING'),
     item('STUDENTS_WITHOUT_LAST_YEAR_DATA', c.studentsWithoutData > 0, 'WARNING', {

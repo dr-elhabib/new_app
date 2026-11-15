@@ -191,7 +191,6 @@ export default function GradeGridPage() {
               <option value="T1">الفصل الأول</option>
               <option value="T2">الفصل الثاني</option>
               <option value="T3">الفصل الثالث</option>
-              <option value="ANNUAL">المعدل السنوي</option>
             </select>
           </div>
         </div>

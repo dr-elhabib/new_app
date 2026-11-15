@@ -217,7 +217,6 @@ export default function GradeImportPage() {
               <option value="T1">الفصل الأول (T1)</option>
               <option value="T2">الفصل الثاني (T2)</option>
               <option value="T3">الفصل الثالث (T3)</option>
-              <option value="ANNUAL">السنوي (ANNUAL)</option>
             </select>
           </div>
 

@@ -27,7 +27,7 @@ describe('pastSchoolingReadiness', () => {
       expect(readinessBlocks(pastSchoolingReadiness({ ...ready, ...over }))).toBe(true);
     }
     expect(pastSchoolingReadiness({ ...ready, lastYearGrades: 0 })).toContainEqual(
-      expect.objectContaining({ code: 'NO_LAST_YEAR_GRADES', level: 'BLOCKING', fixHref: '/grades/import?year=previous&term=ANNUAL' }),
+      expect.objectContaining({ code: 'NO_LAST_YEAR_GRADES', level: 'BLOCKING', fixHref: '/grades/import?year=previous' }),
     );
   });
 

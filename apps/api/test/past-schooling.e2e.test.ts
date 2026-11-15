@@ -75,7 +75,7 @@ describe('Past schooling (2.26)', () => {
           SUBJECTS.map((subjectCode, si) => ({
             adviserId,
             schoolYearId: pastId,
-            term: 'ANNUAL',
+            term: 'T1',
             studentId: s!.id,
             classId: i < 15 ? last1 : last2,
             subjectCode,

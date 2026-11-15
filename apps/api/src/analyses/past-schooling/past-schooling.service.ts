@@ -88,17 +88,32 @@ export class PastSchoolingService {
               and(
                 eq(grades.adviserId, scope.adviserId),
                 eq(grades.schoolYearId, previousYearId),
-                eq(grades.term, 'ANNUAL'),
                 inArray(grades.studentId, ids),
               ),
             )
         : [];
-    const marksByStudent = new Map<number, Record<string, number | null>>();
+    const marksByStudentAndSubject = new Map<number, Map<string, Array<number | null>>>();
     for (const m of marks) {
-      marksByStudent.set(m.studentId, {
-        ...(marksByStudent.get(m.studentId) ?? {}),
-        [m.subject]: m.mark === null ? null : Number(m.mark),
-      });
+      const studentMap = marksByStudentAndSubject.get(m.studentId) ?? new Map<string, Array<number | null>>();
+      const subjectMarks = studentMap.get(m.subject) ?? [];
+      subjectMarks.push(m.mark === null ? null : Number(m.mark));
+      studentMap.set(m.subject, subjectMarks);
+      marksByStudentAndSubject.set(m.studentId, studentMap);
+    }
+
+    const marksByStudent = new Map<number, Record<string, number | null>>();
+    for (const [studentId, subjectMap] of marksByStudentAndSubject) {
+      const studentRecord: Record<string, number | null> = {};
+      for (const [subject, valList] of subjectMap) {
+        const numericMarks = valList.filter((v): v is number => v !== null);
+        if (numericMarks.length === 0) {
+          studentRecord[subject] = null;
+        } else {
+          const avg = numericMarks.reduce((a, b) => a + b, 0) / numericMarks.length;
+          studentRecord[subject] = Math.round(avg * 100) / 100;
+        }
+      }
+      marksByStudent.set(studentId, studentRecord);
     }
 
     const professorClasses = previousYearId && ids.length ? await this.professorClasses(scope, previousYearId, ids) : [];

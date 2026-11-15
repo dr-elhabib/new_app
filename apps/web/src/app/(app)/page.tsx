@@ -20,7 +20,6 @@ const TERM_AR: Record<string, string> = {
   T1: 'الفصل الأول',
   T2: 'الفصل الثاني',
   T3: 'الفصل الثالث',
-  ANNUAL: 'سنوي',
 };
 
 const INTERVIEW_STATUS_AR: Record<string, string> = {

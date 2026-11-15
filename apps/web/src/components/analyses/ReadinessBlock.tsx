@@ -7,7 +7,7 @@ const ICON = { OK: '✓', WARNING: '⚠', BLOCKING: '✗' } as const;
 const OK_AR: Record<ReadinessItem['code'], string> = {
   NO_PREVIOUS_YEAR: 'السنة الدراسية السابقة موجودة',
   NO_CURRENT_ENROLLMENTS: 'التلاميذ مسجلون هذه السنة',
-  NO_LAST_YEAR_GRADES: 'النتائج السنوية للسنة الماضية مستوردة',
+  NO_LAST_YEAR_GRADES: 'نتائج السنة الماضية مستوردة',
   NO_RULES: 'شروط التحليل محددة',
   STUDENTS_WITHOUT_LAST_YEAR_DATA: 'لكل التلاميذ نتائج في السنة الماضية',
   NO_PROFESSOR_ASSIGNMENTS_LAST_YEAR: 'إسنادات الأساتذة للسنة الماضية موجودة',

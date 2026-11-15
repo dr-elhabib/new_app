@@ -24,7 +24,7 @@ export interface GoldenSchool {
     tag?: SpecialTag;
   }[];
   grades: { studentId: number; subject: string; term: 'T1' | 'T2' | 'T3'; mark: number }[];
-  lastYearGrades: { studentId: number; subject: string; term: 'ANNUAL'; mark: number }[];
+  lastYearGrades: { studentId: number; subject: string; mark: number }[];
   streams: { code: 'SCI' | 'LET'; nameAr: string }[];
   wishes: { studentId: number; ranked: ('SCI' | 'LET')[] }[];
   /** Last school year: the 4AM students (120..149) were in 3AM1 (120..134) and 3AM2 (135..149). */
@@ -160,7 +160,6 @@ function buildGoldenSchool(): GoldenSchool {
       lastYearGrades.push({
         studentId,
         subject: subject.code,
-        term: 'ANNUAL',
         mark,
       });
     }

@@ -25,12 +25,11 @@ export const AccountStatus = {
 } as const;
 export type AccountStatus = (typeof AccountStatus)[keyof typeof AccountStatus];
 
-/** Academic term. Annual analysis uses ANNUAL as a pseudo-term. */
+/** Academic term. */
 export const Term = {
   T1: 'T1',
   T2: 'T2',
   T3: 'T3',
-  ANNUAL: 'ANNUAL',
 } as const;
 export type Term = (typeof Term)[keyof typeof Term];
 

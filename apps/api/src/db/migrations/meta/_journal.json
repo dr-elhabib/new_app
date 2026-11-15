@@ -197,6 +197,20 @@
       "when": 1794668599239,
       "tag": "0027_naive_liz_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794698672664,
+      "tag": "0028_empty_star_brand",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794702156217,
+      "tag": "0029_fat_joystick",
+      "breakpoints": true
     }
   ]
 }

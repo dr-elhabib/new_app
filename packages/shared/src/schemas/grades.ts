@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Term } from '../domain/enums';
 
-export const gradeTermSchema = z.enum([Term.T1, Term.T2, Term.T3, Term.ANNUAL]);
+export const gradeTermSchema = z.enum([Term.T1, Term.T2, Term.T3]);
 export type GradeTerm = z.infer<typeof gradeTermSchema>;
 
 export interface GradeGridSubject {

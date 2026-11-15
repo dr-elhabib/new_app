@@ -1,0 +1,101 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AdminCardLookupsPage from './page';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/admin/card-lookups',
+  useSearchParams: () => new URLSearchParams(''),
+}));
+
+const mockApiFetch = vi.fn();
+vi.mock('@/lib/api', () => ({
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+  ApiClientError: class extends Error {},
+}));
+
+vi.mock('@/components/ui/use-toast', () => ({
+  toast: vi.fn(),
+}));
+
+const mockCategories = [
+  { id: 1, nameAr: 'التوجيه', code: 'ORIENTATION', nameEn: 'Orientation' },
+];
+const mockAudiences = [
+  { id: 1, nameAr: 'التلاميذ' },
+];
+const mockObjectives = [
+  { id: 1, contentAr: 'إعلام التلاميذ بالمسارات المتاحة' },
+];
+const mockHumanTools = [
+  { id: 1, firstName: 'علي', lastName: 'محمد', address: 'الجزائر العاصمة' },
+];
+const mockOfficialTexts = [
+  { id: 1, number: '12/2024', titleAr: 'منشور التوجيه المدرسي', date: '2024-01-15', categoryId: 1, category: { id: 1, nameAr: 'مناشير وزارية' } },
+];
+const mockOfficialTextCategories = [
+  { id: 1, nameAr: 'مناشير وزارية' },
+];
+
+describe('Admin Card Lookups Page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url === '/admin/tc-categories') return mockCategories;
+      if (url === '/admin/audiences') return mockAudiences;
+      if (url === '/admin/general-objectives') return mockObjectives;
+      if (url === '/admin/human-tools') return mockHumanTools;
+      if (url === '/admin/official-texts') return mockOfficialTexts;
+      if (url === '/admin/official-text-categories') return mockOfficialTextCategories;
+      if (url.includes('/archive')) return { success: true };
+      return {};
+    });
+  });
+
+  it('renders breadcrumb, tabs, and lists categories by default', async () => {
+    render(<AdminCardLookupsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'معطيات البطاقات' })).toBeInTheDocument();
+    expect(screen.getAllByText(/تصنيفات البطاقات/)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/الفئات المستهدفة/)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/الأهداف العامة/)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/الوسائل البشرية/)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/النصوص الرسمية/)[0]).toBeInTheDocument();
+
+    expect(await screen.findByText('التوجيه')).toBeInTheDocument();
+    expect(screen.getByText('ORIENTATION')).toBeInTheDocument();
+  });
+
+  it('switches tabs and displays corresponding lookups', async () => {
+    const user = userEvent.setup();
+    render(<AdminCardLookupsPage />);
+
+    await screen.findByText('التوجيه');
+    const audienceTab = screen.getAllByText(/الفئات المستهدفة/)[0];
+    await user.click(audienceTab!);
+
+    expect(await screen.findByText('التلاميذ')).toBeInTheDocument();
+  });
+
+  it('opens confirm dialog and archives a lookup', async () => {
+    const user = userEvent.setup();
+    render(<AdminCardLookupsPage />);
+
+    await screen.findByText('التوجيه');
+    const archiveBtn = screen.getAllByTitle('أرشفة')[0];
+    expect(archiveBtn).toBeDefined();
+    await user.click(archiveBtn!);
+
+    expect(screen.getByText(/هل أنت متأكد من رغبتك في أرشفة/)).toBeInTheDocument();
+    const confirmBtn = screen.getByRole('button', { name: 'تأكيد الأرشفة' });
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/admin/tc-categories/1/archive',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+  });
+});

@@ -1,11 +1,17 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import {
   AppError,
+  type AudienceDto,
+  type CardDiagnosisDto,
   checkStepDependencies,
   type CreateTechnicalCardInput,
   ErrorCode,
+  type GeneralObjectiveDto,
+  type HumanToolDto,
+  type OfficialTextDto,
   type PublishReport,
   type PublicationTarget,
+  type TcCategoryDto,
   type TechnicalCardDetail,
   type TechnicalCardRow,
   type TechnicalCardStepDto,
@@ -15,9 +21,25 @@ import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  audiences,
+  diagnoses,
+  generalObjectives,
+  humanTools,
+  officialTexts,
   programItems,
+  referenceCardAudiences,
+  referenceCardDiagnoses,
+  referenceCardHumanTools,
+  referenceCardObjectives,
+  referenceCardOfficialTexts,
   referenceCards,
   referenceCardSteps,
+  tcCategories,
+  technicalCardAudiences,
+  technicalCardDiagnoses,
+  technicalCardHumanTools,
+  technicalCardObjectives,
+  technicalCardOfficialTexts,
   technicalCards,
   technicalCardSteps,
   users,
@@ -146,6 +168,244 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       .where(and(...conditions));
   }
 
+  private async copyJoinsFromReference(
+    executor: any,
+    refCardId: number,
+    technicalCardId: number,
+  ): Promise<void> {
+    const [auds, objs, hts, diags, ots] = await Promise.all([
+      executor
+        .select()
+        .from(referenceCardAudiences)
+        .where(eq(referenceCardAudiences.referenceCardId, refCardId)),
+      executor
+        .select()
+        .from(referenceCardObjectives)
+        .where(eq(referenceCardObjectives.referenceCardId, refCardId)),
+      executor
+        .select()
+        .from(referenceCardHumanTools)
+        .where(eq(referenceCardHumanTools.referenceCardId, refCardId)),
+      executor
+        .select()
+        .from(referenceCardDiagnoses)
+        .where(eq(referenceCardDiagnoses.referenceCardId, refCardId)),
+      executor
+        .select()
+        .from(referenceCardOfficialTexts)
+        .where(eq(referenceCardOfficialTexts.referenceCardId, refCardId)),
+    ]);
+
+    if (auds.length > 0) {
+      await executor.insert(technicalCardAudiences).values(
+        auds.map((a: any) => ({
+          technicalCardId,
+          audienceId: a.audienceId,
+        })),
+      );
+    }
+    if (objs.length > 0) {
+      await executor.insert(technicalCardObjectives).values(
+        objs.map((o: any) => ({
+          technicalCardId,
+          objectiveId: o.objectiveId,
+        })),
+      );
+    }
+    if (hts.length > 0) {
+      await executor.insert(technicalCardHumanTools).values(
+        hts.map((h: any) => ({
+          technicalCardId,
+          humanToolId: h.humanToolId,
+        })),
+      );
+    }
+    if (diags.length > 0) {
+      await executor.insert(technicalCardDiagnoses).values(
+        diags.map((d: any) => ({
+          technicalCardId,
+          diagnosisId: d.diagnosisId,
+        })),
+      );
+    }
+    if (ots.length > 0) {
+      await executor.insert(technicalCardOfficialTexts).values(
+        ots.map((ot: any) => ({
+          technicalCardId,
+          officialTextId: ot.officialTextId,
+        })),
+      );
+    }
+  }
+
+  private async copyJoinsFromTechnical(
+    executor: any,
+    sourceCardId: number,
+    targetCardId: number,
+  ): Promise<void> {
+    const [auds, objs, hts, diags, ots] = await Promise.all([
+      executor
+        .select()
+        .from(technicalCardAudiences)
+        .where(eq(technicalCardAudiences.technicalCardId, sourceCardId)),
+      executor
+        .select()
+        .from(technicalCardObjectives)
+        .where(eq(technicalCardObjectives.technicalCardId, sourceCardId)),
+      executor
+        .select()
+        .from(technicalCardHumanTools)
+        .where(eq(technicalCardHumanTools.technicalCardId, sourceCardId)),
+      executor
+        .select()
+        .from(technicalCardDiagnoses)
+        .where(eq(technicalCardDiagnoses.technicalCardId, sourceCardId)),
+      executor
+        .select()
+        .from(technicalCardOfficialTexts)
+        .where(eq(technicalCardOfficialTexts.technicalCardId, sourceCardId)),
+    ]);
+
+    if (auds.length > 0) {
+      await executor.insert(technicalCardAudiences).values(
+        auds.map((a: any) => ({
+          technicalCardId: targetCardId,
+          audienceId: a.audienceId,
+        })),
+      );
+    }
+    if (objs.length > 0) {
+      await executor.insert(technicalCardObjectives).values(
+        objs.map((o: any) => ({
+          technicalCardId: targetCardId,
+          objectiveId: o.objectiveId,
+        })),
+      );
+    }
+    if (hts.length > 0) {
+      await executor.insert(technicalCardHumanTools).values(
+        hts.map((h: any) => ({
+          technicalCardId: targetCardId,
+          humanToolId: h.humanToolId,
+        })),
+      );
+    }
+    if (diags.length > 0) {
+      await executor.insert(technicalCardDiagnoses).values(
+        diags.map((d: any) => ({
+          technicalCardId: targetCardId,
+          diagnosisId: d.diagnosisId,
+        })),
+      );
+    }
+    if (ots.length > 0) {
+      await executor.insert(technicalCardOfficialTexts).values(
+        ots.map((ot: any) => ({
+          technicalCardId: targetCardId,
+          officialTextId: ot.officialTextId,
+        })),
+      );
+    }
+  }
+
+  private async clearTechnicalJoins(executor: any, technicalCardId: number): Promise<void> {
+    await Promise.all([
+      executor
+        .delete(technicalCardAudiences)
+        .where(eq(technicalCardAudiences.technicalCardId, technicalCardId)),
+      executor
+        .delete(technicalCardObjectives)
+        .where(eq(technicalCardObjectives.technicalCardId, technicalCardId)),
+      executor
+        .delete(technicalCardHumanTools)
+        .where(eq(technicalCardHumanTools.technicalCardId, technicalCardId)),
+      executor
+        .delete(technicalCardDiagnoses)
+        .where(eq(technicalCardDiagnoses.technicalCardId, technicalCardId)),
+      executor
+        .delete(technicalCardOfficialTexts)
+        .where(eq(technicalCardOfficialTexts.technicalCardId, technicalCardId)),
+    ]);
+  }
+
+  private async setTechnicalJoins(
+    executor: any,
+    technicalCardId: number,
+    input: {
+      audienceIds?: number[];
+      objectiveIds?: number[];
+      humanToolIds?: number[];
+      diagnosisIds?: number[];
+      officialTextIds?: number[];
+    },
+  ): Promise<void> {
+    if (input.audienceIds !== undefined) {
+      await executor
+        .delete(technicalCardAudiences)
+        .where(eq(technicalCardAudiences.technicalCardId, technicalCardId));
+      if (input.audienceIds.length > 0) {
+        await executor.insert(technicalCardAudiences).values(
+          input.audienceIds.map((audienceId) => ({
+            technicalCardId,
+            audienceId,
+          })),
+        );
+      }
+    }
+    if (input.objectiveIds !== undefined) {
+      await executor
+        .delete(technicalCardObjectives)
+        .where(eq(technicalCardObjectives.technicalCardId, technicalCardId));
+      if (input.objectiveIds.length > 0) {
+        await executor.insert(technicalCardObjectives).values(
+          input.objectiveIds.map((objectiveId) => ({
+            technicalCardId,
+            objectiveId,
+          })),
+        );
+      }
+    }
+    if (input.humanToolIds !== undefined) {
+      await executor
+        .delete(technicalCardHumanTools)
+        .where(eq(technicalCardHumanTools.technicalCardId, technicalCardId));
+      if (input.humanToolIds.length > 0) {
+        await executor.insert(technicalCardHumanTools).values(
+          input.humanToolIds.map((humanToolId) => ({
+            technicalCardId,
+            humanToolId,
+          })),
+        );
+      }
+    }
+    if (input.diagnosisIds !== undefined) {
+      await executor
+        .delete(technicalCardDiagnoses)
+        .where(eq(technicalCardDiagnoses.technicalCardId, technicalCardId));
+      if (input.diagnosisIds.length > 0) {
+        await executor.insert(technicalCardDiagnoses).values(
+          input.diagnosisIds.map((diagnosisId) => ({
+            technicalCardId,
+            diagnosisId,
+          })),
+        );
+      }
+    }
+    if (input.officialTextIds !== undefined) {
+      await executor
+        .delete(technicalCardOfficialTexts)
+        .where(eq(technicalCardOfficialTexts.technicalCardId, technicalCardId));
+      if (input.officialTextIds.length > 0) {
+        await executor.insert(technicalCardOfficialTexts).values(
+          input.officialTextIds.map((officialTextId) => ({
+            technicalCardId,
+            officialTextId,
+          })),
+        );
+      }
+    }
+  }
+
   private async copyReferenceCard(
     adviserId: number,
     yearId: number,
@@ -174,7 +434,12 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         origin: 'REFERENCE',
         titleAr: refCard.titleAr,
         category: refCard.category,
+        categoryId: refCard.categoryId,
+        timeType: refCard.timeType,
         isPermanent: refCard.isPermanent,
+        materielToots: refCard.materielToots,
+        feedback: refCard.feedback,
+        image: refCard.image,
       })
       .returning();
 
@@ -190,6 +455,10 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
           origin: 'REFERENCE' as const,
         })),
       );
+    }
+
+    if (inserted) {
+      await this.copyJoinsFromReference(this.db, refCardId, inserted.id);
     }
 
     return inserted?.id ?? 0;
@@ -218,7 +487,12 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         isModified: false,
         titleAr: refCard.titleAr,
         category: refCard.category,
+        categoryId: refCard.categoryId,
+        timeType: refCard.timeType,
         isPermanent: refCard.isPermanent,
+        materielToots: refCard.materielToots,
+        feedback: refCard.feedback,
+        image: refCard.image,
       })
       .where(eq(technicalCards.id, technicalCardId));
 
@@ -239,6 +513,9 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         })),
       );
     }
+
+    await this.clearTechnicalJoins(this.db, technicalCardId);
+    await this.copyJoinsFromReference(this.db, refCardId, technicalCardId);
   }
 
   async list(scope: OwnerScope): Promise<TechnicalCardRow[]> {
@@ -255,10 +532,21 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
 
     const result: TechnicalCardRow[] = [];
     for (const card of cards) {
-      const steps = await this.db
-        .select({ id: technicalCardSteps.id })
-        .from(technicalCardSteps)
-        .where(eq(technicalCardSteps.technicalCardId, card.id));
+      const [steps, audienceRows] = await Promise.all([
+        this.db
+          .select({ id: technicalCardSteps.id })
+          .from(technicalCardSteps)
+          .where(eq(technicalCardSteps.technicalCardId, card.id)),
+        this.db
+          .select({
+            id: audiences.id,
+            nameAr: audiences.nameAr,
+            archivedAt: audiences.archivedAt,
+          })
+          .from(technicalCardAudiences)
+          .innerJoin(audiences, eq(technicalCardAudiences.audienceId, audiences.id))
+          .where(eq(technicalCardAudiences.technicalCardId, card.id)),
+      ]);
 
       let updateAvailable = false;
       if (card.origin === 'REFERENCE' && card.sourceCardId) {
@@ -275,10 +563,18 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         id: card.id,
         titleAr: card.titleAr,
         category: card.category,
+        categoryId: card.categoryId,
         origin: card.origin as TechnicalCardRow['origin'],
+        timeType: card.timeType,
+        isPermanent: card.isPermanent,
         isModified: card.isModified,
         updateAvailable,
         stepsCount: steps.length,
+        audiences: audienceRows.map((a: any) => ({
+          id: a.id,
+          nameAr: a.nameAr,
+          archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
+        })),
       });
     }
 
@@ -322,6 +618,94 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       }
     }
 
+    return this.toDto(card, steps, updateAvailable, changelog);
+  }
+
+  private async toDto(
+    card: typeof technicalCards.$inferSelect,
+    steps: Array<typeof technicalCardSteps.$inferSelect>,
+    updateAvailable: boolean,
+    changelog: TechnicalCardDetail['changelog'],
+    executor: any = this.db,
+  ): Promise<TechnicalCardDetail> {
+    const [
+      categoryRow,
+      audienceRows,
+      objectiveRows,
+      humanToolRows,
+      diagnosisRows,
+      officialTextRows,
+    ] = await Promise.all([
+      card.categoryId
+        ? executor
+            .select()
+            .from(tcCategories)
+            .where(eq(tcCategories.id, card.categoryId))
+            .then((r: any[]) => r[0] ?? null)
+        : null,
+      executor
+        .select({
+          id: audiences.id,
+          nameAr: audiences.nameAr,
+          archivedAt: audiences.archivedAt,
+        })
+        .from(technicalCardAudiences)
+        .innerJoin(audiences, eq(technicalCardAudiences.audienceId, audiences.id))
+        .where(eq(technicalCardAudiences.technicalCardId, card.id)),
+      executor
+        .select({
+          id: generalObjectives.id,
+          contentAr: generalObjectives.contentAr,
+          archivedAt: generalObjectives.archivedAt,
+        })
+        .from(technicalCardObjectives)
+        .innerJoin(generalObjectives, eq(technicalCardObjectives.objectiveId, generalObjectives.id))
+        .where(eq(technicalCardObjectives.technicalCardId, card.id)),
+      executor
+        .select({
+          id: humanTools.id,
+          firstName: humanTools.firstName,
+          lastName: humanTools.lastName,
+          address: humanTools.address,
+          archivedAt: humanTools.archivedAt,
+        })
+        .from(technicalCardHumanTools)
+        .innerJoin(humanTools, eq(technicalCardHumanTools.humanToolId, humanTools.id))
+        .where(eq(technicalCardHumanTools.technicalCardId, card.id)),
+      executor
+        .select({
+          id: diagnoses.id,
+          titleAr: diagnoses.titleAr,
+          categoryAr: diagnoses.categoryAr,
+          archivedAt: diagnoses.archivedAt,
+        })
+        .from(technicalCardDiagnoses)
+        .innerJoin(diagnoses, eq(technicalCardDiagnoses.diagnosisId, diagnoses.id))
+        .where(eq(technicalCardDiagnoses.technicalCardId, card.id)),
+      executor
+        .select({
+          id: officialTexts.id,
+          number: officialTexts.number,
+          titleAr: officialTexts.titleAr,
+          date: officialTexts.date,
+          categoryId: officialTexts.categoryId,
+          archivedAt: officialTexts.archivedAt,
+        })
+        .from(technicalCardOfficialTexts)
+        .innerJoin(officialTexts, eq(technicalCardOfficialTexts.officialTextId, officialTexts.id))
+        .where(eq(technicalCardOfficialTexts.technicalCardId, card.id)),
+    ]);
+
+    const categoryLookup: TcCategoryDto | null = categoryRow
+      ? {
+          id: categoryRow.id,
+          nameAr: categoryRow.nameAr,
+          code: categoryRow.code,
+          nameEn: categoryRow.nameEn,
+          archivedAt: categoryRow.archivedAt ? categoryRow.archivedAt.toISOString() : null,
+        }
+      : null;
+
     return {
       updateAvailable,
       changelog,
@@ -334,8 +718,13 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       origin: card.origin as TechnicalCardDetail['origin'],
       titleAr: card.titleAr,
       category: card.category,
+      categoryId: card.categoryId,
+      categoryLookup,
       timeType: card.timeType,
       isPermanent: card.isPermanent,
+      materielToots: card.materielToots,
+      feedback: card.feedback,
+      image: card.image,
       plannedStart: card.plannedStart,
       plannedEnd: card.plannedEnd,
       steps: steps.map(
@@ -349,6 +738,37 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
           origin: (s.origin ?? 'REFERENCE') as 'REFERENCE' | 'OWN',
         }),
       ),
+      audiences: audienceRows.map((a: any) => ({
+        id: a.id,
+        nameAr: a.nameAr,
+        archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
+      })),
+      objectives: objectiveRows.map((o: any) => ({
+        id: o.id,
+        contentAr: o.contentAr,
+        archivedAt: o.archivedAt ? o.archivedAt.toISOString() : null,
+      })),
+      humanTools: humanToolRows.map((h: any) => ({
+        id: h.id,
+        firstName: h.firstName,
+        lastName: h.lastName,
+        address: h.address,
+        archivedAt: h.archivedAt ? h.archivedAt.toISOString() : null,
+      })),
+      diagnoses: diagnosisRows.map((d: any) => ({
+        id: d.id,
+        titleAr: d.titleAr,
+        categoryAr: d.categoryAr,
+        archivedAt: d.archivedAt ? d.archivedAt.toISOString() : null,
+      })),
+      officialTexts: officialTextRows.map((ot: any) => ({
+        id: ot.id,
+        number: ot.number,
+        titleAr: ot.titleAr,
+        date: ot.date,
+        categoryId: ot.categoryId,
+        archivedAt: ot.archivedAt ? ot.archivedAt.toISOString() : null,
+      })),
     };
   }
 
@@ -358,6 +778,9 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
   ): Promise<TechnicalCardDetail> {
     checkStepDependencies(input.steps);
 
+    const timeType = input.timeType ?? (input.isPermanent ? 'PERMANENT' : 'TEMPORARY');
+    const isPermanent = timeType === 'PERMANENT' || !!input.isPermanent;
+
     const [inserted] = await this.db
       .insert(technicalCards)
       .values({
@@ -365,8 +788,13 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         schoolYearId: scope.yearId,
         origin: 'OWN',
         titleAr: input.titleAr,
-        category: input.category,
-        isPermanent: input.isPermanent,
+        category: input.category ?? '',
+        categoryId: input.categoryId ?? null,
+        timeType,
+        isPermanent,
+        materielToots: input.materielToots ?? null,
+        feedback: input.feedback ?? null,
+        image: input.image ?? null,
         plannedStart: input.plannedStart ?? null,
         plannedEnd: input.plannedEnd ?? null,
       })
@@ -386,6 +814,10 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       );
     }
 
+    if (inserted) {
+      await this.setTechnicalJoins(this.db, inserted.id, input);
+    }
+
     return this.getById(scope, inserted!.id);
   }
 
@@ -400,14 +832,28 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
 
     const isModified = card.origin === 'REFERENCE' ? true : card.isModified;
 
+    const updateData: Partial<typeof technicalCards.$inferInsert> = {
+      titleAr: input.titleAr,
+      isModified,
+      plannedStart: input.plannedStart !== undefined ? input.plannedStart : card.plannedStart,
+      plannedEnd: input.plannedEnd !== undefined ? input.plannedEnd : card.plannedEnd,
+    };
+    if (input.category !== undefined) updateData.category = input.category;
+    if (input.categoryId !== undefined) updateData.categoryId = input.categoryId;
+    if (input.timeType !== undefined) {
+      updateData.timeType = input.timeType;
+      updateData.isPermanent = input.timeType === 'PERMANENT';
+    } else if (input.isPermanent !== undefined) {
+      updateData.isPermanent = input.isPermanent;
+      updateData.timeType = input.isPermanent ? 'PERMANENT' : 'TEMPORARY';
+    }
+    if (input.materielToots !== undefined) updateData.materielToots = input.materielToots;
+    if (input.feedback !== undefined) updateData.feedback = input.feedback;
+    if (input.image !== undefined) updateData.image = input.image;
+
     await this.db
       .update(technicalCards)
-      .set({
-        titleAr: input.titleAr,
-        isModified,
-        plannedStart: input.plannedStart ?? card.plannedStart,
-        plannedEnd: input.plannedEnd ?? card.plannedEnd,
-      })
+      .set(updateData)
       .where(eq(technicalCards.id, id));
 
     await this.db
@@ -428,6 +874,8 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       );
     }
 
+    await this.setTechnicalJoins(this.db, id, input);
+
     return this.getById(scope, id);
   }
 
@@ -444,7 +892,12 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         origin: 'CLONE',
         titleAr: card.titleAr,
         category: card.category,
+        categoryId: card.categoryId,
+        timeType: card.timeType,
         isPermanent: card.isPermanent,
+        materielToots: card.materielToots,
+        feedback: card.feedback,
+        image: card.image,
         plannedStart: card.plannedStart,
         plannedEnd: card.plannedEnd,
       })
@@ -462,6 +915,10 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
           origin: s.origin,
         })),
       );
+    }
+
+    if (inserted) {
+      await this.copyJoinsFromTechnical(this.db, id, inserted.id);
     }
 
     return this.getById(scope, inserted!.id);

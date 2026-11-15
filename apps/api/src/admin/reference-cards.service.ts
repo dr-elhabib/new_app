@@ -620,30 +620,30 @@ export class ReferenceCardsService {
         target: s.target,
         dependsOnPositions: s.dependsOnPositions ?? [],
       })),
-      audiences: audienceRows.map((a) => ({
+      audiences: audienceRows.map((a: any) => ({
         id: a.id,
         nameAr: a.nameAr,
         archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
       })),
-      objectives: objectiveRows.map((o) => ({
+      objectives: objectiveRows.map((o: any) => ({
         id: o.id,
         contentAr: o.contentAr,
         archivedAt: o.archivedAt ? o.archivedAt.toISOString() : null,
       })),
-      humanTools: humanToolRows.map((h) => ({
+      humanTools: humanToolRows.map((h: any) => ({
         id: h.id,
         firstName: h.firstName,
         lastName: h.lastName,
         address: h.address,
         archivedAt: h.archivedAt ? h.archivedAt.toISOString() : null,
       })),
-      diagnoses: diagnosisRows.map((d) => ({
+      diagnoses: diagnosisRows.map((d: any) => ({
         id: d.id,
         titleAr: d.titleAr,
         categoryAr: d.categoryAr,
         archivedAt: d.archivedAt ? d.archivedAt.toISOString() : null,
       })),
-      officialTexts: officialTextRows.map((ot) => ({
+      officialTexts: officialTextRows.map((ot: any) => ({
         id: ot.id,
         number: ot.number,
         titleAr: ot.titleAr,

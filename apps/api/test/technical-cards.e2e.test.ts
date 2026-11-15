@@ -311,4 +311,156 @@ describe('Adviser Technical Cards (2.13, 2.14)', () => {
     const res = await agent2.get(`/api/cards/${card1.id}`);
     expect(res.status).toBe(404);
   });
+
+  it('published card distributed to adviser includes lookups, timeType, category, and free-text fields', async () => {
+    const { agent: adminAgent } = await createAdmin();
+    const { agent: adviserAgent } = await createAdviser();
+
+    const cat = await adminAgent
+      .post('/api/admin/tc-categories')
+      .send({ nameAr: 'توجيه', code: 'ORIENT', nameEn: 'Orientation' });
+    const aud = await adminAgent.post('/api/admin/audiences').send({ nameAr: 'التلاميذ' });
+    const obj = await adminAgent.post('/api/admin/general-objectives').send({ contentAr: 'هدف عام' });
+    const ht = await adminAgent
+      .post('/api/admin/human-tools')
+      .send({ firstName: 'علي', lastName: 'محمد' });
+    const offCat = await adminAgent
+      .post('/api/admin/official-text-categories')
+      .send({ nameAr: 'مناشير' });
+    const offText = await adminAgent.post('/api/admin/official-texts').send({
+      number: '99/2024',
+      titleAr: 'منشور',
+      date: '2024-01-01',
+      categoryId: offCat.body.id,
+    });
+    const diag = await adminAgent.post('/api/admin/diagnoses').send({
+      categoryAr: 'عام',
+      titleAr: 'تشخيص صعوبة',
+      descriptionAr: 'وصف',
+      supports: [],
+      legalProcedures: [],
+      directions: [],
+    });
+
+    const createRes = await adminAgent.post('/api/admin/cards').send({
+      code: 'CARD_LOOKUP_TEST',
+      titleAr: 'بطاقة بجميع المعطيات',
+      categoryId: cat.body.id,
+      audience: 'ALL',
+      timeType: 'ON_ORDER',
+      materielToots: 'أدوات تجريبية',
+      feedback: 'تغذية راجعة أولية',
+      image: 'https://example.com/pic.png',
+      steps: [
+        { position: 1, titleAr: 'خطوة 1', kind: 'MANUAL', target: null, dependsOnPositions: [] },
+      ],
+      audienceIds: [aud.body.id],
+      objectiveIds: [obj.body.id],
+      humanToolIds: [ht.body.id],
+      diagnosisIds: [diag.body.id],
+      officialTextIds: [offText.body.id],
+    });
+    expect(createRes.status).toBe(201);
+    const cardId = createRes.body.id;
+
+    // Publish to ALL
+    await adminAgent.post(`/api/admin/cards/${cardId}/publish`).send({
+      target: { kind: 'ALL' },
+      noteAr: 'نشر أولي',
+    });
+
+    const listRes = await adviserAgent.get('/api/cards');
+    expect(listRes.status).toBe(200);
+    const adviserCard = listRes.body.find((c: any) => c.titleAr === 'بطاقة بجميع المعطيات');
+    expect(adviserCard).toBeDefined();
+
+    const detailRes = await adviserAgent.get(`/api/cards/${adviserCard.id}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.timeType).toBe('ON_ORDER');
+    expect(detailRes.body.materielToots).toBe('أدوات تجريبية');
+    expect(detailRes.body.feedback).toBe('تغذية راجعة أولية');
+    expect(detailRes.body.image).toBe('https://example.com/pic.png');
+    expect(detailRes.body.categoryLookup?.id).toBe(cat.body.id);
+    expect(detailRes.body.audiences).toHaveLength(1);
+    expect(detailRes.body.audiences[0].nameAr).toBe('التلاميذ');
+    expect(detailRes.body.objectives).toHaveLength(1);
+    expect(detailRes.body.humanTools).toHaveLength(1);
+    expect(detailRes.body.diagnoses).toHaveLength(1);
+    expect(detailRes.body.officialTexts).toHaveLength(1);
+
+    // Test clone copies lookups and custom fields
+    const cloneRes = await adviserAgent.post(`/api/cards/${adviserCard.id}/clone`);
+    expect(cloneRes.status).toBe(201);
+    expect(cloneRes.body.timeType).toBe('ON_ORDER');
+    expect(cloneRes.body.materielToots).toBe('أدوات تجريبية');
+    expect(cloneRes.body.categoryLookup?.id).toBe(cat.body.id);
+    expect(cloneRes.body.audiences).toHaveLength(1);
+    expect(cloneRes.body.objectives).toHaveLength(1);
+    expect(cloneRes.body.humanTools).toHaveLength(1);
+    expect(cloneRes.body.diagnoses).toHaveLength(1);
+    expect(cloneRes.body.officialTexts).toHaveLength(1);
+
+    // Admin adds second audience and publishes v2
+    const aud2 = await adminAgent.post('/api/admin/audiences').send({ nameAr: 'المعلمون' });
+    await adminAgent.put(`/api/admin/cards/${cardId}/audiences`).send({ ids: [aud.body.id, aud2.body.id] });
+    await adminAgent.post(`/api/admin/cards/${cardId}/publish`).send({
+      target: { kind: 'ALL' },
+      noteAr: 'تحديث الجمهور',
+    });
+
+    // Reset adviser card to reference
+    const resetRes = await adviserAgent.post(`/api/cards/${adviserCard.id}/reset-to-reference`);
+    expect(resetRes.status).toBe(204);
+
+    const afterReset = await adviserAgent.get(`/api/cards/${adviserCard.id}`);
+    expect(afterReset.body.audiences).toHaveLength(2);
+  });
+
+  it('adviser creates OWN card with lookups and updates it', async () => {
+    const { agent: adminAgent } = await createAdmin();
+    const { agent: adviserAgent } = await createAdviser();
+
+    const cat = await adminAgent
+      .post('/api/admin/tc-categories')
+      .send({ nameAr: 'توجيه', code: 'ORIENT', nameEn: 'Orientation' });
+    const aud = await adminAgent.post('/api/admin/audiences').send({ nameAr: 'التلاميذ' });
+    const obj = await adminAgent.post('/api/admin/general-objectives').send({ contentAr: 'هدف عام' });
+
+    const ownRes = await adviserAgent.post('/api/cards').send({
+      titleAr: 'بطاقتي الخاصة مع المعطيات',
+      categoryId: cat.body.id,
+      timeType: 'PERMANENT',
+      materielToots: 'أدواتي',
+      feedback: 'ملاحظاتي',
+      steps: [
+        { position: 1, titleAr: 'خطوة خاصة', kind: 'MANUAL', target: null, dependsOnPositions: [] },
+      ],
+      audienceIds: [aud.body.id],
+      objectiveIds: [obj.body.id],
+    });
+    expect(ownRes.status).toBe(201);
+    expect(ownRes.body.origin).toBe('OWN');
+    expect(ownRes.body.timeType).toBe('PERMANENT');
+    expect(ownRes.body.materielToots).toBe('أدواتي');
+    expect(ownRes.body.audiences).toHaveLength(1);
+    expect(ownRes.body.objectives).toHaveLength(1);
+
+    // Adviser updates OWN card
+    const updateRes = await adviserAgent.put(`/api/cards/${ownRes.body.id}`).send({
+      titleAr: 'بطاقتي المحدثة',
+      timeType: 'ON_ORDER',
+      materielToots: 'أدوات محدثة',
+      audienceIds: [],
+      objectiveIds: [obj.body.id],
+      steps: [
+        { position: 1, titleAr: 'خطوة خاصة معدلة', kind: 'MANUAL', target: null, dependsOnPositions: [] },
+      ],
+    });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.titleAr).toBe('بطاقتي المحدثة');
+    expect(updateRes.body.timeType).toBe('ON_ORDER');
+    expect(updateRes.body.materielToots).toBe('أدوات محدثة');
+    expect(updateRes.body.audiences).toHaveLength(0);
+    expect(updateRes.body.objectives).toHaveLength(1);
+  });
 });

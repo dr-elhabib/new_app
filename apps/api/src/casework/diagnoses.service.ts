@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   type AdviserSupportCreateInput,
@@ -9,12 +9,17 @@ import {
   type DiagnosisSnapshot,
   type DiagnosisSupport,
   type DiagnosisView,
+  type DirectionShedDto,
   ErrorCode,
   type MergedSupportItem,
   NotificationKind,
+  type RequiredProcedureDto,
+  type SupportCounselorDto,
+  type SupportStudentDto,
   type UpdateDiagnosisInput,
 } from '@oriachad/shared';
 import { and, desc, eq, ilike, isNull, or } from 'drizzle-orm';
+import { DiagnosisResourcesService } from '../admin/diagnosis-resources.service';
 import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
@@ -31,6 +36,8 @@ export class DiagnosesService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly notifications: NotificationsService,
+    @Inject(forwardRef(() => DiagnosisResourcesService))
+    private readonly resourcesService: DiagnosisResourcesService,
   ) {}
 
   async listCatalogue(
@@ -77,7 +84,11 @@ export class DiagnosesService {
       privatesByDiag.get(key)!.push(p);
     }
 
-    return rows.map((r) => this.toMergedView(r, privatesByDiag.get(r.id) ?? []));
+    const resourceMap = await this.resourcesService.getResourcesForDiagnoses(rows.map((r) => r.id));
+
+    return rows.map((r) =>
+      this.toMergedView(r, privatesByDiag.get(r.id) ?? [], resourceMap.get(r.id)),
+    );
   }
 
   async getDiagnosis(scope: OwnerScope, id: number): Promise<DiagnosisView> {
@@ -102,7 +113,9 @@ export class DiagnosesService {
       )
       .orderBy(desc(adviserSupports.createdAt));
 
-    return this.toMergedView(row, privates);
+    const resources = await this.resourcesService.getResourcesForDiagnosis(id);
+
+    return this.toMergedView(row, privates, resources);
   }
 
   async snapshot(diagnosisId: number): Promise<DiagnosisSnapshot> {
@@ -249,7 +262,9 @@ export class DiagnosesService {
       .where(and(...conditions))
       .orderBy(diagnoses.categoryAr, diagnoses.titleAr);
 
-    return rows.map((r) => this.toMergedView(r, []));
+    const resourceMap = await this.resourcesService.getResourcesForDiagnoses(rows.map((r) => r.id));
+
+    return rows.map((r) => this.toMergedView(r, [], resourceMap.get(r.id)));
   }
 
   async adminGetById(id: number): Promise<DiagnosisView> {
@@ -262,7 +277,9 @@ export class DiagnosesService {
       throw new AppError(ErrorCode.NOT_FOUND);
     }
 
-    return this.toMergedView(row, []);
+    const resources = await this.resourcesService.getResourcesForDiagnosis(id);
+
+    return this.toMergedView(row, [], resources);
   }
 
   async adminCreate(input: CreateDiagnosisInput, actorUserId?: number): Promise<DiagnosisView> {
@@ -286,7 +303,9 @@ export class DiagnosesService {
       targetId: String(created!.id),
     });
 
-    return this.toMergedView(created!, []);
+    const resources = await this.resourcesService.getResourcesForDiagnosis(created!.id);
+
+    return this.toMergedView(created!, [], resources);
   }
 
   async adminUpdate(
@@ -329,7 +348,9 @@ export class DiagnosesService {
       meta: JSON.stringify({ version: newVersion }),
     });
 
-    return this.toMergedView(updated!, []);
+    const resources = await this.resourcesService.getResourcesForDiagnosis(id);
+
+    return this.toMergedView(updated!, [], resources);
   }
 
   async adminArchive(id: number, actorUserId?: number): Promise<void> {
@@ -505,6 +526,12 @@ export class DiagnosesService {
   private toMergedView(
     diag: typeof diagnoses.$inferSelect,
     privates: Array<typeof adviserSupports.$inferSelect>,
+    resources?: {
+      supportStudents: SupportStudentDto[];
+      supportCounselors: SupportCounselorDto[];
+      requiredProcedures: RequiredProcedureDto[];
+      directionSheds: DirectionShedDto[];
+    },
   ): DiagnosisView {
     const officialSupports: MergedSupportItem[] = (diag.supports ?? []).map((s) => ({
       key: s.key,
@@ -531,10 +558,10 @@ export class DiagnosesService {
       supports: [...officialSupports, ...mineSupports],
       legalProcedures: diag.legalProcedures ?? [],
       directions: diag.directions ?? [],
-      supportStudents: [],
-      supportCounselors: [],
-      requiredProcedures: [],
-      directionSheds: [],
+      supportStudents: resources?.supportStudents ?? [],
+      supportCounselors: resources?.supportCounselors ?? [],
+      requiredProcedures: resources?.requiredProcedures ?? [],
+      directionSheds: resources?.directionSheds ?? [],
     };
   }
 

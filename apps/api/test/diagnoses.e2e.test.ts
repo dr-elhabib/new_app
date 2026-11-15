@@ -219,4 +219,81 @@ describe('Diagnosis Catalogue & Private Supports (2.21)', () => {
     const res = await advAgent.get('/api/admin/diagnoses');
     expect(res.status).toBe(403);
   });
+
+  it('diagnosis views include linked resources populated from join tables', async () => {
+    const { user: admin, password: adminPass } = await createUser(t.db, {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const adminAgent = await loginAgent(t, admin.email, adminPass);
+
+    const diagRes = await adminAgent.post('/api/admin/diagnoses').send({
+      categoryAr: 'صعوبات التعلم',
+      titleAr: 'عسر الحساب',
+      supports: [],
+    });
+    const diagId = diagRes.body.id;
+
+    // Create 4 resources
+    const ssRes = await adminAgent.post('/api/admin/support-students').send({
+      nameAr: 'بطاقة الرياضيات المساعدة',
+      url: 'https://example.com/math.pdf',
+    });
+    expect(ssRes.status).toBe(201);
+    const ssId = ssRes.body.id;
+
+    const scRes = await adminAgent.post('/api/admin/support-counselors').send({
+      nameAr: 'دليل تشخيص صعوبات الحساب',
+    });
+    expect(scRes.status).toBe(201);
+    const scId = scRes.body.id;
+
+    const rpRes = await adminAgent.post('/api/admin/required-procedures').send({
+      nameAr: 'جلسة عمل مع أستاذ الرياضيات',
+    });
+    expect(rpRes.status).toBe(201);
+    const rpId = rpRes.body.id;
+
+    const dsRes = await adminAgent.post('/api/admin/direction-sheds').send({
+      nameAr: 'تقييم نفسي عصبي حركي',
+    });
+    expect(dsRes.status).toBe(201);
+    const dsId = dsRes.body.id;
+
+    // Link resources to diagnosis
+    await adminAgent.put(`/api/admin/diagnoses/${diagId}/support-students`).send({ ids: [ssId] });
+    await adminAgent.put(`/api/admin/diagnoses/${diagId}/support-counselors`).send({ ids: [scId] });
+    await adminAgent.put(`/api/admin/diagnoses/${diagId}/required-procedures`).send({ ids: [rpId] });
+    await adminAgent.put(`/api/admin/diagnoses/${diagId}/direction-sheds`).send({ ids: [dsId] });
+
+    // Adviser gets diagnosis detail
+    const { user: adv, password: advPass } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const advAgent = await loginAgent(t, adv.email, advPass);
+
+    const getRes = await advAgent.get(`/api/diagnoses/${diagId}`);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.supportStudents).toHaveLength(1);
+    expect(getRes.body.supportStudents[0].nameAr).toBe('بطاقة الرياضيات المساعدة');
+    expect(getRes.body.supportCounselors).toHaveLength(1);
+    expect(getRes.body.supportCounselors[0].nameAr).toBe('دليل تشخيص صعوبات الحساب');
+    expect(getRes.body.requiredProcedures).toHaveLength(1);
+    expect(getRes.body.requiredProcedures[0].nameAr).toBe('جلسة عمل مع أستاذ الرياضيات');
+    expect(getRes.body.directionSheds).toHaveLength(1);
+    expect(getRes.body.directionSheds[0].nameAr).toBe('تقييم نفسي عصبي حركي');
+
+    // Adviser lists catalogue
+    const listRes = await advAgent.get('/api/diagnoses');
+    expect(listRes.status).toBe(200);
+    const item = listRes.body.find((d: { id: number }) => d.id === diagId);
+    expect(item).toBeDefined();
+    expect(item.supportStudents).toHaveLength(1);
+    expect(item.supportCounselors).toHaveLength(1);
+    expect(item.requiredProcedures).toHaveLength(1);
+    expect(item.directionSheds).toHaveLength(1);
+  });
 });

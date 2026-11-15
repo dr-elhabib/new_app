@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { CardsModule } from '../cards/cards.module';
 import { CaseworkModule } from '../casework/casework.module';
@@ -14,7 +14,7 @@ import { SchoolYearsAdminController } from './school-years.controller';
 import { SchoolYearsAdminService } from './school-years.service';
 
 @Module({
-  imports: [AuthModule, CommonModule, CaseworkModule, CardsModule],
+  imports: [AuthModule, CommonModule, forwardRef(() => CaseworkModule), CardsModule],
   controllers: [
     MembersController,
     SchoolYearsAdminController,

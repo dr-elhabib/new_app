@@ -6,13 +6,27 @@ import {
   jsonb,
   pgTable,
   serial,
+  text,
   timestamp,
   unique,
   varchar,
 } from 'drizzle-orm/pg-core';
-import type { PublicationTarget, PublishReport, SchoolType } from '@oriachad/shared';
+import type { PublicationTarget, PublishReport, SchoolType, TimeType } from '@oriachad/shared';
 import { timestamps } from './columns';
 import { users } from './core';
+import {
+  tcCategories,
+  referenceCardAudiences,
+  referenceCardObjectives,
+  referenceCardHumanTools,
+  referenceCardDifficulties,
+  referenceCardOfficialTexts,
+  technicalCardAudiences,
+  technicalCardObjectives,
+  technicalCardHumanTools,
+  technicalCardDifficulties,
+  technicalCardOfficialTexts,
+} from './card-lookups';
 
 export const referenceCards = pgTable(
   'reference_cards',
@@ -20,9 +34,17 @@ export const referenceCards = pgTable(
     id: serial('id').primaryKey(),
     code: varchar('code', { length: 30 }).notNull().unique(),
     titleAr: varchar('title_ar', { length: 255 }).notNull(),
-    category: varchar('category', { length: 40 }).notNull(),
+    category: varchar('category', { length: 40 }).notNull().default(''),
+    categoryId: integer('category_id').references(() => tcCategories.id),
     audience: varchar('audience', { length: 20 }).$type<SchoolType | 'ALL'>().notNull(),
+    timeType: varchar('time_type', { length: 20 })
+      .$type<TimeType>()
+      .notNull()
+      .default('TEMPORARY'),
     isPermanent: boolean('is_permanent').notNull().default(false),
+    materielToots: text('materiel_toots'),
+    feedback: text('feedback'),
+    image: varchar('image', { length: 500 }),
     defaultStartOffsetDays: integer('default_start_offset_days').notNull().default(0),
     defaultDurationDays: integer('default_duration_days').notNull().default(7),
     version: integer('version').notNull().default(1),
@@ -97,8 +119,16 @@ export const technicalCards = pgTable(
       .$type<'REFERENCE' | 'CLONE' | 'OWN'>()
       .notNull(),
     titleAr: varchar('title_ar', { length: 255 }).notNull(),
-    category: varchar('category', { length: 40 }).notNull(),
+    category: varchar('category', { length: 40 }).notNull().default(''),
+    categoryId: integer('category_id').references(() => tcCategories.id),
+    timeType: varchar('time_type', { length: 20 })
+      .$type<TimeType>()
+      .notNull()
+      .default('TEMPORARY'),
     isPermanent: boolean('is_permanent').notNull().default(false),
+    materielToots: text('materiel_toots'),
+    feedback: text('feedback'),
+    image: varchar('image', { length: 500 }),
     plannedStart: varchar('planned_start', { length: 10 }),
     plannedEnd: varchar('planned_end', { length: 10 }),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
@@ -133,10 +163,19 @@ export const technicalCardSteps = pgTable(
   ],
 );
 
-export const referenceCardsRelations = relations(referenceCards, ({ many }) => ({
+export const referenceCardsRelations = relations(referenceCards, ({ one, many }) => ({
+  category: one(tcCategories, {
+    fields: [referenceCards.categoryId],
+    references: [tcCategories.id],
+  }),
   steps: many(referenceCardSteps),
   publications: many(cardPublications),
   technicalCards: many(technicalCards),
+  audiences: many(referenceCardAudiences),
+  objectives: many(referenceCardObjectives),
+  humanTools: many(referenceCardHumanTools),
+  difficulties: many(referenceCardDifficulties),
+  officialTexts: many(referenceCardOfficialTexts),
 }));
 
 export const referenceCardStepsRelations = relations(referenceCardSteps, ({ one }) => ({
@@ -147,6 +186,10 @@ export const referenceCardStepsRelations = relations(referenceCardSteps, ({ one 
 }));
 
 export const technicalCardsRelations = relations(technicalCards, ({ one, many }) => ({
+  category: one(tcCategories, {
+    fields: [technicalCards.categoryId],
+    references: [tcCategories.id],
+  }),
   adviser: one(users, {
     fields: [technicalCards.adviserId],
     references: [users.id],
@@ -156,6 +199,11 @@ export const technicalCardsRelations = relations(technicalCards, ({ one, many })
     references: [referenceCards.id],
   }),
   steps: many(technicalCardSteps),
+  audiences: many(technicalCardAudiences),
+  objectives: many(technicalCardObjectives),
+  humanTools: many(technicalCardHumanTools),
+  difficulties: many(technicalCardDifficulties),
+  officialTexts: many(technicalCardOfficialTexts),
 }));
 
 export const technicalCardStepsRelations = relations(technicalCardSteps, ({ one }) => ({

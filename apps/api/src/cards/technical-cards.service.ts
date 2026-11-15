@@ -334,6 +334,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       origin: card.origin as TechnicalCardDetail['origin'],
       titleAr: card.titleAr,
       category: card.category,
+      timeType: card.timeType,
       isPermanent: card.isPermanent,
       plannedStart: card.plannedStart,
       plannedEnd: card.plannedEnd,

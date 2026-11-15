@@ -314,6 +314,7 @@ export class ReferenceCardsService {
       titleAr: card.titleAr,
       category: card.category,
       audience: card.audience as never,
+      timeType: card.timeType,
       isPermanent: card.isPermanent,
       defaultStartOffsetDays: card.defaultStartOffsetDays,
       defaultDurationDays: card.defaultDurationDays,

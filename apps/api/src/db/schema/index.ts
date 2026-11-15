@@ -12,6 +12,7 @@ export * from './subjects';
 export * from './professors';
 export * from './grades';
 export * from './cards';
+export * from './card-lookups';
 export * from './casework';
 export * from './diagnosis-resources';
 

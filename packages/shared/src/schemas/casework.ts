@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import type {
+  DirectionShedDto,
+  RequiredProcedureDto,
+  SupportCounselorDto,
+  SupportStudentDto,
+} from './diagnosis-resources';
 
 export const diagnosisSupportSchema = z.object({
   key: z.string().min(1),
@@ -58,6 +64,10 @@ export interface DiagnosisView {
   supports: MergedSupportItem[];
   legalProcedures: string[];
   directions: string[];
+  supportStudents: SupportStudentDto[];
+  supportCounselors: SupportCounselorDto[];
+  requiredProcedures: RequiredProcedureDto[];
+  directionSheds: DirectionShedDto[];
 }
 
 export interface DiagnosisSnapshot {

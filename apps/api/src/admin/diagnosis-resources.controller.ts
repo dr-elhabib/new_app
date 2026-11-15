@@ -1,0 +1,199 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+} from '@nestjs/common';
+import {
+  createDirectionShedSchema,
+  type CreateDirectionShedInput,
+  createRequiredProcedureSchema,
+  type CreateRequiredProcedureInput,
+  createSupportCounselorSchema,
+  type CreateSupportCounselorInput,
+  createSupportStudentSchema,
+  type CreateSupportStudentInput,
+  type DiagnosisResourceIdsInput,
+  diagnosisResourceIdsSchema,
+  type DirectionShedDto,
+  type RequiredProcedureDto,
+  type SupportCounselorDto,
+  type SupportStudentDto,
+  updateDirectionShedSchema,
+  type UpdateDirectionShedInput,
+  updateRequiredProcedureSchema,
+  type UpdateRequiredProcedureInput,
+  updateSupportCounselorSchema,
+  type UpdateSupportCounselorInput,
+  updateSupportStudentSchema,
+  type UpdateSupportStudentInput,
+  UserRole,
+} from '@oriachad/shared';
+import { Roles } from '../access/decorators';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { DiagnosisResourcesService } from './diagnosis-resources.service';
+
+@Controller('admin')
+@Roles(UserRole.ADMIN)
+export class AdminDiagnosisResourcesController {
+  constructor(private readonly svc: DiagnosisResourcesService) {}
+
+  // ── Support Students ──────────────────────────────────────────────
+
+  @Get('support-students')
+  listSupportStudents(): Promise<SupportStudentDto[]> {
+    return this.svc.listSupportStudents();
+  }
+
+  @Post('support-students')
+  @HttpCode(HttpStatus.CREATED)
+  createSupportStudent(
+    @Body(new ZodValidationPipe(createSupportStudentSchema)) body: CreateSupportStudentInput,
+  ): Promise<SupportStudentDto> {
+    return this.svc.createSupportStudent(body);
+  }
+
+  @Put('support-students/:id')
+  updateSupportStudent(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateSupportStudentSchema)) body: UpdateSupportStudentInput,
+  ): Promise<SupportStudentDto> {
+    return this.svc.updateSupportStudent(id, body);
+  }
+
+  @Post('support-students/:id/archive')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  archiveSupportStudent(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.svc.archiveSupportStudent(id);
+  }
+
+  // ── Support Counselors ────────────────────────────────────────────
+
+  @Get('support-counselors')
+  listSupportCounselors(): Promise<SupportCounselorDto[]> {
+    return this.svc.listSupportCounselors();
+  }
+
+  @Post('support-counselors')
+  @HttpCode(HttpStatus.CREATED)
+  createSupportCounselor(
+    @Body(new ZodValidationPipe(createSupportCounselorSchema)) body: CreateSupportCounselorInput,
+  ): Promise<SupportCounselorDto> {
+    return this.svc.createSupportCounselor(body);
+  }
+
+  @Put('support-counselors/:id')
+  updateSupportCounselor(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateSupportCounselorSchema)) body: UpdateSupportCounselorInput,
+  ): Promise<SupportCounselorDto> {
+    return this.svc.updateSupportCounselor(id, body);
+  }
+
+  @Post('support-counselors/:id/archive')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  archiveSupportCounselor(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.svc.archiveSupportCounselor(id);
+  }
+
+  // ── Required Procedures ───────────────────────────────────────────
+
+  @Get('required-procedures')
+  listRequiredProcedures(): Promise<RequiredProcedureDto[]> {
+    return this.svc.listRequiredProcedures();
+  }
+
+  @Post('required-procedures')
+  @HttpCode(HttpStatus.CREATED)
+  createRequiredProcedure(
+    @Body(new ZodValidationPipe(createRequiredProcedureSchema)) body: CreateRequiredProcedureInput,
+  ): Promise<RequiredProcedureDto> {
+    return this.svc.createRequiredProcedure(body);
+  }
+
+  @Put('required-procedures/:id')
+  updateRequiredProcedure(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateRequiredProcedureSchema)) body: UpdateRequiredProcedureInput,
+  ): Promise<RequiredProcedureDto> {
+    return this.svc.updateRequiredProcedure(id, body);
+  }
+
+  @Post('required-procedures/:id/archive')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  archiveRequiredProcedure(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.svc.archiveRequiredProcedure(id);
+  }
+
+  // ── Direction Sheds ───────────────────────────────────────────────
+
+  @Get('direction-sheds')
+  listDirectionSheds(): Promise<DirectionShedDto[]> {
+    return this.svc.listDirectionSheds();
+  }
+
+  @Post('direction-sheds')
+  @HttpCode(HttpStatus.CREATED)
+  createDirectionShed(
+    @Body(new ZodValidationPipe(createDirectionShedSchema)) body: CreateDirectionShedInput,
+  ): Promise<DirectionShedDto> {
+    return this.svc.createDirectionShed(body);
+  }
+
+  @Put('direction-sheds/:id')
+  updateDirectionShed(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateDirectionShedSchema)) body: UpdateDirectionShedInput,
+  ): Promise<DirectionShedDto> {
+    return this.svc.updateDirectionShed(id, body);
+  }
+
+  @Post('direction-sheds/:id/archive')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  archiveDirectionShed(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.svc.archiveDirectionShed(id);
+  }
+
+  // ── Link resources to diagnoses ───────────────────────────────────
+
+  @Put('diagnoses/:id/support-students')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  setDiagnosisSupportStudents(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(diagnosisResourceIdsSchema)) body: DiagnosisResourceIdsInput,
+  ): Promise<void> {
+    return this.svc.setDiagnosisSupportStudents(id, body.ids);
+  }
+
+  @Put('diagnoses/:id/support-counselors')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  setDiagnosisSupportCounselors(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(diagnosisResourceIdsSchema)) body: DiagnosisResourceIdsInput,
+  ): Promise<void> {
+    return this.svc.setDiagnosisSupportCounselors(id, body.ids);
+  }
+
+  @Put('diagnoses/:id/required-procedures')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  setDiagnosisRequiredProcedures(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(diagnosisResourceIdsSchema)) body: DiagnosisResourceIdsInput,
+  ): Promise<void> {
+    return this.svc.setDiagnosisRequiredProcedures(id, body.ids);
+  }
+
+  @Put('diagnoses/:id/direction-sheds')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  setDiagnosisDirectionSheds(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(diagnosisResourceIdsSchema)) body: DiagnosisResourceIdsInput,
+  ): Promise<void> {
+    return this.svc.setDiagnosisDirectionSheds(id, body.ids);
+  }
+}

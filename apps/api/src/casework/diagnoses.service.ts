@@ -531,6 +531,10 @@ export class DiagnosesService {
       supports: [...officialSupports, ...mineSupports],
       legalProcedures: diag.legalProcedures ?? [],
       directions: diag.directions ?? [],
+      supportStudents: [],
+      supportCounselors: [],
+      requiredProcedures: [],
+      directionSheds: [],
     };
   }
 

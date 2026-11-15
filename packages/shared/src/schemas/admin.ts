@@ -12,6 +12,7 @@ export interface MemberRow {
   status: AccountStatus;
   createdAt: string;
   attestationFileId: number | null;
+  canEditPastYears: boolean;
 }
 
 export const membersFilterSchema = z.object({
@@ -32,3 +33,8 @@ export const rejectMemberSchema = z.object({
   reason: z.string().min(3).max(500),
 });
 export type RejectMemberInput = z.infer<typeof rejectMemberSchema>;
+
+export const setPastYearEditSchema = z.object({
+  enabled: z.boolean(),
+});
+export type SetPastYearEditInput = z.infer<typeof setPastYearEditSchema>;

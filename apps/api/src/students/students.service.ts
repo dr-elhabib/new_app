@@ -66,14 +66,14 @@ export class StudentsService {
         repeating: enrollments.repeating,
       })
       .from(students)
-      .leftJoin(
+      .innerJoin(
         enrollments,
         and(
           eq(enrollments.studentId, students.id),
           eq(enrollments.schoolYearId, scope.yearId),
         ),
       )
-      .leftJoin(classes, eq(classes.id, enrollments.classId))
+      .innerJoin(classes, eq(classes.id, enrollments.classId))
       .where(and(...conditions))
       .orderBy(students.fullName)
       .limit(limit)
@@ -82,13 +82,14 @@ export class StudentsService {
     const [countRow] = await this.db
       .select({ count: sql<number>`count(*)` })
       .from(students)
-      .leftJoin(
+      .innerJoin(
         enrollments,
         and(
           eq(enrollments.studentId, students.id),
           eq(enrollments.schoolYearId, scope.yearId),
         ),
       )
+      .innerJoin(classes, eq(classes.id, enrollments.classId))
       .where(and(...conditions));
 
     return {

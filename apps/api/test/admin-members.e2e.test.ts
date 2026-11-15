@@ -222,4 +222,54 @@ describe('admin members queue', () => {
       .send({ email: user.email, password });
     expect(loginRes2.status).toBe(200);
   });
+
+  it('admin can toggle canEditPastYears on a member', async () => {
+    const { user: adminUser, password: adminPass } = await createUser(t.db, {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
+    const admin = await loginAgent(t, adminUser.email, adminPass);
+
+    const { user: adviser } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+
+    // Enable past year editing
+    const enableRes = await admin
+      .post(`/api/admin/members/${adviser.id}/past-year-edit`)
+      .set('x-oriachad', '1')
+      .send({ enabled: true });
+
+    expect(enableRes.status).toBe(200);
+    expect(enableRes.body).toEqual({ canEditPastYears: true });
+
+    const [u1] = await t.db.select().from(users).where(eq(users.id, adviser.id));
+    expect(u1?.canEditPastYears).toBe(true);
+
+    const [audit1] = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.targetId, String(adviser.id)), eq(auditLog.action, 'MEMBER_PAST_YEAR_EDIT_ENABLED')));
+    expect(audit1).toBeDefined();
+
+    // Disable past year editing
+    const disableRes = await admin
+      .post(`/api/admin/members/${adviser.id}/past-year-edit`)
+      .set('x-oriachad', '1')
+      .send({ enabled: false });
+
+    expect(disableRes.status).toBe(200);
+    expect(disableRes.body).toEqual({ canEditPastYears: false });
+
+    const [u2] = await t.db.select().from(users).where(eq(users.id, adviser.id));
+    expect(u2?.canEditPastYears).toBe(false);
+
+    const [audit2] = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.targetId, String(adviser.id)), eq(auditLog.action, 'MEMBER_PAST_YEAR_EDIT_DISABLED')));
+    expect(audit2).toBeDefined();
+  });
 });

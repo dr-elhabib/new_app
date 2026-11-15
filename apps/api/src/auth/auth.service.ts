@@ -43,6 +43,7 @@ export function toPublicUser(u: UserRow): PublicUser {
     status: u.status,
     schoolType: u.schoolType,
     establishmentId: u.establishmentId,
+    canEditPastYears: u.canEditPastYears ?? false,
   };
 }
 

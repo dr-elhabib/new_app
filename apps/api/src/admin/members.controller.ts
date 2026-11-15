@@ -17,6 +17,8 @@ import {
   membersFilterSchema,
   type RejectMemberInput,
   rejectMemberSchema,
+  type SetPastYearEditInput,
+  setPastYearEditSchema,
   UserRole,
 } from '@oriachad/shared';
 import { CurrentUser, Roles } from '../access/decorators';
@@ -70,5 +72,15 @@ export class MembersController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<void> {
     return this.members.reinstate(actor.userId, id);
+  }
+
+  @Post(':id/past-year-edit')
+  @HttpCode(200)
+  setPastYearEdit(
+    @CurrentUser() actor: AuthPrincipal,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(setPastYearEditSchema)) body: SetPastYearEditInput,
+  ): Promise<{ canEditPastYears: boolean }> {
+    return this.members.setPastYearEdit(actor.userId, id, body.enabled);
   }
 }

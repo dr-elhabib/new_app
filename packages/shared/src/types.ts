@@ -11,6 +11,7 @@ export interface AuthPrincipal {
   status: AccountStatus;
   /** The selected school year the request operates on. */
   yearId: number | null;
+  canEditPastYears?: boolean;
 }
 
 /** Public shape of a user (never includes the password hash). */
@@ -23,6 +24,7 @@ export interface PublicUser {
   status: AccountStatus;
   schoolType: SchoolType | null;
   establishmentId: number | null;
+  canEditPastYears?: boolean;
 }
 
 /** What the web app learns about the signed-in user (GET /auth/me, POST /auth/login). */

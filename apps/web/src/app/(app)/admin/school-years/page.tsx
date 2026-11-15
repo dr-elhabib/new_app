@@ -1,12 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { HolidayInput, SchoolYearInput, TermInput } from '@oriachad/shared';
+import {
+  type HolidayInput,
+  schoolYearInputSchema,
+  type SchoolYearInput,
+  type TermInput,
+} from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
+import { ApiClientError, apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 
 interface TermRecord {
@@ -160,10 +165,9 @@ export default function AdminSchoolYearsPage() {
   const saveYear = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    setSaving(true);
 
     const payload: SchoolYearInput = {
-      label,
+      label: label.trim(),
       startsOn,
       endsOn,
       terms: terms.map((t) => ({
@@ -173,6 +177,15 @@ export default function AdminSchoolYearsPage() {
       })),
       holidays,
     };
+
+    const validation = schoolYearInputSchema.safeParse(payload);
+    if (!validation.success) {
+      const firstIssue = validation.error.issues[0];
+      setFormError(firstIssue?.message || 'تحقق من البيانات المدخلة.');
+      return;
+    }
+
+    setSaving(true);
 
     try {
       if (editingId) {
@@ -189,8 +202,30 @@ export default function AdminSchoolYearsPage() {
       setModalOpen(false);
       loadYears();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'حدث خطأ في الحفظ';
-      setFormError(message);
+      if (err instanceof ApiClientError) {
+        const details = err.details as
+          | { issues?: Array<{ field?: string; message?: string }> }
+          | Array<{ message?: string }>
+          | undefined;
+
+        if (
+          details &&
+          'issues' in details &&
+          Array.isArray(details.issues) &&
+          details.issues[0]?.message
+        ) {
+          setFormError(details.issues[0].message);
+        } else if (Array.isArray(details) && details[0]?.message) {
+          setFormError(details[0].message);
+        } else if (err.field) {
+          setFormError(`خطأ في الحقل (${err.field}): ${err.message}`);
+        } else {
+          setFormError(err.message);
+        }
+      } else {
+        const message = err instanceof Error ? err.message : 'حدث خطأ في الحفظ';
+        setFormError(message);
+      }
     } finally {
       setSaving(false);
     }
@@ -357,8 +392,9 @@ export default function AdminSchoolYearsPage() {
             </h2>
 
             {formError && (
-              <div className="mt-4 rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
-                {formError}
+              <div className="mt-4 rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive flex items-center gap-2 font-medium">
+                <span className="text-base select-none">⚠️</span>
+                <span>{formError}</span>
               </div>
             )}
 
@@ -367,16 +403,19 @@ export default function AdminSchoolYearsPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground">
-                    السنة (مثال: 2026/2027)
+                    السنة (مثال: 2027/2028)
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="2026/2027"
+                    placeholder="2027/2028"
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
                     className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    صيغة السنة: عام/عام (مثال: 2027/2028)
+                  </p>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground">

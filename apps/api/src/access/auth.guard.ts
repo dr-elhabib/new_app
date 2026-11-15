@@ -66,6 +66,7 @@ export class AuthGuard implements CanActivate {
       schoolType: user.schoolType,
       status: user.status,
       yearId: null,
+      canEditPastYears: user.canEditPastYears ?? false,
     };
     req.principal = principal;
 
@@ -89,7 +90,9 @@ export class AuthGuard implements CanActivate {
         targets,
       );
 
-      if (readOnly && !READ_METHODS.has(req.method)) {
+      const effectiveReadOnly = user.canEditPastYears ? false : readOnly;
+
+      if (effectiveReadOnly && !READ_METHODS.has(req.method)) {
         if (!allowPreviousYear || !isPreviousYear) {
           throw new AppError(ErrorCode.YEAR_READ_ONLY);
         }
@@ -98,7 +101,7 @@ export class AuthGuard implements CanActivate {
       req.scope = {
         adviserId: user.id,
         yearId,
-        readOnly,
+        readOnly: effectiveReadOnly,
         ...(isPreviousYear ? { isPreviousYear: true } : {}),
       };
 

@@ -127,6 +127,18 @@ export default function AdminMembersPage() {
     }
   };
 
+  const handleTogglePastYearEdit = async (userId: number, currentVal: boolean) => {
+    try {
+      await apiFetch(`/admin/members/${userId}/past-year-edit`, {
+        method: 'POST',
+        body: JSON.stringify({ enabled: !currentVal }),
+      });
+      loadMembers();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'فشل تحديث الصلاحية');
+    }
+  };
+
   const columns: OdooListColumn<MemberListItem>[] = [
     {
       key: 'fullName',
@@ -185,6 +197,29 @@ export default function AdminMembersPage() {
           </button>
         ) : (
           <span className="text-xs text-amber-600">لم تُرفع بعد</span>
+        ),
+    },
+    {
+      key: 'canEditPastYears',
+      label: 'تعديل السنوات السابقة',
+      render: (_val, m) =>
+        m.status === AccountStatus.ACTIVE ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleTogglePastYearEdit(Number(m.id), Boolean(m.canEditPastYears));
+            }}
+            className={`px-2.5 py-1 text-xs rounded-full font-medium transition-colors ${
+              m.canEditPastYears
+                ? 'bg-blue-100 text-blue-800 hover:bg-blue-200 border border-blue-300'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80 border border-border'
+            }`}
+          >
+            {m.canEditPastYears ? 'مفعّل (إيقاف)' : 'معطّل (تفعيل)'}
+          </button>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
         ),
     },
     {

@@ -402,4 +402,59 @@ describe('students & classes domain and import', () => {
     expect(class2?.level).toBe('2AS');
     expect(class2?.stream).toBe('SE');
   });
+
+  it('GET /api/students returns only students enrolled in the active school year', async () => {
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, user.email, password);
+
+    // Create a class in past year
+    const [pastClass] = await t.db
+      .insert(classes)
+      .values({ adviserId: user.id, schoolYearId: pastId, code: '1AS1', level: '1AS' })
+      .returning();
+
+    // Create student enrolled in past year ONLY
+    const [std] = await t.db
+      .insert(students)
+      .values({
+        adviserId: user.id,
+        fullName: 'طالب في السنة السابقة',
+        normalizedName: 'طالب في السنة السابقة',
+        birthDate: '2008-01-01',
+        sex: 'M',
+        status: 'ACTIVE',
+      })
+      .returning();
+
+    await t.db.insert(enrollments).values({
+      studentId: std!.id,
+      schoolYearId: pastId,
+      classId: pastClass!.id,
+      repeating: false,
+    });
+
+    // In current year (currentId), student is NOT yet enrolled:
+    // List should return 0 items
+    const listCurrent = await agent
+      .get('/api/students')
+      .set('x-oriachad', '1')
+      .set('x-school-year', String(currentId));
+    expect(listCurrent.status).toBe(200);
+    expect(listCurrent.body.items).toHaveLength(0);
+    expect(listCurrent.body.total).toBe(0);
+
+    // In past year (pastId), student IS enrolled:
+    const listPast = await agent
+      .get('/api/students')
+      .set('x-oriachad', '1')
+      .set('x-school-year', String(pastId));
+    expect(listPast.status).toBe(200);
+    expect(listPast.body.items).toHaveLength(1);
+    expect(listPast.body.total).toBe(1);
+    expect(listPast.body.items[0]?.fullName).toBe('طالب في السنة السابقة');
+  });
 });

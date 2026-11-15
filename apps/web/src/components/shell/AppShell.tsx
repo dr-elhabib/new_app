@@ -151,7 +151,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const items = menuFor(session.user.role, session.user.schoolType);
   const selectedYear = getSelectedYearId();
-  const readOnly = selectedYear !== null && selectedYear !== session.currentYearId;
+  const isPastYear = selectedYear !== null && selectedYear !== session.currentYearId;
+  const canEditPastYears = Boolean(session.user?.canEditPastYears);
+  const readOnly = isPastYear && !canEditPastYears;
 
   return (
     <div className="min-h-screen bg-background lg:flex">
@@ -192,6 +194,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           {readOnly && (
             <p className="bg-amber-50 px-4 py-2 text-center text-sm text-amber-800">
               سنة سابقة — قراءة فقط
+            </p>
+          )}
+          {isPastYear && canEditPastYears && (
+            <p className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-center text-sm font-medium text-blue-800 flex items-center justify-center gap-1.5">
+              <span>✏️</span>
+              <span>سنة سابقة — التعديل مفعّل بترخيص من الإدارة</span>
             </p>
           )}
           {session.subscription?.state === 'EXPIRING' && (

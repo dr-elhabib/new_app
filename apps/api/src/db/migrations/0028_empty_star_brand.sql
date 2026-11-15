@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "can_edit_past_years" boolean DEFAULT false NOT NULL;

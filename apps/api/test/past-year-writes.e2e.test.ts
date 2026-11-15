@@ -65,4 +65,39 @@ describe('past years are history only (review finding I1)', () => {
     expect((await agent.get('/api/interviews').set('x-school-year', String(pastId))).status).toBe(200);
     expect((await agent.get(`/api/classes/${pastClass}`)).status).toBe(200);
   });
+
+  it('when canEditPastYears is true, past year writes are allowed', async () => {
+    const establishmentId = await createEstablishment(t.db);
+    const { user: permittedUser, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+      schoolType: 'SECONDARY',
+      canEditPastYears: true,
+    });
+    const permittedAgent = await loginAgent(t, permittedUser.email, password);
+
+    const [c] = await t.db
+      .insert(classes)
+      .values({ adviserId: permittedUser.id, schoolYearId: pastId, code: '2AS1', level: '2AS' })
+      .returning();
+    const [iv] = await t.db
+      .insert(interviews)
+      .values({ adviserId: permittedUser.id, schoolYearId: pastId, number: 1, kind: 'INDIVIDUAL' })
+      .returning();
+
+    // Patch interview in past year succeeds
+    const patchRes = await permittedAgent
+      .patch(`/api/interviews/${iv!.id}`)
+      .set('x-school-year', String(pastId))
+      .send({ notes: 'تم التعديل بترخيص' });
+    expect(patchRes.status).toBe(200);
+
+    // Create interview in past year succeeds
+    const createRes = await permittedAgent
+      .post('/api/interviews')
+      .set('x-school-year', String(pastId))
+      .send({ kind: 'INDIVIDUAL' });
+    expect(createRes.status).toBe(201);
+  });
 });

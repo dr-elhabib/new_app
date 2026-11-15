@@ -54,6 +54,7 @@ export class MembersService {
         status: users.status,
         createdAt: users.createdAt,
         attestationFileId: users.attestationFileId,
+        canEditPastYears: users.canEditPastYears,
       })
       .from(users)
       .leftJoin(establishments, eq(users.establishmentId, establishments.id))
@@ -73,6 +74,7 @@ export class MembersService {
       status: r.status,
       createdAt: r.createdAt.toISOString(),
       attestationFileId: r.attestationFileId,
+      canEditPastYears: r.canEditPastYears ?? false,
     }));
 
     return { items, total };
@@ -164,5 +166,28 @@ export class MembersService {
       targetType: 'user',
       targetId: String(targetUserId),
     });
+  }
+
+  async setPastYearEdit(
+    actorUserId: number,
+    targetUserId: number,
+    enabled: boolean,
+  ): Promise<{ canEditPastYears: boolean }> {
+    const [user] = await this.db.select().from(users).where(eq(users.id, targetUserId)).limit(1);
+    if (!user) throw new AppError(ErrorCode.NOT_FOUND);
+
+    await this.db
+      .update(users)
+      .set({ canEditPastYears: enabled })
+      .where(eq(users.id, targetUserId));
+
+    await this.db.insert(auditLog).values({
+      actorUserId,
+      action: enabled ? 'MEMBER_PAST_YEAR_EDIT_ENABLED' : 'MEMBER_PAST_YEAR_EDIT_DISABLED',
+      targetType: 'user',
+      targetId: String(targetUserId),
+    });
+
+    return { canEditPastYears: enabled };
   }
 }

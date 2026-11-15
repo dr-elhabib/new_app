@@ -54,6 +54,7 @@ export const users = pgTable(
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     attestationFileId: integer('attestation_file_id').references((): AnyPgColumn => files.id),
     rejectionReason: text('rejection_reason'),
+    canEditPastYears: boolean('can_edit_past_years').notNull().default(false),
     ...timestamps,
   },
   (t) => [

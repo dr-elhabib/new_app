@@ -22,6 +22,7 @@ export interface UserOverrides {
   email: string;
   password: string;
   establishmentId: number | null;
+  canEditPastYears?: boolean;
 }
 
 /** Insert a user directly (no sign-up flow). Defaults: an ACTIVE secondary-school adviser. */
@@ -55,6 +56,7 @@ export async function createUser(
       status: overrides.status ?? 'ACTIVE',
       schoolType: overrides.schoolType !== undefined ? overrides.schoolType : defaultSchoolType,
       establishmentId: overrides.establishmentId ?? null,
+      canEditPastYears: overrides.canEditPastYears ?? false,
     })
     .returning();
   if (!row) throw new Error('user insert failed');

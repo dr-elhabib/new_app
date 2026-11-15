@@ -463,4 +463,178 @@ describe('Adviser Technical Cards (2.13, 2.14)', () => {
     expect(updateRes.body.audiences).toHaveLength(0);
     expect(updateRes.body.objectives).toHaveLength(1);
   });
+
+  it('full end-to-end lifecycle: publish with 5 lookups -> distribute -> adviser modify -> admin update/republish -> notify -> reset -> clone -> create OWN', async () => {
+    const { agent: adminAgent } = await createAdmin();
+    const { agent: adviserAgent } = await createAdviser();
+
+    // 1. Admin creates lookups across all categories
+    const cat = await adminAgent
+      .post('/api/admin/tc-categories')
+      .send({ nameAr: 'توجيه وبيداغوجيا', code: 'ORIENT_PED', nameEn: 'Orientation & Pedagogy' });
+    const aud1 = await adminAgent.post('/api/admin/audiences').send({ nameAr: 'التلاميذ' });
+    const obj1 = await adminAgent.post('/api/admin/general-objectives').send({ contentAr: 'هدف عام أولي' });
+    const ht1 = await adminAgent
+      .post('/api/admin/human-tools')
+      .send({ firstName: 'فاطمة', lastName: 'الزهراء' });
+    const offCat = await adminAgent
+      .post('/api/admin/official-text-categories')
+      .send({ nameAr: 'نصوص تشريعية' });
+    const off1 = await adminAgent.post('/api/admin/official-texts').send({
+      number: '100/2026',
+      titleAr: 'قرار وزاري منظم',
+      date: '2026-02-15',
+      categoryId: offCat.body.id,
+    });
+    const diag1 = await adminAgent.post('/api/admin/diagnoses').send({
+      categoryAr: 'صعوبات التعلم',
+      titleAr: 'صعوبة الفهم القرائي',
+      descriptionAr: 'وصف الصعوبة',
+      supports: [],
+      legalProcedures: [],
+      directions: [],
+    });
+
+    // 2. Admin creates reference card with all 5 lookups + custom fields
+    const createRefRes = await adminAgent.post('/api/admin/cards').send({
+      code: 'LIFECYCLE_CARD',
+      titleAr: 'بطاقة دورة الحياة الشاملة',
+      categoryId: cat.body.id,
+      audience: 'ALL',
+      timeType: 'PERMANENT',
+      materielToots: 'عتاد إعلامي وورقي',
+      feedback: 'تقييم شامل مستمر',
+      image: 'https://example.com/card-banner.jpg',
+      steps: [
+        { position: 1, titleAr: 'التحضير الميداني', kind: 'MANUAL', target: null, dependsOnPositions: [] },
+        { position: 2, titleAr: 'التنفيذ والمتابعة', kind: 'MANUAL', target: null, dependsOnPositions: [1] },
+      ],
+      audienceIds: [aud1.body.id],
+      objectiveIds: [obj1.body.id],
+      humanToolIds: [ht1.body.id],
+      diagnosisIds: [diag1.body.id],
+      officialTextIds: [off1.body.id],
+    });
+    expect(createRefRes.status).toBe(201);
+    const refCardId = createRefRes.body.id;
+
+    // 3. Admin publishes v1
+    const pub1 = await adminAgent.post(`/api/admin/cards/${refCardId}/publish`).send({
+      target: { kind: 'ALL' },
+      noteAr: 'الإصدار الأول الكامل',
+    });
+    expect(pub1.status).toBe(200);
+
+    // 4. Adviser receives distributed copy
+    const adviserList = await adviserAgent.get('/api/cards');
+    expect(adviserList.status).toBe(200);
+    const adviserCardSummary = adviserList.body.find((c: any) => c.titleAr === 'بطاقة دورة الحياة الشاملة');
+    expect(adviserCardSummary).toBeDefined();
+    expect(adviserCardSummary.origin).toBe('REFERENCE');
+    expect(adviserCardSummary.timeType).toBe('PERMANENT');
+
+    const tcId = adviserCardSummary.id;
+    let tcDetail = await adviserAgent.get(`/api/cards/${tcId}`);
+    expect(tcDetail.status).toBe(200);
+    expect(tcDetail.body.isModified).toBe(false);
+    expect(tcDetail.body.updateAvailable).toBe(false);
+    expect(tcDetail.body.timeType).toBe('PERMANENT');
+    expect(tcDetail.body.materielToots).toBe('عتاد إعلامي وورقي');
+    expect(tcDetail.body.feedback).toBe('تقييم شامل مستمر');
+    expect(tcDetail.body.image).toBe('https://example.com/card-banner.jpg');
+    expect(tcDetail.body.categoryLookup?.code).toBe('ORIENT_PED');
+    expect(tcDetail.body.audiences).toHaveLength(1);
+    expect(tcDetail.body.audiences[0].nameAr).toBe('التلاميذ');
+    expect(tcDetail.body.objectives).toHaveLength(1);
+    expect(tcDetail.body.humanTools).toHaveLength(1);
+    expect(tcDetail.body.diagnoses).toHaveLength(1);
+    expect(tcDetail.body.diagnoses[0].titleAr).toBe('صعوبة الفهم القرائي');
+    expect(tcDetail.body.officialTexts).toHaveLength(1);
+
+    // 5. Adviser modifies the card
+    const aud2 = await adminAgent.post('/api/admin/audiences').send({ nameAr: 'المجتمع المدني' });
+    const modRes = await adviserAgent.put(`/api/cards/${tcId}`).send({
+      titleAr: 'بطاقة معدلة من طرف المستشار',
+      timeType: 'ON_ORDER',
+      materielToots: 'عتاد إضافي خاص',
+      audienceIds: [aud1.body.id, aud2.body.id],
+      steps: [
+        { position: 1, titleAr: 'التحضير الميداني الخاص', kind: 'MANUAL', target: null, dependsOnPositions: [] },
+      ],
+    });
+    expect(modRes.status).toBe(200);
+    expect(modRes.body.isModified).toBe(true);
+    expect(modRes.body.audiences).toHaveLength(2);
+
+    // 6. Admin updates reference card and republishes (v2)
+    const obj2 = await adminAgent.post('/api/admin/general-objectives').send({ contentAr: 'هدف عام ثانٍ' });
+    await adminAgent.put(`/api/admin/cards/${refCardId}`).send({
+      titleAr: 'بطاقة دورة الحياة الشاملة - إصدار 2',
+      audience: 'ALL',
+      timeType: 'PERMANENT',
+      materielToots: 'عتاد إعلامي وورقي حديث',
+      audienceIds: [aud1.body.id],
+      objectiveIds: [obj1.body.id, obj2.body.id],
+      humanToolIds: [ht1.body.id],
+      diagnosisIds: [diag1.body.id],
+      officialTextIds: [off1.body.id],
+      steps: [
+        { position: 1, titleAr: 'خطوة رئيسية محدثة', kind: 'MANUAL', target: null, dependsOnPositions: [] },
+      ],
+    });
+    const pub2 = await adminAgent.post(`/api/admin/cards/${refCardId}/publish`).send({
+      target: { kind: 'ALL' },
+      noteAr: 'تحديث الأهداف والعتاد',
+    });
+    expect(pub2.status).toBe(200);
+    expect(pub2.body.notified).toBe(1);
+
+    // 7. Adviser checks card: updateAvailable is true, changelog has note
+    tcDetail = await adviserAgent.get(`/api/cards/${tcId}`);
+    expect(tcDetail.body.updateAvailable).toBe(true);
+    expect(tcDetail.body.changelog.length).toBeGreaterThanOrEqual(1);
+    expect(tcDetail.body.changelog.find((c: any) => c.version === 2)?.noteAr).toBe('تحديث الأهداف والعتاد');
+
+    // 8. Adviser resets to reference
+    const resetRes = await adviserAgent.post(`/api/cards/${tcId}/reset-to-reference`);
+    expect(resetRes.status).toBe(204);
+
+    tcDetail = await adviserAgent.get(`/api/cards/${tcId}`);
+    expect(tcDetail.body.isModified).toBe(false);
+    expect(tcDetail.body.updateAvailable).toBe(false);
+    expect(tcDetail.body.titleAr).toBe('بطاقة دورة الحياة الشاملة - إصدار 2');
+    expect(tcDetail.body.materielToots).toBe('عتاد إعلامي وورقي حديث');
+    expect(tcDetail.body.objectives).toHaveLength(2);
+    expect(tcDetail.body.audiences).toHaveLength(1);
+
+    // 9. Adviser clones the card
+    const cloneRes = await adviserAgent.post(`/api/cards/${tcId}/clone`);
+    expect(cloneRes.status).toBe(201);
+    expect(cloneRes.body.origin).toBe('CLONE');
+    expect(cloneRes.body.objectives).toHaveLength(2);
+    expect(cloneRes.body.audiences).toHaveLength(1);
+    expect(cloneRes.body.diagnoses).toHaveLength(1);
+    expect(cloneRes.body.humanTools).toHaveLength(1);
+    expect(cloneRes.body.officialTexts).toHaveLength(1);
+
+    // 10. Adviser creates an OWN card with lookups
+    const ownRes = await adviserAgent.post('/api/cards').send({
+      titleAr: 'بطاقة ابتكارية خاصة بالمؤسسة',
+      categoryId: cat.body.id,
+      timeType: 'ON_ORDER',
+      materielToots: 'عتاد محلي',
+      steps: [
+        { position: 1, titleAr: 'خطوة فردية', kind: 'MANUAL', target: null, dependsOnPositions: [] },
+      ],
+      audienceIds: [aud2.body.id],
+      diagnosisIds: [diag1.body.id],
+    });
+    expect(ownRes.status).toBe(201);
+    expect(ownRes.body.origin).toBe('OWN');
+    expect(ownRes.body.timeType).toBe('ON_ORDER');
+    expect(ownRes.body.categoryLookup?.code).toBe('ORIENT_PED');
+    expect(ownRes.body.audiences).toHaveLength(1);
+    expect(ownRes.body.audiences[0].nameAr).toBe('المجتمع المدني');
+    expect(ownRes.body.diagnoses).toHaveLength(1);
+  });
 });

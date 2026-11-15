@@ -232,6 +232,13 @@
       "when": 1794771175318,
       "tag": "0032_colorful_daredevil",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794780850270,
+      "tag": "0033_sour_mongu",
+      "breakpoints": true
     }
   ]
 }

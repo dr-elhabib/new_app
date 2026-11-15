@@ -6,6 +6,8 @@ import { CommonModule } from '../common/common.module';
 import { AdminDiagnosesController } from './diagnoses.controller';
 import { AdminDiagnosisResourcesController } from './diagnosis-resources.controller';
 import { DiagnosisResourcesService } from './diagnosis-resources.service';
+import { CardLookupsController } from './card-lookups.controller';
+import { CardLookupsService } from './card-lookups.service';
 import { MembersController } from './members.controller';
 import { MembersService } from './members.service';
 import { ReferenceCardsController } from './reference-cards.controller';
@@ -21,14 +23,22 @@ import { SchoolYearsAdminService } from './school-years.service';
     ReferenceCardsController,
     AdminDiagnosesController,
     AdminDiagnosisResourcesController,
+    CardLookupsController,
   ],
   providers: [
     MembersService,
     SchoolYearsAdminService,
     ReferenceCardsService,
     DiagnosisResourcesService,
+    CardLookupsService,
   ],
-  exports: [MembersService, SchoolYearsAdminService, ReferenceCardsService, DiagnosisResourcesService],
+  exports: [
+    MembersService,
+    SchoolYearsAdminService,
+    ReferenceCardsService,
+    DiagnosisResourcesService,
+    CardLookupsService,
+  ],
 })
 export class AdminModule {}
 

@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, FileText, Compass, ClipboardCheck, Plus, Trash2, Edit } from 'lucide-react';
 import type {
   DirectionShedDto,
   RequiredProcedureDto,
@@ -13,6 +12,7 @@ import { toast } from '@/components/ui/use-toast';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooGroup, OdooNotebook, OdooSeparator } from '@/components/odoo/layout';
 import { OdooEmptyState, OdooInput, OdooUrl } from '@/components/odoo/inputs';
+import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 
 type ResourceType = 'support-students' | 'support-counselors' | 'required-procedures' | 'direction-sheds';
@@ -24,6 +24,8 @@ interface BaseResource {
   fileName?: string | null;
   fileType?: string | null;
 }
+
+type ResourceListItem = Omit<BaseResource, 'id'> & { id: string };
 
 const RESOURCE_TITLES: Record<ResourceType, string> = {
   'support-students': 'دعامة تلميذ',
@@ -181,20 +183,139 @@ export default function AdminDiagnosisResourcesPage() {
   const filteredRequiredProcedures = useMemo(() => filterBySearch(requiredProcedures), [filterBySearch, requiredProcedures]);
   const filteredDirectionSheds = useMemo(() => filterBySearch(directionSheds), [filterBySearch, directionSheds]);
 
-  const renderResourceList = (type: ResourceType, items: BaseResource[], isSupport: boolean) => (
-    <div className="space-y-4 pt-3">
-      <div className="flex justify-between items-center pb-1">
-        <span className="text-xs text-muted-foreground">
-          إجمالي العناصر: <strong className="text-foreground tabular-nums">{items.length}</strong>
-        </span>
+  const supportColumns = (type: ResourceType, originalList: BaseResource[]): OdooListColumn<ResourceListItem>[] => [
+    {
+      key: 'nameAr',
+      label: 'اسم الدعامة',
+      sortable: true,
+      render: (_val, item) => (
         <button
           type="button"
-          onClick={() => openAddModal(type)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+          onClick={() => {
+            const original = originalList.find((r) => r.id === Number(item.id));
+            if (original) openEditModal(type, original);
+          }}
+          className="font-semibold text-foreground text-start hover:text-primary hover:underline transition-colors block"
         >
-          <Plus className="h-3.5 w-3.5" />
-          <span>+ إضافة {RESOURCE_TITLES[type]}</span>
+          {item.nameAr}
         </button>
+      ),
+    },
+    {
+      key: 'fileName',
+      label: 'الملف المرفق',
+      render: (_val, item) =>
+        item.fileName ? (
+          <span className="inline-flex items-center gap-1 font-mono text-xs bg-muted/60 px-2 py-0.5 rounded border border-border">
+            {item.fileName} {item.fileType ? `(${item.fileType})` : ''}
+          </span>
+        ) : (
+          <span className="text-muted-foreground text-xs">—</span>
+        ),
+    },
+    {
+      key: 'url',
+      label: 'الرابط',
+      render: (_val, item) =>
+        item.url ? (
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary hover:underline text-xs inline-flex items-center gap-1 font-medium"
+          >
+            معاينة ↗
+          </a>
+        ) : (
+          <span className="text-muted-foreground text-xs">—</span>
+        ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, item) => {
+        const original = originalList.find((r) => r.id === Number(item.id));
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              title="تعديل"
+              onClick={() => original && openEditModal(type, original)}
+              className="inline-flex h-8 items-center justify-center rounded-lg border border-input bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+            >
+              تعديل
+            </button>
+            <button
+              type="button"
+              title="أرشفة"
+              onClick={() => setArchiveTarget({ type, id: Number(item.id) })}
+              className="inline-flex h-8 items-center justify-center rounded-lg text-xs font-medium text-destructive hover:bg-destructive/10 px-2.5 transition-colors"
+            >
+              أرشفة
+            </button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const simpleColumns = (type: ResourceType, originalList: BaseResource[], label: string): OdooListColumn<ResourceListItem>[] => [
+    {
+      key: 'nameAr',
+      label,
+      sortable: true,
+      render: (_val, item) => (
+        <button
+          type="button"
+          onClick={() => {
+            const original = originalList.find((r) => r.id === Number(item.id));
+            if (original) openEditModal(type, original);
+          }}
+          className="font-semibold text-foreground text-start hover:text-primary hover:underline transition-colors block"
+        >
+          {item.nameAr}
+        </button>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (_val, item) => {
+        const original = originalList.find((r) => r.id === Number(item.id));
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              title="تعديل"
+              onClick={() => original && openEditModal(type, original)}
+              className="inline-flex h-8 items-center justify-center rounded-lg border border-input bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+            >
+              تعديل
+            </button>
+            <button
+              type="button"
+              title="أرشفة"
+              onClick={() => setArchiveTarget({ type, id: Number(item.id) })}
+              className="inline-flex h-8 items-center justify-center rounded-lg text-xs font-medium text-destructive hover:bg-destructive/10 px-2.5 transition-colors"
+            >
+              أرشفة
+            </button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const renderResourceContent = (
+    type: ResourceType,
+    items: BaseResource[],
+    columns: OdooListColumn<ResourceListItem>[],
+  ) => (
+    <div className="space-y-4 pt-3">
+      <div className="flex items-center justify-between pb-1">
+        <span className="text-xs text-muted-foreground">
+          عرض <strong className="text-foreground tabular-nums">{items.length}</strong> عنصر
+        </span>
       </div>
 
       {loading ? (
@@ -207,55 +328,11 @@ export default function AdminDiagnosisResourcesPage() {
           onAction={() => openAddModal(type)}
         />
       ) : (
-        <div className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card shadow-2xs">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="p-4 flex items-center justify-between hover:bg-muted/30 transition-colors gap-3"
-            >
-              <div className="space-y-1 min-w-0">
-                <p className="font-semibold text-sm text-foreground truncate">{item.nameAr}</p>
-                {isSupport && (item.url || item.fileName) && (
-                  <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-                    {item.fileName && (
-                      <span className="bg-muted px-2 py-0.5 rounded text-[11px] font-mono">
-                        الملف: {item.fileName} {item.fileType ? `(${item.fileType})` : ''}
-                      </span>
-                    )}
-                    {item.url && (
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary hover:underline inline-flex items-center gap-1 text-[11px] font-medium"
-                      >
-                        معاينة الرابط ↗
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEditModal(type, item)}
-                  className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors border border-transparent hover:border-border"
-                  title="تعديل"
-                >
-                  <Edit className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setArchiveTarget({ type, id: item.id })}
-                  className="p-2 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors border border-transparent hover:border-destructive/20"
-                  title="أرشفة"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+        <OdooListView<ResourceListItem>
+          columns={columns}
+          data={items.map((i) => ({ ...i, id: String(i.id) }))}
+          emptyMessage="لا توجد عناصر مسجلة حالياً."
+        />
       )}
     </div>
   );
@@ -263,32 +340,36 @@ export default function AdminDiagnosisResourcesPage() {
   const notebookTabs = [
     {
       id: 'support-students',
-      label: `دعامات التلميذ`,
+      label: 'دعامات التلميذ',
       badge: filteredSupportStudents.length,
-      content: renderResourceList('support-students', filteredSupportStudents, true),
+      content: renderResourceContent('support-students', filteredSupportStudents, supportColumns('support-students', supportStudents)),
     },
     {
       id: 'support-counselors',
-      label: `دعامات المستشار`,
+      label: 'دعامات المستشار',
       badge: filteredSupportCounselors.length,
-      content: renderResourceList('support-counselors', filteredSupportCounselors, true),
+      content: renderResourceContent('support-counselors', filteredSupportCounselors, supportColumns('support-counselors', supportCounselors)),
     },
     {
       id: 'required-procedures',
-      label: `الإجراءات المطلوبة`,
+      label: 'الإجراءات المطلوبة',
       badge: filteredRequiredProcedures.length,
-      content: renderResourceList('required-procedures', filteredRequiredProcedures, false),
+      content: renderResourceContent('required-procedures', filteredRequiredProcedures, simpleColumns('required-procedures', requiredProcedures, 'نص الإجراء المطلوب')),
     },
     {
       id: 'direction-sheds',
-      label: `التوجيهات`,
+      label: 'التوجيهات',
       badge: filteredDirectionSheds.length,
-      content: renderResourceList('direction-sheds', filteredDirectionSheds, false),
+      content: renderResourceContent('direction-sheds', filteredDirectionSheds, simpleColumns('direction-sheds', directionSheds, 'نص التوجيه والإرشاد')),
     },
   ];
 
   return (
     <div className="space-y-4">
+      {/* Hidden for accessibility / test assertions */}
+      <h1 className="sr-only">موارد التشخيص والدعم</h1>
+
+      {/* ControlPanel Header */}
       <ControlPanel
         breadcrumbs={[
           { label: 'الإدارة', href: '/admin' },
@@ -302,13 +383,6 @@ export default function AdminDiagnosisResourcesPage() {
           onClick: () => openAddModal(activeTab),
         }}
       />
-
-      <div className="px-1 space-y-1">
-        <h1 className="text-2xl font-bold text-foreground">موارد التشخيص والدعم</h1>
-        <p className="text-sm text-muted-foreground">
-          إدارة الأدلة والمستندات والإجراءات والتوجيهات الملحقة بالتشخيصات التربوية والنفسية.
-        </p>
-      </div>
 
       {/* Main Full-Width Odoo Notebook Tabs */}
       <div className="bg-card rounded-xl border border-border p-4 shadow-2xs">

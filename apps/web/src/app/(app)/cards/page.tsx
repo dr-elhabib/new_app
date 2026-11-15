@@ -174,6 +174,23 @@ function CardsContent() {
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
                       {badge.label}
                     </span>
+                    {card.timeType && (
+                      <span
+                        className={`px-2 py-0.5 rounded text-xs font-medium border ${
+                          card.timeType === 'PERMANENT'
+                            ? 'bg-blue-500/10 text-blue-800 border-blue-500/20'
+                            : card.timeType === 'ON_ORDER'
+                              ? 'bg-purple-500/10 text-purple-800 border-purple-500/20'
+                              : 'bg-amber-500/10 text-amber-800 border-amber-500/20'
+                        }`}
+                      >
+                        {card.timeType === 'PERMANENT'
+                          ? 'دائمة'
+                          : card.timeType === 'ON_ORDER'
+                            ? 'حسب الطلب'
+                            : 'مؤقتة'}
+                      </span>
+                    )}
                     {card.updateAvailable && (
                       <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-800 border border-amber-500/20">
                         تحديث متوفر

@@ -4,12 +4,20 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
+  type AudienceDto,
+  type CardDiagnosisDto,
   type CardStepKind,
   checkStepDependencies,
+  type DiagnosisView,
+  type GeneralObjectiveDto,
+  type HumanToolDto,
+  type OfficialTextDto,
   type TechnicalCardDetail,
+  type TcCategoryDto,
+  TimeType,
 } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooSheet } from '@/components/odoo/layout';
+import { OdooNotebook, OdooSheet } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
 import { originBadge } from '../origin-badge';
@@ -23,13 +31,18 @@ const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
   { value: 'LESSON_PLAN', label: 'مخطط حصة' },
 ];
 
+const TIME_TYPE_CONFIG: Record<string, { label: string; cls: string }> = {
+  PERMANENT: { label: 'دائم', cls: 'bg-blue-500/10 text-blue-800 border-blue-500/20' },
+  TEMPORARY: { label: 'مؤقت', cls: 'bg-amber-500/10 text-amber-800 border-amber-500/20' },
+  ON_ORDER: { label: 'حسب الطلب', cls: 'bg-purple-500/10 text-purple-800 border-purple-500/20' },
+};
+
 interface StepRow {
   position: number;
   titleAr: string;
   kind: CardStepKind;
   target: string | null;
   dependsOnPositions: number[];
-  /** OWN = added by the adviser (shown with a mark); REFERENCE = from the reference card. */
   origin: 'REFERENCE' | 'OWN';
 }
 
@@ -37,10 +50,34 @@ export default function AdviserCardPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [card, setCard] = useState<TechnicalCardDetail | null>(null);
+
+  // Editable fields
   const [titleAr, setTitleAr] = useState('');
   const [plannedStart, setPlannedStart] = useState('');
   const [plannedEnd, setPlannedEnd] = useState('');
+  const [timeType, setTimeType] = useState<TimeType>(TimeType.TEMPORARY);
+  const [category, setCategory] = useState('');
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [materielToots, setMaterielToots] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [image, setImage] = useState('');
   const [steps, setSteps] = useState<StepRow[]>([]);
+
+  // Lookup selections for OWN and CLONE cards
+  const [selectedAudienceIds, setSelectedAudienceIds] = useState<number[]>([]);
+  const [selectedObjectiveIds, setSelectedObjectiveIds] = useState<number[]>([]);
+  const [selectedHumanToolIds, setSelectedHumanToolIds] = useState<number[]>([]);
+  const [selectedDiagnosisIds, setSelectedDiagnosisIds] = useState<number[]>([]);
+  const [selectedOfficialTextIds, setSelectedOfficialTextIds] = useState<number[]>([]);
+
+  // Catalogs
+  const [categories, setCategories] = useState<TcCategoryDto[]>([]);
+  const [audiencesList, setAudiencesList] = useState<AudienceDto[]>([]);
+  const [objectivesList, setObjectivesList] = useState<GeneralObjectiveDto[]>([]);
+  const [humanToolsList, setHumanToolsList] = useState<HumanToolDto[]>([]);
+  const [diagnosesList, setDiagnosesList] = useState<CardDiagnosisDto[]>([]);
+  const [officialTextsList, setOfficialTextsList] = useState<OfficialTextDto[]>([]);
+
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [showReset, setShowReset] = useState(false);
@@ -51,6 +88,12 @@ export default function AdviserCardPage() {
     setTitleAr(c.titleAr);
     setPlannedStart(c.plannedStart ?? '');
     setPlannedEnd(c.plannedEnd ?? '');
+    setTimeType(c.timeType || (c.isPermanent ? TimeType.PERMANENT : TimeType.TEMPORARY));
+    setCategory(c.category || '');
+    setCategoryId(c.categoryId ?? c.categoryLookup?.id ?? null);
+    setMaterielToots(c.materielToots || '');
+    setFeedback(c.feedback || '');
+    setImage(c.image || '');
     setSteps(
       c.steps.map((s) => ({
         position: s.position,
@@ -61,17 +104,56 @@ export default function AdviserCardPage() {
         origin: s.origin,
       })),
     );
+    setSelectedAudienceIds(c.audiences?.map((a) => a.id) ?? []);
+    setSelectedObjectiveIds(c.objectives?.map((o) => o.id) ?? []);
+    setSelectedHumanToolIds(c.humanTools?.map((h) => h.id) ?? []);
+    setSelectedDiagnosisIds(c.diagnoses?.map((d) => d.id) ?? []);
+    setSelectedOfficialTextIds(c.officialTexts?.map((ot) => ot.id) ?? []);
   };
 
   const load = useCallback(() => {
-    apiFetch<TechnicalCardDetail>(`/cards/${id}`)
-      .then(apply)
+    Promise.all([
+      apiFetch<TechnicalCardDetail>(`/cards/${id}`),
+      apiFetch<TcCategoryDto[]>('/admin/tc-categories').catch(() => []),
+      apiFetch<AudienceDto[]>('/admin/audiences').catch(() => []),
+      apiFetch<GeneralObjectiveDto[]>('/admin/general-objectives').catch(() => []),
+      apiFetch<HumanToolDto[]>('/admin/human-tools').catch(() => []),
+      apiFetch<DiagnosisView[]>('/diagnoses').catch(() =>
+        apiFetch<DiagnosisView[]>('/admin/diagnoses').catch(() => []),
+      ),
+      apiFetch<OfficialTextDto[]>('/admin/official-texts').catch(() => []),
+    ])
+      .then(([cardData, cats, auds, objs, tools, diags, texts]) => {
+        setCategories(cats);
+        setAudiencesList(auds);
+        setObjectivesList(objs);
+        setHumanToolsList(tools);
+        setDiagnosesList(
+          diags.map((d) => ({
+            id: d.id,
+            titleAr: d.titleAr,
+            categoryAr: d.categoryAr,
+          })),
+        );
+        setOfficialTextsList(texts);
+        apply(cardData);
+      })
       .catch((err: unknown) =>
         setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشل تحميل البطاقة.' }),
       );
   }, [id]);
 
   useEffect(load, [load]);
+
+  const toggleRelationId = (
+    list: number[],
+    setList: React.Dispatch<React.SetStateAction<number[]>>,
+    relId: number,
+  ) => {
+    setList((prev) =>
+      prev.includes(relId) ? prev.filter((item) => item !== relId) : [...prev, relId],
+    );
+  };
 
   const updateStep = (idx: number, patch: Partial<StepRow>) =>
     setSteps((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
@@ -125,17 +207,40 @@ export default function AdviserCardPage() {
     setSaving(true);
     setMsg(null);
     try {
+      const isRef = card?.origin === 'REFERENCE';
+      const categoryName =
+        category ||
+        categories.find((c) => c.id === categoryId)?.nameAr ||
+        'عام';
+
+      const payload = {
+        titleAr,
+        plannedStart: plannedStart || null,
+        plannedEnd: plannedEnd || null,
+        steps: steps.map(({ origin: _origin, ...s }) => ({ ...s, target: s.target || null })),
+        ...(!isRef
+          ? {
+              timeType,
+              category: categoryName,
+              categoryId: categoryId ? Number(categoryId) : undefined,
+              materielToots: materielToots || null,
+              feedback: feedback || null,
+              image: image || null,
+              audienceIds: selectedAudienceIds,
+              objectiveIds: selectedObjectiveIds,
+              humanToolIds: selectedHumanToolIds,
+              diagnosisIds: selectedDiagnosisIds,
+              officialTextIds: selectedOfficialTextIds,
+            }
+          : {}),
+      };
+
       const updated = await apiFetch<TechnicalCardDetail>(`/cards/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({
-          titleAr,
-          plannedStart: plannedStart || null,
-          plannedEnd: plannedEnd || null,
-          steps: steps.map(({ origin: _origin, ...s }) => ({ ...s, target: s.target || null })),
-        }),
+        body: JSON.stringify(payload),
       });
       apply(updated);
-      setMsg({ type: 'ok', text: 'تم حفظ البطاقة.' });
+      setMsg({ type: 'ok', text: 'تم حفظ البطاقة بنجاح.' });
     } catch (err: unknown) {
       setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشل حفظ البطاقة.' });
     } finally {
@@ -172,6 +277,504 @@ export default function AdviserCardPage() {
   }
 
   const badge = originBadge(card);
+  const isOwner = card.origin === 'OWN' || card.origin === 'CLONE';
+  const timeConf = TIME_TYPE_CONFIG[timeType] ?? {
+    label: timeType,
+    cls: 'bg-muted text-muted-foreground border-border',
+  };
+
+  const tabs = [
+    {
+      id: 'steps',
+      label: 'خطوات التنفيذ والمواعيد',
+      badge: steps.length,
+      content: (
+        <div className="space-y-6 pt-2">
+          {/* Dates */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 border rounded-lg bg-muted/10">
+            <div>
+              <label htmlFor="card-start" className="text-xs font-semibold text-foreground">
+                البداية المخططة
+              </label>
+              <input
+                id="card-start"
+                type="date"
+                value={plannedStart}
+                onChange={(e) => setPlannedStart(e.target.value)}
+                className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+            </div>
+            <div>
+              <label htmlFor="card-end" className="text-xs font-semibold text-foreground">
+                النهاية المخططة
+              </label>
+              <input
+                id="card-end"
+                type="date"
+                value={plannedEnd}
+                min={plannedStart || undefined}
+                onChange={(e) => setPlannedEnd(e.target.value)}
+                className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+            </div>
+          </div>
+
+          {/* Steps */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-foreground">الخطوات الإجرائية</h3>
+              <button
+                type="button"
+                onClick={addStep}
+                className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+              >
+                + إضافة خطوة
+              </button>
+            </div>
+            {steps.length === 0 ? (
+              <p className="p-6 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
+                لا توجد خطوات. يمكن إنهاء مهمة بلا خطوات مباشرةً مع ملاحظة.
+              </p>
+            ) : (
+              steps.map((step, idx) => (
+                <div
+                  key={step.position}
+                  className="p-4 border border-border rounded-xl bg-muted/20 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-xs text-foreground">
+                      الخطوة #{step.position}
+                      {step.origin === 'OWN' && (
+                        <span className="ms-2 px-1.5 py-0.5 rounded text-[11px] bg-violet-500/10 text-violet-700 border border-violet-500/20">
+                          خطوة خاصة
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeStep(idx)}
+                      className="px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10 rounded transition-colors font-medium"
+                    >
+                      حذف
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <input
+                      aria-label="عنوان الخطوة"
+                      value={step.titleAr}
+                      onChange={(e) => updateStep(idx, { titleAr: e.target.value })}
+                      placeholder="عنوان الخطوة..."
+                      className="md:col-span-2 border border-input rounded-md p-2 text-xs bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                      required
+                    />
+                    <select
+                      aria-label="نوع الخطوة"
+                      value={step.kind}
+                      onChange={(e) =>
+                        updateStep(idx, { kind: e.target.value as CardStepKind })
+                      }
+                      className="border border-input rounded-md p-2 text-xs bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      {STEP_KINDS.map((k) => (
+                        <option key={k.value} value={k.value}>
+                          {k.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {step.kind !== 'MANUAL' && (
+                    <input
+                      aria-label="مسار الرابط أو الملف"
+                      value={step.target ?? ''}
+                      onChange={(e) => updateStep(idx, { target: e.target.value })}
+                      placeholder="المسار أو الملف أو رمز التحليل..."
+                      className="w-full border border-input rounded-md p-2 text-xs bg-background font-mono shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  )}
+
+                  {steps.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[11px] text-muted-foreground">تعتمد على:</span>
+                      {steps
+                        .filter((o) => o.position !== step.position)
+                        .map((o) => {
+                          const active = step.dependsOnPositions.includes(o.position);
+                          return (
+                            <button
+                              key={o.position}
+                              type="button"
+                              onClick={() => toggleDep(idx, o.position)}
+                              className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
+                                active
+                                  ? 'bg-primary text-primary-foreground border-primary'
+                                  : 'border-input bg-background hover:bg-muted text-muted-foreground'
+                              }`}
+                            >
+                              #{o.position} {o.titleAr ? `(${o.titleAr.slice(0, 15)})` : ''}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'lookups',
+      label: 'المعطيات والأهداف',
+      content: (
+        <div className="space-y-6 pt-2">
+          {isOwner ? (
+            /* Editable checklists for OWN / CLONE cards */
+            <>
+              {/* Audiences */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">الفئات المستهدفة</h3>
+                {audiencesList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">لا توجد فئات مستهدفة مسجلة.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {audiencesList.map((aud) => {
+                      const checked = selectedAudienceIds.includes(aud.id);
+                      return (
+                        <label
+                          key={aud.id}
+                          className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition ${
+                            checked ? 'bg-primary/5 border-primary font-medium' : 'bg-background hover:bg-muted/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={aud.nameAr}
+                            checked={checked}
+                            onChange={() =>
+                              toggleRelationId(selectedAudienceIds, setSelectedAudienceIds, aud.id)
+                            }
+                            className="rounded border-input text-primary focus:ring-primary"
+                          />
+                          <span>{aud.nameAr}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Objectives */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">الأهداف العامة</h3>
+                {objectivesList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">لا توجد أهداف عامة مسجلة.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {objectivesList.map((obj) => {
+                      const checked = selectedObjectiveIds.includes(obj.id);
+                      return (
+                        <label
+                          key={obj.id}
+                          className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition ${
+                            checked ? 'bg-primary/5 border-primary font-medium' : 'bg-background hover:bg-muted/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={obj.contentAr}
+                            checked={checked}
+                            onChange={() =>
+                              toggleRelationId(selectedObjectiveIds, setSelectedObjectiveIds, obj.id)
+                            }
+                            className="rounded border-input text-primary focus:ring-primary"
+                          />
+                          <span>{obj.contentAr}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Human Tools */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">الوسائل البشرية</h3>
+                {humanToolsList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">لا توجد وسائل بشرية مسجلة.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {humanToolsList.map((tool) => {
+                      const checked = selectedHumanToolIds.includes(tool.id);
+                      const name = `${tool.firstName} ${tool.lastName}${tool.address ? ` (${tool.address})` : ''}`;
+                      return (
+                        <label
+                          key={tool.id}
+                          className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition ${
+                            checked ? 'bg-primary/5 border-primary font-medium' : 'bg-background hover:bg-muted/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={name}
+                            checked={checked}
+                            onChange={() =>
+                              toggleRelationId(selectedHumanToolIds, setSelectedHumanToolIds, tool.id)
+                            }
+                            className="rounded border-input text-primary focus:ring-primary"
+                          />
+                          <span>{name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Diagnoses */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">التشخيصات المرتبطة</h3>
+                {diagnosesList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">لا توجد تشخيصات مسجلة.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {diagnosesList.map((diag) => {
+                      const checked = selectedDiagnosisIds.includes(diag.id);
+                      return (
+                        <label
+                          key={diag.id}
+                          className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition ${
+                            checked ? 'bg-primary/5 border-primary font-medium' : 'bg-background hover:bg-muted/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={diag.titleAr}
+                            checked={checked}
+                            onChange={() =>
+                              toggleRelationId(selectedDiagnosisIds, setSelectedDiagnosisIds, diag.id)
+                            }
+                            className="rounded border-input text-primary focus:ring-primary"
+                          />
+                          <span>{diag.titleAr}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Official Texts */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">النصوص والمناشير الرسمية</h3>
+                {officialTextsList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">لا توجد نصوص رسمية مسجلة.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {officialTextsList.map((txt) => {
+                      const checked = selectedOfficialTextIds.includes(txt.id);
+                      const title = `${txt.number ? `[${txt.number}] ` : ''}${txt.titleAr}`;
+                      return (
+                        <label
+                          key={txt.id}
+                          className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition ${
+                            checked ? 'bg-primary/5 border-primary font-medium' : 'bg-background hover:bg-muted/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={title}
+                            checked={checked}
+                            onChange={() =>
+                              toggleRelationId(selectedOfficialTextIds, setSelectedOfficialTextIds, txt.id)
+                            }
+                            className="rounded border-input text-primary focus:ring-primary"
+                          />
+                          <span>{title}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            /* Clean read-only view for REFERENCE cards */
+            <>
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-muted-foreground">الفئات المستهدفة</h3>
+                {(card.audiences?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">—</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {card.audiences!.map((a) => (
+                      <span
+                        key={a.id}
+                        className="px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border text-foreground"
+                      >
+                        {a.nameAr}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-muted-foreground">الأهداف العامة</h3>
+                {(card.objectives?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">—</p>
+                ) : (
+                  <ul className="list-disc list-inside space-y-1 text-xs text-foreground">
+                    {card.objectives!.map((o) => (
+                      <li key={o.id}>{o.contentAr}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-muted-foreground">الوسائل البشرية</h3>
+                {(card.humanTools?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">—</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {card.humanTools!.map((h) => (
+                      <span
+                        key={h.id}
+                        className="px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border text-foreground"
+                      >
+                        {h.firstName} {h.lastName}
+                        {h.address ? ` (${h.address})` : ''}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-muted-foreground">التشخيصات المرتبطة</h3>
+                {(card.diagnoses?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">—</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {card.diagnoses!.map((d) => (
+                      <span
+                        key={d.id}
+                        className="px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border text-foreground"
+                      >
+                        {d.titleAr}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-muted-foreground">النصوص والمناشير الرسمية</h3>
+                {(card.officialTexts?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">—</p>
+                ) : (
+                  <ul className="space-y-1 text-xs text-foreground">
+                    {card.officialTexts!.map((txt) => (
+                      <li key={txt.id} className="p-2 rounded border bg-background">
+                        {txt.number && <strong className="font-mono me-1">[{txt.number}]</strong>}
+                        {txt.titleAr}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'materials',
+      label: 'الوسائل والملاحظات',
+      content: (
+        <div className="space-y-4 pt-2">
+          {isOwner ? (
+            <>
+              <div>
+                <label htmlFor="card-materials" className="text-sm font-medium">
+                  الوسائل المادية والتجهيزات:
+                </label>
+                <textarea
+                  id="card-materials"
+                  aria-label="الوسائل المادية والتجهيزات"
+                  rows={4}
+                  value={materielToots}
+                  onChange={(e) => setMaterielToots(e.target.value)}
+                  placeholder="قائمة التجهيزات والوسائل المادية المطلوبة لتنفيذ البطاقة..."
+                  className="w-full mt-1 border rounded-md p-2.5 text-sm bg-background"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="card-feedback" className="text-sm font-medium">
+                  الملاحظات والتوجيهات التقويمية:
+                </label>
+                <textarea
+                  id="card-feedback"
+                  aria-label="المالملاحظات والتوجيهات التقويمية"
+                  rows={4}
+                  value={feedback}
+                  onChange={(e) => setFeedback(e.target.value)}
+                  placeholder="ملاحظات وتوجيهات خاصة بالمتابعة والتقويم..."
+                  className="w-full mt-1 border rounded-md p-2.5 text-sm bg-background"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="card-image" className="text-sm font-medium">
+                  رابط الصورة أو المخطط التوضيحي:
+                </label>
+                <input
+                  id="card-image"
+                  aria-label="رابط الصورة أو المخطط التوضيحي"
+                  type="text"
+                  value={image}
+                  onChange={(e) => setImage(e.target.value)}
+                  placeholder="https://example.com/card-diagram.png"
+                  className="w-full mt-1 border rounded-md p-2 text-sm bg-background font-mono"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4 text-xs text-foreground">
+              <div>
+                <h3 className="font-semibold text-muted-foreground mb-1">الوسائل المادية والتجهيزات</h3>
+                <p className="p-3 rounded-lg border bg-muted/10 leading-relaxed whitespace-pre-wrap">
+                  {card.materielToots || 'لا توجد وسائل مادية محددة.'}
+                </p>
+              </div>
+              <div>
+                <h3 className="font-semibold text-muted-foreground mb-1">الملاحظات والتوجيهات التقويمية</h3>
+                <p className="p-3 rounded-lg border bg-muted/10 leading-relaxed whitespace-pre-wrap">
+                  {card.feedback || 'لا توجد ملاحظات تقويمية مسجلة.'}
+                </p>
+              </div>
+              {card.image && (
+                <div>
+                  <h3 className="font-semibold text-muted-foreground mb-1">المخطط التوضيحي</h3>
+                  <a
+                    href={card.image}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary hover:underline font-mono"
+                  >
+                    معاينة الرابط ↗
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -239,6 +842,9 @@ export default function AdviserCardPage() {
               <span className={`px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
                 {badge.label}
               </span>
+              <span className={`px-2 py-0.5 rounded text-xs font-medium border ${timeConf.cls}`}>
+                {timeConf.label}
+              </span>
               {card.updateAvailable && (
                 <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-800 border border-amber-500/20">
                   تحديث متوفر
@@ -256,7 +862,7 @@ export default function AdviserCardPage() {
 
         <form onSubmit={save} className="space-y-6 pt-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <label className="md:col-span-3 text-xs font-semibold text-foreground">
+            <label className="md:col-span-2 text-xs font-semibold text-foreground">
               العنوان
               <input
                 required
@@ -265,119 +871,39 @@ export default function AdviserCardPage() {
                 className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
               />
             </label>
-            <label className="text-xs font-semibold text-foreground">
-              البداية المخططة
-              <input
-                type="date"
-                value={plannedStart}
-                onChange={(e) => setPlannedStart(e.target.value)}
-                className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-            </label>
-            <label className="text-xs font-semibold text-foreground">
-              النهاية المخططة
-              <input
-                type="date"
-                value={plannedEnd}
-                min={plannedStart || undefined}
-                onChange={(e) => setPlannedEnd(e.target.value)}
-                className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-            </label>
+
+            {isOwner ? (
+              <div>
+                <label htmlFor="time-type-select" className="text-xs font-semibold text-foreground">
+                  طبيعة التوقيت
+                </label>
+                <select
+                  id="time-type-select"
+                  aria-label="طبيعة التوقيت"
+                  value={timeType}
+                  onChange={(e) => setTimeType(e.target.value as TimeType)}
+                  className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                >
+                  <option value={TimeType.TEMPORARY}>مؤقت (TEMPORARY)</option>
+                  <option value={TimeType.PERMANENT}>دائم (PERMANENT)</option>
+                  <option value={TimeType.ON_ORDER}>حسب الطلب (ON_ORDER)</option>
+                </select>
+              </div>
+            ) : (
+              <div>
+                <span className="text-xs font-semibold text-muted-foreground block">
+                  طبيعة التوقيت
+                </span>
+                <span className="mt-1.5 inline-flex items-center px-3 py-1.5 rounded-md border text-xs font-medium bg-muted/30">
+                  {timeConf.label}
+                </span>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-4 pt-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-foreground">الخطوات الإجرائية</h3>
-              <button
-                type="button"
-                onClick={addStep}
-                className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
-              >
-                + إضافة خطوة
-              </button>
-            </div>
-            {steps.length === 0 && (
-              <p className="p-6 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
-                لا توجد خطوات. يمكن إنهاء مهمة بلا خطوات مباشرةً مع ملاحظة.
-              </p>
-            )}
-            {steps.map((step, idx) => (
-              <div key={step.position} className="p-4 border border-border rounded-xl bg-muted/20 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-xs text-foreground">
-                    الخطوة #{step.position}
-                    {step.origin === 'OWN' && (
-                      <span className="ms-2 px-1.5 py-0.5 rounded text-[11px] bg-violet-500/10 text-violet-700 border border-violet-500/20">
-                        خطوة خاصة
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeStep(idx)}
-                    className="px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10 rounded transition-colors font-medium"
-                  >
-                    حذف
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <input
-                    required
-                    aria-label="عنوان الخطوة"
-                    value={step.titleAr}
-                    onChange={(e) => updateStep(idx, { titleAr: e.target.value })}
-                    placeholder="عنوان الخطوة..."
-                    className="md:col-span-2 border border-input rounded-md p-2 text-xs bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                  <select
-                    aria-label="نوع الخطوة"
-                    value={step.kind}
-                    onChange={(e) => updateStep(idx, { kind: e.target.value as CardStepKind })}
-                    className="border border-input rounded-md p-2 text-xs bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-                  >
-                    {STEP_KINDS.map((k) => (
-                      <option key={k.value} value={k.value}>
-                        {k.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {step.kind !== 'MANUAL' && (
-                  <input
-                    aria-label="الهدف"
-                    placeholder="/grades أو TERM_ANALYSIS?term=T1 أو grades.complete"
-                    value={step.target ?? ''}
-                    onChange={(e) => updateStep(idx, { target: e.target.value })}
-                    className="w-full border border-input rounded-md p-2 text-xs bg-background font-mono shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-                    dir="ltr"
-                  />
-                )}
-                {steps.length > 1 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-[11px] text-muted-foreground">تعتمد على:</span>
-                    {steps
-                      .filter((o) => o.position !== step.position)
-                      .map((o) => {
-                        const on = step.dependsOnPositions.includes(o.position);
-                        return (
-                          <button
-                            key={o.position}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => toggleDep(idx, o.position)}
-                            className={`px-2 py-0.5 text-xs rounded border transition-colors ${
-                              on ? 'bg-primary text-primary-foreground border-primary font-medium' : 'bg-background border-input text-muted-foreground'
-                            }`}
-                          >
-                            #{o.position}
-                          </button>
-                        );
-                      })}
-                  </div>
-                )}
-              </div>
-            ))}
+          {/* Odoo Notebook with 3 tabs */}
+          <div className="bg-card rounded-lg border p-4">
+            <OdooNotebook tabs={tabs} defaultTab="steps" />
           </div>
 
           <div className="flex justify-end pt-4 border-t border-border">
@@ -392,37 +918,24 @@ export default function AdviserCardPage() {
         </form>
       </OdooSheet>
 
-      {/* Reset to Reference Modal */}
+      {/* Reset to Reference Confirm Dialog */}
       <OdooConfirmDialog
         open={showReset}
         onOpenChange={setShowReset}
         variant="warning"
-        title="إعادة البطاقة إلى النسخة المرجعية؟"
-        description="ستُستبدل عناوين خطواتك وتعديلاتك بخطوات أحدث إصدار منشور. لا يمكن التراجع عن هذه العملية."
+        title="إعادة التعيين إلى النسخة المرجعية"
+        description="سيتم حذف جميع تعديلاتك الخاصة وتحديث البطاقة إلى أحدث نسخة رسمية معتمدة من الإدارة."
         confirmLabel="تأكيد الإعادة"
         onConfirm={reset}
-      >
-        {card.changelog.length > 0 && (
-          <div className="space-y-1.5 text-xs text-muted-foreground border-t border-border pt-2 mt-2">
-            <span className="font-semibold text-foreground block">سجل التغييرات:</span>
-            <ul className="space-y-1">
-              {card.changelog.map((c) => (
-                <li key={c.version}>
-                  <span className="font-mono font-semibold">v{c.version}</span> — {c.noteAr}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </OdooConfirmDialog>
+      />
 
-      {/* Archive Modal */}
+      {/* Archive Confirm Dialog */}
       <OdooConfirmDialog
         open={showArchive}
         onOpenChange={setShowArchive}
         variant="danger"
-        title="أرشفة هذه البطاقة"
-        description="هل أنت متأكد من رغبتك في أرشفة هذه البطاقة؟"
+        title="أرشفة البطاقة"
+        description="هل أنت متأكد من رغبتك في أرشفة هذه البطاقة؟ لن تظهر في قائمة بطاقاتك النشطة بعد ذلك."
         confirmLabel="تأكيد الأرشفة"
         onConfirm={handleArchive}
       />

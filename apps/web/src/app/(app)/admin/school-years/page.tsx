@@ -55,6 +55,8 @@ export default function AdminSchoolYearsPage() {
   const [years, setYears] = useState<SchoolYearRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -331,11 +333,40 @@ export default function AdminSchoolYearsPage() {
     },
   ];
 
+  const filteredYears = years.filter((y) => {
+    if (statusFilter === 'PUBLISHED' && !y.published) return false;
+    if (statusFilter === 'DRAFT' && y.published) return false;
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return y.label.toLowerCase().includes(q);
+  });
+
   return (
     <div className="space-y-6">
       <h1 className="sr-only">السنوات الدراسية</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'السنوات الدراسية' }]}
+        searchPlaceholder="بحث بالسنة الدراسية..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={[
+          { id: 'PUBLISHED', label: 'منشورة', active: statusFilter === 'PUBLISHED' },
+          { id: 'DRAFT', label: 'قيد الإعداد (مسودة)', active: statusFilter === 'DRAFT' },
+        ]}
+        onFilterToggle={(id) => {
+          setStatusFilter((prev) => (prev === id ? 'ALL' : (id as 'PUBLISHED' | 'DRAFT')));
+        }}
+        activeFilters={
+          statusFilter !== 'ALL'
+            ? [
+                {
+                  id: statusFilter,
+                  label: statusFilter === 'PUBLISHED' ? 'منشورة' : 'قيد الإعداد',
+                },
+              ]
+            : []
+        }
+        onFilterRemove={() => setStatusFilter('ALL')}
         primaryAction={{ label: '+ إضافة سنة دراسية', onClick: openCreateModal }}
       />
 
@@ -353,17 +384,17 @@ export default function AdminSchoolYearsPage() {
 
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">جاري التحميل…</div>
-      ) : years.length === 0 ? (
+      ) : filteredYears.length === 0 ? (
         <OdooEmptyState
-          title="لا توجد سنوات دراسية مسجلة حاليًا"
-          description="قم بإضافة سنة دراسية جديدة لتهيئة الفصول وتواريخ الامتحانات والعطل الرسمية."
+          title="لا توجد سنوات دراسية مطابقة."
+          description="قم بتعديل شروط البحث أو الفلترة، أو أضف سنة دراسية جديدة."
           actionLabel="+ إضافة سنة دراسية"
           onAction={openCreateModal}
         />
       ) : (
         <OdooListView<SchoolYearListItem>
           columns={columns}
-          data={years.map((y) => ({ ...y, id: String(y.id) }))}
+          data={filteredYears.map((y) => ({ ...y, id: String(y.id) }))}
           emptyMessage="لا توجد سنوات دراسية مسجلة حاليًا"
         />
       )}

@@ -11,6 +11,7 @@ export default function HelpCentrePage() {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<HelpArticleView[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   useEffect(() => {
     apiFetch<HelpArticleView[]>('/help/all')
@@ -32,12 +33,38 @@ export default function HelpCentrePage() {
     return () => clearTimeout(timer);
   }, [q]);
 
-  const shown = found ?? all;
+  const categories = useMemo(() => Array.from(new Set(all.map((a) => a.category))), [all]);
+  const shown = useMemo(() => {
+    let list = found ?? all;
+    if (selectedCategory) {
+      list = list.filter((a) => a.category === selectedCategory);
+    }
+    return list;
+  }, [found, all, selectedCategory]);
+
   const byCategory = useMemo(() => {
     const m = new Map<string, HelpArticleView[]>();
     for (const a of shown) m.set(a.category, [...(m.get(a.category) ?? []), a]);
     return [...m];
   }, [shown]);
+
+  const filterOptions = categories.map((cat) => ({
+    id: cat,
+    label: cat,
+    active: selectedCategory === cat,
+  }));
+
+  const activeFilters = selectedCategory
+    ? [{ id: selectedCategory, label: `الفئة: ${selectedCategory}` }]
+    : [];
+
+  const handleFilterToggle = (id: string) => {
+    setSelectedCategory(selectedCategory === id ? null : id);
+  };
+
+  const handleFilterRemove = () => {
+    setSelectedCategory(null);
+  };
 
   return (
     <div className="space-y-4">
@@ -47,6 +74,10 @@ export default function HelpCentrePage() {
         searchQuery={q}
         onSearchChange={setQ}
         searchPlaceholder="ابحث في أدلة المساعدة: شطب، استيراد، اعتماد، تشخيص..."
+        filterOptions={filterOptions}
+        onFilterToggle={handleFilterToggle}
+        activeFilters={activeFilters}
+        onFilterRemove={handleFilterRemove}
       />
 
       {found !== null && found.length === 0 && (

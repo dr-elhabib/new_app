@@ -34,6 +34,8 @@ function monthBounds(month: string) {
 export default function JournalPage() {
   const [month, setMonth] = useState(todayInAlgiers().slice(0, 7));
   const [type, setType] = useState<JournalActivityType | ''>('');
+  const [search, setSearch] = useState('');
+  const [groupByType, setGroupByType] = useState(false);
   const [view, setView] = useState<OdooViewType>('list');
   const [entries, setEntries] = useState<JournalEntryView[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -59,11 +61,31 @@ export default function JournalPage() {
 
   useEffect(load, [load]);
 
+  const filteredEntries = useMemo(() => {
+    return entries
+      .filter((e) => {
+        if (!search.trim()) return true;
+        const q = search.trim().toLowerCase();
+        return (
+          e.titleAr.toLowerCase().includes(q) ||
+          (e.audience && e.audience.toLowerCase().includes(q)) ||
+          (e.notes && e.notes.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        if (groupByType) {
+          const comp = a.activityType.localeCompare(b.activityType);
+          if (comp !== 0) return comp;
+        }
+        return b.date.localeCompare(a.date);
+      });
+  }, [entries, search, groupByType]);
+
   const byDay = useMemo(() => {
     const m = new Map<string, JournalEntryView[]>();
-    for (const e of entries) m.set(e.date, [...(m.get(e.date) ?? []), e]);
+    for (const e of filteredEntries) m.set(e.date, [...(m.get(e.date) ?? []), e]);
     return m;
-  }, [entries]);
+  }, [filteredEntries]);
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,6 +199,34 @@ export default function JournalPage() {
       <h1 className="sr-only">سجل النشاطات</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'سجل النشاطات' }]}
+        searchPlaceholder="بحث في عنوان النشاط أو الملاحظات..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={JOURNAL_ACTIVITY_TYPES.map((t) => ({
+          id: t,
+          label: JOURNAL_ACTIVITY_AR[t],
+          active: type === t,
+        }))}
+        onFilterToggle={(id) => {
+          setType((prev) => (prev === id ? '' : (id as JournalActivityType)));
+        }}
+        groupByOptions={[
+          { id: 'type', label: 'نوع النشاط', active: groupByType },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'type') setGroupByType((prev) => !prev);
+        }}
+        activeFilters={
+          type
+            ? [
+                {
+                  id: type,
+                  label: JOURNAL_ACTIVITY_AR[type] || type,
+                },
+              ]
+            : []
+        }
+        onFilterRemove={() => setType('')}
         currentView={view}
         onViewChange={setView}
         availableViews={['list', 'calendar']}
@@ -193,19 +243,6 @@ export default function JournalPage() {
               onChange={(e) => e.target.value && setMonth(e.target.value)}
               className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
             />
-            <select
-              aria-label="نوع النشاط"
-              value={type}
-              onChange={(e) => setType(e.target.value as JournalActivityType | '')}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-            >
-              <option value="">كل الأنواع</option>
-              {JOURNAL_ACTIVITY_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {JOURNAL_ACTIVITY_AR[t]}
-                </option>
-              ))}
-            </select>
           </div>
         }
       />
@@ -404,10 +441,15 @@ export default function JournalPage() {
             actionLabel="+ نشاط"
             onAction={() => setAdding(true)}
           />
+        ) : filteredEntries.length === 0 ? (
+          <OdooEmptyState
+            title="لا توجد نتائج مطابقة لبحثك"
+            description="حاول تعديل شروط البحث أو الفلاتر المحددة."
+          />
         ) : (
           <OdooListView<JournalListItem>
             columns={columns}
-            data={entries.map((e) => ({ ...e, id: String(e.id) }))}
+            data={filteredEntries.map((e) => ({ ...e, id: String(e.id) }))}
             emptyMessage="لا توجد نشاطات في هذا الشهر."
           />
         )

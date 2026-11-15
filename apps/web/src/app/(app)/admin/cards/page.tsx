@@ -31,6 +31,8 @@ export default function AdminReferenceCardsPage() {
 
   const [audienceFilter, setAudienceFilter] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [search, setSearch] = useState('');
+  const [groupByAudience, setGroupByAudience] = useState(false);
 
   // Archive confirm
   const [archiveCardId, setArchiveCardId] = useState<number | null>(null);
@@ -118,6 +120,54 @@ export default function AdminReferenceCardsPage() {
       setPublishing(false);
     }
   };
+
+  const distinctCategories = Array.from(
+    new Set(cards.map((c) => c.category).filter(Boolean)),
+  ) as string[];
+
+  const filteredCards = cards
+    .filter((c) => {
+      if (!search.trim()) return true;
+      const q = search.trim().toLowerCase();
+      return (
+        c.titleAr.toLowerCase().includes(q) ||
+        c.code.toLowerCase().includes(q) ||
+        (c.category && c.category.toLowerCase().includes(q))
+      );
+    })
+    .sort((a, b) => {
+      if (groupByAudience) {
+        const audA = a.audience || '';
+        const audB = b.audience || '';
+        const comp = audA.localeCompare(audB);
+        if (comp !== 0) return comp;
+      }
+      return a.titleAr.localeCompare(b.titleAr);
+    });
+
+  const filterOptions = [
+    { id: 'aud-ALL', label: 'جميع الأطوار', active: audienceFilter === 'ALL' },
+    { id: 'aud-PRIMARY', label: 'الابتدائي', active: audienceFilter === 'PRIMARY' },
+    { id: 'aud-MIDDLE', label: 'المتوسط', active: audienceFilter === 'MIDDLE' },
+    { id: 'aud-SECONDARY', label: 'الثانوي', active: audienceFilter === 'SECONDARY' },
+    ...distinctCategories.map((cat) => ({
+      id: `cat-${cat}`,
+      label: cat,
+      active: categoryFilter === cat,
+    })),
+  ];
+
+  const activeFilters = [
+    ...(audienceFilter
+      ? [
+          {
+            id: `aud-${audienceFilter}`,
+            label: AUDIENCE_NAMES[audienceFilter] || audienceFilter,
+          },
+        ]
+      : []),
+    ...(categoryFilter ? [{ id: `cat-${categoryFilter}`, label: categoryFilter }] : []),
+  ];
 
   const columns: OdooListColumn<CardListItem>[] = [
     {
@@ -226,34 +276,31 @@ export default function AdminReferenceCardsPage() {
       <ControlPanel
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'البطاقات المرجعية' }]}
         primaryAction={{ label: '+ بطاقة مرجعية جديدة', href: '/admin/cards/new' }}
-      >
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-muted-foreground">الطور المستهدف:</label>
-            <select
-              value={audienceFilter}
-              onChange={(e) => setAudienceFilter(e.target.value)}
-              className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="">الكل</option>
-              <option value="ALL">جميع الأطوار</option>
-              <option value="PRIMARY">الابتدائي</option>
-              <option value="MIDDLE">المتوسط</option>
-              <option value="SECONDARY">الثانوي</option>
-            </select>
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-muted-foreground">الفئة:</label>
-            <input
-              type="text"
-              placeholder="تصفية حسب الفئة..."
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="flex h-9 w-48 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-          </div>
-        </div>
-      </ControlPanel>
+        searchPlaceholder="بحث في البطاقات المرجعية أو الرمز أو الفئة..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={filterOptions}
+        onFilterToggle={(id) => {
+          if (id.startsWith('aud-')) {
+            const aud = id.replace('aud-', '');
+            setAudienceFilter((prev) => (prev === aud ? '' : aud));
+          } else if (id.startsWith('cat-')) {
+            const cat = id.replace('cat-', '');
+            setCategoryFilter((prev) => (prev === cat ? '' : cat));
+          }
+        }}
+        groupByOptions={[
+          { id: 'audience', label: 'الطور المستهدف', active: groupByAudience },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'audience') setGroupByAudience((prev) => !prev);
+        }}
+        activeFilters={activeFilters}
+        onFilterRemove={(id) => {
+          if (id.startsWith('aud-')) setAudienceFilter('');
+          else if (id.startsWith('cat-')) setCategoryFilter('');
+        }}
+      />
 
       {msg && (
         <div
@@ -275,17 +322,17 @@ export default function AdminReferenceCardsPage() {
         <div className="p-12 text-center text-muted-foreground text-sm">
           جاري تحميل البطاقات المرجعية…
         </div>
-      ) : cards.length === 0 ? (
+      ) : filteredCards.length === 0 ? (
         <OdooEmptyState
-          title="لا توجد بطاقات مرجعية مسجلة."
-          description="قم بإنشاء بطاقة مرجعية جديدة لتظهر هنا."
+          title="لا توجد بطاقات مرجعية مطابقة."
+          description="قم بتعديل شروط البحث أو الفلاتر، أو أنشئ بطاقة مرجعية جديدة."
           actionLabel="+ بطاقة مرجعية جديدة"
           onAction={() => window.location.assign('/admin/cards/new')}
         />
       ) : (
         <OdooListView<CardListItem>
           columns={columns}
-          data={cards.map((c) => ({ ...c, id: String(c.id) }))}
+          data={filteredCards.map((c) => ({ ...c, id: String(c.id) }))}
           emptyMessage="لا توجد بطاقات مرجعية مسجلة."
         />
       )}

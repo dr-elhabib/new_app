@@ -26,6 +26,8 @@ export default function AdminMembersPage() {
   const [selectedStatus, setSelectedStatus] = useState<AccountStatus>(AccountStatus.PENDING);
   const [wilaya, setWilaya] = useState('');
   const [wilayas, setWilayas] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
+  const [groupByWilaya, setGroupByWilaya] = useState(false);
 
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -138,6 +140,49 @@ export default function AdminMembersPage() {
       setError(err instanceof Error ? err.message : 'فشل تحديث الصلاحية');
     }
   };
+
+  const filteredMembers = members
+    .filter((m) => {
+      if (!search.trim()) return true;
+      const q = search.trim().toLowerCase();
+      return (
+        m.fullName.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        (m.phone && m.phone.toLowerCase().includes(q)) ||
+        (m.establishmentName && m.establishmentName.toLowerCase().includes(q)) ||
+        (m.wilaya && m.wilaya.toLowerCase().includes(q))
+      );
+    })
+    .sort((a, b) => {
+      if (groupByWilaya) {
+        const wilA = a.wilaya || '';
+        const wilB = b.wilaya || '';
+        const comp = wilA.localeCompare(wilB);
+        if (comp !== 0) return comp;
+      }
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+  const filterOptions = [
+    ...(Object.keys(STATUS_LABELS) as AccountStatus[]).map((st) => ({
+      id: `status-${st}`,
+      label: STATUS_LABELS[st],
+      active: selectedStatus === st,
+    })),
+    ...wilayas.slice(0, 15).map((w) => ({
+      id: `wilaya-${w}`,
+      label: `ولاية: ${w}`,
+      active: wilaya === w,
+    })),
+  ];
+
+  const activeFilters = [
+    {
+      id: `status-${selectedStatus}`,
+      label: STATUS_LABELS[selectedStatus],
+    },
+    ...(wilaya ? [{ id: `wilaya-${wilaya}`, label: `ولاية: ${wilaya}` }] : []),
+  ];
 
   const columns: OdooListColumn<MemberListItem>[] = [
     {
@@ -279,12 +324,29 @@ export default function AdminMembersPage() {
       <h1 className="sr-only">إدارة الأعضاء والمستشارين</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'الأعضاء' }]}
-        filterOptions={(Object.keys(STATUS_LABELS) as AccountStatus[]).map((st) => ({
-          id: st,
-          label: STATUS_LABELS[st],
-          active: selectedStatus === st,
-        }))}
-        onFilterToggle={(id) => setSelectedStatus(id as AccountStatus)}
+        searchPlaceholder="بحث باسم المستشار أو البريد أو المؤسسة..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={filterOptions}
+        onFilterToggle={(id) => {
+          if (id.startsWith('status-')) {
+            const st = id.replace('status-', '') as AccountStatus;
+            setSelectedStatus(st);
+          } else if (id.startsWith('wilaya-')) {
+            const w = id.replace('wilaya-', '');
+            setWilaya((prev) => (prev === w ? '' : w));
+          }
+        }}
+        groupByOptions={[
+          { id: 'wilaya', label: 'الولاية', active: groupByWilaya },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'wilaya') setGroupByWilaya((prev) => !prev);
+        }}
+        activeFilters={activeFilters}
+        onFilterRemove={(id) => {
+          if (id.startsWith('wilaya-')) setWilaya('');
+        }}
         primaryAction={
           selectedStatus === AccountStatus.PENDING && selectedIds.length > 0
             ? {
@@ -293,24 +355,7 @@ export default function AdminMembersPage() {
               }
             : undefined
         }
-      >
-        <div className="flex items-center gap-2">
-          <label className="text-sm font-medium text-muted-foreground">الولاية:</label>
-          <select
-            value={wilaya}
-            onChange={(e) => setWilaya(e.target.value)}
-            className="flex h-9 w-64 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="">جميع الولايات</option>
-            {wilayas.map((w) => (
-              <option key={w} value={w}>
-                {w}
-              </option>
-            ))}
-          </select>
-          <span className="text-xs text-muted-foreground">إجمالي الطلبات: {total}</span>
-        </div>
-      </ControlPanel>
+      />
 
       {error && (
         <div
@@ -326,7 +371,7 @@ export default function AdminMembersPage() {
 
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">جاري التحميل…</div>
-      ) : members.length === 0 ? (
+      ) : filteredMembers.length === 0 ? (
         <OdooEmptyState
           title="لا توجد طلبات في هذه الفئة."
           description="سيظهر هنا أعضاء الفئة المختارة عند توفرهم."
@@ -334,7 +379,7 @@ export default function AdminMembersPage() {
       ) : (
         <OdooListView<MemberListItem>
           columns={columns}
-          data={members.map((m) => ({ ...m, id: String(m.id) }))}
+          data={filteredMembers.map((m) => ({ ...m, id: String(m.id) }))}
           selectedIds={selectedStatus === AccountStatus.PENDING ? selectedIds : undefined}
           onSelectChange={
             selectedStatus === AccountStatus.PENDING ? setSelectedIds : undefined

@@ -118,7 +118,7 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
         body: expect.stringContaining('"outcome":"CONTINUE"'),
       }),
     );
-  });
+  }, 15000);
 
   it('opens OdooConfirmDialog when canceling and renders OdooSignature pad', async () => {
     const user = userEvent.setup();

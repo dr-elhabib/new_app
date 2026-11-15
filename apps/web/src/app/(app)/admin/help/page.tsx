@@ -24,6 +24,8 @@ export default function AdminHelpPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [articleToRemove, setArticleToRemove] = useState<HelpArticleView | null>(null);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'GENERAL' | 'SCREEN'>('ALL');
 
   const load = useCallback(() => {
     apiFetch<HelpArticleView[]>('/admin/help')
@@ -134,6 +136,18 @@ export default function AdminHelpPage() {
     },
   ];
 
+  const filteredArticles = articles.filter((a) => {
+    if (typeFilter === 'GENERAL' && a.screenKey) return false;
+    if (typeFilter === 'SCREEN' && !a.screenKey) return false;
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return (
+      a.titleAr.toLowerCase().includes(q) ||
+      (a.screenKey && a.screenKey.toLowerCase().includes(q)) ||
+      (a.slug && a.slug.toLowerCase().includes(q))
+    );
+  });
+
   return (
     <div className="space-y-4">
       <h1 className="sr-only">تحرير المساعدة</h1>
@@ -143,6 +157,27 @@ export default function AdminHelpPage() {
           { label: 'الإدارة' },
           { label: 'تحرير المساعدة' },
         ]}
+        searchPlaceholder="بحث في مقالات المساعدة أو الشاشة..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={[
+          { id: 'GENERAL', label: 'مقالات عامة', active: typeFilter === 'GENERAL' },
+          { id: 'SCREEN', label: 'مرتبطة بشاشة', active: typeFilter === 'SCREEN' },
+        ]}
+        onFilterToggle={(id) => {
+          setTypeFilter((prev) => (prev === id ? 'ALL' : (id as 'GENERAL' | 'SCREEN')));
+        }}
+        activeFilters={
+          typeFilter !== 'ALL'
+            ? [
+                {
+                  id: typeFilter,
+                  label: typeFilter === 'GENERAL' ? 'مقالات عامة' : 'مرتبطة بشاشة',
+                },
+              ]
+            : []
+        }
+        onFilterRemove={() => setTypeFilter('ALL')}
         primaryAction={{
           label: '+ مقالة عامة',
           onClick: () => {
@@ -171,7 +206,7 @@ export default function AdminHelpPage() {
       {/* Articles Table */}
       <OdooListView<HelpListItem>
         columns={columns}
-        data={articles.map((a) => ({ ...a, id: String(a.id) }))}
+        data={filteredArticles.map((a) => ({ ...a, id: String(a.id) }))}
         emptyMessage="لا توجد مقالات مساعدة مسجلة."
       />
 

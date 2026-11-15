@@ -34,6 +34,9 @@ export default function GroupsPage() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [currentView, setCurrentView] = useState<OdooViewType>('kanban');
+  const [search, setSearch] = useState('');
+  const [targetKindFilter, setTargetKindFilter] = useState<'ALL' | 'CLASS' | 'DIAGNOSIS' | 'LIST'>('ALL');
+  const [groupByTargetKind, setGroupByTargetKind] = useState(false);
   const [mode, setMode] = useState<Mode>('CLASS');
   const [nameAr, setNameAr] = useState('');
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -150,6 +153,21 @@ export default function GroupsPage() {
     },
   ];
 
+  const filteredGroups = groups
+    .filter((g) => {
+      if (targetKindFilter !== 'ALL' && g.source !== targetKindFilter) return false;
+      if (!search.trim()) return true;
+      const q = search.trim().toLowerCase();
+      return g.nameAr.toLowerCase().includes(q);
+    })
+    .sort((a, b) => {
+      if (groupByTargetKind) {
+        const comp = a.source.localeCompare(b.source);
+        if (comp !== 0) return comp;
+      }
+      return a.nameAr.localeCompare(b.nameAr);
+    });
+
   return (
     <div className="space-y-4">
       <h1 className="sr-only">أفواج الإرشاد</h1>
@@ -158,6 +176,35 @@ export default function GroupsPage() {
           { label: 'الإرشاد' },
           { label: 'أفواج الإرشاد' },
         ]}
+        searchPlaceholder="بحث باسم الفوج الإرشادي..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={[
+          { id: 'source-CLASS', label: 'من قسم', active: targetKindFilter === 'CLASS' },
+          { id: 'source-DIAGNOSIS', label: 'من تشخيص', active: targetKindFilter === 'DIAGNOSIS' },
+          { id: 'source-LIST', label: 'اختيار مخصص', active: targetKindFilter === 'LIST' },
+        ]}
+        onFilterToggle={(id) => {
+          const src = id.replace('source-', '') as 'CLASS' | 'DIAGNOSIS' | 'LIST';
+          setTargetKindFilter((prev) => (prev === src ? 'ALL' : src));
+        }}
+        groupByOptions={[
+          { id: 'source', label: 'طريقة التحديد', active: groupByTargetKind },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'source') setGroupByTargetKind((prev) => !prev);
+        }}
+        activeFilters={
+          targetKindFilter !== 'ALL'
+            ? [
+                {
+                  id: `source-${targetKindFilter}`,
+                  label: SOURCE_AR[targetKindFilter] || targetKindFilter,
+                },
+              ]
+            : []
+        }
+        onFilterRemove={() => setTargetKindFilter('ALL')}
         currentView={currentView}
         onViewChange={setCurrentView}
         availableViews={['kanban', 'list']}
@@ -358,15 +405,20 @@ export default function GroupsPage() {
           actionLabel="+ فوج جديد"
           onAction={() => setCreating(true)}
         />
+      ) : filteredGroups.length === 0 ? (
+        <OdooEmptyState
+          title="لا توجد نتائج مطابقة لبحثك."
+          description="حاول تعديل شروط البحث أو الفلاتر المحددة."
+        />
       ) : currentView === 'list' ? (
         <OdooListView<GroupListItem>
           columns={columns}
-          data={groups.map((g) => ({ ...g, id: String(g.id) }))}
+          data={filteredGroups.map((g) => ({ ...g, id: String(g.id) }))}
           emptyMessage="لا توجد أفواج مسجلة."
         />
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {groups.map((g) => (
+          {filteredGroups.map((g) => (
             <li key={g.id}>
               <Link
                 href={`/casework/groups/${g.id}`}

@@ -31,6 +31,7 @@ export default function AdminDiagnosesPage() {
   // Search & Filters
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [groupByCat, setGroupByCat] = useState(false);
   const [currentView, setCurrentView] = useState<'list' | 'kanban'>('list');
 
   // Suggestions state
@@ -134,17 +135,25 @@ export default function AdminDiagnosesPage() {
   );
 
   const filteredDiagnoses = useMemo(() => {
-    return diagnoses.filter((d) => {
-      const matchCat = categoryFilter === '' || d.categoryAr === categoryFilter;
-      const q = search.trim().toLowerCase();
-      const matchSearch =
-        !q ||
-        d.titleAr.toLowerCase().includes(q) ||
-        d.categoryAr.toLowerCase().includes(q) ||
-        (d.descriptionAr && d.descriptionAr.toLowerCase().includes(q));
-      return matchCat && matchSearch;
-    });
-  }, [diagnoses, categoryFilter, search]);
+    return diagnoses
+      .filter((d) => {
+        const matchCat = categoryFilter === '' || d.categoryAr === categoryFilter;
+        const q = search.trim().toLowerCase();
+        const matchSearch =
+          !q ||
+          d.titleAr.toLowerCase().includes(q) ||
+          d.categoryAr.toLowerCase().includes(q) ||
+          (d.descriptionAr && d.descriptionAr.toLowerCase().includes(q));
+        return matchCat && matchSearch;
+      })
+      .sort((a, b) => {
+        if (groupByCat) {
+          const catComp = a.categoryAr.localeCompare(b.categoryAr);
+          if (catComp !== 0) return catComp;
+        }
+        return a.titleAr.localeCompare(b.titleAr);
+      });
+  }, [diagnoses, categoryFilter, search, groupByCat]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -600,7 +609,15 @@ export default function AdminDiagnosesPage() {
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={filterOptions}
-        onFilterToggle={(id) => setCategoryFilter(id)}
+        onFilterToggle={(id) => setCategoryFilter((prev) => (prev === id ? '' : id))}
+        groupByOptions={[
+          { id: 'category', label: 'الفئة الرئيسية', active: groupByCat },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'category') setGroupByCat((prev) => !prev);
+        }}
+        activeFilters={categoryFilter ? [{ id: categoryFilter, label: categoryFilter }] : []}
+        onFilterRemove={() => setCategoryFilter('')}
         primaryAction={{
           label: '+ تشخيص رسمي جديد',
           onClick: openCreateModal,

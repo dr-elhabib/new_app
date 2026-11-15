@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ClassRow, formatClassCodeAr } from '@oriachad/shared';
+import { type ClassRow, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState } from '@/components/odoo/inputs';
@@ -23,6 +23,12 @@ function ClassesContent() {
 
   // URL search
   const [q, setQ] = useUrlParam('q');
+
+  // Filters & Grouping
+  const [selectedLevel, setSelectedLevel] = useState<string>('');
+  const [hasStudentsOnly, setHasStudentsOnly] = useState<boolean>(false);
+  const [hasRepeatersOnly, setHasRepeatersOnly] = useState<boolean>(false);
+  const [groupByLevel, setGroupByLevel] = useState<boolean>(false);
 
   // Archive modal
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
@@ -73,14 +79,48 @@ function ClassesContent() {
     }
   };
 
-  const filteredClasses = classesList.filter(
-    (cls) =>
-      !q.trim() ||
-      cls.code.toLowerCase().includes(q.trim().toLowerCase()) ||
-      formatClassCodeAr(cls.code).includes(q.trim()) ||
-      (cls.level && cls.level.toLowerCase().includes(q.trim().toLowerCase())) ||
-      (cls.stream && cls.stream.toLowerCase().includes(q.trim().toLowerCase())),
-  );
+  const distinctLevels = Array.from(
+    new Set(classesList.map((cls) => cls.level).filter(Boolean)),
+  ) as string[];
+
+  const filteredClasses = classesList
+    .filter((cls) => {
+      if (selectedLevel && cls.level !== selectedLevel) return false;
+      if (hasStudentsOnly && cls.headcount === 0) return false;
+      if (hasRepeatersOnly && cls.repeaters === 0) return false;
+
+      if (!q.trim()) return true;
+      const query = q.trim().toLowerCase();
+      return (
+        cls.code.toLowerCase().includes(query) ||
+        formatClassCodeAr(cls.code).includes(q.trim()) ||
+        (cls.level && cls.level.toLowerCase().includes(query)) ||
+        (cls.stream && cls.stream.toLowerCase().includes(query))
+      );
+    })
+    .sort((a, b) => {
+      if (groupByLevel) {
+        const levelComp = (a.level || '').localeCompare(b.level || '');
+        if (levelComp !== 0) return levelComp;
+      }
+      return a.code.localeCompare(b.code);
+    });
+
+  const filterOptions = [
+    { id: 'has_students', label: 'أقسام بها تلاميذ', active: hasStudentsOnly },
+    { id: 'has_repeaters', label: 'تضم معيدين', active: hasRepeatersOnly },
+    ...distinctLevels.map((lvl) => ({
+      id: `lvl-${lvl}`,
+      label: formatLevelAr(lvl),
+      active: selectedLevel === lvl,
+    })),
+  ];
+
+  const activeFilters = [
+    ...(hasStudentsOnly ? [{ id: 'has_students', label: 'أقسام بها تلاميذ' }] : []),
+    ...(hasRepeatersOnly ? [{ id: 'has_repeaters', label: 'تضم معيدين' }] : []),
+    ...(selectedLevel ? [{ id: `lvl-${selectedLevel}`, label: formatLevelAr(selectedLevel) }] : []),
+  ];
 
   const columns: OdooListColumn<ClassListItem>[] = [
     {
@@ -172,6 +212,27 @@ function ClassesContent() {
         onSearchChange={(val) => setQ(val)}
         searchPlaceholder="بحث بالرمز أو المستوى…"
         availableViews={['list']}
+        filterOptions={filterOptions}
+        onFilterToggle={(id) => {
+          if (id === 'has_students') setHasStudentsOnly((prev) => !prev);
+          else if (id === 'has_repeaters') setHasRepeatersOnly((prev) => !prev);
+          else if (id.startsWith('lvl-')) {
+            const lvl = id.replace('lvl-', '');
+            setSelectedLevel((prev) => (prev === lvl ? '' : lvl));
+          }
+        }}
+        groupByOptions={[
+          { id: 'level', label: 'المستوى الدراسي', active: groupByLevel },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'level') setGroupByLevel((prev) => !prev);
+        }}
+        activeFilters={activeFilters}
+        onFilterRemove={(id) => {
+          if (id === 'has_students') setHasStudentsOnly(false);
+          else if (id === 'has_repeaters') setHasRepeatersOnly(false);
+          else if (id.startsWith('lvl-')) setSelectedLevel('');
+        }}
         secondaryActions={
           <Link
             href="/professors"

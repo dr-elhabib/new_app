@@ -378,6 +378,20 @@ export default function AdminDiagnosisResourcesPage() {
         searchPlaceholder="بحث في الموارد والدعامات..."
         searchQuery={search}
         onSearchChange={setSearch}
+        filterOptions={[
+          { id: 'support-students', label: 'دعامات التلميذ', active: activeTab === 'support-students' },
+          { id: 'support-counselors', label: 'دعامات المستشار', active: activeTab === 'support-counselors' },
+          { id: 'required-procedures', label: 'الإجراءات المطلوبة', active: activeTab === 'required-procedures' },
+          { id: 'direction-sheds', label: 'التوجيهات', active: activeTab === 'direction-sheds' },
+        ]}
+        onFilterToggle={(id) => setActiveTab(id as ResourceType)}
+        groupByOptions={[
+          { id: 'type', label: 'نوع المورد', active: true },
+        ]}
+        activeFilters={[
+          { id: activeTab, label: RESOURCE_TITLES[activeTab] },
+        ]}
+        onFilterRemove={() => setActiveTab('support-students')}
         primaryAction={{
           label: `+ إضافة ${RESOURCE_TITLES[activeTab]}`,
           onClick: () => openAddModal(activeTab),

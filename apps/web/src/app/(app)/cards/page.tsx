@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { TechnicalCardDetail, TechnicalCardRow } from '@oriachad/shared';
+import type { TechnicalCardDetail, TechnicalCardOrigin, TechnicalCardRow } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooEmptyState } from '@/components/odoo/inputs';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
@@ -19,6 +19,8 @@ function CardsContent() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [originFilter, setOriginFilter] = useState<'ALL' | TechnicalCardOrigin>('ALL');
+  const [groupByOrigin, setGroupByOrigin] = useState(false);
 
   const [q, setQ] = useUrlParam('q');
 
@@ -58,18 +60,62 @@ function CardsContent() {
     }
   };
 
-  const filteredCards = cards.filter(
-    (c) => !q.trim() || c.titleAr.toLowerCase().includes(q.trim().toLowerCase()),
-  );
+  const filteredCards = cards
+    .filter((c) => {
+      if (originFilter !== 'ALL' && c.origin !== originFilter) return false;
+      if (!q.trim()) return true;
+      const search = q.trim().toLowerCase();
+      return (
+        c.titleAr.toLowerCase().includes(search) ||
+        (c.category && c.category.toLowerCase().includes(search))
+      );
+    })
+    .sort((a, b) => {
+      if (groupByOrigin) {
+        const comp = a.origin.localeCompare(b.origin);
+        if (comp !== 0) return comp;
+      }
+      return a.titleAr.localeCompare(b.titleAr);
+    });
 
   return (
     <div className="space-y-4">
       <h1 className="sr-only">البطاقات التقنية</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'البطاقات التقنية' }]}
-        searchPlaceholder="بحث بعنوان البطاقة…"
+        searchPlaceholder="بحث بعنوان البطاقة أو الفئة…"
         searchQuery={q}
         onSearchChange={setQ}
+        filterOptions={[
+          { id: 'REFERENCE', label: 'بطاقات مرجعية رسمية', active: originFilter === 'REFERENCE' },
+          { id: 'OWN', label: 'بطاقات خاصة بي', active: originFilter === 'OWN' },
+          { id: 'CLONE', label: 'بطاقات منسوخة', active: originFilter === 'CLONE' },
+        ]}
+        onFilterToggle={(id) => {
+          setOriginFilter((prev) => (prev === id ? 'ALL' : (id as TechnicalCardOrigin)));
+        }}
+        groupByOptions={[
+          { id: 'origin', label: 'المصدر (رسمي / خاص)', active: groupByOrigin },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'origin') setGroupByOrigin((prev) => !prev);
+        }}
+        activeFilters={
+          originFilter !== 'ALL'
+            ? [
+                {
+                  id: originFilter,
+                  label:
+                    originFilter === 'REFERENCE'
+                      ? 'بطاقات مرجعية رسمية'
+                      : originFilter === 'OWN'
+                        ? 'بطاقات خاصة بي'
+                        : 'بطاقات منسوخة',
+                },
+              ]
+            : []
+        }
+        onFilterRemove={() => setOriginFilter('ALL')}
         primaryAction={{
           label: '+ بطاقة خاصة',
           onClick: () => setCreateOpen(true),

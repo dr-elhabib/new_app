@@ -51,6 +51,8 @@ export default function DiagnosisRulesPage() {
   const [preview, setPreview] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [archiveRuleId, setArchiveRuleId] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [targetFilter, setTargetFilter] = useState<string>('ALL');
 
   const load = useCallback(() => {
     apiFetch<DiagnosisView>(`/admin/diagnoses/${diagnosisId}`)
@@ -126,6 +128,37 @@ export default function DiagnosisRulesPage() {
     }
   };
 
+  const filterOptions = [
+    { id: 'STUDENT', label: 'تلميذ فردي', active: targetFilter === 'STUDENT' },
+    { id: 'CLASS', label: 'قسم كامل', active: targetFilter === 'CLASS' },
+    { id: 'LEVEL', label: 'مستوى دراسي', active: targetFilter === 'LEVEL' },
+  ];
+
+  const activeFilters = [
+    ...(targetFilter !== 'ALL'
+      ? [{ id: targetFilter, label: RULE_TARGET_AR[targetFilter as RuleTarget] ?? targetFilter }]
+      : []),
+  ];
+
+  const handleFilterToggle = (id: string) => {
+    setTargetFilter(targetFilter === id ? 'ALL' : id);
+  };
+
+  const handleFilterRemove = () => {
+    setTargetFilter('ALL');
+  };
+
+  const filteredRules = rules.filter((r) => {
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      if (!r.textAr.toLowerCase().includes(q)) return false;
+    }
+    if (targetFilter !== 'ALL' && r.target !== targetFilter) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-4">
       <h1 className="sr-only">متى يُقترح هذا التشخيص</h1>
@@ -137,6 +170,13 @@ export default function DiagnosisRulesPage() {
           { label: diagnosis ? diagnosis.titleAr : 'التشخيص' },
           { label: 'شروط الاقتراح' },
         ]}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="بحث في شروط الاقتراح..."
+        filterOptions={filterOptions}
+        onFilterToggle={handleFilterToggle}
+        activeFilters={activeFilters}
+        onFilterRemove={handleFilterRemove}
         primaryAction={{
           label: '+ شرط جديد',
           onClick: () => {
@@ -187,9 +227,13 @@ export default function DiagnosisRulesPage() {
           <p className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
             لا توجد شروط بعد: لن يُقترح هذا التشخيص في أي تحليل. اضغط «+ شرط جديد» لإضافة معيار اقتراح.
           </p>
+        ) : filteredRules.length === 0 ? (
+          <p className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
+            لا توجد شروط مطابقة لمعايير البحث أو التصفية.
+          </p>
         ) : (
           <ul className="space-y-2.5">
-            {rules.map((r) => (
+            {filteredRules.map((r) => (
               <li
                 key={r.id}
                 className="p-4 border border-border rounded-xl bg-muted/20 flex flex-wrap items-center justify-between gap-3 hover:bg-muted/40 transition-colors"

@@ -31,6 +31,7 @@ export default function PastSchoolingPage() {
   const router = useRouter();
   const [data, setData] = useState<PastSchoolingResponse | null>(null);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const load = useCallback(() => {
     apiFetch<PastSchoolingResponse>('/analyses/past-schooling')
@@ -105,12 +106,22 @@ export default function PastSchoolingPage() {
   ];
 
   const notebookTabs: OdooNotebookTab[] = TABS.map((t) => {
-    const items: FindingListItem[] = (byTarget.get(t) ?? []).map((f, i) => ({
+    let items: FindingListItem[] = (byTarget.get(t) ?? []).map((f, i) => ({
       id: `${t}-${f.target.id}-${i}`,
       targetLabel: f.target.labelAr,
       diagnosisTitle: f.diagnosis.titleAr,
       whyAr: f.whyAr,
     }));
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      items = items.filter(
+        (it) =>
+          it.targetLabel.toLowerCase().includes(q) ||
+          it.diagnosisTitle.toLowerCase().includes(q) ||
+          it.whyAr.toLowerCase().includes(q),
+      );
+    }
 
     return {
       id: t,
@@ -136,6 +147,9 @@ export default function PastSchoolingPage() {
           { label: 'مركز التوجيه', href: '/analyses' },
           { label: 'الماضي الدراسي' },
         ]}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="بحث في المعنيين والتشخيصات والنتائج..."
       />
 
       <h1 className="sr-only">الماضي الدراسي</h1>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { type ClassCompleteness, type GradeTerm, Term, formatClassCodeAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
@@ -31,6 +31,9 @@ export default function GradesCompletenessPage() {
   const [showUnlockConfirm, setShowUnlockConfirm] = useState(false);
   const [showLockConfirm, setShowLockConfirm] = useState(false);
   const [currentView, setCurrentView] = useState<OdooViewType>('kanban');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETE' | 'INCOMPLETE'>('ALL');
+  const [groupByStatus, setGroupByStatus] = useState(false);
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -153,6 +156,61 @@ export default function GradesCompletenessPage() {
     },
   ];
 
+  const filterOptions = [
+    { id: 'COMPLETE', label: 'مكتملة (100%)', active: statusFilter === 'COMPLETE' },
+    { id: 'INCOMPLETE', label: 'غير مكتملة (ناقصة)', active: statusFilter === 'INCOMPLETE' },
+  ];
+
+  const groupByOptions = [
+    { id: 'STATUS', label: 'حالة الاكتمال', active: groupByStatus },
+  ];
+
+  const activeFilters = [
+    ...(statusFilter !== 'ALL'
+      ? [{ id: statusFilter, label: statusFilter === 'COMPLETE' ? 'مكتملة (100%)' : 'غير مكتملة (ناقصة)' }]
+      : []),
+    ...(groupByStatus ? [{ id: 'GROUP_STATUS', label: 'مجمعة حسب: حالة الاكتمال' }] : []),
+  ];
+
+  const handleFilterToggle = (id: string) => {
+    setStatusFilter(statusFilter === id ? 'ALL' : (id as 'COMPLETE' | 'INCOMPLETE'));
+  };
+
+  const handleGroupByToggle = (id: string) => {
+    if (id === 'STATUS') setGroupByStatus((prev) => !prev);
+  };
+
+  const handleFilterRemove = (id: string) => {
+    if (id === 'COMPLETE' || id === 'INCOMPLETE') setStatusFilter('ALL');
+    if (id === 'GROUP_STATUS') setGroupByStatus(false);
+  };
+
+  const filteredClasses = useMemo(() => {
+    if (!data) return [];
+    let list = data.classes.filter((cls) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const codeMatch = cls.classCode.toLowerCase().includes(q);
+        const codeArMatch = formatClassCodeAr(cls.classCode).includes(q);
+        const subMatch = cls.missingSubjects.some((s) => s.toLowerCase().includes(q));
+        if (!codeMatch && !codeArMatch && !subMatch) return false;
+      }
+      if (statusFilter === 'COMPLETE' && cls.percent < 100) return false;
+      if (statusFilter === 'INCOMPLETE' && cls.percent === 100) return false;
+      return true;
+    });
+
+    if (groupByStatus) {
+      list = [...list].sort((a, b) => {
+        const aComplete = a.percent === 100 ? 1 : 0;
+        const bComplete = b.percent === 100 ? 1 : 0;
+        return aComplete - bComplete;
+      });
+    }
+
+    return list;
+  }, [data, searchQuery, statusFilter, groupByStatus]);
+
   return (
     <div className="space-y-6">
       {/* 1. ControlPanel Header */}
@@ -161,6 +219,15 @@ export default function GradesCompletenessPage() {
         currentView={currentView}
         onViewChange={setCurrentView}
         availableViews={['kanban', 'list']}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="بحث برمز القسم أو المادة..."
+        filterOptions={filterOptions}
+        onFilterToggle={handleFilterToggle}
+        groupByOptions={groupByOptions}
+        onGroupByToggle={handleGroupByToggle}
+        activeFilters={activeFilters}
+        onFilterRemove={handleFilterRemove}
         secondaryActions={
           <div className="flex items-center gap-2">
             <Link
@@ -263,15 +330,19 @@ export default function GradesCompletenessPage() {
         <div className="p-12 text-center text-muted-foreground text-sm border border-dashed border-border rounded-xl bg-card">
           لا توجد أقسام مسجلة لهذا الموسم الدراسي.
         </div>
+      ) : filteredClasses.length === 0 ? (
+        <div className="p-12 text-center text-muted-foreground text-sm border border-dashed border-border rounded-xl bg-card">
+          لا توجد أقسام مطابقة للبحث أو التصفية الحالية.
+        </div>
       ) : currentView === 'list' ? (
         <OdooListView<ClassCompletenessItem>
           columns={columns}
-          data={data.classes.map((cls) => ({ ...cls, id: String(cls.classId) }))}
-          emptyMessage="لا توجد أقسام مسجلة لهذا الموسم الدراسي."
+          data={filteredClasses.map((cls) => ({ ...cls, id: String(cls.classId) }))}
+          emptyMessage="لا توجد أقسام مطابقة للبحث أو التصفية الحالية."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {data.classes.map((cls) => (
+          {filteredClasses.map((cls) => (
             <div
               key={cls.classId}
               className="border border-border rounded-xl p-5 bg-card space-y-4 shadow-2xs hover:border-primary/50 transition-colors"

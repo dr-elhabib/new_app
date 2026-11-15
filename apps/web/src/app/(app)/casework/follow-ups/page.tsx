@@ -42,6 +42,7 @@ export default function FollowUpsPage() {
   );
 
   const [filterState, setFilterState] = useState<'all' | 'open' | 'stale' | 'closed'>('all');
+  const [groupByStatus, setGroupByStatus] = useState(false);
 
   useEffect(() => {
     apiFetch<FollowUpRow[]>('/follow-ups')
@@ -171,7 +172,24 @@ export default function FollowUpsPage() {
           { id: 'stale', label: 'متوقفة وبحاجة تدخل', active: filterState === 'stale' },
           { id: 'closed', label: 'مكتملة ومحالة', active: filterState === 'closed' },
         ]}
-        onFilterToggle={(id) => setFilterState(id as typeof filterState)}
+        onFilterToggle={(id) => setFilterState((prev) => (prev === id ? 'all' : (id as typeof filterState)))}
+        groupByOptions={[
+          { id: 'status', label: 'الحالة والمآل', active: groupByStatus },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'status') setGroupByStatus((prev) => !prev);
+        }}
+        activeFilters={
+          filterState !== 'all'
+            ? [
+                {
+                  id: filterState,
+                  label: FILTER_BADGE_OPTIONS.find((o) => o.value === filterState)?.label || filterState,
+                },
+              ]
+            : []
+        }
+        onFilterRemove={() => setFilterState('all')}
         currentView={currentView}
         onViewChange={handleViewChange}
         availableViews={['kanban', 'list']}

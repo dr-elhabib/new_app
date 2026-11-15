@@ -23,6 +23,8 @@ export default function InterviewsListPage() {
   const [interviews, setInterviews] = useState<InterviewView[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [kindFilter, setKindFilter] = useState<'ALL' | 'INDIVIDUAL' | 'GROUP'>('ALL');
+  const [groupByKind, setGroupByKind] = useState(false);
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -149,14 +151,23 @@ export default function InterviewsListPage() {
     }
   };
 
-  const filtered = interviews.filter((item) => {
-    if (!search) return true;
-    const q = search.toLowerCase();
-    const num = String(item.number);
-    const fmt = item.formattedNumber?.toLowerCase() ?? '';
-    const studentName = item.student?.fullName.toLowerCase() ?? '';
-    return num.includes(q) || fmt.includes(q) || studentName.includes(q);
-  });
+  const filtered = interviews
+    .filter((item) => {
+      if (kindFilter !== 'ALL' && item.kind !== kindFilter) return false;
+      if (!search) return true;
+      const q = search.toLowerCase();
+      const num = String(item.number);
+      const fmt = item.formattedNumber?.toLowerCase() ?? '';
+      const studentName = item.student?.fullName.toLowerCase() ?? '';
+      return num.includes(q) || fmt.includes(q) || studentName.includes(q);
+    })
+    .sort((a, b) => {
+      if (groupByKind) {
+        const comp = a.kind.localeCompare(b.kind);
+        if (comp !== 0) return comp;
+      }
+      return b.number - a.number;
+    });
 
   const columns: OdooListColumn<InterviewListItem>[] = [
     {
@@ -300,12 +311,53 @@ export default function InterviewsListPage() {
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={[
-          { id: 'ALL', label: 'الكل', active: statusFilter === 'ALL' },
           { id: 'SCHEDULED', label: 'مبرمجة', active: statusFilter === 'SCHEDULED' },
           { id: 'DONE', label: 'منجزة', active: statusFilter === 'DONE' },
           { id: 'CANCELLED', label: 'ملغاة', active: statusFilter === 'CANCELLED' },
+          { id: 'kind-INDIVIDUAL', label: 'مقابلات فردية', active: kindFilter === 'INDIVIDUAL' },
+          { id: 'kind-GROUP', label: 'مقابلات جماعية', active: kindFilter === 'GROUP' },
         ]}
-        onFilterToggle={(id) => setStatusFilter(id)}
+        onFilterToggle={(id) => {
+          if (id.startsWith('kind-')) {
+            const k = id.replace('kind-', '') as 'INDIVIDUAL' | 'GROUP';
+            setKindFilter((prev) => (prev === k ? 'ALL' : k));
+          } else {
+            setStatusFilter((prev) => (prev === id ? 'ALL' : id));
+          }
+        }}
+        groupByOptions={[
+          { id: 'kind', label: 'النوع (فردية / جماعية)', active: groupByKind },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'kind') setGroupByKind((prev) => !prev);
+        }}
+        activeFilters={[
+          ...(statusFilter !== 'ALL'
+            ? [
+                {
+                  id: statusFilter,
+                  label:
+                    statusFilter === 'SCHEDULED'
+                      ? 'مبرمجة'
+                      : statusFilter === 'DONE'
+                        ? 'منجزة'
+                        : 'ملغاة',
+                },
+              ]
+            : []),
+          ...(kindFilter !== 'ALL'
+            ? [
+                {
+                  id: `kind-${kindFilter}`,
+                  label: kindFilter === 'INDIVIDUAL' ? 'فردية' : 'جماعية',
+                },
+              ]
+            : []),
+        ]}
+        onFilterRemove={(id) => {
+          if (id.startsWith('kind-')) setKindFilter('ALL');
+          else setStatusFilter('ALL');
+        }}
         primaryAction={{
           label: '+ مقابلة جديدة',
           onClick: () => setNewModalOpen(true),

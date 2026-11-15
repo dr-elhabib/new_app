@@ -16,6 +16,7 @@ export default function CaseworkCataloguePage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [groupByCat, setGroupByCat] = useState(false);
   const [currentView, setCurrentView] = useState<'kanban' | 'list'>('kanban');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -192,7 +193,15 @@ export default function CaseworkCataloguePage() {
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={filterOptions}
-        onFilterToggle={(id) => setCategoryFilter(id)}
+        onFilterToggle={(id) => setCategoryFilter((prev) => (prev === id ? '' : id))}
+        groupByOptions={[
+          { id: 'category', label: 'الفئة الرئيسية', active: groupByCat },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'category') setGroupByCat((prev) => !prev);
+        }}
+        activeFilters={categoryFilter ? [{ id: categoryFilter, label: categoryFilter }] : []}
+        onFilterRemove={() => setCategoryFilter('')}
         currentView={currentView}
         onViewChange={(v) => setCurrentView(v as 'kanban' | 'list')}
         availableViews={['kanban', 'list']}

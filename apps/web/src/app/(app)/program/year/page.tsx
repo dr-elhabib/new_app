@@ -78,6 +78,8 @@ export default function YearProgramPage() {
   const [items, setItems] = useState<ProgramItemView[]>([]);
   const [view, setView] = useState<'timeline' | 'list'>('timeline');
   const [statusFilter, setStatusFilter] = useState<TaskStatus | ''>('');
+  const [search, setSearch] = useState('');
+  const [groupByStatus, setGroupByStatus] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [statusPrompt, setStatusPrompt] = useState<{
@@ -200,6 +202,22 @@ export default function YearProgramPage() {
     }
   };
 
+  const filteredItems = useMemo(() => {
+    return items
+      .filter((item) => {
+        if (!search.trim()) return true;
+        const q = search.trim().toLowerCase();
+        return item.titleAr.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (groupByStatus) {
+          const comp = a.status.localeCompare(b.status);
+          if (comp !== 0) return comp;
+        }
+        return a.plannedStart.localeCompare(b.plannedStart);
+      });
+  }, [items, search, groupByStatus]);
+
   const barFor = (item: ProgramItemView) => {
     if (!year) return null;
     let start = schoolWeekOf(item.plannedStart, year.startsOn);
@@ -220,6 +238,34 @@ export default function YearProgramPage() {
       <h1 className="sr-only">البرنامج السنوي</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'البرنامج السنوي' }]}
+        searchPlaceholder="بحث في مهام البرنامج السنوي..."
+        searchQuery={search}
+        onSearchChange={setSearch}
+        filterOptions={Object.entries(STATUS_LABELS).map(([k, v]) => ({
+          id: k,
+          label: v,
+          active: statusFilter === k,
+        }))}
+        onFilterToggle={(id) => {
+          setStatusFilter((prev) => (prev === id ? '' : (id as TaskStatus)));
+        }}
+        groupByOptions={[
+          { id: 'status', label: 'الحالة', active: groupByStatus },
+        ]}
+        onGroupByToggle={(id) => {
+          if (id === 'status') setGroupByStatus((prev) => !prev);
+        }}
+        activeFilters={
+          statusFilter
+            ? [
+                {
+                  id: statusFilter,
+                  label: STATUS_LABELS[statusFilter] || statusFilter,
+                },
+              ]
+            : []
+        }
+        onFilterRemove={() => setStatusFilter('')}
         primaryAction={{
           label: 'بناء من البطاقات',
           onClick: build,
@@ -242,19 +288,6 @@ export default function YearProgramPage() {
                 </button>
               ))}
             </div>
-            <select
-              aria-label="تصفية حسب الحالة"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as TaskStatus | '')}
-              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="">كل الحالات</option>
-              {Object.entries(STATUS_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
             <Link
               href="/program/week"
               className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
@@ -287,6 +320,10 @@ export default function YearProgramPage() {
         <div className="p-12 text-center text-sm text-muted-foreground border border-dashed rounded-md">
           البرنامج فارغ. اضغط «بناء من البطاقات» لوضع بطاقاتك على السنة.
         </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="p-12 text-center text-sm text-muted-foreground border border-dashed rounded-md">
+          لا توجد مهام مطابقة لمعايير البحث والتصفية.
+        </div>
       ) : view === 'timeline' ? (
         <div
           className="overflow-x-auto border rounded-lg"
@@ -306,7 +343,7 @@ export default function YearProgramPage() {
                 </div>
               ))}
             </div>
-            {items.map((item) => {
+            {filteredItems.map((item) => {
               const bar = barFor(item);
               return (
                 <div key={item.id} className="flex border-b h-10 items-center">
@@ -368,7 +405,7 @@ export default function YearProgramPage() {
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => {
+            {filteredItems.map((item) => {
               const pct = item.progress.total
                 ? Math.round((item.progress.done / item.progress.total) * 100)
                 : 0;

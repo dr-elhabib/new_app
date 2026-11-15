@@ -198,6 +198,8 @@ export default function CaseworkCataloguePage() {
         availableViews={['kanban', 'list']}
       />
 
+      <h1 className="sr-only">دليل التشخيصات</h1>
+
       {msg && (
         <div
           role="alert"
@@ -269,8 +271,8 @@ export default function CaseworkCataloguePage() {
 
       {/* Diagnosis Drawer / Preview Modal */}
       {selectedDiag && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-3xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-start justify-between gap-4 shrink-0">
               <div>
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
@@ -281,14 +283,14 @@ export default function CaseworkCataloguePage() {
               <button
                 type="button"
                 onClick={() => setSelectedDiag(null)}
-                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
                 title="إغلاق"
               >
                 ✕
               </button>
             </div>
 
-            <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
+            <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1 min-h-0">
               {selectedDiag.descriptionAr && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-bold text-muted-foreground">الوصف التشخيصي:</h4>
@@ -481,8 +483,8 @@ export default function CaseworkCataloguePage() {
 
       {/* Add Private Support Modal */}
       {supportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-lg font-bold text-foreground">إضافة إجراء دعم خاص بك</h3>
@@ -493,15 +495,15 @@ export default function CaseworkCataloguePage() {
               <button
                 type="button"
                 onClick={() => setSupportModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
                 title="إغلاق"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleCreateSupport} className="flex flex-col flex-1 overflow-hidden">
-              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+            <form onSubmit={handleCreateSupport} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1 min-h-0">
                 <OdooGroup title="بيانات إجراء الدعم المقترح" colSpan={1}>
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>

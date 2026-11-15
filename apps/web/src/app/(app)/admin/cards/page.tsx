@@ -222,6 +222,7 @@ export default function AdminReferenceCardsPage() {
 
   return (
     <div className="space-y-6">
+      <h1 className="sr-only">البطاقات المرجعية</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'البطاقات المرجعية' }]}
         primaryAction={{ label: '+ بطاقة مرجعية جديدة', href: '/admin/cards/new' }}

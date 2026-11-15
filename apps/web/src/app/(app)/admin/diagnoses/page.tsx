@@ -610,6 +610,8 @@ export default function AdminDiagnosesPage() {
         availableViews={['list', 'kanban']}
       />
 
+      <h1 className="sr-only">دليل التشخيصات ومقترحات الدعم</h1>
+
       {msg && (
         <div
           role="alert"

@@ -333,6 +333,7 @@ export default function AdminSchoolYearsPage() {
 
   return (
     <div className="space-y-6">
+      <h1 className="sr-only">السنوات الدراسية</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'السنوات الدراسية' }]}
         primaryAction={{ label: '+ إضافة سنة دراسية', onClick: openCreateModal }}

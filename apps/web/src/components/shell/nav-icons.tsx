@@ -45,6 +45,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   members: UserCog,
   'reference-cards': IdCard,
   diagnoses: Stethoscope,
+  'diagnosis-resources': BookOpen,
   'school-years': CalendarClock,
   settings: Settings,
   statistics: ChartNoAxesColumn,

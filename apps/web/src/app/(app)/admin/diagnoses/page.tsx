@@ -8,11 +8,15 @@ import type {
   CreateDiagnosisInput,
   DiagnosisSupport,
   DiagnosisView,
+  DirectionShedDto,
+  RequiredProcedureDto,
+  SupportCounselorDto,
+  SupportStudentDto,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 import { OdooBreadcrumb, OdooSettingsPage, type OdooSettingsSection } from '@/components/odoo/layout';
-import { OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooEmptyState, OdooMany2ManyCheckboxes } from '@/components/odoo/inputs';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog, OdooTagColorEdit, type OdooTag } from '@/components/odoo/widgets';
 
@@ -38,6 +42,18 @@ export default function AdminDiagnosesPage() {
   const [legalProcedures, setLegalProcedures] = useState<string[]>([]);
   const [directions, setDirections] = useState<string[]>([]);
   const [savingDiag, setSavingDiag] = useState(false);
+
+  // Available resources for linking
+  const [availableSupportStudents, setAvailableSupportStudents] = useState<SupportStudentDto[]>([]);
+  const [availableSupportCounselors, setAvailableSupportCounselors] = useState<SupportCounselorDto[]>([]);
+  const [availableRequiredProcedures, setAvailableRequiredProcedures] = useState<RequiredProcedureDto[]>([]);
+  const [availableDirectionSheds, setAvailableDirectionSheds] = useState<DirectionShedDto[]>([]);
+
+  // Selected resource IDs in modal
+  const [selectedSupportStudentIds, setSelectedSupportStudentIds] = useState<string[]>([]);
+  const [selectedSupportCounselorIds, setSelectedSupportCounselorIds] = useState<string[]>([]);
+  const [selectedRequiredProcedureIds, setSelectedRequiredProcedureIds] = useState<string[]>([]);
+  const [selectedDirectionShedIds, setSelectedDirectionShedIds] = useState<string[]>([]);
 
   // Archive & Decline Confirmations
   const [archiveConfirmId, setArchiveConfirmId] = useState<number | null>(null);
@@ -79,10 +95,25 @@ export default function AdminDiagnosesPage() {
       .finally(() => setLoadingSuggestions(false));
   }, []);
 
+  const loadResources = useCallback(() => {
+    Promise.all([
+      apiFetch<SupportStudentDto[]>('/admin/support-students').catch(() => []),
+      apiFetch<SupportCounselorDto[]>('/admin/support-counselors').catch(() => []),
+      apiFetch<RequiredProcedureDto[]>('/admin/required-procedures').catch(() => []),
+      apiFetch<DirectionShedDto[]>('/admin/direction-sheds').catch(() => []),
+    ]).then(([ss, sc, rp, ds]) => {
+      setAvailableSupportStudents(Array.isArray(ss) ? ss : []);
+      setAvailableSupportCounselors(Array.isArray(sc) ? sc : []);
+      setAvailableRequiredProcedures(Array.isArray(rp) ? rp : []);
+      setAvailableDirectionSheds(Array.isArray(ds) ? ds : []);
+    });
+  }, []);
+
   useEffect(() => {
     loadDiagnoses();
     loadSuggestions();
-  }, [loadDiagnoses, loadSuggestions]);
+    loadResources();
+  }, [loadDiagnoses, loadSuggestions, loadResources]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -92,6 +123,10 @@ export default function AdminDiagnosesPage() {
     setSupports([]);
     setLegalProcedures([]);
     setDirections([]);
+    setSelectedSupportStudentIds([]);
+    setSelectedSupportCounselorIds([]);
+    setSelectedRequiredProcedureIds([]);
+    setSelectedDirectionShedIds([]);
     setDiagModalOpen(true);
   };
 
@@ -107,6 +142,10 @@ export default function AdminDiagnosesPage() {
     );
     setLegalProcedures(diag.legalProcedures ?? []);
     setDirections(diag.directions ?? []);
+    setSelectedSupportStudentIds((diag.supportStudents ?? []).map((s) => String(s.id)));
+    setSelectedSupportCounselorIds((diag.supportCounselors ?? []).map((s) => String(s.id)));
+    setSelectedRequiredProcedureIds((diag.requiredProcedures ?? []).map((p) => String(p.id)));
+    setSelectedDirectionShedIds((diag.directionSheds ?? []).map((d) => String(d.id)));
     setDiagModalOpen(true);
   };
 
@@ -124,6 +163,7 @@ export default function AdminDiagnosesPage() {
         directions,
       };
 
+      let diagId = editingId;
       if (editingId) {
         await apiFetch(`/admin/diagnoses/${editingId}`, {
           method: 'PUT',
@@ -131,11 +171,33 @@ export default function AdminDiagnosesPage() {
         });
         setMsg({ type: 'ok', text: 'تم تحديث التشخيص وزيادة رقم الإصدار بنجاح.' });
       } else {
-        await apiFetch('/admin/diagnoses', {
+        const created = await apiFetch<DiagnosisView>('/admin/diagnoses', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
+        diagId = created?.id;
         setMsg({ type: 'ok', text: 'تم إنشاء التشخيص الرسمي بنجاح.' });
+      }
+
+      if (diagId) {
+        await Promise.all([
+          apiFetch(`/admin/diagnoses/${diagId}/support-students`, {
+            method: 'PUT',
+            body: JSON.stringify({ ids: selectedSupportStudentIds.map(Number) }),
+          }).catch(() => {}),
+          apiFetch(`/admin/diagnoses/${diagId}/support-counselors`, {
+            method: 'PUT',
+            body: JSON.stringify({ ids: selectedSupportCounselorIds.map(Number) }),
+          }).catch(() => {}),
+          apiFetch(`/admin/diagnoses/${diagId}/required-procedures`, {
+            method: 'PUT',
+            body: JSON.stringify({ ids: selectedRequiredProcedureIds.map(Number) }),
+          }).catch(() => {}),
+          apiFetch(`/admin/diagnoses/${diagId}/direction-sheds`, {
+            method: 'PUT',
+            body: JSON.stringify({ ids: selectedDirectionShedIds.map(Number) }),
+          }).catch(() => {}),
+        ]);
       }
 
       setDiagModalOpen(false);
@@ -645,6 +707,61 @@ export default function AdminDiagnosesPage() {
                     ))}
                   </ul>
                 )}
+              </div>
+
+              {/* Resource Linking Sections */}
+              <div className="space-y-3 border-t border-border pt-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground">دعامات التلميذ المرتبطة</label>
+                  {availableSupportStudents.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">لا توجد دعامات تلميذ متاحة.</p>
+                  ) : (
+                    <OdooMany2ManyCheckboxes
+                      options={availableSupportStudents.map((s) => ({ value: String(s.id), label: s.nameAr }))}
+                      selectedValues={selectedSupportStudentIds}
+                      onChange={setSelectedSupportStudentIds}
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground">دعامات المستشار المرتبطة</label>
+                  {availableSupportCounselors.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">لا توجد دعامات مستشار متاحة.</p>
+                  ) : (
+                    <OdooMany2ManyCheckboxes
+                      options={availableSupportCounselors.map((s) => ({ value: String(s.id), label: s.nameAr }))}
+                      selectedValues={selectedSupportCounselorIds}
+                      onChange={setSelectedSupportCounselorIds}
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground">الإجراءات المطلوبة المرتبطة</label>
+                  {availableRequiredProcedures.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">لا توجد إجراءات متاحة.</p>
+                  ) : (
+                    <OdooMany2ManyCheckboxes
+                      options={availableRequiredProcedures.map((p) => ({ value: String(p.id), label: p.nameAr }))}
+                      selectedValues={selectedRequiredProcedureIds}
+                      onChange={setSelectedRequiredProcedureIds}
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground">التوجيهات المرتبطة</label>
+                  {availableDirectionSheds.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">لا توجد توجيهات متاحة.</p>
+                  ) : (
+                    <OdooMany2ManyCheckboxes
+                      options={availableDirectionSheds.map((d) => ({ value: String(d.id), label: d.nameAr }))}
+                      selectedValues={selectedDirectionShedIds}
+                      onChange={setSelectedDirectionShedIds}
+                    />
+                  )}
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-border">

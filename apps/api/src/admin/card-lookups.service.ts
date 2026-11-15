@@ -85,6 +85,7 @@ export class CardLookupsService {
         ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
         ...(input.code !== undefined ? { code: input.code } : {}),
         ...(input.nameEn !== undefined ? { nameEn: input.nameEn } : {}),
+        updatedAt: new Date(),
       })
       .where(eq(tcCategories.id, id))
       .returning();
@@ -107,7 +108,7 @@ export class CardLookupsService {
 
     await this.db
       .update(tcCategories)
-      .set({ archivedAt: new Date() })
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(tcCategories.id, id));
   }
 
@@ -151,6 +152,7 @@ export class CardLookupsService {
       .update(audiences)
       .set({
         ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
+        updatedAt: new Date(),
       })
       .where(eq(audiences.id, id))
       .returning();
@@ -171,7 +173,7 @@ export class CardLookupsService {
 
     await this.db
       .update(audiences)
-      .set({ archivedAt: new Date() })
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(audiences.id, id));
   }
 
@@ -218,6 +220,7 @@ export class CardLookupsService {
       .update(generalObjectives)
       .set({
         ...(input.contentAr !== undefined ? { contentAr: input.contentAr } : {}),
+        updatedAt: new Date(),
       })
       .where(eq(generalObjectives.id, id))
       .returning();
@@ -238,7 +241,7 @@ export class CardLookupsService {
 
     await this.db
       .update(generalObjectives)
-      .set({ archivedAt: new Date() })
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(generalObjectives.id, id));
   }
 
@@ -290,6 +293,7 @@ export class CardLookupsService {
         ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
         ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
         ...(input.address !== undefined ? { address: input.address } : {}),
+        updatedAt: new Date(),
       })
       .where(eq(humanTools.id, id))
       .returning();
@@ -312,7 +316,7 @@ export class CardLookupsService {
 
     await this.db
       .update(humanTools)
-      .set({ archivedAt: new Date() })
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(humanTools.id, id));
   }
 
@@ -361,6 +365,7 @@ export class CardLookupsService {
       .update(officialTextCategories)
       .set({
         ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
+        updatedAt: new Date(),
       })
       .where(eq(officialTextCategories.id, id))
       .returning();
@@ -381,7 +386,7 @@ export class CardLookupsService {
 
     await this.db
       .update(officialTextCategories)
-      .set({ archivedAt: new Date() })
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(officialTextCategories.id, id));
   }
 
@@ -454,6 +459,7 @@ export class CardLookupsService {
         ...(input.titleAr !== undefined ? { titleAr: input.titleAr } : {}),
         ...(input.date !== undefined ? { date: input.date } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
+        updatedAt: new Date(),
       })
       .where(eq(officialTexts.id, id))
       .returning();
@@ -477,7 +483,7 @@ export class CardLookupsService {
 
     await this.db
       .update(officialTexts)
-      .set({ archivedAt: new Date() })
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(officialTexts.id, id));
   }
 }

@@ -126,6 +126,8 @@ ALTER TABLE "technical_cards" ADD COLUMN "time_type" varchar(20) DEFAULT 'TEMPOR
 ALTER TABLE "technical_cards" ADD COLUMN "materiel_toots" text;--> statement-breakpoint
 ALTER TABLE "technical_cards" ADD COLUMN "feedback" text;--> statement-breakpoint
 ALTER TABLE "technical_cards" ADD COLUMN "image" varchar(500);--> statement-breakpoint
+UPDATE "reference_cards" SET "time_type" = 'PERMANENT' WHERE "is_permanent" = true;--> statement-breakpoint
+UPDATE "technical_cards" SET "time_type" = 'PERMANENT' WHERE "is_permanent" = true;--> statement-breakpoint
 ALTER TABLE "official_texts" ADD CONSTRAINT "official_texts_category_id_official_text_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."official_text_categories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reference_card_audiences" ADD CONSTRAINT "reference_card_audiences_reference_card_id_reference_cards_id_fk" FOREIGN KEY ("reference_card_id") REFERENCES "public"."reference_cards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reference_card_audiences" ADD CONSTRAINT "reference_card_audiences_audience_id_audiences_id_fk" FOREIGN KEY ("audience_id") REFERENCES "public"."audiences"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

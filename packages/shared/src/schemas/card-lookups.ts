@@ -126,7 +126,7 @@ export interface OfficialTextCategoryDto {
 export const createOfficialTextSchema = z.object({
   number: z.string().min(1).max(50),
   titleAr: z.string().min(1).max(255),
-  date: z.string().min(1).max(30),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'يجب أن يكون التاريخ بصيغة YYYY-MM-DD'),
   categoryId: z.number().int().positive(),
 });
 export type CreateOfficialTextInput = z.infer<typeof createOfficialTextSchema>;
@@ -134,7 +134,7 @@ export type CreateOfficialTextInput = z.infer<typeof createOfficialTextSchema>;
 export const updateOfficialTextSchema = z.object({
   number: z.string().min(1).max(50).optional(),
   titleAr: z.string().min(1).max(255).optional(),
-  date: z.string().min(1).max(30).optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'يجب أن يكون التاريخ بصيغة YYYY-MM-DD').optional(),
   categoryId: z.number().int().positive().optional(),
 });
 export type UpdateOfficialTextInput = z.infer<typeof updateOfficialTextSchema>;

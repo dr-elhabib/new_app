@@ -198,6 +198,26 @@ export default function AdminReferenceCardsPage() {
       ),
     },
     {
+      key: 'timeType',
+      label: 'التوقيت',
+      render: (_val, c) => {
+        const timeLabels: Record<string, { label: string; cls: string }> = {
+          PERMANENT: { label: 'دائم', cls: 'bg-blue-500/10 text-blue-800 border-blue-500/20' },
+          TEMPORARY: { label: 'مؤقت', cls: 'bg-amber-500/10 text-amber-800 border-amber-500/20' },
+          ON_ORDER: { label: 'حسب الطلب', cls: 'bg-purple-500/10 text-purple-800 border-purple-500/20' },
+        };
+        const conf = timeLabels[c.timeType] ?? {
+          label: c.timeType,
+          cls: 'bg-muted text-muted-foreground border-border',
+        };
+        return (
+          <span className={`text-xs px-2 py-0.5 rounded border ${conf.cls} font-medium`}>
+            {conf.label}
+          </span>
+        );
+      },
+    },
+    {
       key: 'steps',
       label: 'الخطوات',
       render: (_val, c) => <span className="text-muted-foreground">{c.steps.length} خطوات</span>,

@@ -1,0 +1,165 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import CardEditorPage from './page';
+
+const mockPush = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush, replace: vi.fn() }),
+  useParams: () => ({ id: '10' }),
+  usePathname: () => '/admin/cards/10',
+}));
+
+const mockApiFetch = vi.fn();
+vi.mock('@/lib/api', () => ({
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+  ApiClientError: class extends Error {},
+}));
+
+vi.mock('@/components/ui/use-toast', () => ({
+  toast: vi.fn(),
+}));
+
+const mockCard = {
+  id: 10,
+  code: 'TC_001',
+  titleAr: 'بطاقة التوجيه المدرسي',
+  category: 'ORIENTATION',
+  categoryId: 1,
+  categoryLookup: { id: 1, nameAr: 'التوجيه', code: 'ORIENTATION' },
+  audience: 'SECONDARY',
+  timeType: 'TEMPORARY',
+  materielToots: 'أقلام، مطبوعات',
+  feedback: 'ملاحظات وتوجيهات خاصة',
+  image: 'https://example.com/card.png',
+  defaultStartOffsetDays: 0,
+  defaultDurationDays: 7,
+  version: 1,
+  publishedVersion: null,
+  changelog: [],
+  archivedAt: null,
+  steps: [
+    {
+      id: 1,
+      position: 1,
+      titleAr: 'الخطوة الأولى',
+      kind: 'MANUAL',
+      target: null,
+      dependsOnPositions: [],
+    },
+  ],
+  audiences: [{ id: 1, nameAr: 'تلاميذ السنة أولى ثانوي' }],
+  objectives: [{ id: 1, contentAr: 'إعلام التلاميذ بالشعب' }],
+  humanTools: [{ id: 1, firstName: 'أحمد', lastName: 'علي', address: 'الجزائر' }],
+  diagnoses: [{ id: 1, titleAr: 'صعوبة في الاختيار الدراسي', categoryAr: 'ACADEMIC' }],
+  officialTexts: [{ id: 1, number: '12/2024', titleAr: 'منشور وزاري', date: '2024-01-15', categoryId: 1 }],
+};
+
+const mockCategories = [{ id: 1, nameAr: 'التوجيه', code: 'ORIENTATION' }];
+const mockAudiences = [
+  { id: 1, nameAr: 'تلاميذ السنة أولى ثانوي' },
+  { id: 2, nameAr: 'الأولياء' },
+];
+const mockObjectives = [{ id: 1, contentAr: 'إعلام التلاميذ بالشعب' }];
+const mockHumanTools = [{ id: 1, firstName: 'أحمد', lastName: 'علي', address: 'الجزائر' }];
+const mockDiagnoses = [{ id: 1, titleAr: 'صعوبة في الاختيار الدراسي', categoryAr: 'ACADEMIC' }];
+const mockOfficialTexts = [
+  { id: 1, number: '12/2024', titleAr: 'منشور وزاري', date: '2024-01-15', categoryId: 1 },
+];
+
+describe('Admin Reference Card Edit Page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url === '/admin/cards/10') return mockCard;
+      if (url === '/admin/tc-categories') return mockCategories;
+      if (url === '/admin/audiences') return mockAudiences;
+      if (url === '/admin/general-objectives') return mockObjectives;
+      if (url === '/admin/human-tools') return mockHumanTools;
+      if (url === '/admin/diagnoses') return mockDiagnoses;
+      if (url === '/admin/official-texts') return mockOfficialTexts;
+      if (url.startsWith('/admin/cards/10') && url.includes('PUT')) return { ...mockCard };
+      return {};
+    });
+  });
+
+  it('renders reference card with timeType, category, tabs, and linked lookups', async () => {
+    render(<CardEditorPage />);
+
+    expect(await screen.findByDisplayValue('بطاقة التوجيه المدرسي')).toBeInTheDocument();
+    expect(screen.getByText('TC_001')).toBeInTheDocument();
+
+    // Check timeType select
+    const timeTypeSelect = screen.getByLabelText(/طبيعة التوقيت/);
+    expect(timeTypeSelect).toBeInTheDocument();
+    expect((timeTypeSelect as HTMLSelectElement).value).toBe('TEMPORARY');
+
+    // Check category select
+    const categorySelect = screen.getByLabelText(/تصنيف البطاقة/);
+    expect(categorySelect).toBeInTheDocument();
+    expect((categorySelect as HTMLSelectElement).value).toBe('1');
+
+    // Check tabs
+    expect(screen.getByText('الخطوات والمراحل')).toBeInTheDocument();
+    expect(screen.getByText('المعطيات والأهداف')).toBeInTheDocument();
+    expect(screen.getByText('الوسائل والملاحظات')).toBeInTheDocument();
+
+    // Initial tab is steps
+    expect(screen.getByDisplayValue('الخطوة الأولى')).toBeInTheDocument();
+  });
+
+  it('switches to lookups tab and updates relations and saves card', async () => {
+    const user = userEvent.setup();
+    render(<CardEditorPage />);
+
+    await screen.findByDisplayValue('بطاقة التوجيه المدرسي');
+
+    // Switch to lookups tab
+    const lookupsTab = screen.getByText('المعطيات والأهداف');
+    await user.click(lookupsTab);
+
+    // Verify audiences checkboxes/badges
+    expect(await screen.findByText('تلاميذ السنة أولى ثانوي')).toBeInTheDocument();
+    expect(screen.getByText('الأولياء')).toBeInTheDocument();
+
+    // Toggle the second audience
+    const parentsCheckbox = screen.getByLabelText('الأولياء');
+    await user.click(parentsCheckbox);
+
+    // Switch to materials & feedback tab
+    const materialsTab = screen.getByText('الوسائل والملاحظات');
+    await user.click(materialsTab);
+
+    const materialsInput = screen.getByLabelText(/الوسائل المادية/);
+    await user.clear(materialsInput);
+    await user.type(materialsInput, 'حواسيب ومسلاط');
+
+    // Change timeType to PERMANENT
+    const timeTypeSelect = screen.getByLabelText(/طبيعة التوقيت/);
+    await user.selectOptions(timeTypeSelect, 'PERMANENT');
+
+    // Save
+    const saveBtn = screen.getAllByRole('button', { name: 'حفظ التعديلات' })[0]!;
+    await user.click(saveBtn);
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/admin/cards/10',
+        expect.objectContaining({
+          method: 'PUT',
+          body: expect.stringContaining('"timeType":"PERMANENT"'),
+        }),
+      );
+    });
+
+    const putCall = mockApiFetch.mock.calls.find(
+      (c) => c[0] === '/admin/cards/10' && c[1]?.method === 'PUT',
+    );
+    expect(putCall).toBeDefined();
+    const sentBody = JSON.parse(putCall![1].body);
+    expect(sentBody.timeType).toBe('PERMANENT');
+    expect(sentBody.categoryId).toBe(1);
+    expect(sentBody.materielToots).toBe('حواسيب ومسلاط');
+    expect(sentBody.audienceIds).toEqual([1, 2]);
+  });
+});

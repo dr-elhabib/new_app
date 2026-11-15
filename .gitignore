@@ -47,3 +47,11 @@ storage/
 
 # local backups
 /backups/
+
+# worktrees
+.worktrees
+.worktrees/
+.claude/worktrees
+.claude/worktrees/
+
+

@@ -35,6 +35,8 @@ const mockReferenceCard = {
   image: null,
   plannedStart: '2024-10-01',
   plannedEnd: '2024-10-15',
+  runMonth: 10,
+  runWeek: 2,
   updateAvailable: false,
   changelog: [],
   steps: [
@@ -49,7 +51,13 @@ const mockReferenceCard = {
     },
   ],
   audiences: [{ id: 1, nameAr: 'تلاميذ الأولى ثانوي' }],
-  objectives: [{ id: 1, contentAr: 'تحديد المسار الدراسي المناسب' }],
+  objectives: [
+    {
+      id: 1,
+      contentAr: 'تحديد المسار الدراسي المناسب',
+      subObjectives: [{ id: 1, objectiveId: 1, contentAr: 'استكشاف الميول الدراسية', archivedAt: null, createdAt: '', updatedAt: '' }],
+    },
+  ],
   humanTools: [{ id: 1, firstName: 'سعيد', lastName: 'عمر', address: 'ثانوية النجاح' }],
   diagnoses: [{ id: 1, titleAr: 'قلق الامتحانات', categoryAr: 'PSYCHOLOGICAL' }],
   officialTexts: [{ id: 1, number: '05/2023', titleAr: 'المنشور الوزاري للتوجيه', date: '2023-09-01', categoryId: 1 }],
@@ -61,8 +69,16 @@ const mockOwnCard = {
   titleAr: 'بطاقتي الخاصة للتوجيه',
   origin: 'OWN',
   timeType: 'PERMANENT',
+  runMonth: 11,
+  runWeek: 3,
   audiences: [{ id: 1, nameAr: 'تلاميذ الأولى ثانوي' }],
-  objectives: [],
+  objectives: [
+    {
+      id: 1,
+      contentAr: 'تحديد المسار الدراسي المناسب',
+      subObjectives: [{ id: 1, objectiveId: 1, contentAr: 'استكشاف الميول الدراسية', archivedAt: null, createdAt: '', updatedAt: '' }],
+    },
+  ],
   humanTools: [],
   diagnoses: [],
   officialTexts: [],
@@ -73,7 +89,13 @@ const mockAudiences = [
   { id: 1, nameAr: 'تلاميذ الأولى ثانوي' },
   { id: 2, nameAr: 'أولياء التلاميذ' },
 ];
-const mockObjectives = [{ id: 1, contentAr: 'تحديد المسار الدراسي المناسب' }];
+const mockObjectives = [
+  {
+    id: 1,
+    contentAr: 'تحديد المسار الدراسي المناسب',
+    subObjectives: [{ id: 1, objectiveId: 1, contentAr: 'استكشاف الميول الدراسية', archivedAt: null, createdAt: '', updatedAt: '' }],
+  },
+];
 const mockHumanTools = [{ id: 1, firstName: 'سعيد', lastName: 'عمر', address: 'ثانوية النجاح' }];
 const mockDiagnoses = [{ id: 1, titleAr: 'قلق الامتحانات', categoryAr: 'PSYCHOLOGICAL' }];
 const mockOfficialTexts = [
@@ -116,6 +138,7 @@ describe('Adviser Technical Card Detail Page', () => {
     // Read-only lookups are displayed
     expect(await screen.findByText('تلاميذ الأولى ثانوي')).toBeInTheDocument();
     expect(screen.getByText('تحديد المسار الدراسي المناسب')).toBeInTheDocument();
+    expect(screen.getByText('استكشاف الميول الدراسية')).toBeInTheDocument();
   });
 
   it('allows editing lookups, materials, and timeType on OWN card and submits update', async () => {
@@ -138,6 +161,9 @@ describe('Adviser Technical Card Detail Page', () => {
     // Switch to Lookups Tab
     const lookupsTab = screen.getByText('المعطيات والأهداف');
     await user.click(lookupsTab);
+
+    // Verify sub-objectives rendered under checked general objective
+    expect(await screen.findByText('استكشاف الميول الدراسية')).toBeInTheDocument();
 
     // Toggle the second audience
     const parentsCheckbox = await screen.findByLabelText('أولياء التلاميذ');
@@ -163,5 +189,13 @@ describe('Adviser Technical Card Detail Page', () => {
         }),
       );
     });
+
+    const putCall = mockApiFetch.mock.calls.find(
+      (c) => c[0] === '/cards/42' && c[1]?.method === 'PUT',
+    );
+    expect(putCall).toBeDefined();
+    const sentBody = JSON.parse(putCall![1].body);
+    expect(sentBody.runMonth).toBe(11);
+    expect(sentBody.runWeek).toBe(3);
   });
 });

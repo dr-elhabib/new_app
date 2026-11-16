@@ -31,6 +31,28 @@ const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
   { value: 'LESSON_PLAN', label: 'مخطط حصة إعلامية (LESSON_PLAN)' },
 ];
 
+export const ALGERIAN_MONTHS = [
+  { value: 9, label: 'سبتمبر (09)' },
+  { value: 10, label: 'أكتوبر (10)' },
+  { value: 11, label: 'نوفمبر (11)' },
+  { value: 12, label: 'ديسمبر (12)' },
+  { value: 1, label: 'جانفي (01)' },
+  { value: 2, label: 'فيفري (02)' },
+  { value: 3, label: 'مارس (03)' },
+  { value: 4, label: 'أفريل (04)' },
+  { value: 5, label: 'ماي (05)' },
+  { value: 6, label: 'جوان (06)' },
+  { value: 7, label: 'جويلية (07)' },
+  { value: 8, label: 'أوت (08)' },
+];
+
+export const WEEKS_OF_MONTH = [
+  { value: 1, label: 'الأسبوع الأول (01)' },
+  { value: 2, label: 'الأسبوع الثاني (02)' },
+  { value: 3, label: 'الأسبوع الثالث (03)' },
+  { value: 4, label: 'الأسبوع الرابع (04)' },
+];
+
 export default function CardEditorPage() {
   const params = useParams();
   const router = useRouter();
@@ -48,8 +70,8 @@ export default function CardEditorPage() {
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [audience, setAudience] = useState<SchoolTypeOrAll>(SchoolType.SECONDARY);
   const [timeType, setTimeType] = useState<TimeType>(TimeType.TEMPORARY);
-  const [defaultStartOffsetDays, setDefaultStartOffsetDays] = useState(0);
-  const [defaultDurationDays, setDefaultDurationDays] = useState(7);
+  const [runMonth, setRunMonth] = useState<number | null>(null);
+  const [runWeek, setRunWeek] = useState<number | null>(null);
   const [steps, setSteps] = useState<CardStepInput[]>([]);
   const [materielToots, setMaterielToots] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -102,8 +124,8 @@ export default function CardEditorPage() {
           setMaterielToots(card.materielToots || '');
           setFeedback(card.feedback || '');
           setImage(card.image || '');
-          setDefaultStartOffsetDays(card.defaultStartOffsetDays ?? 0);
-          setDefaultDurationDays(card.defaultDurationDays ?? 7);
+          setRunMonth(card.runMonth ?? null);
+          setRunWeek(card.runWeek ?? null);
           setVersion(card.version);
           setPublishedVersion(card.publishedVersion);
           setSteps(
@@ -240,8 +262,8 @@ export default function CardEditorPage() {
         humanToolIds: selectedHumanToolIds,
         diagnosisIds: selectedDiagnosisIds,
         officialTextIds: selectedOfficialTextIds,
-        defaultStartOffsetDays,
-        defaultDurationDays,
+        runMonth,
+        runWeek,
         steps,
       };
 
@@ -468,24 +490,41 @@ export default function CardEditorPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {objectivesList.map((obj) => {
                   const checked = selectedObjectiveIds.includes(obj.id);
+                  const subs = obj.subObjectives || [];
                   return (
-                    <label
+                    <div
                       key={obj.id}
-                      className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition ${
-                        checked ? 'bg-primary/5 border-primary font-medium' : 'bg-background hover:bg-muted/50'
+                      className={`p-2.5 rounded-lg border transition ${
+                        checked ? 'bg-primary/5 border-primary' : 'bg-background hover:bg-muted/50'
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        aria-label={obj.contentAr}
-                        checked={checked}
-                        onChange={() =>
-                          toggleRelationId(selectedObjectiveIds, setSelectedObjectiveIds, obj.id)
-                        }
-                        className="rounded border-input text-primary focus:ring-primary"
-                      />
-                      <span>{obj.contentAr}</span>
-                    </label>
+                      <label className="flex items-center gap-2 cursor-pointer text-xs">
+                        <input
+                          type="checkbox"
+                          aria-label={obj.contentAr}
+                          checked={checked}
+                          onChange={() =>
+                            toggleRelationId(selectedObjectiveIds, setSelectedObjectiveIds, obj.id)
+                          }
+                          className="rounded border-input text-primary focus:ring-primary"
+                        />
+                        <span className={checked ? 'font-medium text-foreground' : 'text-foreground'}>
+                          {obj.contentAr}
+                        </span>
+                      </label>
+                      {checked && subs.length > 0 && (
+                        <div className="mt-2 ps-6 pt-1 border-t border-primary/20">
+                          <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                            الأهداف الفرعية:
+                          </span>
+                          <ul className="list-disc list-inside space-y-0.5 text-xs text-muted-foreground">
+                            {subs.map((sub) => (
+                              <li key={sub.id}>{sub.contentAr}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -790,28 +829,43 @@ export default function CardEditorPage() {
               </div>
 
               <div>
-                <label htmlFor="card-offset" className="text-sm font-medium">
-                  بداية الإنجاز الافتراضية (إزاحة بالأيام):
+                <label htmlFor="card-run-month" className="text-sm font-medium">
+                  شهر الإنجاز الافتراضي:
                 </label>
-                <input
-                  id="card-offset"
-                  type="number"
-                  value={defaultStartOffsetDays}
-                  onChange={(e) => setDefaultStartOffsetDays(Number(e.target.value))}
+                <select
+                  id="card-run-month"
+                  aria-label="شهر الإنجاز الافتراضي"
+                  value={runMonth ?? ''}
+                  onChange={(e) => setRunMonth(e.target.value ? Number(e.target.value) : null)}
                   className="w-full mt-1 border rounded-md p-2 text-sm bg-background"
-                />
+                >
+                  <option value="">غير محدد</option>
+                  {ALGERIAN_MONTHS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
-                <label htmlFor="card-duration" className="text-sm font-medium">المدة الافتراضية للإنجاز (بالأيام):</label>
-                <input
-                  id="card-duration"
-                  type="number"
-                  min={1}
-                  value={defaultDurationDays}
-                  onChange={(e) => setDefaultDurationDays(Number(e.target.value))}
+                <label htmlFor="card-run-week" className="text-sm font-medium">
+                  أسبوع الإنجاز الافتراضي:
+                </label>
+                <select
+                  id="card-run-week"
+                  aria-label="أسبوع الإنجاز الافتراضي"
+                  value={runWeek ?? ''}
+                  onChange={(e) => setRunWeek(e.target.value ? Number(e.target.value) : null)}
                   className="w-full mt-1 border rounded-md p-2 text-sm bg-background"
-                />
+                >
+                  <option value="">غير محدد</option>
+                  {WEEKS_OF_MONTH.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </div>

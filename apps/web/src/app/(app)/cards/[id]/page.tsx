@@ -37,6 +37,28 @@ const TIME_TYPE_CONFIG: Record<string, { label: string; cls: string }> = {
   ON_ORDER: { label: 'حسب الطلب', cls: 'bg-purple-500/10 text-purple-800 border-purple-500/20' },
 };
 
+const ALGERIAN_MONTHS = [
+  { value: 9, label: 'سبتمبر (09)' },
+  { value: 10, label: 'أكتوبر (10)' },
+  { value: 11, label: 'نوفمبر (11)' },
+  { value: 12, label: 'ديسمبر (12)' },
+  { value: 1, label: 'جانفي (01)' },
+  { value: 2, label: 'فيفري (02)' },
+  { value: 3, label: 'مارس (03)' },
+  { value: 4, label: 'أفريل (04)' },
+  { value: 5, label: 'ماي (05)' },
+  { value: 6, label: 'جوان (06)' },
+  { value: 7, label: 'جويلية (07)' },
+  { value: 8, label: 'أوت (08)' },
+];
+
+const WEEKS_OF_MONTH = [
+  { value: 1, label: 'الأسبوع الأول (01)' },
+  { value: 2, label: 'الأسبوع الثاني (02)' },
+  { value: 3, label: 'الأسبوع الثالث (03)' },
+  { value: 4, label: 'الأسبوع الرابع (04)' },
+];
+
 interface StepRow {
   position: number;
   titleAr: string;
@@ -55,6 +77,8 @@ export default function AdviserCardPage() {
   const [titleAr, setTitleAr] = useState('');
   const [plannedStart, setPlannedStart] = useState('');
   const [plannedEnd, setPlannedEnd] = useState('');
+  const [runMonth, setRunMonth] = useState<number | null>(null);
+  const [runWeek, setRunWeek] = useState<number | null>(null);
   const [timeType, setTimeType] = useState<TimeType>(TimeType.TEMPORARY);
   const [category, setCategory] = useState('');
   const [categoryId, setCategoryId] = useState<number | null>(null);
@@ -88,6 +112,8 @@ export default function AdviserCardPage() {
     setTitleAr(c.titleAr);
     setPlannedStart(c.plannedStart ?? '');
     setPlannedEnd(c.plannedEnd ?? '');
+    setRunMonth(c.runMonth ?? null);
+    setRunWeek(c.runWeek ?? null);
     setTimeType(c.timeType || (c.isPermanent ? TimeType.PERMANENT : TimeType.TEMPORARY));
     setCategory(c.category || '');
     setCategoryId(c.categoryId ?? c.categoryLookup?.id ?? null);
@@ -223,6 +249,8 @@ export default function AdviserCardPage() {
               timeType,
               category: categoryName,
               categoryId: categoryId ? Number(categoryId) : undefined,
+              runMonth,
+              runWeek,
               materielToots: materielToots || null,
               feedback: feedback || null,
               image: image || null,
@@ -474,24 +502,41 @@ export default function AdviserCardPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {objectivesList.map((obj) => {
                       const checked = selectedObjectiveIds.includes(obj.id);
+                      const subs = obj.subObjectives || [];
                       return (
-                        <label
+                        <div
                           key={obj.id}
-                          className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition ${
-                            checked ? 'bg-primary/5 border-primary font-medium' : 'bg-background hover:bg-muted/50'
+                          className={`p-2.5 rounded-lg border transition ${
+                            checked ? 'bg-primary/5 border-primary' : 'bg-background hover:bg-muted/50'
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            aria-label={obj.contentAr}
-                            checked={checked}
-                            onChange={() =>
-                              toggleRelationId(selectedObjectiveIds, setSelectedObjectiveIds, obj.id)
-                            }
-                            className="rounded border-input text-primary focus:ring-primary"
-                          />
-                          <span>{obj.contentAr}</span>
-                        </label>
+                          <label className="flex items-center gap-2 cursor-pointer text-xs">
+                            <input
+                              type="checkbox"
+                              aria-label={obj.contentAr}
+                              checked={checked}
+                              onChange={() =>
+                                toggleRelationId(selectedObjectiveIds, setSelectedObjectiveIds, obj.id)
+                              }
+                              className="rounded border-input text-primary focus:ring-primary"
+                            />
+                            <span className={checked ? 'font-medium text-foreground' : 'text-foreground'}>
+                              {obj.contentAr}
+                            </span>
+                          </label>
+                          {checked && subs.length > 0 && (
+                            <div className="mt-2 ps-6 pt-1 border-t border-primary/20">
+                              <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                                الأهداف الفرعية:
+                              </span>
+                              <ul className="list-disc list-inside space-y-0.5 text-xs text-muted-foreground">
+                                {subs.map((sub) => (
+                                  <li key={sub.id}>{sub.contentAr}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -625,11 +670,26 @@ export default function AdviserCardPage() {
                 {(card.objectives?.length ?? 0) === 0 ? (
                   <p className="text-xs text-muted-foreground">—</p>
                 ) : (
-                  <ul className="list-disc list-inside space-y-1 text-xs text-foreground">
-                    {card.objectives!.map((o) => (
-                      <li key={o.id}>{o.contentAr}</li>
-                    ))}
-                  </ul>
+                  <div className="space-y-2 text-xs text-foreground">
+                    {card.objectives!.map((o) => {
+                      const subs = o.subObjectives || [];
+                      return (
+                        <div key={o.id} className="p-2 rounded border bg-muted/20">
+                          <div className="font-medium flex items-center gap-2">
+                            <span className="text-primary">•</span>
+                            {o.contentAr}
+                          </div>
+                          {subs.length > 0 && (
+                            <ul className="mt-1.5 ps-5 list-disc space-y-0.5 text-xs text-muted-foreground">
+                              {subs.map((sub) => (
+                                <li key={sub.id}>{sub.contentAr}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 
@@ -898,6 +958,68 @@ export default function AdviserCardPage() {
                   {timeConf.label}
                 </span>
               </div>
+            )}
+
+            {isOwner ? (
+              <>
+                <div>
+                  <label htmlFor="card-run-month" className="text-xs font-semibold text-foreground">
+                    شهر الإنجاز
+                  </label>
+                  <select
+                    id="card-run-month"
+                    aria-label="شهر الإنجاز"
+                    value={runMonth ?? ''}
+                    onChange={(e) => setRunMonth(e.target.value ? Number(e.target.value) : null)}
+                    className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    <option value="">غير محدد</option>
+                    {ALGERIAN_MONTHS.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="card-run-week" className="text-xs font-semibold text-foreground">
+                    أسبوع الإنجاز
+                  </label>
+                  <select
+                    id="card-run-week"
+                    aria-label="أسبوع الإنجاز"
+                    value={runWeek ?? ''}
+                    onChange={(e) => setRunWeek(e.target.value ? Number(e.target.value) : null)}
+                    className="w-full mt-1.5 border border-input rounded-md p-2 text-sm bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    <option value="">غير محدد</option>
+                    {WEEKS_OF_MONTH.map((w) => (
+                      <option key={w.value} value={w.value}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground block">
+                    شهر الإنجاز
+                  </span>
+                  <span className="mt-1.5 inline-flex items-center px-3 py-1.5 rounded-md border text-xs font-medium bg-muted/30">
+                    {runMonth ? ALGERIAN_MONTHS.find((m) => m.value === runMonth)?.label ?? `الشهر ${runMonth}` : 'غير محدد'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground block">
+                    أسبوع الإنجاز
+                  </span>
+                  <span className="mt-1.5 inline-flex items-center px-3 py-1.5 rounded-md border text-xs font-medium bg-muted/30">
+                    {runWeek ? WEEKS_OF_MONTH.find((w) => w.value === runWeek)?.label ?? `الأسبوع ${runWeek}` : 'غير محدد'}
+                  </span>
+                </div>
+              </>
             )}
           </div>
 

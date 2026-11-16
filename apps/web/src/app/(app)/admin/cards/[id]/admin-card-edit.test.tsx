@@ -32,8 +32,8 @@ const mockCard = {
   materielToots: 'أقلام، مطبوعات',
   feedback: 'ملاحظات وتوجيهات خاصة',
   image: 'https://example.com/card.png',
-  defaultStartOffsetDays: 0,
-  defaultDurationDays: 7,
+  runMonth: 10,
+  runWeek: 2,
   version: 1,
   publishedVersion: null,
   changelog: [],
@@ -49,7 +49,13 @@ const mockCard = {
     },
   ],
   audiences: [{ id: 1, nameAr: 'تلاميذ السنة أولى ثانوي' }],
-  objectives: [{ id: 1, contentAr: 'إعلام التلاميذ بالشعب' }],
+  objectives: [
+    {
+      id: 1,
+      contentAr: 'إعلام التلاميذ بالشعب',
+      subObjectives: [{ id: 1, objectiveId: 1, contentAr: 'التعرف على مسالك التوجيه', archivedAt: null, createdAt: '', updatedAt: '' }],
+    },
+  ],
   humanTools: [{ id: 1, firstName: 'أحمد', lastName: 'علي', address: 'الجزائر' }],
   diagnoses: [{ id: 1, titleAr: 'صعوبة في الاختيار الدراسي', categoryAr: 'ACADEMIC' }],
   officialTexts: [{ id: 1, number: '12/2024', titleAr: 'منشور وزاري', date: '2024-01-15', categoryId: 1 }],
@@ -60,7 +66,13 @@ const mockAudiences = [
   { id: 1, nameAr: 'تلاميذ السنة أولى ثانوي' },
   { id: 2, nameAr: 'الأولياء' },
 ];
-const mockObjectives = [{ id: 1, contentAr: 'إعلام التلاميذ بالشعب' }];
+const mockObjectives = [
+  {
+    id: 1,
+    contentAr: 'إعلام التلاميذ بالشعب',
+    subObjectives: [{ id: 1, objectiveId: 1, contentAr: 'التعرف على مسالك التوجيه', archivedAt: null, createdAt: '', updatedAt: '' }],
+  },
+];
 const mockHumanTools = [{ id: 1, firstName: 'أحمد', lastName: 'علي', address: 'الجزائر' }];
 const mockDiagnoses = [{ id: 1, titleAr: 'صعوبة في الاختيار الدراسي', categoryAr: 'ACADEMIC' }];
 const mockOfficialTexts = [
@@ -99,6 +111,15 @@ describe('Admin Reference Card Edit Page', () => {
     expect(categorySelect).toBeInTheDocument();
     expect((categorySelect as HTMLSelectElement).value).toBe('1');
 
+    // Check runMonth and runWeek selects
+    const monthSelect = screen.getByLabelText(/شهر الإنجاز الافتراضي/);
+    expect(monthSelect).toBeInTheDocument();
+    expect((monthSelect as HTMLSelectElement).value).toBe('10');
+
+    const weekSelect = screen.getByLabelText(/أسبوع الإنجاز الافتراضي/);
+    expect(weekSelect).toBeInTheDocument();
+    expect((weekSelect as HTMLSelectElement).value).toBe('2');
+
     // Check tabs
     expect(screen.getByText('الخطوات والمراحل')).toBeInTheDocument();
     expect(screen.getByText('المعطيات والأهداف')).toBeInTheDocument();
@@ -118,9 +139,10 @@ describe('Admin Reference Card Edit Page', () => {
     const lookupsTab = screen.getByText('المعطيات والأهداف');
     await user.click(lookupsTab);
 
-    // Verify audiences checkboxes/badges
+    // Verify audiences checkboxes/badges and sub-objectives
     expect(await screen.findByText('تلاميذ السنة أولى ثانوي')).toBeInTheDocument();
     expect(screen.getByText('الأولياء')).toBeInTheDocument();
+    expect(screen.getByText('التعرف على مسالك التوجيه')).toBeInTheDocument();
 
     // Toggle the second audience
     const parentsCheckbox = screen.getByLabelText('الأولياء');
@@ -159,6 +181,10 @@ describe('Admin Reference Card Edit Page', () => {
     const sentBody = JSON.parse(putCall![1].body);
     expect(sentBody.timeType).toBe('PERMANENT');
     expect(sentBody.categoryId).toBe(1);
+    expect(sentBody.runMonth).toBe(10);
+    expect(sentBody.runWeek).toBe(2);
+    expect(sentBody.defaultStartOffsetDays).toBeUndefined();
+    expect(sentBody.defaultDurationDays).toBeUndefined();
     expect(sentBody.materielToots).toBe('حواسيب ومسلاط');
     expect(sentBody.audienceIds).toEqual([1, 2]);
   });

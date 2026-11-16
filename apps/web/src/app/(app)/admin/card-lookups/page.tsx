@@ -17,7 +17,7 @@ import { OdooEmptyState, OdooInput } from '@/components/odoo/inputs';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 
-type LookupTab = 'categories' | 'audiences' | 'objectives' | 'human-tools' | 'official-texts';
+type LookupTab = 'categories' | 'audiences' | 'objectives' | 'human-tools' | 'official-texts' | 'sub-objectives';
 
 export default function AdminCardLookupsPage() {
   const [activeTab, setActiveTab] = useState<LookupTab>('categories');
@@ -37,6 +37,12 @@ export default function AdminCardLookupsPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [modalTab, setModalTab] = useState<LookupTab>('categories');
   const [saving, setSaving] = useState(false);
+
+  // Sub-objective Modal State
+  const [subObjectiveModalOpen, setSubObjectiveModalOpen] = useState(false);
+  const [subObjectiveParentId, setSubObjectiveParentId] = useState<number | null>(null);
+  const [subObjectiveEditingId, setSubObjectiveEditingId] = useState<number | null>(null);
+  const [subObjectiveContentAr, setSubObjectiveContentAr] = useState('');
 
   // Form Fields
   const [nameAr, setNameAr] = useState('');
@@ -180,6 +186,40 @@ export default function AdminCardLookupsPage() {
     }
   };
 
+  const handleSaveSubObjective = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (subObjectiveEditingId) {
+        await apiFetch(`/admin/sub-objectives/${subObjectiveEditingId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contentAr: subObjectiveContentAr }),
+        });
+      } else if (subObjectiveParentId) {
+        await apiFetch(`/admin/general-objectives/${subObjectiveParentId}/sub-objectives`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contentAr: subObjectiveContentAr }),
+        });
+      }
+      toast({
+        title: 'تم الحفظ بنجاح',
+        description: subObjectiveEditingId ? 'تم تحديث الهدف الفرعي.' : 'تمت إضافة الهدف الفرعي.',
+      });
+      setSubObjectiveModalOpen(false);
+      loadData();
+    } catch (err: unknown) {
+      toast({
+        title: 'خطأ في الحفظ',
+        description: err instanceof Error ? err.message : 'تعذر حفظ الهدف الفرعي.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleArchive = async () => {
     if (!archiveTarget) return;
     try {
@@ -189,6 +229,7 @@ export default function AdminCardLookupsPage() {
       else if (archiveTarget.tab === 'objectives') endpoint = `/admin/general-objectives/${archiveTarget.id}/archive`;
       else if (archiveTarget.tab === 'human-tools') endpoint = `/admin/human-tools/${archiveTarget.id}/archive`;
       else if (archiveTarget.tab === 'official-texts') endpoint = `/admin/official-texts/${archiveTarget.id}/archive`;
+      else if (archiveTarget.tab === 'sub-objectives') endpoint = `/admin/sub-objectives/${archiveTarget.id}/archive`;
 
       await apiFetch(endpoint, { method: 'POST' });
       toast({ title: 'تمت الأرشفة', description: 'تمت أرشفة العنصر بنجاح.' });
@@ -227,9 +268,11 @@ export default function AdminCardLookupsPage() {
 
   const filteredObjectives = useMemo(
     () =>
-      objectives
-        .filter((o) => o.contentAr.includes(search))
-        .map((o) => ({ ...o, id: String(o.id) })),
+      objectives.filter(
+        (o) =>
+          o.contentAr.includes(search) ||
+          (o.subObjectives && o.subObjectives.some((s) => s.contentAr.includes(search))),
+      ),
     [objectives, search],
   );
 
@@ -400,7 +443,7 @@ export default function AdminCardLookupsPage() {
             id: 'objectives',
             label: 'الأهداف العامة',
             content: (
-              <div className="pt-4">
+              <div className="pt-4 space-y-4">
                 {loading ? (
                   <div className="p-12 text-center text-muted-foreground text-sm">جاري تحميل البيانات…</div>
                 ) : filteredObjectives.length === 0 ? (
@@ -411,17 +454,93 @@ export default function AdminCardLookupsPage() {
                     onAction={openCreateModal}
                   />
                 ) : (
-                  <OdooListView
-                    columns={[
-                      ...objectiveColumns,
-                      {
-                        key: 'actions' as any,
-                        label: 'إجراءات',
-                        render: renderActionButtons,
-                      },
-                    ]}
-                    data={filteredObjectives}
-                  />
+                  <div className="space-y-3">
+                    {filteredObjectives.map((obj) => {
+                      const subs = obj.subObjectives || [];
+                      return (
+                        <div key={obj.id} className="rounded-lg border bg-card p-4 transition-colors">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="space-y-1">
+                              <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
+                                <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+                                {obj.contentAr}
+                              </h3>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSubObjectiveEditingId(null);
+                                  setSubObjectiveParentId(obj.id);
+                                  setSubObjectiveContentAr('');
+                                  setSubObjectiveModalOpen(true);
+                                }}
+                                className="rounded px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10 border border-primary/20 transition-colors"
+                              >
+                                + إضافة هدف فرعي
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal({ ...obj, id: obj.id })}
+                                className="rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50"
+                                title="تعديل"
+                              >
+                                تعديل
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setArchiveTarget({ tab: 'objectives', id: obj.id })}
+                                className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                                title="أرشفة"
+                              >
+                                أرشفة
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Sub-objectives list */}
+                          <div className="mt-3 ps-5 border-s-2 border-muted ms-2 space-y-2">
+                            <div className="text-xs font-semibold text-muted-foreground">الأهداف الفرعية:</div>
+                            {subs.length === 0 ? (
+                              <div className="text-xs text-muted-foreground italic">لا توجد أهداف فرعية مسجلة بعد.</div>
+                            ) : (
+                              <ul className="space-y-1.5">
+                                {subs.map((sub) => (
+                                  <li key={sub.id} className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-muted/50 group">
+                                    <span className="flex items-center gap-2 text-foreground">
+                                      <span className="text-muted-foreground">•</span>
+                                      {sub.contentAr}
+                                    </span>
+                                    <div className="flex items-center gap-2 opacity-80 group-hover:opacity-100">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSubObjectiveEditingId(sub.id);
+                                          setSubObjectiveParentId(obj.id);
+                                          setSubObjectiveContentAr(sub.contentAr);
+                                          setSubObjectiveModalOpen(true);
+                                        }}
+                                        className="text-blue-600 hover:underline"
+                                      >
+                                        تعديل
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setArchiveTarget({ tab: 'sub-objectives', id: sub.id })}
+                                        className="text-red-600 hover:underline"
+                                      >
+                                        أرشفة
+                                      </button>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             ),
@@ -638,6 +757,47 @@ export default function AdminCardLookupsPage() {
                   disabled={saving}
                 >
                   {saving ? 'جارٍ الحفظ...' : 'حفظ'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-Objective Create / Edit Modal Dialog */}
+      {subObjectiveModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-lg bg-background p-6 shadow-xl">
+            <h2 className="mb-4 text-lg font-bold">
+              {subObjectiveEditingId ? 'تعديل الهدف الفرعي' : 'إضافة هدف فرعي'}
+            </h2>
+            <form onSubmit={handleSaveSubObjective} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="sub-objective-input" className="text-xs font-semibold text-foreground">
+                  نص الهدف الفرعي *
+                </label>
+                <OdooInput
+                  id="sub-objective-input"
+                  value={subObjectiveContentAr}
+                  onChange={(e) => setSubObjectiveContentAr(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-4 border-t">
+                <button
+                  type="button"
+                  onClick={() => setSubObjectiveModalOpen(false)}
+                  className="px-4 py-2 border rounded-md text-sm hover:bg-muted transition"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition"
+                >
+                  {saving ? 'جاري الحفظ…' : 'حفظ'}
                 </button>
               </div>
             </form>

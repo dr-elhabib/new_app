@@ -26,7 +26,13 @@ const mockAudiences = [
   { id: 1, nameAr: 'التلاميذ' },
 ];
 const mockObjectives = [
-  { id: 1, contentAr: 'إعلام التلاميذ بالمسارات المتاحة' },
+  {
+    id: 1,
+    contentAr: 'إعلام التلاميذ بالمسارات المتاحة',
+    subObjectives: [
+      { id: 10, objectiveId: 1, contentAr: 'التعرف على مسالك التوجيه في الثانوي' },
+    ],
+  },
 ];
 const mockHumanTools = [
   { id: 1, firstName: 'علي', lastName: 'محمد', address: 'الجزائر العاصمة' },
@@ -95,6 +101,38 @@ describe('Admin Card Lookups Page', () => {
       expect(mockApiFetch).toHaveBeenCalledWith(
         '/admin/tc-categories/1/archive',
         expect.objectContaining({ method: 'POST' }),
+      );
+    });
+  });
+
+  it('renders hierarchical sub-objectives under general objectives and allows adding one', async () => {
+    const user = userEvent.setup();
+    render(<AdminCardLookupsPage />);
+
+    await screen.findByText('التوجيه');
+    const objectivesTab = screen.getAllByText(/الأهداف العامة/)[0];
+    await user.click(objectivesTab!);
+
+    expect(await screen.findByText('إعلام التلاميذ بالمسارات المتاحة')).toBeInTheDocument();
+    expect(screen.getByText('التعرف على مسالك التوجيه في الثانوي')).toBeInTheDocument();
+
+    const addSubBtn = screen.getByRole('button', { name: /إضافة هدف فرعي/ });
+    await user.click(addSubBtn);
+
+    expect(screen.getByRole('heading', { name: /إضافة هدف فرعي/ })).toBeInTheDocument();
+    const input = screen.getByLabelText(/نص الهدف الفرعي/);
+    await user.type(input, 'هدف فرعي جديد');
+
+    const submitBtn = screen.getByRole('button', { name: 'حفظ' });
+    await user.click(submitBtn);
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/admin/general-objectives/1/sub-objectives',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ contentAr: 'هدف فرعي جديد' }),
+        }),
       );
     });
   });

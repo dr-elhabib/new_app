@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cardStepSchema, formatStepTarget, parseStepTarget, StepCheck, stepTargetSchema } from './cards';
+import {
+  cardStepSchema,
+  createCardSchema,
+  formatStepTarget,
+  parseStepTarget,
+  StepCheck,
+  stepTargetSchema,
+} from './cards';
 
 const step = (kind: string, target: string | null) => ({
   position: 1,
@@ -83,5 +90,32 @@ describe('card step schemas', () => {
     expect(cardStepSchema.safeParse(step('OPEN_ANALYSIS', 'PAST_SCHOOLINGX')).success).toBe(false);
     expect(cardStepSchema.safeParse(step('RUN_ANALYSIS', 'GUIDANCE_PATHWAY')).success).toBe(false);
     expect(cardStepSchema.safeParse(step('MANUAL', null)).success).toBe(true);
+  });
+
+  it('createCardSchema accepts runMonth and runWeek and rejects out-of-range', () => {
+    const valid = createCardSchema.safeParse({
+      code: 'CARD_1',
+      titleAr: 'بطاقة تجريبية',
+      audience: 'SECONDARY',
+      runMonth: 10,
+      runWeek: 2,
+    });
+    expect(valid.success).toBe(true);
+
+    const badMonth = createCardSchema.safeParse({
+      code: 'CARD_1',
+      titleAr: 'بطاقة تجريبية',
+      audience: 'SECONDARY',
+      runMonth: 13,
+    });
+    expect(badMonth.success).toBe(false);
+
+    const badWeek = createCardSchema.safeParse({
+      code: 'CARD_1',
+      titleAr: 'بطاقة تجريبية',
+      audience: 'SECONDARY',
+      runWeek: 5,
+    });
+    expect(badWeek.success).toBe(false);
   });
 });

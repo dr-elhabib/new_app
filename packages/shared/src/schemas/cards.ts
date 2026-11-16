@@ -163,8 +163,8 @@ export const createCardSchema = z.object({
   humanToolIds: z.array(z.number().int().positive()).default([]),
   diagnosisIds: z.array(z.number().int().positive()).default([]),
   officialTextIds: z.array(z.number().int().positive()).default([]),
-  defaultStartOffsetDays: z.number().int().default(0),
-  defaultDurationDays: z.number().int().positive().default(7),
+  runMonth: z.number().int().min(1).max(12).nullable().optional(),
+  runWeek: z.number().int().min(1).max(4).nullable().optional(),
   steps: z.array(cardStepSchema).default([]),
 });
 
@@ -185,8 +185,8 @@ export const updateCardSchema = z.object({
   humanToolIds: z.array(z.number().int().positive()).optional(),
   diagnosisIds: z.array(z.number().int().positive()).optional(),
   officialTextIds: z.array(z.number().int().positive()).optional(),
-  defaultStartOffsetDays: z.number().int().default(0),
-  defaultDurationDays: z.number().int().positive().default(7),
+  runMonth: z.number().int().min(1).max(12).nullable().optional(),
+  runWeek: z.number().int().min(1).max(4).nullable().optional(),
   steps: z.array(cardStepSchema),
 });
 export type UpdateCardInput = z.infer<typeof updateCardSchema>;
@@ -219,8 +219,8 @@ export interface ReferenceCardDto {
   materielToots?: string | null;
   feedback?: string | null;
   image?: string | null;
-  defaultStartOffsetDays: number;
-  defaultDurationDays: number;
+  runMonth?: number | null;
+  runWeek?: number | null;
   version: number;
   publishedVersion: number | null;
   changelog: CardChangelogEntry[];
@@ -261,6 +261,8 @@ export const createTechnicalCardSchema = z.object({
   humanToolIds: z.array(z.number().int().positive()).default([]),
   diagnosisIds: z.array(z.number().int().positive()).default([]),
   officialTextIds: z.array(z.number().int().positive()).default([]),
+  runMonth: z.number().int().min(1).max(12).nullable().optional(),
+  runWeek: z.number().int().min(1).max(4).nullable().optional(),
   plannedStart: z.string().nullable().optional(),
   plannedEnd: z.string().nullable().optional(),
   steps: z.array(technicalCardStepSchema).default([]),
@@ -281,6 +283,8 @@ export const updateTechnicalCardSchema = z.object({
   humanToolIds: z.array(z.number().int().positive()).optional(),
   diagnosisIds: z.array(z.number().int().positive()).optional(),
   officialTextIds: z.array(z.number().int().positive()).optional(),
+  runMonth: z.number().int().min(1).max(12).nullable().optional(),
+  runWeek: z.number().int().min(1).max(4).nullable().optional(),
   steps: z.array(technicalCardStepSchema),
   plannedStart: z.string().nullable().optional(),
   plannedEnd: z.string().nullable().optional(),
@@ -305,6 +309,8 @@ export interface TechnicalCardRow {
   origin: TechnicalCardOrigin;
   timeType?: TimeType;
   isPermanent?: boolean;
+  runMonth?: number | null;
+  runWeek?: number | null;
   isModified: boolean;
   updateAvailable: boolean;
   stepsCount: number;
@@ -328,6 +334,8 @@ export interface TechnicalCardDetail {
   materielToots?: string | null;
   feedback?: string | null;
   image?: string | null;
+  runMonth?: number | null;
+  runWeek?: number | null;
   plannedStart: string | null;
   plannedEnd: string | null;
   steps: TechnicalCardStepDto[];

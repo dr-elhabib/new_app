@@ -8,6 +8,8 @@ import {
   createOfficialTextCategorySchema,
   createOfficialTextSchema,
   cardLookupIdsSchema,
+  createSubObjectiveSchema,
+  updateSubObjectiveSchema,
 } from './card-lookups';
 
 
@@ -31,6 +33,16 @@ describe('card lookup schemas', () => {
 
   it('generalObjective requires contentAr', () => {
     expect(createGeneralObjectiveSchema.parse({ contentAr: 'هدف عام' })).toBeDefined();
+  });
+
+  it('subObjective requires contentAr', () => {
+    expect(createSubObjectiveSchema.parse({ contentAr: 'هدف إجرائي فرعي' })).toEqual({
+      contentAr: 'هدف إجرائي فرعي',
+    });
+    expect(() => createSubObjectiveSchema.parse({ contentAr: '' })).toThrow();
+    expect(updateSubObjectiveSchema.parse({ contentAr: 'معدل' })).toEqual({
+      contentAr: 'معدل',
+    });
   });
 
   it('humanTool requires firstName, lastName', () => {

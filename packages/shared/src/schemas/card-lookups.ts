@@ -51,15 +51,32 @@ export interface AudienceDto {
   archivedAt: string | null;
 }
 
-// ── 3. General Objectives ─────────────────────────────────────────────
+// ── 3. General Objectives & Sub Objectives ───────────────────────────
+
+export const createSubObjectiveSchema = z.object({
+  contentAr: z.string().trim().min(1).max(500),
+});
+export type CreateSubObjectiveInput = z.infer<typeof createSubObjectiveSchema>;
+
+export const updateSubObjectiveSchema = z.object({
+  contentAr: z.string().trim().min(1).max(500).optional(),
+});
+export type UpdateSubObjectiveInput = z.infer<typeof updateSubObjectiveSchema>;
+
+export interface SubObjectiveDto {
+  id: number;
+  objectiveId: number;
+  contentAr: string;
+  archivedAt: string | null;
+}
 
 export const createGeneralObjectiveSchema = z.object({
-  contentAr: z.string().min(1).max(500),
+  contentAr: z.string().trim().min(1).max(500),
 });
 export type CreateGeneralObjectiveInput = z.infer<typeof createGeneralObjectiveSchema>;
 
 export const updateGeneralObjectiveSchema = z.object({
-  contentAr: z.string().min(1).max(500).optional(),
+  contentAr: z.string().trim().min(1).max(500).optional(),
 });
 export type UpdateGeneralObjectiveInput = z.infer<typeof updateGeneralObjectiveSchema>;
 
@@ -67,6 +84,7 @@ export interface GeneralObjectiveDto {
   id: number;
   contentAr: string;
   archivedAt: string | null;
+  subObjectives?: SubObjectiveDto[];
 }
 
 // ── 4. Human Tools ────────────────────────────────────────────────────

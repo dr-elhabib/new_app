@@ -24,9 +24,11 @@ async function main() {
     throw new Error('Set SEED_ADMIN_PASSWORD in .env before seeding (no default password).');
   }
 
+  await seedCardLookups(db);
+
   const existing = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
   if (existing.length > 0) {
-    console.log(`Admin ${adminEmail} already exists; skipping.`);
+    console.log(`Admin ${adminEmail} already exists; lookups seeded.`);
     await closeDb();
     return;
   }

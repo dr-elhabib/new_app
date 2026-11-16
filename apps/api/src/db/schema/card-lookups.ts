@@ -38,6 +38,16 @@ export const generalObjectives = pgTable('general_objectives', {
   ...timestamps,
 });
 
+export const subObjectives = pgTable('sub_objectives', {
+  id: serial('id').primaryKey(),
+  objectiveId: integer('objective_id')
+    .notNull()
+    .references(() => generalObjectives.id, { onDelete: 'cascade' }),
+  contentAr: varchar('content_ar', { length: 500 }).notNull(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  ...timestamps,
+});
+
 export const humanTools = pgTable('human_tools', {
   id: serial('id').primaryKey(),
   firstName: varchar('first_name', { length: 100 }).notNull(),
@@ -246,6 +256,14 @@ export const audiencesRelations = relations(audiences, ({ many }) => ({
 export const generalObjectivesRelations = relations(generalObjectives, ({ many }) => ({
   referenceCards: many(referenceCardObjectives),
   technicalCards: many(technicalCardObjectives),
+  subObjectives: many(subObjectives),
+}));
+
+export const subObjectivesRelations = relations(subObjectives, ({ one }) => ({
+  generalObjective: one(generalObjectives, {
+    fields: [subObjectives.objectiveId],
+    references: [generalObjectives.id],
+  }),
 }));
 
 export const humanToolsRelations = relations(humanTools, ({ many }) => ({

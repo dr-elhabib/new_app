@@ -31,7 +31,7 @@ const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
   { value: 'LESSON_PLAN', label: 'مخطط حصة إعلامية (LESSON_PLAN)' },
 ];
 
-export const ALGERIAN_MONTHS = [
+const ALGERIAN_MONTHS = [
   { value: 9, label: 'سبتمبر (09)' },
   { value: 10, label: 'أكتوبر (10)' },
   { value: 11, label: 'نوفمبر (11)' },
@@ -46,7 +46,7 @@ export const ALGERIAN_MONTHS = [
   { value: 8, label: 'أوت (08)' },
 ];
 
-export const WEEKS_OF_MONTH = [
+const WEEKS_OF_MONTH = [
   { value: 1, label: 'الأسبوع الأول (01)' },
   { value: 2, label: 'الأسبوع الثاني (02)' },
   { value: 3, label: 'الأسبوع الثالث (03)' },

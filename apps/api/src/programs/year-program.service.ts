@@ -54,8 +54,8 @@ export class YearProgramService {
         titleAr: technicalCards.titleAr,
         plannedStart: technicalCards.plannedStart,
         plannedEnd: technicalCards.plannedEnd,
-        offset: referenceCards.defaultStartOffsetDays,
-        duration: referenceCards.defaultDurationDays,
+        runMonth: sql<number | null>`COALESCE(${technicalCards.runMonth}, ${referenceCards.runMonth})`,
+        runWeek: sql<number | null>`COALESCE(${technicalCards.runWeek}, ${referenceCards.runWeek})`,
       })
       .from(technicalCards)
       .leftJoin(referenceCards, eq(referenceCards.id, technicalCards.sourceCardId))
@@ -73,21 +73,34 @@ export class YearProgramService {
         .insert(programItems)
         .values(
           toCreate.map((c) => {
-            const dates =
-              c.plannedStart && c.plannedEnd
-                ? { plannedStart: c.plannedStart, plannedEnd: c.plannedEnd }
-                : defaultItemDates(
-                    year.startsOn,
-                    c.offset ?? DEFAULT_OFFSET_DAYS,
-                    c.duration ?? DEFAULT_DURATION_DAYS,
-                    yearHolidays,
-                  );
+            let plannedStart = c.plannedStart;
+            let plannedEnd = c.plannedEnd;
+            if (!plannedStart || !plannedEnd) {
+              if (c.runMonth && c.runWeek) {
+                const baseYear = Number(year.startsOn.slice(0, 4));
+                const calYear = c.runMonth >= 8 ? baseYear : baseYear + 1;
+                const startDay = Math.max(1, (c.runWeek - 1) * 7 + 1);
+                const endDay = Math.min(28, c.runWeek * 7);
+                plannedStart = `${calYear}-${String(c.runMonth).padStart(2, '0')}-${String(startDay).padStart(2, '0')}`;
+                plannedEnd = `${calYear}-${String(c.runMonth).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+              } else {
+                const dates = defaultItemDates(
+                  year.startsOn,
+                  DEFAULT_OFFSET_DAYS,
+                  DEFAULT_DURATION_DAYS,
+                  yearHolidays,
+                );
+                plannedStart = dates.plannedStart;
+                plannedEnd = dates.plannedEnd;
+              }
+            }
             return {
               adviserId: scope.adviserId,
               schoolYearId: scope.yearId,
               technicalCardId: c.id,
               titleAr: c.titleAr,
-              ...dates,
+              plannedStart,
+              plannedEnd,
             };
           }),
         )

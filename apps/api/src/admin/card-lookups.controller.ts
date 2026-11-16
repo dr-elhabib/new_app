@@ -21,12 +21,15 @@ import {
   type CreateOfficialTextCategoryInput,
   createOfficialTextSchema,
   type CreateOfficialTextInput,
+  createSubObjectiveSchema,
+  type CreateSubObjectiveInput,
   createTcCategorySchema,
   type CreateTcCategoryInput,
   type GeneralObjectiveDto,
   type HumanToolDto,
   type OfficialTextCategoryDto,
   type OfficialTextDto,
+  type SubObjectiveDto,
   type TcCategoryDto,
   updateAudienceSchema,
   type UpdateAudienceInput,
@@ -38,6 +41,8 @@ import {
   type UpdateOfficialTextCategoryInput,
   updateOfficialTextSchema,
   type UpdateOfficialTextInput,
+  updateSubObjectiveSchema,
+  type UpdateSubObjectiveInput,
   updateTcCategorySchema,
   type UpdateTcCategoryInput,
   UserRole,
@@ -148,6 +153,32 @@ export class CardLookupsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   archiveGeneralObjective(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.svc.archiveGeneralObjective(id);
+  }
+
+  @Post('general-objectives/:id/sub-objectives')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  createSubObjective(
+    @Param('id', ParseIntPipe) objectiveId: number,
+    @Body(new ZodValidationPipe(createSubObjectiveSchema)) body: CreateSubObjectiveInput,
+  ): Promise<SubObjectiveDto> {
+    return this.svc.createSubObjective(objectiveId, body);
+  }
+
+  @Put('sub-objectives/:id')
+  @Roles(UserRole.ADMIN)
+  updateSubObjective(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateSubObjectiveSchema)) body: UpdateSubObjectiveInput,
+  ): Promise<SubObjectiveDto> {
+    return this.svc.updateSubObjective(id, body);
+  }
+
+  @Post('sub-objectives/:id/archive')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  archiveSubObjective(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.svc.archiveSubObjective(id);
   }
 
   // ── 4. Human Tools ──────────────────────────────────────────────────

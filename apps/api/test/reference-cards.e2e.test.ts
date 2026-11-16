@@ -33,8 +33,8 @@ describe('Reference Cards Editor & Publishing (2.12)', () => {
       category: 'ORIENTATION',
       audience: 'SECONDARY',
       isPermanent: false,
-      defaultStartOffsetDays: 10,
-      defaultDurationDays: 15,
+      runMonth: 10,
+      runWeek: 2,
       steps: [
         {
           position: 1,

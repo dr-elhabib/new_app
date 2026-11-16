@@ -11,13 +11,14 @@ import {
   type OfficialTextDto,
   type PublishReport,
   type PublicationTarget,
+  type SubObjectiveDto,
   type TcCategoryDto,
   type TechnicalCardDetail,
   type TechnicalCardRow,
   type TechnicalCardStepDto,
   type UpdateTechnicalCardInput,
 } from '@oriachad/shared';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -34,6 +35,7 @@ import {
   referenceCardOfficialTexts,
   referenceCards,
   referenceCardSteps,
+  subObjectives,
   tcCategories,
   technicalCardAudiences,
   technicalCardDiagnoses,
@@ -440,6 +442,8 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         materielToots: refCard.materielToots,
         feedback: refCard.feedback,
         image: refCard.image,
+        runMonth: refCard.runMonth,
+        runWeek: refCard.runWeek,
       })
       .returning();
 
@@ -493,6 +497,8 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         materielToots: refCard.materielToots,
         feedback: refCard.feedback,
         image: refCard.image,
+        runMonth: refCard.runMonth,
+        runWeek: refCard.runWeek,
       })
       .where(eq(technicalCards.id, technicalCardId));
 
@@ -696,6 +702,29 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         .where(eq(technicalCardOfficialTexts.technicalCardId, card.id)),
     ]);
 
+    const objIds = objectiveRows.map((o: any) => o.id);
+    const subRows =
+      objIds.length > 0
+        ? await executor
+            .select()
+            .from(subObjectives)
+            .where(
+              and(inArray(subObjectives.objectiveId, objIds), isNull(subObjectives.archivedAt)),
+            )
+            .orderBy(subObjectives.contentAr)
+        : [];
+    const subMap = new Map<number, SubObjectiveDto[]>();
+    for (const s of subRows) {
+      const list = subMap.get(s.objectiveId) ?? [];
+      list.push({
+        id: s.id,
+        objectiveId: s.objectiveId,
+        contentAr: s.contentAr,
+        archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
+      });
+      subMap.set(s.objectiveId, list);
+    }
+
     const categoryLookup: TcCategoryDto | null = categoryRow
       ? {
           id: categoryRow.id,
@@ -725,6 +754,8 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
       materielToots: card.materielToots,
       feedback: card.feedback,
       image: card.image,
+      runMonth: card.runMonth ?? null,
+      runWeek: card.runWeek ?? null,
       plannedStart: card.plannedStart,
       plannedEnd: card.plannedEnd,
       steps: steps.map(
@@ -747,6 +778,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         id: o.id,
         contentAr: o.contentAr,
         archivedAt: o.archivedAt ? o.archivedAt.toISOString() : null,
+        subObjectives: subMap.get(o.id) ?? [],
       })),
       humanTools: humanToolRows.map((h: any) => ({
         id: h.id,
@@ -795,6 +827,8 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         materielToots: input.materielToots ?? null,
         feedback: input.feedback ?? null,
         image: input.image ?? null,
+        runMonth: input.runMonth ?? null,
+        runWeek: input.runWeek ?? null,
         plannedStart: input.plannedStart ?? null,
         plannedEnd: input.plannedEnd ?? null,
       })
@@ -835,6 +869,8 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     const updateData: Partial<typeof technicalCards.$inferInsert> = {
       titleAr: input.titleAr,
       isModified,
+      runMonth: input.runMonth !== undefined ? input.runMonth : card.runMonth,
+      runWeek: input.runWeek !== undefined ? input.runWeek : card.runWeek,
       plannedStart: input.plannedStart !== undefined ? input.plannedStart : card.plannedStart,
       plannedEnd: input.plannedEnd !== undefined ? input.plannedEnd : card.plannedEnd,
     };
@@ -898,6 +934,8 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         materielToots: card.materielToots,
         feedback: card.feedback,
         image: card.image,
+        runMonth: card.runMonth,
+        runWeek: card.runWeek,
         plannedStart: card.plannedStart,
         plannedEnd: card.plannedEnd,
       })

@@ -7,18 +7,21 @@ import {
   type CreateHumanToolInput,
   type CreateOfficialTextCategoryInput,
   type CreateOfficialTextInput,
+  type CreateSubObjectiveInput,
   type CreateTcCategoryInput,
   ErrorCode,
   type GeneralObjectiveDto,
   type HumanToolDto,
   type OfficialTextCategoryDto,
   type OfficialTextDto,
+  type SubObjectiveDto,
   type TcCategoryDto,
   type UpdateAudienceInput,
   type UpdateGeneralObjectiveInput,
   type UpdateHumanToolInput,
   type UpdateOfficialTextCategoryInput,
   type UpdateOfficialTextInput,
+  type UpdateSubObjectiveInput,
   type UpdateTcCategoryInput,
 } from '@oriachad/shared';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -30,6 +33,7 @@ import {
   humanTools,
   officialTextCategories,
   officialTexts,
+  subObjectives,
   tcCategories,
 } from '../db/schema/index';
 
@@ -180,15 +184,36 @@ export class CardLookupsService {
   // ── 3. General Objectives ───────────────────────────────────────────
 
   async listGeneralObjectives(): Promise<GeneralObjectiveDto[]> {
-    const rows = await this.db
-      .select()
-      .from(generalObjectives)
-      .where(isNull(generalObjectives.archivedAt))
-      .orderBy(generalObjectives.contentAr);
-    return rows.map((r) => ({
+    const [objs, subs] = await Promise.all([
+      this.db
+        .select()
+        .from(generalObjectives)
+        .where(isNull(generalObjectives.archivedAt))
+        .orderBy(generalObjectives.contentAr),
+      this.db
+        .select()
+        .from(subObjectives)
+        .where(isNull(subObjectives.archivedAt))
+        .orderBy(subObjectives.contentAr),
+    ]);
+
+    const subMap = new Map<number, SubObjectiveDto[]>();
+    for (const s of subs) {
+      const list = subMap.get(s.objectiveId) ?? [];
+      list.push({
+        id: s.id,
+        objectiveId: s.objectiveId,
+        contentAr: s.contentAr,
+        archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
+      });
+      subMap.set(s.objectiveId, list);
+    }
+
+    return objs.map((r) => ({
       id: r.id,
       contentAr: r.contentAr,
       archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
+      subObjectives: subMap.get(r.id) ?? [],
     }));
   }
 
@@ -203,6 +228,7 @@ export class CardLookupsService {
       id: created!.id,
       contentAr: created!.contentAr,
       archivedAt: null,
+      subObjectives: [],
     };
   }
 
@@ -225,10 +251,22 @@ export class CardLookupsService {
       .where(eq(generalObjectives.id, id))
       .returning();
 
+    const subs = await this.db
+      .select()
+      .from(subObjectives)
+      .where(and(eq(subObjectives.objectiveId, id), isNull(subObjectives.archivedAt)))
+      .orderBy(subObjectives.contentAr);
+
     return {
       id: updated!.id,
       contentAr: updated!.contentAr,
       archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
+      subObjectives: subs.map((s) => ({
+        id: s.id,
+        objectiveId: s.objectiveId,
+        contentAr: s.contentAr,
+        archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
+      })),
     };
   }
 
@@ -243,6 +281,72 @@ export class CardLookupsService {
       .update(generalObjectives)
       .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(generalObjectives.id, id));
+  }
+
+  async createSubObjective(
+    objectiveId: number,
+    input: CreateSubObjectiveInput,
+  ): Promise<SubObjectiveDto> {
+    const [parent] = await this.db
+      .select()
+      .from(generalObjectives)
+      .where(and(eq(generalObjectives.id, objectiveId), isNull(generalObjectives.archivedAt)));
+    if (!parent) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const [created] = await this.db
+      .insert(subObjectives)
+      .values({
+        objectiveId,
+        contentAr: input.contentAr,
+      })
+      .returning();
+
+    return {
+      id: created!.id,
+      objectiveId: created!.objectiveId,
+      contentAr: created!.contentAr,
+      archivedAt: null,
+    };
+  }
+
+  async updateSubObjective(
+    id: number,
+    input: UpdateSubObjectiveInput,
+  ): Promise<SubObjectiveDto> {
+    const [existing] = await this.db
+      .select()
+      .from(subObjectives)
+      .where(and(eq(subObjectives.id, id), isNull(subObjectives.archivedAt)));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const [updated] = await this.db
+      .update(subObjectives)
+      .set({
+        ...(input.contentAr !== undefined ? { contentAr: input.contentAr } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(subObjectives.id, id))
+      .returning();
+
+    return {
+      id: updated!.id,
+      objectiveId: updated!.objectiveId,
+      contentAr: updated!.contentAr,
+      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
+    };
+  }
+
+  async archiveSubObjective(id: number): Promise<void> {
+    const [existing] = await this.db
+      .select()
+      .from(subObjectives)
+      .where(and(eq(subObjectives.id, id), isNull(subObjectives.archivedAt)));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+
+    await this.db
+      .update(subObjectives)
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .where(eq(subObjectives.id, id));
   }
 
   // ── 4. Human Tools ──────────────────────────────────────────────────

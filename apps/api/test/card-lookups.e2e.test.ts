@@ -94,6 +94,38 @@ describe('Admin Card Lookups', () => {
     expect(after.body).toHaveLength(0);
   });
 
+  it('admin creates, updates, and archives sub-objectives under a general-objective', async () => {
+    const parent = await adminAgent
+      .post('/api/admin/general-objectives')
+      .send({ contentAr: 'هدف عام' });
+    expect(parent.status).toBe(201);
+
+    const sub = await adminAgent
+      .post(`/api/admin/general-objectives/${parent.body.id}/sub-objectives`)
+      .send({ contentAr: 'هدف فرعي 1' });
+    expect(sub.status).toBe(201);
+    expect(sub.body.id).toBeDefined();
+    expect(sub.body.objectiveId).toBe(parent.body.id);
+    expect(sub.body.contentAr).toBe('هدف فرعي 1');
+
+    // List includes nested subObjectives
+    const list = await adminAgent.get('/api/admin/general-objectives');
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0].subObjectives).toHaveLength(1);
+    expect(list.body[0].subObjectives[0].contentAr).toBe('هدف فرعي 1');
+
+    // Update sub-objective
+    const upd = await adminAgent
+      .put(`/api/admin/sub-objectives/${sub.body.id}`)
+      .send({ contentAr: 'هدف فرعي محدث' });
+    expect(upd.body.contentAr).toBe('هدف فرعي محدث');
+
+    // Archive sub-objective
+    await adminAgent.post(`/api/admin/sub-objectives/${sub.body.id}/archive`).expect(204);
+    const after = await adminAgent.get('/api/admin/general-objectives');
+    expect(after.body[0].subObjectives).toHaveLength(0);
+  });
+
   it('admin CRUD for human-tools', async () => {
     const res = await adminAgent
       .post('/api/admin/human-tools')

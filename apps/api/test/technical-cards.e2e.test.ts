@@ -64,8 +64,8 @@ describe('Adviser Technical Cards (2.13, 2.14)', () => {
       category: overrides?.category ?? 'ORIENTATION',
       audience: overrides?.audience ?? 'SECONDARY',
       isPermanent: false,
-      defaultStartOffsetDays: 0,
-      defaultDurationDays: 7,
+      runMonth: 10,
+      runWeek: 2,
       steps: [
         { position: 1, titleAr: 'خطوة 1', kind: 'MANUAL', target: null, dependsOnPositions: [] },
         { position: 2, titleAr: 'خطوة 2', kind: 'MANUAL', target: null, dependsOnPositions: [1] },

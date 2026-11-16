@@ -12,10 +12,11 @@ import {
   type PublicationTarget,
   type PublishReport,
   type ReferenceCardDto,
+  type SubObjectiveDto,
   type TcCategoryDto,
   type UpdateCardInput,
 } from '@oriachad/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -33,6 +34,7 @@ import {
   referenceCardOfficialTexts,
   referenceCards,
   referenceCardSteps,
+  subObjectives,
   tcCategories,
 } from '../db/schema/index';
 import { AppEvents } from '../common/events.service';
@@ -132,8 +134,8 @@ export class ReferenceCardsService {
           materielToots: input.materielToots ?? null,
           feedback: input.feedback ?? null,
           image: input.image ?? null,
-          defaultStartOffsetDays: input.defaultStartOffsetDays ?? 0,
-          defaultDurationDays: input.defaultDurationDays ?? 7,
+          runMonth: input.runMonth ?? null,
+          runWeek: input.runWeek ?? null,
           version: 1,
           publishedVersion: null,
           changelog: [],
@@ -255,8 +257,8 @@ export class ReferenceCardsService {
           ...(input.materielToots !== undefined ? { materielToots: input.materielToots } : {}),
           ...(input.feedback !== undefined ? { feedback: input.feedback } : {}),
           ...(input.image !== undefined ? { image: input.image } : {}),
-          defaultStartOffsetDays: input.defaultStartOffsetDays ?? card.defaultStartOffsetDays,
-          defaultDurationDays: input.defaultDurationDays ?? card.defaultDurationDays,
+          runMonth: input.runMonth !== undefined ? input.runMonth : card.runMonth,
+          runWeek: input.runWeek !== undefined ? input.runWeek : card.runWeek,
           version: newVersion,
           updatedAt: new Date(),
         })
@@ -583,6 +585,29 @@ export class ReferenceCardsService {
         .where(eq(referenceCardOfficialTexts.referenceCardId, card.id)),
     ]);
 
+    const objIds = objectiveRows.map((o: any) => o.id);
+    const subRows =
+      objIds.length > 0
+        ? await executor
+            .select()
+            .from(subObjectives)
+            .where(
+              and(inArray(subObjectives.objectiveId, objIds), isNull(subObjectives.archivedAt)),
+            )
+            .orderBy(subObjectives.contentAr)
+        : [];
+    const subMap = new Map<number, SubObjectiveDto[]>();
+    for (const s of subRows) {
+      const list = subMap.get(s.objectiveId) ?? [];
+      list.push({
+        id: s.id,
+        objectiveId: s.objectiveId,
+        contentAr: s.contentAr,
+        archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
+      });
+      subMap.set(s.objectiveId, list);
+    }
+
     const categoryLookup: TcCategoryDto | null = categoryRow
       ? {
           id: categoryRow.id,
@@ -606,8 +631,8 @@ export class ReferenceCardsService {
       materielToots: card.materielToots,
       feedback: card.feedback,
       image: card.image,
-      defaultStartOffsetDays: card.defaultStartOffsetDays,
-      defaultDurationDays: card.defaultDurationDays,
+      runMonth: card.runMonth,
+      runWeek: card.runWeek,
       version: card.version,
       publishedVersion: card.publishedVersion,
       changelog: card.changelog ?? [],
@@ -629,6 +654,7 @@ export class ReferenceCardsService {
         id: o.id,
         contentAr: o.contentAr,
         archivedAt: o.archivedAt ? o.archivedAt.toISOString() : null,
+        subObjectives: subMap.get(o.id) ?? [],
       })),
       humanTools: humanToolRows.map((h: any) => ({
         id: h.id,

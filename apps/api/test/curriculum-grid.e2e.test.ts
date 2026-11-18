@@ -64,7 +64,7 @@ describe('Curriculum-based grade grid', () => {
       classId: cls!.id,
     });
 
-    const scope = { adviserId: user.id, yearId: currentId };
+    const scope = { adviserId: user.id, yearId: currentId, readOnly: false };
     const grid = await gradesService.getGrid(scope, cls!.id, 'T1');
     const codes = grid.subjects.map((s) => s.code);
     expect(codes).toContain('SVT');

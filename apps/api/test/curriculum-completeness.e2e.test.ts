@@ -92,15 +92,15 @@ describe('Curriculum-based completeness', () => {
       isAbsent: false,
     });
 
-    const scope = { adviserId: user.id, yearId: currentId };
+    const scope = { adviserId: user.id, yearId: currentId, readOnly: false };
     const result = await lockService.getCompleteness(scope, 'T1');
 
     expect(result.classes).toHaveLength(1);
     // 1AM has 14 subjects in curriculum (including TAM)
     // TAM is optional so subjectsTotal excludes it = 13
-    expect(result.classes[0].subjectsTotal).toBe(13);
+    expect(result.classes[0]!.subjectsTotal).toBe(13);
     // Only MATH has grades, so 12 subjects are missing (excluding TAM)
-    expect(result.classes[0].missingSubjects).not.toContain('TAM');
+    expect(result.classes[0]!.missingSubjects).not.toContain('TAM');
   });
 
   it('falls back to assignments when curriculum is empty (secondary without stream)', async () => {
@@ -156,10 +156,10 @@ describe('Curriculum-based completeness', () => {
       schoolYearId: currentId,
     });
 
-    const scope = { adviserId: user.id, yearId: currentId };
+    const scope = { adviserId: user.id, yearId: currentId, readOnly: false };
     const result = await lockService.getCompleteness(scope, 'T1');
 
     // 1AS with no stream → curriculum returns empty → falls back to assignments
-    expect(result.classes[0].subjectsTotal).toBe(1);
+    expect(result.classes[0]!.subjectsTotal).toBe(1);
   });
 });

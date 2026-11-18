@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, GraduationCap, Stethoscope, Users } from 'lucide-react';
 import {
-  type CardSnapshotResponse,
   type Finding,
   type GroupView,
   type InterviewView,
@@ -12,6 +11,11 @@ import {
   RULE_TARGET_AR,
   type RuleTarget,
 } from '@oriachad/shared';
+
+interface CardSnapshotResponse {
+  computedAt: string | null;
+  dataset?: unknown;
+}
 import { ReadinessBlock } from '@/components/analyses/ReadinessBlock';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooNotebook, type OdooNotebookTab } from '@/components/odoo/layout';

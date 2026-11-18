@@ -1,6 +1,7 @@
 'use client';
 
 import { notificationTextAr, type StoredNotification } from '@oriachad/shared';
+import { Bell, BellOff, CheckCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function NotificationBell() {
@@ -112,50 +113,48 @@ export function NotificationBell() {
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="الإشعارات"
-        className="relative rounded-full p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        className="relative size-9 rounded-xl text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring flex items-center justify-center shadow-3xs"
       >
-        <svg
-          className="h-6 w-6"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-          />
-        </svg>
+        <Bell className="size-4" aria-hidden="true" />
 
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
-            {unreadCount > 99 ? '+99' : unreadCount}
+          <span className="absolute -top-0.5 -end-0.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground ring-2 ring-card shadow-xs">
+            {unreadCount > 9 ? '+9' : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute end-0 z-50 mt-2 w-80 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
-            <span className="font-semibold text-slate-800">الإشعارات</span>
+        <div className="absolute end-0 z-50 mt-2 w-80 sm:w-96 rounded-2xl border border-border bg-card/95 backdrop-blur-md p-2 shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+          <div className="flex items-center justify-between border-b border-border/80 px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-sm text-foreground">الإشعارات</span>
+              {unreadCount > 0 && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                  {unreadCount} جديدة
+                </span>
+              )}
+            </div>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => void markAllRead()}
-                className="text-xs text-emerald-600 hover:underline"
+                className="flex items-center gap-1 text-xs font-medium text-primary hover:underline transition-colors"
               >
-                تحديد الكل كمقروء
+                <CheckCheck className="size-3.5" aria-hidden="true" />
+                <span>تحديد الكل كمقروء</span>
               </button>
             )}
           </div>
 
-          <div className="max-h-72 overflow-y-auto">
+          <div className="max-h-80 overflow-y-auto divide-y divide-border/40 py-1">
             {loading && notifications.length === 0 ? (
-              <p className="p-4 text-center text-xs text-slate-500">جارٍ التحميل…</p>
+              <p className="p-6 text-center text-xs text-muted-foreground">جارٍ التحميل…</p>
             ) : notifications.length === 0 ? (
-              <p className="p-4 text-center text-xs text-slate-500">لا توجد إشعارات</p>
+              <div className="p-8 text-center space-y-2">
+                <BellOff className="size-6 text-muted-foreground/40 mx-auto" aria-hidden="true" />
+                <p className="text-xs text-muted-foreground">لا توجد إشعارات حالياً</p>
+              </div>
             ) : (
               notifications.map((item) => {
                 const isUnread = !item.readAt;
@@ -168,20 +167,22 @@ export function NotificationBell() {
                     onClick={() => {
                       if (isUnread) void markRead(item.id);
                     }}
-                    className={`cursor-pointer rounded-md p-2.5 text-sm transition ${
-                      isUnread ? 'bg-emerald-50/70 font-medium' : 'hover:bg-slate-50 text-slate-600'
+                    className={`cursor-pointer rounded-xl p-2.5 text-xs sm:text-sm transition-colors ${
+                      isUnread
+                        ? 'bg-primary/5 hover:bg-primary/10 font-medium text-foreground'
+                        : 'hover:bg-muted/60 text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-900">{message}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="leading-snug">{message}</span>
                       {isUnread && (
                         <span
-                          className="h-2 w-2 rounded-full bg-emerald-600"
+                          className="size-2 rounded-full bg-primary shrink-0 mt-1"
                           aria-label="غير مقروء"
                         />
                       )}
                     </div>
-                    <span className="mt-1 block text-xs text-slate-400">
+                    <span className="mt-1 block text-[11px] text-muted-foreground/70">
                       {new Date(item.createdAt).toLocaleTimeString('ar-DZ', {
                         hour: '2-digit',
                         minute: '2-digit',

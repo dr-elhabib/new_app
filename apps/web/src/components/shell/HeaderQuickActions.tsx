@@ -2,12 +2,17 @@
 
 import { type ProgramItemView, type TodayView } from '@oriachad/shared';
 import {
+  BookOpen,
+  Building2,
   CalendarCheck,
   CalendarDays,
   CreditCard,
   FileText,
+  GraduationCap,
   Layers,
   Sparkles,
+  User,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -48,13 +53,17 @@ export function HeaderQuickActions() {
   }, []);
 
   return (
-    <div className="flex items-center gap-1" role="toolbar" aria-label="شريط الوصول السريع">
+    <div
+      className="flex items-center gap-1 rounded-xl bg-muted/30 p-1 border border-border/60 shadow-3xs"
+      role="toolbar"
+      aria-label="شريط الوصول السريع"
+    >
       {/* 1. البرنامج الأسبوعي */}
       <Button
         asChild
         variant="ghost"
         size="icon"
-        className="size-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
         aria-label="البرنامج الأسبوعي"
         title="البرنامج الأسبوعي"
       >
@@ -70,47 +79,47 @@ export function HeaderQuickActions() {
           <Button
             variant="ghost"
             size="icon"
-            className="relative size-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="relative size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
             aria-label="للإنجاز هذا الأسبوع"
             title="للإنجاز هذا الأسبوع"
           >
             <CalendarCheck className="size-4" aria-hidden="true" />
             {tasks.length > 0 && (
-              <span className="absolute -top-1 -end-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground shadow-sm">
+              <span className="absolute -top-1 -end-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground shadow-xs">
                 {tasks.length}
               </span>
             )}
             <span className="sr-only">للإنجاز هذا الأسبوع</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-80 p-2">
-          <DropdownMenuLabel className="flex items-center justify-between text-xs font-semibold">
+        <DropdownMenuContent align="end" className="w-80 p-2 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+          <DropdownMenuLabel className="flex items-center justify-between text-xs font-semibold px-2 py-1.5">
             <span>مهام هذا الأسبوع</span>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
               {tasks.length} مهام
             </span>
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="my-1" />
           {loading ? (
-            <div className="p-3 text-center text-xs text-muted-foreground">جاري التحميل…</div>
+            <div className="p-4 text-center text-xs text-muted-foreground">جاري التحميل…</div>
           ) : tasks.length === 0 ? (
-            <div className="p-3 text-center text-xs text-muted-foreground">
+            <div className="p-4 text-center text-xs text-muted-foreground">
               لا توجد مهام مبرمجة هذا الأسبوع
             </div>
           ) : (
-            <div className="max-h-60 overflow-y-auto divide-y divide-border">
+            <div className="max-h-64 overflow-y-auto divide-y divide-border/40 py-1">
               {tasks.map((task) => (
                 <DropdownMenuItem key={task.id} asChild className="p-0">
                   <Link
                     href={`/program/tasks/${task.id}`}
-                    className="flex flex-col gap-1 p-2 text-start hover:bg-muted/50 rounded-md transition-colors"
+                    className="flex flex-col gap-1 p-2 text-start hover:bg-muted/60 rounded-xl transition-colors"
                   >
                     <span className="text-xs font-medium text-foreground line-clamp-1">
                       {task.titleAr}
                     </span>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>{task.plannedStart}</span>
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium">
                         {task.status === 'DONE' ? 'منجز' : task.status === 'IN_PROGRESS' ? 'قيد التنفيذ' : 'للتنفيذ'}
                       </span>
                     </div>
@@ -119,11 +128,11 @@ export function HeaderQuickActions() {
               ))}
             </div>
           )}
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem asChild className="p-1">
             <Link
               href="/program/week"
-              className="flex w-full items-center justify-center rounded py-1 text-center text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+              className="flex w-full items-center justify-center rounded-lg py-1.5 text-center text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
             >
               عرض جدول الأسبوع
             </Link>
@@ -137,7 +146,7 @@ export function HeaderQuickActions() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
             aria-label="السجلات"
             title="السجلات"
           >
@@ -145,25 +154,25 @@ export function HeaderQuickActions() {
             <span className="sr-only">السجلات</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56 p-1">
-          <DropdownMenuLabel className="text-xs font-semibold">
+        <DropdownMenuContent align="end" className="w-56 p-1.5 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+          <DropdownMenuLabel className="text-xs font-semibold px-2 py-1">
             السجلات الميدانية
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem asChild>
-            <Link href="/journal" className="flex items-center gap-2 cursor-pointer">
+            <Link href="/journal" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <FileText className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>سجل النشاطات اليومية</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/casework/interviews" className="flex items-center gap-2 cursor-pointer">
+            <Link href="/casework/interviews" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <Sparkles className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>سجل المقابلات</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/casework/follow-ups" className="flex items-center gap-2 cursor-pointer">
+            <Link href="/casework/follow-ups" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <Layers className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>سجل المتابعات</span>
             </Link>
@@ -177,7 +186,7 @@ export function HeaderQuickActions() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
             aria-label="مخرجات النشاط"
             title="مخرجات النشاط"
           >
@@ -185,40 +194,46 @@ export function HeaderQuickActions() {
             <span className="sr-only">مخرجات النشاط</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56 p-1">
-          <DropdownMenuLabel className="text-xs font-semibold">
+        <DropdownMenuContent align="end" className="w-56 p-1.5 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+          <DropdownMenuLabel className="text-xs font-semibold px-2 py-1">
             مخرجات النشاط والبطاقات
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem asChild>
-            <Link href="/students" className="cursor-pointer">
-              بطاقة التلميذ
+            <Link href="/students" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+              <User className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>بطاقة التلميذ</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/classes" className="cursor-pointer">
-              بطاقة القسم
+            <Link href="/classes" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+              <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>بطاقة القسم</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/classes" className="cursor-pointer">
-              بطاقة المستوى
+            <Link href="/classes" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+              <GraduationCap className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>بطاقة المستوى</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/grades" className="cursor-pointer">
-              بطاقة المادة
+            <Link href="/grades" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+              <BookOpen className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>بطاقة المادة</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/profile" className="cursor-pointer">
-              بطاقة المؤسسة
+            <Link href="/profile" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+              <Building2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>بطاقة المؤسسة</span>
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem asChild>
-            <Link href="/cards" className="font-medium text-primary cursor-pointer">
-              كافة البطاقات التقنية
+            <Link href="/cards" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10">
+              <CreditCard className="size-3.5 text-primary" aria-hidden="true" />
+              <span>كافة البطاقات التقنية</span>
             </Link>
           </DropdownMenuItem>
         </DropdownMenuContent>

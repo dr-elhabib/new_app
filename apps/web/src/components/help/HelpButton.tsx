@@ -41,7 +41,7 @@ export function HelpButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="مساعدة حول هذه الصفحة"
-        className="h-8 w-8 rounded-full border border-border text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors flex items-center justify-center"
+        className="size-9 rounded-xl border border-border/70 bg-card text-sm font-bold text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-all shadow-3xs flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         ؟
       </button>

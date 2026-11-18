@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import type { AboutInfo } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 /** "عن التطبيق": version, build time and the changelog. */
-export function AboutDialog() {
+export function AboutDialog({ trigger }: { trigger?: ReactNode } = {}) {
   const [open, setOpen] = useState(false);
   const [about, setAbout] = useState<AboutInfo | null>(null);
 
@@ -25,13 +26,33 @@ export function AboutDialog() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="text-xs text-muted-foreground hover:text-foreground underline transition-colors"
-      >
-        عن التطبيق
-      </button>
+      {trigger ? (
+        <span
+          onClick={() => setOpen(true)}
+          className="cursor-pointer contents"
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setOpen(true);
+            }
+          }}
+        >
+          {trigger}
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          title="عن التطبيق"
+          aria-label="عن التطبيق"
+          className="size-9 rounded-xl border border-border/70 bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-all flex items-center justify-center shadow-3xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Info className="size-4" aria-hidden="true" />
+          <span className="sr-only">عن التطبيق</span>
+        </button>
+      )}
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs"
@@ -39,7 +60,7 @@ export function AboutDialog() {
           aria-modal="true"
           aria-label="عن التطبيق"
         >
-          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start animate-in fade-in-0 zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <h2 className="text-lg font-bold text-foreground">أوريّاشاد 2</h2>
               <button
@@ -51,6 +72,7 @@ export function AboutDialog() {
                 ✕
               </button>
             </div>
+
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
               {about ? (
                 <>
@@ -81,6 +103,7 @@ export function AboutDialog() {
                 <p className="text-xs text-muted-foreground">جاري التحميل…</p>
               )}
             </div>
+
             <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end shrink-0">
               <button
                 type="button"

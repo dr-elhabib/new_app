@@ -405,7 +405,7 @@ export default function InterviewsListPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-end px-1">
         <span className="text-xs text-muted-foreground">
           إجمالي النتائج: <strong className="text-foreground">{sorted.length}</strong> مقابلة
         </span>

@@ -496,7 +496,7 @@ export default function AdminDiagnosesPage() {
 
   const catalogueContent = (
     <div className="space-y-4 pt-3">
-      <div className="flex items-center justify-between pb-1">
+      <div className="flex items-center justify-end pb-1">
         <span className="text-xs text-muted-foreground">
           عرض <strong className="text-foreground tabular-nums">{filteredDiagnoses.length}</strong> من إجمالي{' '}
           <strong className="text-foreground tabular-nums">{diagnoses.length}</strong> تشخيصاً رسمياً

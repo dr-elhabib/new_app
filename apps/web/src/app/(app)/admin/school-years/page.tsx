@@ -562,9 +562,6 @@ export default function AdminSchoolYearsPage() {
                 <OdooGroup title="العطل الرسمية المبرمجة" colSpan={2}>
                   <div className="space-y-3 col-span-full">
                     <div className="flex items-center justify-between pb-1">
-                      <span className="text-xs text-muted-foreground">
-                        عدد العطل المسجلة: <strong className="text-foreground tabular-nums">{holidays.length}</strong>
-                      </span>
                       <button
                         type="button"
                         onClick={addHoliday}
@@ -572,6 +569,9 @@ export default function AdminSchoolYearsPage() {
                       >
                         + إضافة عطلة
                       </button>
+                      <span className="text-xs text-muted-foreground">
+                        عدد العطل المسجلة: <strong className="text-foreground tabular-nums">{holidays.length}</strong>
+                      </span>
                     </div>
 
                     {holidays.length === 0 ? (

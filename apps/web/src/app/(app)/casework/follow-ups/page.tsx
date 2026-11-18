@@ -79,8 +79,16 @@ export default function FollowUpsPage() {
     else if (filterState === 'closed') qs.set('status', 'CLOSED');
 
     const timer = setTimeout(() => {
-      apiFetch<{ items: FollowUpRow[]; total: number; stats: { total: number; closed: number } }>(`/follow-ups?${qs}`)
-        .then((res) => { setRows(res.items); setStats(res.stats); })
+      apiFetch<{ items?: FollowUpRow[]; total?: number; stats?: { total: number; closed: number } } | FollowUpRow[]>(`/follow-ups?${qs}`)
+        .then((res) => {
+          if (Array.isArray(res)) {
+            setRows(res);
+            setStats({ total: res.length, closed: res.filter((r) => r.status !== 'OPEN').length });
+          } else {
+            setRows(Array.isArray(res?.items) ? res.items : []);
+            setStats(res?.stats ?? { total: 0, closed: 0 });
+          }
+        })
         .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
     }, searchQuery.trim() ? 300 : 0);
     return () => clearTimeout(timer);
@@ -171,8 +179,8 @@ export default function FollowUpsPage() {
     setViewParam(v);
   };
 
-  const totalCount = stats.total;
-  const closedCount = stats.closed;
+  const totalCount = stats?.total ?? 0;
+  const closedCount = stats?.closed ?? 0;
   const closedRatio = totalCount > 0 ? Math.round((closedCount / totalCount) * 100) : 0;
 
   const KIND_AR: Record<string, string> = { INDIVIDUAL: 'فردية', GROUP: 'جماعية' };

@@ -75,41 +75,45 @@ export function OdooSheet({
       {/* 0. Corner Ribbon if present */}
       {ribbon && <OdooRibbon text={ribbon.text} variant={ribbon.variant} />}
 
-      {/* 1. Header Ribbon (Statusbar Chevrons or StatusBadge + Header Actions) */}
+      {/* 1. Header Ribbon (Statusbar Chevrons or StatusBadge on Left, Header Actions on Right in RTL) */}
       {(stages.length > 0 || statusBadge || headerActions) && (
         <div className="-mx-6 -mt-6 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-6 py-2.5">
-          {/* Header Action Buttons on Start */}
+          {/* Header Action Buttons on Start (Right in RTL) */}
           <div className="flex items-center gap-2">
             {headerActions}
-            {statusBadge}
           </div>
 
-          {/* Sequential Statusbar Chevrons on End */}
-          {stages.length > 0 && (
-            <div role="group" aria-label="مراحل الإجراء" className="odoo-statusbar">
-              {stages.map((stage, idx) => {
-                const isActive = stage.id === activeStageId;
-                const activeIdx = stages.findIndex((s) => s.id === activeStageId);
-                const isDone = activeIdx > -1 && idx < activeIdx;
+          {/* Sequential Statusbar Chevrons or StatusBadge on End (Left in RTL) */}
+          {(statusBadge || stages.length > 0) && (
+            <div className="flex items-center gap-2 ms-auto">
+              {statusBadge}
+              {stages.length > 0 && (
+                <div role="group" aria-label="مراحل الإجراء" className="odoo-statusbar">
+                  {stages.map((stage, idx) => {
+                    const isActive = stage.id === activeStageId;
+                    const activeIdx = stages.findIndex((s) => s.id === activeStageId);
+                    const isDone = activeIdx > -1 && idx < activeIdx;
 
-                return (
-                  <button
-                    key={stage.id}
-                    type="button"
-                    aria-label={stage.label}
-                    aria-current={isActive ? 'step' : undefined}
-                    onClick={() => onStageChange?.(stage.id)}
-                    className={cn(
-                      'odoo-stage text-xs',
-                      isActive && 'odoo-stage-active',
-                      isDone && 'odoo-stage-done',
-                      !isActive && !isDone && 'odoo-stage-todo',
-                    )}
-                  >
-                    <span>{stage.label}</span>
-                  </button>
-                );
-              })}
+                    return (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        aria-label={stage.label}
+                        aria-current={isActive ? 'step' : undefined}
+                        onClick={() => onStageChange?.(stage.id)}
+                        className={cn(
+                          'odoo-stage text-xs',
+                          isActive && 'odoo-stage-active',
+                          isDone && 'odoo-stage-done',
+                          !isActive && !isDone && 'odoo-stage-todo',
+                        )}
+                      >
+                        <span>{stage.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

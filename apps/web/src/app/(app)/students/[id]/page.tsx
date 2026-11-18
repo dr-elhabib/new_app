@@ -118,12 +118,14 @@ export default function StudentDetailPage({
     Promise.all([
       apiFetch<StudentDetail>(`/students/${studentId}`),
       apiFetch<ClassRow[]>('/classes').catch(() => []),
-      apiFetch<{ items: Array<{ id: number; date: string; title: string; summary?: string }>; total: number }>(`/interviews?studentId=${studentId}&limit=100`).then((res) => res.items).catch(() => []),
+      apiFetch<{ items?: Array<{ id: number; date: string; title: string; summary?: string }>; total?: number } | Array<{ id: number; date: string; title: string; summary?: string }>>(`/interviews?studentId=${studentId}&limit=100`)
+        .then((res) => (Array.isArray(res) ? res : res?.items ?? []))
+        .catch(() => []),
     ])
       .then(([stdData, clsData, intData]) => {
         setStudent(stdData);
-        setClassesList(clsData);
-        setInterviews(intData);
+        setClassesList(Array.isArray(clsData) ? clsData : []);
+        setInterviews(Array.isArray(intData) ? intData : []);
         setSpecialNeedsTags(parseTags(stdData.specialNeeds));
         setHealthNotesTags(parseTags(stdData.healthNotes));
         setIsOrphan(stdData.isOrphan);
@@ -258,7 +260,7 @@ export default function StudentDetailPage({
 
   const chatterActivities: ChatterActivity[] = [
     ...scheduledActivities,
-    ...interviews.map((item) => ({
+    ...(Array.isArray(interviews) ? interviews : []).map((item) => ({
       id: String(item.id),
       author: 'المستشار',
       date: item.date,

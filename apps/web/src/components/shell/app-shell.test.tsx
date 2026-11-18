@@ -77,4 +77,10 @@ describe('AppShell', () => {
     render(<AppShell>محتوى</AppShell>);
     expect(screen.getByText('أوريٌاشاد')).toHaveAttribute('translate', 'no');
   });
+
+  it('renders quick actions toolbar in the header for active sessions', () => {
+    sessionState.session = activeSession;
+    render(<AppShell>محتوى</AppShell>);
+    expect(screen.getByRole('toolbar', { name: 'شريط الوصول السريع' })).toBeInTheDocument();
+  });
 });

@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getSelectedYearId, logout, useSession } from '@/lib/session';
 import { HelpButton } from '../help/HelpButton';
 import { AboutDialog } from './AboutDialog';
+import { HeaderQuickActions } from './HeaderQuickActions';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './sidebar';
 import { SlimSidebar } from './SlimSidebar';
@@ -82,6 +83,10 @@ function Header({
           <Menu aria-hidden="true" className="size-5" />
         </Button>
         <Brand />
+
+        <div className="hidden sm:flex items-center ms-2">
+          <HeaderQuickActions />
+        </div>
 
         <button
           type="button"

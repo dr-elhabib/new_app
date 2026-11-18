@@ -69,8 +69,9 @@ function Header({
   menuButtonRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   return (
-    <header className="sticky top-0 z-30 flex h-14 sm:h-16 items-center justify-between gap-3 border-b border-border/70 bg-card/85 px-3 sm:px-6 shadow-2xs backdrop-blur-md transition-colors">
-      <div className="flex items-center gap-2 sm:gap-3">
+    <header className="sticky top-0 z-30 flex h-14 sm:h-16 items-center justify-between gap-3 border-b border-border/70 bg-card/85 px-3 sm:px-6 shadow-2xs backdrop-blur-md transition-colors relative">
+      {/* 1. Start: Brand & Full Search on large screens */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <Button
           ref={menuButtonRef}
           type="button"
@@ -84,16 +85,10 @@ function Header({
         </Button>
         <Brand />
 
-        <div className="hidden sm:block h-5 w-px bg-border/60 mx-1" />
-
-        <div className="hidden sm:flex items-center">
-          <HeaderQuickActions />
-        </div>
-
         <button
           type="button"
           onClick={onOpenPalette}
-          className="hidden md:inline-flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 hover:bg-background px-3.5 py-1.5 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground hover:shadow-2xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ms-2 select-none"
+          className="hidden xl:inline-flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 hover:bg-background px-3 py-1.5 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground hover:shadow-2xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ms-2 select-none"
           aria-label="البحث العام (Ctrl+K)"
         >
           <Search className="size-3.5 text-muted-foreground/80 shrink-0" aria-hidden="true" />
@@ -104,7 +99,23 @@ function Header({
         </button>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      {/* 2. Center: HeaderQuickActions */}
+      <div className="flex flex-1 items-center justify-center px-2">
+        <HeaderQuickActions />
+      </div>
+
+      {/* 3. End: Quick Search on medium screens, Year, Utilities, User */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="hidden md:inline-flex xl:hidden size-9 rounded-xl border border-border/70 bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-all items-center justify-center shadow-3xs"
+          aria-label="البحث السريع"
+          title="البحث السريع (Ctrl+K)"
+        >
+          <Search className="size-4" aria-hidden="true" />
+        </button>
+
         <YearSelector currentYearId={session.currentYearId} />
 
         <div className="hidden sm:block h-5 w-px bg-border/60 mx-0.5" />

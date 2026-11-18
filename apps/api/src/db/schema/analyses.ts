@@ -1,7 +1,8 @@
-import { boolean, index, integer, jsonb, pgTable, serial, timestamp, varchar } from 'drizzle-orm/pg-core';
-import type { AnalysisCode, Condition, RuleTarget, SchoolType } from '@oriachad/shared';
+import { boolean, index, integer, jsonb, pgTable, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import type { AnalysisCardDataset, AnalysisCode, Condition, RuleTarget, SchoolType } from '@oriachad/shared';
 import { diagnoses } from './casework';
 import { timestamps } from './columns';
+import { schoolYears, users } from './core';
 
 /**
  * Analysis rules (2.26, extended in 3.1): average-band conditions, combined with
@@ -28,4 +29,24 @@ export const analysisRules = pgTable(
     index('analysis_rules_analysis_type_idx').on(t.analysis, t.schoolType),
     index('analysis_rules_diagnosis_idx').on(t.diagnosisId),
   ],
+);
+
+/**
+ * Per-adviser, per-school-year cached analysis-cards dataset. One row per
+ * (adviser, school year); the payload is recomputed and overwritten.
+ */
+export const analysisCardSnapshots = pgTable(
+  'analysis_card_snapshots',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    computedAt: timestamp('computed_at', { withTimezone: true }).notNull(),
+    payload: jsonb('payload').$type<AnalysisCardDataset>().notNull(),
+  },
+  (t) => [uniqueIndex('analysis_card_snapshots_adviser_year_uq').on(t.adviserId, t.schoolYearId)],
 );

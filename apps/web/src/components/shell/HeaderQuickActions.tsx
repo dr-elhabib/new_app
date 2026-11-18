@@ -191,27 +191,32 @@ export function HeaderQuickActions() {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-            <Link href="/students" className="cursor-pointer">
+            <Link href="/analyses/cards/student" className="cursor-pointer">
               بطاقة التلميذ
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/classes" className="cursor-pointer">
+            <Link href="/analyses/cards/class" className="cursor-pointer">
               بطاقة القسم
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/classes" className="cursor-pointer">
+            <Link href="/analyses/cards/level" className="cursor-pointer">
               بطاقة المستوى
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/grades" className="cursor-pointer">
+            <Link href="/analyses/cards/subject" className="cursor-pointer">
               بطاقة المادة
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/profile" className="cursor-pointer">
+            <Link href="/analyses/cards/specialty" className="cursor-pointer">
+              بطاقة الشعبة
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/analyses/cards/establishment" className="cursor-pointer">
               بطاقة المؤسسة
             </Link>
           </DropdownMenuItem>

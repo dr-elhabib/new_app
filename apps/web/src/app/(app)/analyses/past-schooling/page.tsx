@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, GraduationCap, Stethoscope, Users } from 'lucide-react';
 import {
+  type CardSnapshotResponse,
   type Finding,
   type GroupView,
   type InterviewView,
@@ -32,6 +33,25 @@ export default function PastSchoolingPage() {
   const [data, setData] = useState<PastSchoolingResponse | null>(null);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [computing, setComputing] = useState(false);
+
+  const handleComputeCards = async () => {
+    setComputing(true);
+    try {
+      const res = await apiFetch<CardSnapshotResponse>('/analyses/cards/compute', {
+        method: 'POST',
+      });
+      const timeStr = res.computedAt ? new Date(res.computedAt).toLocaleTimeString('ar-DZ') : '';
+      setMsg({
+        type: 'ok',
+        text: `تم حفظ نتائج بطاقات التحليل بنجاح ${timeStr ? `(${timeStr})` : ''}.`,
+      });
+    } catch (e: unknown) {
+      setMsg({ type: 'err', text: e instanceof Error ? e.message : 'تعذر حفظ نتائج التحليل.' });
+    } finally {
+      setComputing(false);
+    }
+  };
 
   const load = useCallback(() => {
     const qs = searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : '';
@@ -141,6 +161,11 @@ export default function PastSchoolingPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="بحث في المعنيين والتشخيصات والنتائج..."
+        primaryAction={{
+          label: computing ? 'جاري الحفظ...' : 'حفظ النتائج',
+          onClick: handleComputeCards,
+          disabled: computing,
+        }}
       />
 
       <h1 className="sr-only">الماضي الدراسي</h1>

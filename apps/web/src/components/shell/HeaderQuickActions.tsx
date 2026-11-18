@@ -92,7 +92,7 @@ export function HeaderQuickActions() {
             <span className="sr-only">للإنجاز هذا الأسبوع</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-80 p-2 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+        <DropdownMenuContent align="center" className="w-80 p-2 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
           <DropdownMenuLabel className="flex items-center justify-between text-xs font-semibold px-2 py-1.5">
             <span>مهام هذا الأسبوع</span>
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
@@ -154,7 +154,7 @@ export function HeaderQuickActions() {
             <span className="sr-only">السجلات</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56 p-1.5 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+        <DropdownMenuContent align="center" className="w-56 p-1.5 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
           <DropdownMenuLabel className="text-xs font-semibold px-2 py-1">
             السجلات الميدانية
           </DropdownMenuLabel>
@@ -194,7 +194,7 @@ export function HeaderQuickActions() {
             <span className="sr-only">مخرجات النشاط</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56 p-1.5 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+        <DropdownMenuContent align="center" className="w-56 p-1.5 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
           <DropdownMenuLabel className="text-xs font-semibold px-2 py-1">
             مخرجات النشاط والبطاقات
           </DropdownMenuLabel>

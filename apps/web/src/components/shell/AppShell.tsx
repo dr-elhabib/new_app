@@ -1,7 +1,7 @@
 'use client';
 
 import { menuFor, type SessionInfo } from '@oriachad/shared';
-import { ChevronDown, GraduationCap, LogOut, Menu, Search, User } from 'lucide-react';
+import { ChevronDown, GraduationCap, HelpCircle, Info, LogOut, Menu, Search, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -159,6 +159,23 @@ function Header({
               <Link href="/profile" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
                 <User className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 <span>الملف الشخصي</span>
+              </Link>
+            </DropdownMenuItem>
+            <AboutDialog
+              trigger={
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium text-foreground hover:bg-muted text-start"
+                >
+                  <Info className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span>عن المنصة والتحديثات</span>
+                </button>
+              }
+            />
+            <DropdownMenuItem asChild>
+              <Link href="/help" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+                <HelpCircle className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <span>دليل الاستخدام والمساعدة</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator className="my-1" />

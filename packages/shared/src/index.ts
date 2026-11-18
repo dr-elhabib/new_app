@@ -18,6 +18,7 @@ export * from './schemas/diagnosis-resources';
 export * from './schemas/programs';
 export * from './schemas/journal';
 export * from './schemas/analysis-rules';
+export * from './schemas/analysis-cards';
 export * from './schemas/help';
 export * from './schemas/dashboard';
 export * from './domain/classes';

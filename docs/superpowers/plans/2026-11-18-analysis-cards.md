@@ -41,7 +41,7 @@
 **Interfaces:**
 - Produces: tables `levels(id, code, nameAr, schoolType, orderIndex)`, `streams(id, code, nameAr)`, `curriculum(...)`; `seedCurriculum(db)` populating levels for all school types and streams for secondary specialties.
 
-- [ ] **Step 1: On `main`, merge the curriculum branch**
+- [x] **Step 1: On `main`, merge the curriculum branch**
 
 ```bash
 git status            # confirm clean / stash via WIP commit if needed
@@ -49,19 +49,19 @@ git merge --no-ff worktree-curriculum
 ```
 Resolve conflicts by keeping both sides (expected in `schema/index.ts`, `seed.ts`); never discard either side.
 
-- [ ] **Step 2: Wire the seed** — in `apps/api/src/db/seed.ts` import `seedCurriculum` and call it after `subjects` are inserted and before `seedAnalysisRules(db)`.
+- [x] **Step 2: Wire the seed** — in `apps/api/src/db/seed.ts` import `seedCurriculum` and call it after `subjects` are inserted and before `seedAnalysisRules(db)`.
 
-- [ ] **Step 3: Verify build + typecheck + existing tests pass**
+- [x] **Step 3: Verify build + typecheck + existing tests pass**
 
 Run: `pnpm typecheck && pnpm --filter @oriachad/api test`
 Expected: PASS (no regressions from the merge).
 
-- [ ] **Step 4: Run migrations + seed against a dev DB and confirm levels/streams populated**
+- [x] **Step 4: Run migrations + seed against a dev DB and confirm levels/streams populated**
 
 Run: `pnpm db:migrate && pnpm db:seed`
 Expected: no error; `levels` and `streams` have rows.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A
@@ -81,30 +81,30 @@ git commit -m "chore(db): merge curriculum (levels/streams/curriculum) and wire 
 - Consumes: `levels`, `streams` from Task 1.
 - Produces: `classes.levelId: number` (NOT NULL, → levels.id), `classes.specialtyId: number | null` (→ streams.id); shared `ClassRow`/`ClassDetail` expose `levelId`, `levelNameAr`, `specialtyId`, `specialtyNameAr`.
 
-- [ ] **Step 1: Write the failing e2e test** — create a class with level `2AS` stream `SE`, assert the stored row has `levelId` resolving to `levels.code='2AS'` and `specialtyId` resolving to `streams.code='SE'`; create a middle-school class and assert `specialtyId` is null.
+- [x] **Step 1: Write the failing e2e test** — create a class with level `2AS` stream `SE`, assert the stored row has `levelId` resolving to `levels.code='2AS'` and `specialtyId` resolving to `streams.code='SE'`; create a middle-school class and assert `specialtyId` is null.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `pnpm --filter @oriachad/api exec vitest run test/classes-fk.e2e.test.ts`
 Expected: FAIL (columns/resolution absent).
 
-- [ ] **Step 3: Update the schema** — in `students.ts` replace `level: varchar`/`stream: varchar` with `levelId: integer(...).references(() => levels.id)` and `specialtyId: integer(...).references(() => streams.id)`; keep `levelId` not-null after backfill.
+- [x] **Step 3: Update the schema** — in `students.ts` replace `level: varchar`/`stream: varchar` with `levelId: integer(...).references(() => levels.id)` and `specialtyId: integer(...).references(() => streams.id)`; keep `levelId` not-null after backfill.
 
-- [ ] **Step 4: Generate and hand-finish the migration** — `pnpm db:generate`, then edit the generated SQL to run in order: add nullable `level_id`/`specialty_id`; `UPDATE classes SET level_id = (SELECT id FROM levels WHERE code = classes.level)`; `UPDATE classes SET specialty_id = (SELECT id FROM streams WHERE code = classes.stream) WHERE level_id IN (SELECT id FROM levels WHERE school_type='SECONDARY')`; set `level_id` NOT NULL; drop `level`/`stream`.
+- [x] **Step 4: Generate and hand-finish the migration** — `pnpm db:generate`, then edit the generated SQL to run in order: add nullable `level_id`/`specialty_id`; `UPDATE classes SET level_id = (SELECT id FROM levels WHERE code = classes.level)`; `UPDATE classes SET specialty_id = (SELECT id FROM streams WHERE code = classes.stream) WHERE level_id IN (SELECT id FROM levels WHERE school_type='SECONDARY')`; set `level_id` NOT NULL; drop `level`/`stream`.
 
-- [ ] **Step 5: Update ripple code** — resolve level/stream codes to ids in `classes.service.ts` create/update and in `imports`; join `levels`/`streams` for `nameAr` in list/detail; update `past-schooling.service.ts` level grouping to use `levelId`; update frontend class pages to read the resolved names. Update `packages/shared/src/schemas/classes.ts`.
+- [x] **Step 5: Update ripple code** — resolve level/stream codes to ids in `classes.service.ts` create/update and in `imports`; join `levels`/`streams` for `nameAr` in list/detail; update `past-schooling.service.ts` level grouping to use `levelId`; update frontend class pages to read the resolved names. Update `packages/shared/src/schemas/classes.ts`.
 
-- [ ] **Step 6: Run migrate + the test to verify it passes**
+- [x] **Step 6: Run migrate + the test to verify it passes**
 
 Run: `pnpm db:migrate && pnpm --filter @oriachad/api exec vitest run test/classes-fk.e2e.test.ts`
 Expected: PASS.
 
-- [ ] **Step 7: Full typecheck + api test suite (catch ripple regressions)**
+- [x] **Step 7: Full typecheck + api test suite (catch ripple regressions)**
 
 Run: `pnpm --filter @oriachad/api typecheck && pnpm --filter @oriachad/api test`
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add -A
@@ -134,21 +134,21 @@ git commit -m "feat(db): migrate classes.level/stream to levelId/specialtyId FKs
   - `interface CardPartProducer { key: string; titleAr: string; scopes: CardScope[]; order: number; produce(input: CardComputeInput): PartsByEntity }`
   - `interface CardSnapshotResponse { computedAt: string | null; dataset: AnalysisCardDataset | null }`
 
-- [ ] **Step 1: Write the failing test** — assert `bandOf(20) === '18_20'`, `bandOf(18.01) === '18_20'`, `bandOf(18) === '16_18'`, `bandOf(10.01) === '10_12'`, `bandOf(10) === 'lt_10'`, `bandOf(0) === 'lt_10'`; assert `GRADE_BANDS` has 6 entries in descending order.
+- [x] **Step 1: Write the failing test** — assert `bandOf(20) === '18_20'`, `bandOf(18.01) === '18_20'`, `bandOf(18) === '16_18'`, `bandOf(10.01) === '10_12'`, `bandOf(10) === 'lt_10'`, `bandOf(0) === 'lt_10'`; assert `GRADE_BANDS` has 6 entries in descending order.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/schemas/analysis-cards.test.ts`
 Expected: FAIL (module not found).
 
-- [ ] **Step 3: Implement** the types, `GRADE_BANDS`, and `bandOf(mark)` in `analysis-cards.ts`. `bandOf`: upper bounds inclusive, lower exclusive, matching the test; export everything; add the index re-export.
+- [x] **Step 3: Implement** the types, `GRADE_BANDS`, and `bandOf(mark)` in `analysis-cards.ts`. `bandOf`: upper bounds inclusive, lower exclusive, matching the test; export everything; add the index re-export.
 
-- [ ] **Step 4: Run to verify it passes + typecheck**
+- [x] **Step 4: Run to verify it passes + typecheck**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/schemas/analysis-cards.test.ts && pnpm --filter @oriachad/shared typecheck`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/shared/src/schemas/analysis-cards.ts packages/shared/src/schemas/analysis-cards.test.ts packages/shared/src/index.ts
@@ -168,21 +168,21 @@ git commit -m "feat(shared): analysis-card types, GRADE_BANDS, bandOf"
 - Consumes: Task 3 `CardPartProducer`, `CardComputeInput`, `PartsByEntity`, part-data types.
 - Produces: `const gradesPart: CardPartProducer` with `key: 'GRADES'`, `scopes` = all six, `produce(input): PartsByEntity`. Class/Level/Specialty/Establishment → `AggregatedGradesData`; Student → `StudentGradesData`; Subject → `SubjectGradesData`.
 
-- [ ] **Step 1: Write the failing test** with a small inline `CardComputeInput`: 1 secondary level `2AS` (label), 2 classes, 4 students with T1/T2/T3 marks in 2 subjects including one all-absent student and one missing subject. Assert: class aggregated `overallAverage` equals the mean of present general averages; `achieversCount` counts general ≥ 10; each subject's `bands` counts match `bandOf`; the all-absent student's `StudentGradesData.generalAverage === null`; Subject scope lists per-class averages; a class with no grades yields `overallAverage === null` and zero bands.
+- [x] **Step 1: Write the failing test** with a small inline `CardComputeInput`: 1 secondary level `2AS` (label), 2 classes, 4 students with T1/T2/T3 marks in 2 subjects including one all-absent student and one missing subject. Assert: class aggregated `overallAverage` equals the mean of present general averages; `achieversCount` counts general ≥ 10; each subject's `bands` counts match `bandOf`; the all-absent student's `StudentGradesData.generalAverage === null`; Subject scope lists per-class averages; a class with no grades yields `overallAverage === null` and zero bands.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/domain/analysis-cards/grades-part.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement `gradesPart.produce`** — exclude null/absent marks (reuse the `calculatePastSchooling` rule); subject average = mean of present marks; general average = mean of a student's subject averages; aggregated subject band counts = count of students whose subject average falls in each `bandOf` band; percentages over students-with-that-subject. Titles Arabic per spec.
+- [x] **Step 3: Implement `gradesPart.produce`** — exclude null/absent marks (reuse the `calculatePastSchooling` rule); subject average = mean of present marks; general average = mean of a student's subject averages; aggregated subject band counts = count of students whose subject average falls in each `bandOf` band; percentages over students-with-that-subject. Titles Arabic per spec.
 
-- [ ] **Step 4: Run to verify it passes**
+- [x] **Step 4: Run to verify it passes**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/domain/analysis-cards/grades-part.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/shared/src/domain/analysis-cards/grades-part.ts packages/shared/src/domain/analysis-cards/grades-part.test.ts packages/shared/src/index.ts
@@ -201,21 +201,21 @@ git commit -m "feat(shared): GRADES card part producer"
 - Consumes: Task 3 types; `Finding` from `domain/past-schooling/calculate`.
 - Produces: `const pastSchoolingPart: CardPartProducer` with `key: 'PAST_SCHOOLING'`, `scopes` = all except `SUBJECT`, `produce(input): PartsByEntity` mapping `input.findings` to `PastSchoolingPartData` per entity (STUDENT→by student id, CLASS→by class id, LEVEL→by levelId, SPECIALTY→by streamId, ESTABLISHMENT→all findings).
 
-- [ ] **Step 1: Write the failing test** with inline findings across STUDENT/CLASS/LEVEL targets. Assert each entity's part lists its own `{ diagnosisTitleAr, whyAr }` and `diagnosisCount` (distinct diagnoses); ESTABLISHMENT aggregates all; no SUBJECT entry emitted.
+- [x] **Step 1: Write the failing test** with inline findings across STUDENT/CLASS/LEVEL targets. Assert each entity's part lists its own `{ diagnosisTitleAr, whyAr }` and `diagnosisCount` (distinct diagnoses); ESTABLISHMENT aggregates all; no SUBJECT entry emitted.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/domain/analysis-cards/past-schooling-part.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement `pastSchoolingPart.produce`** mapping findings by `target.kind`/`target.id` into `PartsByEntity`.
+- [x] **Step 3: Implement `pastSchoolingPart.produce`** mapping findings by `target.kind`/`target.id` into `PartsByEntity`.
 
-- [ ] **Step 4: Run to verify it passes**
+- [x] **Step 4: Run to verify it passes**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/domain/analysis-cards/past-schooling-part.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/shared/src/domain/analysis-cards/past-schooling-part.ts packages/shared/src/domain/analysis-cards/past-schooling-part.test.ts packages/shared/src/index.ts
@@ -234,21 +234,21 @@ git commit -m "feat(shared): PAST_SCHOOLING card part producer"
 - Consumes: Tasks 3-5.
 - Produces: `const CARD_PART_PRODUCERS: CardPartProducer[]` (= `[gradesPart, pastSchoolingPart]`, header comment pointing to `docs/analyses/adding-an-analysis.md`); `function calculateAnalysisCards(input: CardComputeInput, now: string): AnalysisCardDataset` — runs every producer, merges `PartsByEntity` results into per-entity `parts` arrays sorted by `order`, sets `computedAt = now`, and sets each `EntityCard.label` from input.
 
-- [ ] **Step 1: Write the failing test** — a secondary-school inline input; assert a class `EntityCard.parts` contains both `GRADES` and `PAST_SCHOOLING` in `order`, that a subject entity has only `GRADES`, that `levels`/`specialties` are keyed by id, and `computedAt === now`.
+- [x] **Step 1: Write the failing test** — a secondary-school inline input; assert a class `EntityCard.parts` contains both `GRADES` and `PAST_SCHOOLING` in `order`, that a subject entity has only `GRADES`, that `levels`/`specialties` are keyed by id, and `computedAt === now`.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/domain/analysis-cards/calculate.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** `CARD_PART_PRODUCERS` and `calculateAnalysisCards` (loop producers, merge by scope+id, sort parts by `order`).
+- [x] **Step 3: Implement** `CARD_PART_PRODUCERS` and `calculateAnalysisCards` (loop producers, merge by scope+id, sort parts by `order`).
 
-- [ ] **Step 4: Run to verify it passes + shared typecheck**
+- [x] **Step 4: Run to verify it passes + shared typecheck**
 
 Run: `pnpm --filter @oriachad/shared exec vitest run src/domain/analysis-cards/calculate.test.ts && pnpm --filter @oriachad/shared typecheck`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/shared/src/domain/analysis-cards/calculate.ts packages/shared/src/domain/analysis-cards/calculate.test.ts packages/shared/src/index.ts
@@ -266,19 +266,19 @@ git commit -m "feat(shared): analysis-cards assembler and producer registry"
 **Interfaces:**
 - Produces: table `analysis_card_snapshots(id, adviser_id → users, school_year_id → school_years, computed_at timestamptz, payload jsonb)` with unique `(adviser_id, school_year_id)`.
 
-- [ ] **Step 1: Add the table** to `analyses.ts` with `payload: jsonb('payload').$type<AnalysisCardDataset>()`, cascade FKs, and the unique index.
+- [x] **Step 1: Add the table** to `analyses.ts` with `payload: jsonb('payload').$type<AnalysisCardDataset>()`, cascade FKs, and the unique index.
 
-- [ ] **Step 2: Generate the migration**
+- [x] **Step 2: Generate the migration**
 
 Run: `pnpm db:generate`
 Expected: a new migration file adding the table.
 
-- [ ] **Step 3: Apply + verify**
+- [x] **Step 3: Apply + verify**
 
 Run: `pnpm db:migrate`
 Expected: table exists (no error).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add apps/api/src/db/schema/analyses.ts apps/api/src/db/migrations
@@ -297,21 +297,21 @@ git commit -m "feat(db): analysis_card_snapshots table"
 - Consumes: Task 6 `calculateAnalysisCards`; `PastSchoolingService.get` (reuse `result.findings`); Task 7 table; `SchoolYearService`.
 - Produces: `POST /analyses/cards/compute` → `CardSnapshotResponse` (upsert); `GET /analyses/cards` → `CardSnapshotResponse` (`@AllowPreviousYear`; `{ computedAt: null, dataset: null }` when none). Both `@AdviserScoped()`.
 
-- [ ] **Step 1: Write the failing e2e test** — seed curriculum + a class with students + current-year grades; `GET` before compute returns `{ computedAt: null }`; `POST compute` returns a dataset with the class card; `GET` after returns the same snapshot; compute as a past-year scope is rejected (403/422 per scope guard) while `GET` still returns the stored snapshot.
+- [x] **Step 1: Write the failing e2e test** — seed curriculum + a class with students + current-year grades; `GET` before compute returns `{ computedAt: null }`; `POST compute` returns a dataset with the class card; `GET` after returns the same snapshot; compute as a past-year scope is rejected (403/422 per scope guard) while `GET` still returns the stored snapshot.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/api exec vitest run test/analysis-cards.e2e.test.ts`
 Expected: FAIL (routes absent).
 
-- [ ] **Step 3: Implement the service** — load classes (with `levelId`/`specialtyId` + names), enrolled students with marks grouped by term (`grades` where adviser+year), subject names; build `CardComputeInput`; call `PastSchoolingService.get` for findings; call `calculateAnalysisCards(input, new Date().toISOString())`; upsert the snapshot row on compute; plain read on get. Controller wires the two routes; register service+controller in `analyses.module.ts`.
+- [x] **Step 3: Implement the service** — load classes (with `levelId`/`specialtyId` + names), enrolled students with marks grouped by term (`grades` where adviser+year), subject names; build `CardComputeInput`; call `PastSchoolingService.get` for findings; call `calculateAnalysisCards(input, new Date().toISOString())`; upsert the snapshot row on compute; plain read on get. Controller wires the two routes; register service+controller in `analyses.module.ts`.
 
-- [ ] **Step 4: Run to verify it passes**
+- [x] **Step 4: Run to verify it passes**
 
 Run: `pnpm --filter @oriachad/api exec vitest run test/analysis-cards.e2e.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/analyses/cards apps/api/src/analyses/analyses.module.ts apps/api/test/analysis-cards.e2e.test.ts
@@ -329,21 +329,21 @@ git commit -m "feat(api): analysis-cards compute+read endpoints and snapshot sto
 - Consumes: shared types; `apiFetch`; existing Odoo table components.
 - Produces: `CardEntityPicker` (props: scope-specific option lists + selected id + onChange, no year field); `GradeBandTable` (props: `AggregatedGradesData | SubjectGradesData`); `CardSection` wrapper; `const CARD_PART_RENDERERS: Record<string, (data: unknown) => ReactNode>` with `GRADES` and `PAST_SCHOOLING`; `renderParts(parts: CardPart[]): ReactNode`.
 
-- [ ] **Step 1: Write the failing test** — `renderParts` with a `GRADES` part (aggregated) renders subject rows + band columns; with an unknown key renders nothing (no throw); a `PAST_SCHOOLING` part lists diagnoses.
+- [x] **Step 1: Write the failing test** — `renderParts` with a `GRADES` part (aggregated) renders subject rows + band columns; with an unknown key renders nothing (no throw); a `PAST_SCHOOLING` part lists diagnoses.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/web exec vitest run src/components/analyses/cards/part-renderers.test.tsx`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** the primitives and the registry; `renderParts` maps keys to renderers and skips unknown keys.
+- [x] **Step 3: Implement** the primitives and the registry; `renderParts` maps keys to renderers and skips unknown keys.
 
-- [ ] **Step 4: Run to verify it passes**
+- [x] **Step 4: Run to verify it passes**
 
 Run: `pnpm --filter @oriachad/web exec vitest run src/components/analyses/cards/part-renderers.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web/src/components/analyses/cards
@@ -360,21 +360,21 @@ git commit -m "feat(web): analysis-card primitives and part-renderer registry"
 **Interfaces:**
 - Consumes: Task 9 components; `GET /analyses/cards`; `/classes`, `/students`, `/subjects`, `levels`, `streams` list endpoints for the pickers (global year via `apiFetch`).
 
-- [ ] **Step 1: Write the failing test** — mock `GET /analyses/cards` with a snapshot; the student page, given a selected class+student, renders that student's parts; when the snapshot `computedAt` is null, the page shows the "run the analysis" empty state linking to the analysis page; the specialty page with empty `specialties` shows an empty state.
+- [x] **Step 1: Write the failing test** — mock `GET /analyses/cards` with a snapshot; the student page, given a selected class+student, renders that student's parts; when the snapshot `computedAt` is null, the page shows the "run the analysis" empty state linking to the analysis page; the specialty page with empty `specialties` shows an empty state.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/web exec vitest run "src/app/(app)/analyses/cards/cards.test.tsx"`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement the pages** — each fetches the snapshot once, uses `CardEntityPicker` (no year field), filters to the selected entity by id, and `renderParts(entity.parts)`; show `computedAt`; empty states per Review Focus.
+- [x] **Step 3: Implement the pages** — each fetches the snapshot once, uses `CardEntityPicker` (no year field), filters to the selected entity by id, and `renderParts(entity.parts)`; show `computedAt`; empty states per Review Focus.
 
-- [ ] **Step 4: Run to verify it passes + web typecheck**
+- [x] **Step 4: Run to verify it passes + web typecheck**
 
 Run: `pnpm --filter @oriachad/web exec vitest run "src/app/(app)/analyses/cards/cards.test.tsx" && pnpm --filter @oriachad/web typecheck`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add "apps/web/src/app/(app)/analyses/cards"
@@ -392,21 +392,21 @@ git commit -m "feat(web): six read-only analysis-card pages"
 **Interfaces:**
 - Consumes: `POST /analyses/cards/compute`.
 
-- [ ] **Step 1: Write the failing test** — the quick-actions menu links (بطاقة التلميذ/القسم/المستوى/المادة/المؤسسة + Specialty) have `href` `/analyses/cards/{student,class,level,subject,establishment,specialty}`.
+- [x] **Step 1: Write the failing test** — the quick-actions menu links (بطاقة التلميذ/القسم/المستوى/المادة/المؤسسة + Specialty) have `href` `/analyses/cards/{student,class,level,subject,establishment,specialty}`.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm --filter @oriachad/web exec vitest run src/components/shell/header-quick-actions.test.tsx`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** the header link changes and add a "حفظ النتائج" button on the analysis page that calls `POST /analyses/cards/compute` and surfaces success/`computedAt`.
+- [x] **Step 3: Implement** the header link changes and add a "حفظ النتائج" button on the analysis page that calls `POST /analyses/cards/compute` and surfaces success/`computedAt`.
 
-- [ ] **Step 4: Run to verify it passes**
+- [x] **Step 4: Run to verify it passes**
 
 Run: `pnpm --filter @oriachad/web exec vitest run src/components/shell/header-quick-actions.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add "apps/web/src/app/(app)/analyses" apps/web/src/components/shell/HeaderQuickActions.tsx apps/web/src/components/shell/header-quick-actions.test.tsx
@@ -421,16 +421,16 @@ git commit -m "feat(web): compute action on analysis page and card header links"
 - Create: `docs/analyses/adding-an-analysis.md`, `apps/api/src/analyses/README.md`, root `CLAUDE.md`
 - Modify: header comment in `packages/shared/src/domain/analysis-cards/calculate.ts` (points to the guide)
 
-- [ ] **Step 1: Write the guide** — spec §"The analysis-author guide" contents: what an analysis is, the every-analysis-contributes-a-part rule, the `CardPartProducer`/`CardPart` contract, backend checklist (producer + data schema + register in `CARD_PART_PRODUCERS` + golden test), frontend checklist (renderer + register in `CARD_PART_RENDERERS`), scope rules, naming, snapshot/compat note (key rename needs recompute; unknown keys skipped), and a worked mini-example.
+- [x] **Step 1: Write the guide** — spec §"The analysis-author guide" contents: what an analysis is, the every-analysis-contributes-a-part rule, the `CardPartProducer`/`CardPart` contract, backend checklist (producer + data schema + register in `CARD_PART_PRODUCERS` + golden test), frontend checklist (renderer + register in `CARD_PART_RENDERERS`), scope rules, naming, snapshot/compat note (key rename needs recompute; unknown keys skipped), and a worked mini-example.
 
-- [ ] **Step 2: Wire references** — `apps/api/src/analyses/README.md` and root `CLAUDE.md` link the guide; add the header comment in `calculate.ts`.
+- [x] **Step 2: Wire references** — `apps/api/src/analyses/README.md` and root `CLAUDE.md` link the guide; add the header comment in `calculate.ts`.
 
-- [ ] **Step 3: Verify links resolve**
+- [x] **Step 3: Verify links resolve**
 
 Run: `pnpm format:check` (and a manual check that the referenced path exists).
 Expected: PASS; paths valid.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add docs/analyses/adding-an-analysis.md apps/api/src/analyses/README.md CLAUDE.md packages/shared/src/domain/analysis-cards/calculate.ts

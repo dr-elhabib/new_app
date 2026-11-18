@@ -4,6 +4,7 @@ import { classes, enrollments, students } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { makeXlsx } from './support/make-xlsx';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID, STREAM_ID } from './support/db';
 
 describe('students & classes domain and import', () => {
   let t: TestApp;
@@ -178,15 +179,15 @@ describe('students & classes domain and import', () => {
 
     const [classPast] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: pastId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: pastId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
     const [classCurrentA] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS1', level: '2AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS1', levelId: LEVEL_ID['2AS']! })
       .returning();
     const [classCurrentB] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS2', level: '2AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS2', levelId: LEVEL_ID['2AS']! })
       .returning();
 
     const [std] = await t.db
@@ -249,7 +250,7 @@ describe('students & classes domain and import', () => {
 
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '4AM1', level: '4AM' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '4AM1', levelId: LEVEL_ID['4AM']! })
       .returning();
 
     // 1 active boy
@@ -394,13 +395,13 @@ describe('students & classes domain and import', () => {
 
     const class1 = classRows.find((c) => c.code === '1AS-L1');
     expect(class1).toBeDefined();
-    expect(class1?.level).toBe('1AS');
-    expect(class1?.stream).toBe('L');
+    expect(class1?.levelId).toBe(LEVEL_ID['1AS']!);
+    expect(class1?.specialtyId).toBe(STREAM_ID['L']!);
 
     const class2 = classRows.find((c) => c.code === '2AS-SE2');
     expect(class2).toBeDefined();
-    expect(class2?.level).toBe('2AS');
-    expect(class2?.stream).toBe('SE');
+    expect(class2?.levelId).toBe(LEVEL_ID['2AS']!);
+    expect(class2?.specialtyId).toBe(STREAM_ID['SE']!);
   });
 
   it('GET /api/students returns only students enrolled in the active school year', async () => {
@@ -414,7 +415,7 @@ describe('students & classes domain and import', () => {
     // Create a class in past year
     const [pastClass] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: pastId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: pastId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
 
     // Create student enrolled in past year ONLY

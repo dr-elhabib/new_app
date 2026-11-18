@@ -4,6 +4,7 @@ import { seedCurriculum } from '../src/db/seeds/curriculum';
 import { GradesService } from '../src/grades/grades.service';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser } from './support/users';
+import { LEVEL_ID, STREAM_ID } from './support/db';
 
 describe('Curriculum-based grade grid', () => {
   let t: TestApp;
@@ -41,8 +42,8 @@ describe('Curriculum-based grade grid', () => {
         adviserId: user.id,
         schoolYearId: currentId,
         code: '2AS-SE1',
-        level: '2AS',
-        stream: 'SE',
+        levelId: LEVEL_ID['2AS']!,
+        specialtyId: STREAM_ID['SE']!,
       })
       .returning();
 

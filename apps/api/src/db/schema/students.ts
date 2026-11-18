@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
+import { levels, streams } from './curriculum';
 
 export const studentSexEnum = pgEnum('student_sex', ['M', 'F']);
 export const studentStatusEnum = pgEnum('student_status', [
@@ -34,8 +35,10 @@ export const classes = pgTable(
       .notNull()
       .references(() => schoolYears.id, { onDelete: 'cascade' }),
     code: varchar('code', { length: 20 }).notNull(),
-    level: varchar('level', { length: 10 }).notNull(),
-    stream: varchar('stream', { length: 20 }),
+    levelId: integer('level_id')
+      .notNull()
+      .references(() => levels.id),
+    specialtyId: integer('specialty_id').references(() => streams.id),
     headTeacherProfessorId: integer('head_teacher_professor_id'),
     breakSlots: jsonb('break_slots')
       .$type<Array<{ day: number; period: number }>>()

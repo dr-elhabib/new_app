@@ -17,6 +17,7 @@ import {
 } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe('Today home and setup wizard (2.19, 2.20)', () => {
   let t: TestApp;
@@ -84,7 +85,7 @@ describe('Today home and setup wizard (2.19, 2.20)', () => {
 
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: id, schoolYearId: currentId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: id, schoolYearId: currentId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
     const [student] = await t.db
       .insert(students)
@@ -254,7 +255,7 @@ describe('Today home and setup wizard (2.19, 2.20)', () => {
 
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: id, schoolYearId: yearId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: id, schoolYearId: yearId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
     const [student] = await t.db
       .insert(students)

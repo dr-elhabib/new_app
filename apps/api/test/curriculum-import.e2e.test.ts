@@ -5,6 +5,7 @@ import { seedCurriculum } from '../src/db/seeds/curriculum';
 import { createTestApp, type TestApp } from './support/app';
 import { makeXlsx } from './support/make-xlsx';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe('Curriculum-based grade import', () => {
   let t: TestApp;
@@ -42,7 +43,7 @@ describe('Curriculum-based grade import', () => {
         adviserId: user.id,
         schoolYearId: currentId,
         code: '1AM1',
-        level: '1AM',
+        levelId: LEVEL_ID['1AM']!,
       })
       .returning();
 

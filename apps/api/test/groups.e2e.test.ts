@@ -1,4 +1,5 @@
 import type { Agent } from 'supertest';
+import { LEVEL_ID } from './support/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { GroupsService } from '../src/casework/groups.service';
 import { classes, diagnoses, enrollments, students } from '../src/db/schema/index';
@@ -43,7 +44,7 @@ describe('Guidance groups (2.25)', () => {
   async function classWith(adviserId: number, code: string, studentIds: number[]) {
     const [c] = await t.db
       .insert(classes)
-      .values({ adviserId, schoolYearId: yearId, code, level: '1AS' })
+      .values({ adviserId, schoolYearId: yearId, code, levelId: LEVEL_ID['1AS']! })
       .returning();
     if (studentIds.length) {
       await t.db

@@ -18,7 +18,9 @@ import {
   classes,
   enrollments,
   professorAssignments,
+  levels,
   professors,
+  streams,
   students,
 } from '../db/schema/index';
 
@@ -51,8 +53,22 @@ export class ClassesService {
     for (const code of codes) {
       if (!codeMap.has(code)) {
         const parsed = parseClassCode(code);
-        const level = parsed?.level ?? 'UNKNOWN';
-        const stream = parsed?.stream ?? null;
+        if (!parsed) throw new AppError(ErrorCode.VALIDATION);
+
+        const [levelRow] = await tx
+          .select({ id: levels.id, schoolType: levels.schoolType })
+          .from(levels)
+          .where(eq(levels.code, parsed.level));
+        if (!levelRow) throw new AppError(ErrorCode.VALIDATION);
+
+        let specialtyId: number | null = null;
+        if (parsed.stream && levelRow.schoolType === 'SECONDARY') {
+          const [streamRow] = await tx
+            .select({ id: streams.id })
+            .from(streams)
+            .where(eq(streams.code, parsed.stream));
+          specialtyId = streamRow?.id ?? null;
+        }
 
         const [inserted] = await tx
           .insert(classes)
@@ -60,8 +76,8 @@ export class ClassesService {
             adviserId: scope.adviserId,
             schoolYearId: scope.yearId,
             code,
-            level,
-            stream,
+            levelId: levelRow.id,
+            specialtyId,
           })
           .returning();
         if (inserted) {
@@ -83,12 +99,23 @@ export class ClassesService {
       isNull(classes.archivedAt),
     ];
     if (filters?.level) {
-      conditions.push(eq(classes.level, filters.level));
+      conditions.push(eq(levels.code, filters.level));
     }
 
     const classList = await this.db
-      .select()
+      .select({
+        id: classes.id,
+        code: classes.code,
+        levelId: classes.levelId,
+        levelCode: levels.code,
+        levelNameAr: levels.nameAr,
+        specialtyId: classes.specialtyId,
+        specialtyCode: streams.code,
+        specialtyNameAr: streams.nameAr,
+      })
       .from(classes)
+      .innerJoin(levels, eq(levels.id, classes.levelId))
+      .leftJoin(streams, eq(streams.id, classes.specialtyId))
       .where(and(...conditions))
       .orderBy(classes.code);
 
@@ -118,8 +145,12 @@ export class ClassesService {
       result.push({
         id: c.id,
         code: c.code,
-        level: c.level,
-        stream: c.stream,
+        level: c.levelCode,
+        stream: c.specialtyCode,
+        levelId: c.levelId,
+        levelNameAr: c.levelNameAr,
+        specialtyId: c.specialtyId,
+        specialtyNameAr: c.specialtyNameAr,
         headcount,
         boys,
         girls,
@@ -149,8 +180,21 @@ export class ClassesService {
 
   async get(scope: OwnerScope, id: number): Promise<ClassDetail> {
     const [cls] = await this.db
-      .select()
+      .select({
+        id: classes.id,
+        code: classes.code,
+        headTeacherProfessorId: classes.headTeacherProfessorId,
+        breakSlots: classes.breakSlots,
+        levelId: classes.levelId,
+        levelCode: levels.code,
+        levelNameAr: levels.nameAr,
+        specialtyId: classes.specialtyId,
+        specialtyCode: streams.code,
+        specialtyNameAr: streams.nameAr,
+      })
       .from(classes)
+      .innerJoin(levels, eq(levels.id, classes.levelId))
+      .leftJoin(streams, eq(streams.id, classes.specialtyId))
       .where(
         and(
           eq(classes.id, id),
@@ -217,8 +261,12 @@ export class ClassesService {
     return {
       id: cls.id,
       code: cls.code,
-      level: cls.level,
-      stream: cls.stream,
+      level: cls.levelCode,
+      stream: cls.specialtyCode,
+      levelId: cls.levelId,
+      levelNameAr: cls.levelNameAr,
+      specialtyId: cls.specialtyId,
+      specialtyNameAr: cls.specialtyNameAr,
       headcount,
       boys,
       girls,

@@ -23,6 +23,8 @@ import type { Database } from '../../db/client';
 import { DB } from '../../db/db.module';
 import {
   classes,
+  levels,
+  streams,
   enrollments,
   grades,
   guidanceGroups,
@@ -64,12 +66,14 @@ export class PastSchoolingService {
         nameAr: students.fullName,
         classId: classes.id,
         code: classes.code,
-        level: classes.level,
-        stream: classes.stream,
+        level: levels.code,
+        stream: streams.code,
       })
       .from(enrollments)
       .innerJoin(students, eq(students.id, enrollments.studentId))
       .innerJoin(classes, eq(classes.id, enrollments.classId))
+      .innerJoin(levels, eq(levels.id, classes.levelId))
+      .leftJoin(streams, eq(streams.id, classes.specialtyId))
       .where(
         and(
           eq(enrollments.schoolYearId, scope.yearId),

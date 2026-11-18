@@ -4,6 +4,7 @@ import { seedCurriculum } from '../src/db/seeds/curriculum';
 import { LockService } from '../src/grades/lock.service';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe('Curriculum-based completeness', () => {
   let t: TestApp;
@@ -41,7 +42,7 @@ describe('Curriculum-based completeness', () => {
         adviserId: user.id,
         schoolYearId: currentId,
         code: '1AM1',
-        level: '1AM',
+        levelId: LEVEL_ID['1AM']!,
       })
       .returning();
 
@@ -117,7 +118,7 @@ describe('Curriculum-based completeness', () => {
         adviserId: user.id,
         schoolYearId: currentId,
         code: '1AS1',
-        level: '1AS',
+        levelId: LEVEL_ID['1AS']!,
       })
       .returning();
 

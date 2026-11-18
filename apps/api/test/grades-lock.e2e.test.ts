@@ -3,6 +3,7 @@ import { classes, enrollments, grades, professors, professorAssignments, student
 import { createTestApp, type TestApp } from './support/app';
 import { makeXlsx } from './support/make-xlsx';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe('Grade Completeness Board & Term Lock (2.10)', () => {
   let t: TestApp;
@@ -39,7 +40,7 @@ describe('Grade Completeness Board & Term Lock (2.10)', () => {
         adviserId: user.id,
         schoolYearId: currentId,
         code: '1AS1',
-        level: '1AS',
+        levelId: LEVEL_ID['1AS']!,
       })
       .returning();
 
@@ -161,7 +162,7 @@ describe('Grade Completeness Board & Term Lock (2.10)', () => {
         adviserId: user.id,
         schoolYearId: currentId,
         code: '1AS1',
-        level: '1AS',
+        levelId: LEVEL_ID['1AS']!,
       })
       .returning();
 

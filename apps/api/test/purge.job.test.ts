@@ -4,6 +4,7 @@ import { auditLog, classes, enrollments, interviews, schoolYears, students } fro
 import { PurgeJob } from '../src/students/purge.job';
 import { createTestApp, type TestApp } from './support/app';
 import { createEstablishment, createUser } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe('Sensitive-data purge (2.11, decision 0.6)', () => {
   let t: TestApp;
@@ -89,7 +90,7 @@ describe('Sensitive-data purge (2.11, decision 0.6)', () => {
 
   it('grades, enrollments and non-confidential interview notes stay', async () => {
     const s = await student();
-    const [c] = await t.db.insert(classes).values({ adviserId, schoolYearId: yearY, code: '2AS1', level: '2AS' }).returning();
+    const [c] = await t.db.insert(classes).values({ adviserId, schoolYearId: yearY, code: '2AS1', levelId: LEVEL_ID['2AS']! }).returning();
     await t.db.insert(enrollments).values({ studentId: s.id, classId: c!.id, schoolYearId: yearY });
     await job().runOnce('2025-07-06');
 

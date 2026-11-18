@@ -20,6 +20,8 @@ import {
   grades,
   students,
   subjects,
+  levels,
+  streams,
 } from '../db/schema/index';
 import { CurriculumService } from '../subjects/curriculum.service';
 import { LockService } from './lock.service';
@@ -83,8 +85,10 @@ export class GradesService {
     await assertClassesOwned(this.db, scope.adviserId, [classId]);
 
     const [classRow] = await this.db
-      .select({ level: classes.level, stream: classes.stream })
+      .select({ level: levels.code, stream: streams.code })
       .from(classes)
+      .innerJoin(levels, eq(levels.id, classes.levelId))
+      .leftJoin(streams, eq(streams.id, classes.specialtyId))
       .where(eq(classes.id, classId));
 
     let gridSubjects: GradeGridSubject[];

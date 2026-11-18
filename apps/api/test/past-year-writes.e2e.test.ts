@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { classes, interviews, professors } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 /**
  * Past years are history only (decision 0.14): the only writes allowed there are the
@@ -29,7 +30,7 @@ describe('past years are history only (review finding I1)', () => {
     ({ pastId } = await createCurrentYear(t));
     const { user, password } = await createUser(t.db, { role: 'ADVISER', status: 'ACTIVE', establishmentId, schoolType: 'SECONDARY' });
     agent = await loginAgent(t, user.email, password);
-    const [c] = await t.db.insert(classes).values({ adviserId: user.id, schoolYearId: pastId, code: '3AM1', level: '3AM' }).returning();
+    const [c] = await t.db.insert(classes).values({ adviserId: user.id, schoolYearId: pastId, code: '3AM1', levelId: LEVEL_ID['3AM']! }).returning();
     pastClass = c!.id;
     const [iv] = await t.db.insert(interviews).values({ adviserId: user.id, schoolYearId: pastId, number: 1, kind: 'INDIVIDUAL' }).returning();
     pastInterview = iv!.id;
@@ -79,7 +80,7 @@ describe('past years are history only (review finding I1)', () => {
 
     const [c] = await t.db
       .insert(classes)
-      .values({ adviserId: permittedUser.id, schoolYearId: pastId, code: '2AS1', level: '2AS' })
+      .values({ adviserId: permittedUser.id, schoolYearId: pastId, code: '2AS1', levelId: LEVEL_ID['2AS']! })
       .returning();
     const [iv] = await t.db
       .insert(interviews)

@@ -11,6 +11,7 @@ import {
 } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 /**
  * Owner isolation for ids that arrive in a request BODY or query (the row being
@@ -47,7 +48,7 @@ describe('foreign ids in request bodies (review finding C1)', () => {
     aId = adviserA.id;
     b = adviserB.agent;
 
-    const [cls] = await t.db.insert(classes).values({ adviserId: adviserB.id, schoolYearId: yearId, code: '1AS9', level: '1AS' }).returning();
+    const [cls] = await t.db.insert(classes).values({ adviserId: adviserB.id, schoolYearId: yearId, code: '1AS9', levelId: LEVEL_ID['1AS']! }).returning();
     bClass = cls!.id;
     const [st] = await t.db
       .insert(students)

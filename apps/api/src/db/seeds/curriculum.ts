@@ -1,7 +1,7 @@
 import type { Database } from '../client';
 import { levels, streams, curriculum } from '../schema/index';
 
-const LEVELS_SEED = [
+export const LEVELS_SEED = [
   { code: '1AP', nameAr: 'أولى ابتدائي', schoolType: 'PRIMARY' as const, orderIndex: 1 },
   { code: '2AP', nameAr: 'ثانية ابتدائي', schoolType: 'PRIMARY' as const, orderIndex: 2 },
   { code: '3AP', nameAr: 'ثالثة ابتدائي', schoolType: 'PRIMARY' as const, orderIndex: 3 },
@@ -16,7 +16,7 @@ const LEVELS_SEED = [
   { code: '3AS', nameAr: 'ثالثة ثانوي', schoolType: 'SECONDARY' as const, orderIndex: 12 },
 ];
 
-const STREAMS_SEED = [
+export const STREAMS_SEED = [
   { code: 'ST', nameAr: 'جذع مشترك علوم وتكنولوجيا' },
   { code: 'L', nameAr: 'جذع مشترك آداب' },
   { code: 'SE', nameAr: 'علوم تجريبية' },

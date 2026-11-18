@@ -15,7 +15,9 @@ import {
   classes,
   enrollments,
   grades,
+  levels,
   professorAssignments,
+  streams,
   students,
   termLocks,
 } from '../db/schema/index';
@@ -85,8 +87,10 @@ export class LockService {
 
     // 1. Fetch classes for this adviser & year
     const classRows = await this.db
-      .select({ id: classes.id, code: classes.code, level: classes.level, stream: classes.stream })
+      .select({ id: classes.id, code: classes.code, level: levels.code, stream: streams.code })
       .from(classes)
+      .innerJoin(levels, eq(levels.id, classes.levelId))
+      .leftJoin(streams, eq(streams.id, classes.specialtyId))
       .where(
         and(
           eq(classes.adviserId, scope.adviserId),

@@ -8,16 +8,23 @@ import { apiFetch } from '@/lib/api';
 
 export default function HelpCentrePage() {
   const [all, setAll] = useState<HelpArticleView[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [found, setFound] = useState<HelpArticleView[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<HelpArticleView[]>('/help/all')
-      .then(setAll)
+    const qs = selectedCategory ? `?category=${encodeURIComponent(selectedCategory)}` : '';
+    apiFetch<HelpArticleView[]>(`/help/all${qs}`)
+      .then((data) => {
+        setAll(data);
+        if (availableCategories.length === 0 && !selectedCategory) {
+          setAvailableCategories(Array.from(new Set(data.map((a) => a.category))));
+        }
+      })
       .catch(() => undefined);
-  }, []);
+  }, [selectedCategory, availableCategories.length]);
 
   // Search on the server so Arabic spelling variants match the same way everywhere.
   useEffect(() => {
@@ -26,21 +33,20 @@ export default function HelpCentrePage() {
       return;
     }
     const timer = setTimeout(() => {
-      apiFetch<HelpArticleView[]>(`/help/search?q=${encodeURIComponent(q)}`)
+      const params = new URLSearchParams({ q });
+      if (selectedCategory) params.set('category', selectedCategory);
+      apiFetch<HelpArticleView[]>(`/help/search?${params.toString()}`)
         .then(setFound)
         .catch(() => setFound([]));
     }, 250);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, selectedCategory]);
 
-  const categories = useMemo(() => Array.from(new Set(all.map((a) => a.category))), [all]);
-  const shown = useMemo(() => {
-    let list = found ?? all;
-    if (selectedCategory) {
-      list = list.filter((a) => a.category === selectedCategory);
-    }
-    return list;
-  }, [found, all, selectedCategory]);
+  const categories = useMemo(
+    () => (availableCategories.length > 0 ? availableCategories : Array.from(new Set(all.map((a) => a.category)))),
+    [availableCategories, all],
+  );
+  const shown = found ?? all;
 
   const byCategory = useMemo(() => {
     const m = new Map<string, HelpArticleView[]>();

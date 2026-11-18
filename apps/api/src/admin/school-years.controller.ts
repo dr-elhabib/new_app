@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   type AuthPrincipal,
@@ -24,8 +25,11 @@ export class SchoolYearsAdminController {
   constructor(private readonly service: SchoolYearsAdminService) {}
 
   @Get()
-  async list() {
-    return this.service.listAll();
+  async list(
+    @Query('status') status?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.service.listAll({ status, q });
   }
 
   @Post()

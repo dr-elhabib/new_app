@@ -1,9 +1,11 @@
 'use client';
 
-import { AlertCircle, CheckCircle2, Clock, User } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, User, Users } from 'lucide-react';
 import Link from 'next/link';
 import type { FollowUpRow } from '@oriachad/shared';
 import { cn } from '@/lib/utils';
+
+const KIND_AR: Record<string, string> = { INDIVIDUAL: 'فردية', GROUP: 'جماعية' };
 
 export interface KanbanPipelineProps {
   items: FollowUpRow[];
@@ -100,19 +102,37 @@ export function KanbanPipeline({ items, className }: KanbanPipelineProps) {
                           href={`/casework/follow-ups/${item.id}`}
                           className="font-bold text-xs text-foreground hover:text-primary transition-colors line-clamp-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
                         >
+                          <span className="text-muted-foreground font-mono text-[10px]">#{item.number}</span>{' '}
                           {item.titleAr}
                         </Link>
-                        {item.stale && (
-                          <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                            متوقفة
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {item.kind === 'GROUP' && (
+                            <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">
+                              {KIND_AR[item.kind]}
+                            </span>
+                          )}
+                          {item.stale && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              متوقفة
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <User className="size-3 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{item.studentName}</span>
+                        {item.kind === 'GROUP' ? (
+                          <Users className="size-3 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <User className="size-3 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">{item.kind === 'GROUP' ? item.groupName : item.studentName}</span>
                       </div>
+
+                      {item.diagnosisTitle && (
+                        <div className="mt-1 text-[10px] text-muted-foreground truncate">
+                          التشخيص: {item.diagnosisTitle}
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2 text-[10px] text-muted-foreground">

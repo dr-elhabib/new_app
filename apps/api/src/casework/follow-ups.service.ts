@@ -9,11 +9,19 @@ import {
   type TimelineEntry,
   todayInAlgiers,
 } from '@oriachad/shared';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
-import { followUps, grades, interviews, students, terms } from '../db/schema/index';
+import {
+  diagnoses,
+  followUps,
+  grades,
+  guidanceGroups,
+  interviews,
+  students,
+  terms,
+} from '../db/schema/index';
 import { InterviewsService } from './interviews.service';
 
 /** Days without a done interview after which an open follow-up is "متوقفة". */
@@ -35,26 +43,50 @@ export class FollowUpsService {
   ) {}
 
   async create(scope: OwnerScope, input: FollowUpCreateInput): Promise<FollowUpRow> {
-    const [student] = await this.db
-      .select({ id: students.id })
-      .from(students)
-      .where(and(eq(students.id, input.studentId), eq(students.adviserId, scope.adviserId)));
-    if (!student) throw new AppError(ErrorCode.NOT_FOUND);
+    const kind = input.kind ?? 'INDIVIDUAL';
+
+    if (kind === 'INDIVIDUAL') {
+      if (!input.studentId) throw new AppError(ErrorCode.VALIDATION, { field: 'studentId' });
+      const [student] = await this.db
+        .select({ id: students.id })
+        .from(students)
+        .where(and(eq(students.id, input.studentId), eq(students.adviserId, scope.adviserId)));
+      if (!student) throw new AppError(ErrorCode.NOT_FOUND);
+    } else {
+      if (!input.groupId) throw new AppError(ErrorCode.VALIDATION, { field: 'groupId' });
+      const [group] = await this.db
+        .select({ id: guidanceGroups.id })
+        .from(guidanceGroups)
+        .where(and(eq(guidanceGroups.id, input.groupId), ownedBy(guidanceGroups, scope)));
+      if (!group) throw new AppError(ErrorCode.NOT_FOUND);
+    }
 
     const today = todayInAlgiers();
+
+    const nextNumber = await this.db
+      .select({ n: sql<number>`coalesce(max(${followUps.number}), 0) + 1` })
+      .from(followUps)
+      .where(and(eq(followUps.adviserId, scope.adviserId), eq(followUps.schoolYearId, scope.yearId)));
+
     const [row] = await this.db
       .insert(followUps)
       .values({
         adviserId: scope.adviserId,
         schoolYearId: scope.yearId,
-        studentId: input.studentId,
+        number: nextNumber[0]!.n,
+        kind,
+        studentId: kind === 'INDIVIDUAL' ? input.studentId! : null,
+        groupId: kind === 'GROUP' ? input.groupId! : null,
+        diagnosisId: input.diagnosisId ?? null,
         titleAr: input.titleAr,
+        description: input.description ?? null,
+        resourceUrl: input.resourceUrl ?? null,
         openedOn: today,
         lastActivityOn: today,
       })
       .returning();
 
-    if (input.fromInterviewId) {
+    if (input.fromInterviewId && kind === 'INDIVIDUAL') {
       const [linked] = await this.db
         .update(interviews)
         .set({ followUpId: row!.id })
@@ -62,7 +94,7 @@ export class FollowUpsService {
           and(
             eq(interviews.id, input.fromInterviewId),
             ownedBy(interviews, scope),
-            eq(interviews.studentId, input.studentId),
+            eq(interviews.studentId, input.studentId!),
           ),
         )
         .returning();
@@ -71,17 +103,119 @@ export class FollowUpsService {
     return (await this.rows(scope, row!.id))[0]!;
   }
 
-  list(scope: OwnerScope): Promise<FollowUpRow[]> {
-    return this.rows(scope);
+  async list(
+    scope: OwnerScope,
+    query?: { q?: string; status?: string; kind?: string; stale?: string; page?: number; limit?: number },
+  ): Promise<{ items: FollowUpRow[]; total: number; stats: { total: number; closed: number } }> {
+    const page = Math.max(1, Number(query?.page || 1));
+    const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));
+    const offset = (page - 1) * limit;
+
+    const staleBefore = daysBefore(todayInAlgiers(), INACTIVITY_DAYS - 1);
+    const conditions = [ownedBy(followUps, scope), isNull(followUps.archivedAt)];
+
+    if (query?.status === 'CLOSED') {
+      conditions.push(sql`${followUps.status} != 'OPEN'`);
+    } else if (query?.status) {
+      conditions.push(eq(followUps.status, query.status as 'OPEN' | 'RESOLVED' | 'REFERRED'));
+    }
+    if (query?.kind) {
+      conditions.push(eq(followUps.kind, query.kind as 'INDIVIDUAL' | 'GROUP'));
+    }
+    if (query?.stale === 'true') {
+      conditions.push(sql`${followUps.lastActivityOn} < ${staleBefore}`);
+    } else if (query?.stale === 'false') {
+      conditions.push(sql`${followUps.lastActivityOn} >= ${staleBefore}`);
+    }
+    if (query?.q) {
+      const q = query.q.trim();
+      conditions.push(
+        or(
+          ilike(followUps.titleAr, `%${q}%`),
+          ilike(students.fullName, `%${q}%`),
+          ilike(guidanceGroups.nameAr, `%${q}%`),
+        )!,
+      );
+    }
+
+    const baseQuery = this.db
+      .select({
+        fu: followUps,
+        studentName: students.fullName,
+        groupName: guidanceGroups.nameAr,
+        diagnosisTitle: diagnoses.titleAr,
+      })
+      .from(followUps)
+      .leftJoin(students, eq(students.id, followUps.studentId))
+      .leftJoin(guidanceGroups, eq(guidanceGroups.id, followUps.groupId))
+      .leftJoin(diagnoses, eq(diagnoses.id, followUps.diagnosisId))
+      .where(and(...conditions));
+
+    const scopeConditions = [ownedBy(followUps, scope), isNull(followUps.archivedAt)];
+
+    const [rows, [countRow], [statsRow]] = await Promise.all([
+      baseQuery
+        .orderBy(desc(followUps.lastActivityOn), desc(followUps.id))
+        .limit(limit)
+        .offset(offset),
+      this.db
+        .select({ count: sql<number>`count(*)` })
+        .from(followUps)
+        .leftJoin(students, eq(students.id, followUps.studentId))
+        .leftJoin(guidanceGroups, eq(guidanceGroups.id, followUps.groupId))
+        .where(and(...conditions)),
+      this.db
+        .select({
+          total: sql<number>`count(*)`,
+          closed: sql<number>`sum(case when ${followUps.status} != 'OPEN' then 1 else 0 end)`,
+        })
+        .from(followUps)
+        .where(and(...scopeConditions)),
+    ]);
+
+    return {
+      items: rows.map(({ fu, studentName, groupName, diagnosisTitle }) => ({
+        id: fu.id,
+        number: fu.number,
+        kind: fu.kind,
+        studentId: fu.studentId,
+        studentName: studentName ?? null,
+        groupId: fu.groupId,
+        groupName: groupName ?? null,
+        diagnosisId: fu.diagnosisId,
+        diagnosisTitle: diagnosisTitle ?? null,
+        titleAr: fu.titleAr,
+        description: fu.description,
+        resourceUrl: fu.resourceUrl,
+        status: fu.status,
+        openedOn: fu.openedOn,
+        closedOn: fu.closedOn,
+        lastActivityOn: fu.lastActivityOn,
+        stale: fu.status === 'OPEN' && fu.lastActivityOn < staleBefore,
+      })),
+      total: Number(countRow?.count ?? 0),
+      stats: {
+        total: Number(statsRow?.total ?? 0),
+        closed: Number(statsRow?.closed ?? 0),
+      },
+    };
   }
 
-  /** A new interview for the follow-up's student, already linked to it. */
+  /** A new interview for the follow-up's target, already linked to it. */
   async newInterview(scope: OwnerScope, id: number): Promise<InterviewView> {
     const fu = await this.findOwned(scope, id);
     if (fu.status !== 'OPEN') throw new AppError(ErrorCode.CONFLICT);
+
+    if (fu.kind === 'GROUP') {
+      return this.interviewsService.create(
+        scope,
+        { kind: 'GROUP', groupId: fu.groupId, diagnosisId: fu.diagnosisId },
+        { followUpId: fu.id },
+      );
+    }
     return this.interviewsService.create(
       scope,
-      { kind: 'INDIVIDUAL', studentId: fu.studentId },
+      { kind: 'INDIVIDUAL', studentId: fu.studentId, diagnosisId: fu.diagnosisId },
       { followUpId: fu.id },
     );
   }
@@ -113,7 +247,6 @@ export class FollowUpsService {
       });
     }
 
-    // Only the columns the timeline shows: confidential notes are never read here.
     const linked = await this.db
       .select({
         id: interviews.id,
@@ -139,34 +272,36 @@ export class FollowUpsService {
       });
     }
 
-    const marks = await this.db
-      .select({ term: grades.term, mark: grades.mark })
-      .from(grades)
-      .where(and(eq(grades.studentId, fu.studentId), eq(grades.schoolYearId, fu.schoolYearId)));
-    const termEnds = new Map(
-      (
-        await this.db
-          .select({ term: terms.term, endsOn: terms.endsOn })
-          .from(terms)
-          .where(eq(terms.schoolYearId, fu.schoolYearId))
-      ).map((t) => [t.term as string, t.endsOn]),
-    );
-    const byTerm = new Map<string, number[]>();
-    for (const m of marks) {
-      if (m.mark === null) continue;
-      byTerm.set(m.term, [...(byTerm.get(m.term) ?? []), Number(m.mark)]);
-    }
-    for (const [term, values] of byTerm) {
-      const mean = values.reduce((a, b) => a + b, 0) / values.length;
-      entries.push({
-        kind: 'TERM_AVERAGE',
-        date: termEnds.get(term) ?? null,
-        term,
-        average: Math.round(mean * 100) / 100,
-      });
+    // Term averages only for individual (student) follow-ups
+    if (fu.studentId) {
+      const marks = await this.db
+        .select({ term: grades.term, mark: grades.mark })
+        .from(grades)
+        .where(and(eq(grades.studentId, fu.studentId), eq(grades.schoolYearId, fu.schoolYearId)));
+      const termEnds = new Map(
+        (
+          await this.db
+            .select({ term: terms.term, endsOn: terms.endsOn })
+            .from(terms)
+            .where(eq(terms.schoolYearId, fu.schoolYearId))
+        ).map((t) => [t.term as string, t.endsOn]),
+      );
+      const byTerm = new Map<string, number[]>();
+      for (const m of marks) {
+        if (m.mark === null) continue;
+        byTerm.set(m.term, [...(byTerm.get(m.term) ?? []), Number(m.mark)]);
+      }
+      for (const [term, values] of byTerm) {
+        const mean = values.reduce((a, b) => a + b, 0) / values.length;
+        entries.push({
+          kind: 'TERM_AVERAGE',
+          date: termEnds.get(term) ?? null,
+          term,
+          average: Math.round(mean * 100) / 100,
+        });
+      }
     }
 
-    // Newest first; undated term averages last; on the same day, closing before the rest.
     const rank = (e: TimelineEntry) => (e.kind === 'CLOSED' ? 0 : e.kind === 'OPENED' ? 2 : 1);
     return entries.sort((a, b) => {
       if (a.date === b.date) return rank(a) - rank(b);
@@ -188,9 +323,16 @@ export class FollowUpsService {
   private async rows(scope: OwnerScope, id?: number): Promise<FollowUpRow[]> {
     const staleBefore = daysBefore(todayInAlgiers(), INACTIVITY_DAYS - 1);
     const rows = await this.db
-      .select({ fu: followUps, studentName: students.fullName })
+      .select({
+        fu: followUps,
+        studentName: students.fullName,
+        groupName: guidanceGroups.nameAr,
+        diagnosisTitle: diagnoses.titleAr,
+      })
       .from(followUps)
-      .innerJoin(students, eq(students.id, followUps.studentId))
+      .leftJoin(students, eq(students.id, followUps.studentId))
+      .leftJoin(guidanceGroups, eq(guidanceGroups.id, followUps.groupId))
+      .leftJoin(diagnoses, eq(diagnoses.id, followUps.diagnosisId))
       .where(
         and(
           ownedBy(followUps, scope),
@@ -199,11 +341,19 @@ export class FollowUpsService {
         ),
       )
       .orderBy(desc(followUps.lastActivityOn), desc(followUps.id));
-    return rows.map(({ fu, studentName }) => ({
+    return rows.map(({ fu, studentName, groupName, diagnosisTitle }) => ({
       id: fu.id,
+      number: fu.number,
+      kind: fu.kind,
       studentId: fu.studentId,
-      studentName,
+      studentName: studentName ?? null,
+      groupId: fu.groupId,
+      groupName: groupName ?? null,
+      diagnosisId: fu.diagnosisId,
+      diagnosisTitle: diagnosisTitle ?? null,
       titleAr: fu.titleAr,
+      description: fu.description,
+      resourceUrl: fu.resourceUrl,
       status: fu.status,
       openedOn: fu.openedOn,
       closedOn: fu.closedOn,

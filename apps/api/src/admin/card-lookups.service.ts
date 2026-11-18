@@ -24,7 +24,7 @@ import {
   type UpdateSubObjectiveInput,
   type UpdateTcCategoryInput,
 } from '@oriachad/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, ilike, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -43,11 +43,22 @@ export class CardLookupsService {
 
   // ── 1. TC Categories ────────────────────────────────────────────────
 
-  async listTcCategories(): Promise<TcCategoryDto[]> {
+  async listTcCategories(q?: string): Promise<TcCategoryDto[]> {
+    const conditions = [isNull(tcCategories.archivedAt)];
+    if (q?.trim()) {
+      const qTerm = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(tcCategories.nameAr, qTerm),
+          ilike(tcCategories.code, qTerm),
+          ilike(tcCategories.nameEn, qTerm),
+        )!,
+      );
+    }
     const rows = await this.db
       .select()
       .from(tcCategories)
-      .where(isNull(tcCategories.archivedAt))
+      .where(and(...conditions))
       .orderBy(tcCategories.nameAr);
     return rows.map((r) => ({
       id: r.id,
@@ -118,11 +129,15 @@ export class CardLookupsService {
 
   // ── 2. Audiences ────────────────────────────────────────────────────
 
-  async listAudiences(): Promise<AudienceDto[]> {
+  async listAudiences(q?: string): Promise<AudienceDto[]> {
+    const conditions = [isNull(audiences.archivedAt)];
+    if (q?.trim()) {
+      conditions.push(ilike(audiences.nameAr, `%${q.trim()}%`));
+    }
     const rows = await this.db
       .select()
       .from(audiences)
-      .where(isNull(audiences.archivedAt))
+      .where(and(...conditions))
       .orderBy(audiences.nameAr);
     return rows.map((r) => ({
       id: r.id,
@@ -183,7 +198,7 @@ export class CardLookupsService {
 
   // ── 3. General Objectives ───────────────────────────────────────────
 
-  async listGeneralObjectives(): Promise<GeneralObjectiveDto[]> {
+  async listGeneralObjectives(q?: string): Promise<GeneralObjectiveDto[]> {
     const [objs, subs] = await Promise.all([
       this.db
         .select()
@@ -209,12 +224,23 @@ export class CardLookupsService {
       subMap.set(s.objectiveId, list);
     }
 
-    return objs.map((r) => ({
+    let result: GeneralObjectiveDto[] = objs.map((r) => ({
       id: r.id,
       contentAr: r.contentAr,
       archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
       subObjectives: subMap.get(r.id) ?? [],
     }));
+
+    if (q?.trim()) {
+      const needle = q.trim();
+      result = result.filter(
+        (o) =>
+          o.contentAr.includes(needle) ||
+          (o.subObjectives && o.subObjectives.some((s) => s.contentAr.includes(needle))),
+      );
+    }
+
+    return result;
   }
 
   async createGeneralObjective(input: CreateGeneralObjectiveInput): Promise<GeneralObjectiveDto> {
@@ -351,11 +377,22 @@ export class CardLookupsService {
 
   // ── 4. Human Tools ──────────────────────────────────────────────────
 
-  async listHumanTools(): Promise<HumanToolDto[]> {
+  async listHumanTools(q?: string): Promise<HumanToolDto[]> {
+    const conditions = [isNull(humanTools.archivedAt)];
+    if (q?.trim()) {
+      const qTerm = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(humanTools.firstName, qTerm),
+          ilike(humanTools.lastName, qTerm),
+          ilike(humanTools.address, qTerm),
+        )!,
+      );
+    }
     const rows = await this.db
       .select()
       .from(humanTools)
-      .where(isNull(humanTools.archivedAt))
+      .where(and(...conditions))
       .orderBy(humanTools.lastName, humanTools.firstName);
     return rows.map((r) => ({
       id: r.id,
@@ -496,7 +533,18 @@ export class CardLookupsService {
 
   // ── 6. Official Texts ───────────────────────────────────────────────
 
-  async listOfficialTexts(): Promise<OfficialTextDto[]> {
+  async listOfficialTexts(q?: string): Promise<OfficialTextDto[]> {
+    const conditions = [isNull(officialTexts.archivedAt)];
+    if (q?.trim()) {
+      const qTerm = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(officialTexts.number, qTerm),
+          ilike(officialTexts.titleAr, qTerm),
+          ilike(officialTextCategories.nameAr, qTerm),
+        )!,
+      );
+    }
     const rows = await this.db
       .select({
         id: officialTexts.id,
@@ -512,7 +560,7 @@ export class CardLookupsService {
         officialTextCategories,
         eq(officialTexts.categoryId, officialTextCategories.id),
       )
-      .where(isNull(officialTexts.archivedAt))
+      .where(and(...conditions))
       .orderBy(officialTexts.titleAr);
 
     return rows.map((r) => ({

@@ -74,10 +74,13 @@ export class HelpService implements OnModuleInit {
   }
 
   /** Title, body and keywords, compared after Arabic normalisation (alef, hamza, diacritics). */
-  async search(q: string): Promise<HelpArticleView[]> {
+  async search(q: string, category?: string): Promise<HelpArticleView[]> {
     const needle = normalizeArabic(q);
     if (!needle) return [];
-    const rows = await this.db.select().from(helpArticles).orderBy(asc(helpArticles.category), asc(helpArticles.id));
+    let rows = await this.db.select().from(helpArticles).orderBy(asc(helpArticles.category), asc(helpArticles.id));
+    if (category) {
+      rows = rows.filter((r) => r.category === category);
+    }
     const scored = rows
       .map((r) => {
         const title = normalizeArabic(r.titleAr);
@@ -91,9 +94,32 @@ export class HelpService implements OnModuleInit {
     return scored.map((x) => view(x.r));
   }
 
-  async list(): Promise<HelpArticleView[]> {
-    const rows = await this.db.select().from(helpArticles).orderBy(asc(helpArticles.category), asc(helpArticles.id));
+  async list(category?: string): Promise<HelpArticleView[]> {
+    const query = category
+      ? this.db.select().from(helpArticles).where(eq(helpArticles.category, category as never)).orderBy(asc(helpArticles.category), asc(helpArticles.id))
+      : this.db.select().from(helpArticles).orderBy(asc(helpArticles.category), asc(helpArticles.id));
+    const rows = await query;
     return rows.map(view);
+  }
+
+  async adminList(q?: string, type?: string): Promise<HelpArticleView[]> {
+    const rows = await this.db.select().from(helpArticles).orderBy(asc(helpArticles.category), asc(helpArticles.id));
+    let filtered = rows;
+    if (type === 'SCREEN') {
+      filtered = filtered.filter((a) => Boolean(a.screenKey));
+    } else if (type === 'GENERAL') {
+      filtered = filtered.filter((a) => !a.screenKey);
+    }
+    if (q?.trim()) {
+      const needle = q.trim().toLowerCase();
+      filtered = filtered.filter(
+        (a) =>
+          a.titleAr.toLowerCase().includes(needle) ||
+          (a.screenKey && a.screenKey.toLowerCase().includes(needle)) ||
+          (a.slug && a.slug.toLowerCase().includes(needle)),
+      );
+    }
+    return filtered.map(view);
   }
 
   async create(input: HelpArticleInput): Promise<HelpArticleView> {

@@ -118,7 +118,7 @@ export default function StudentDetailPage({
     Promise.all([
       apiFetch<StudentDetail>(`/students/${studentId}`),
       apiFetch<ClassRow[]>('/classes').catch(() => []),
-      apiFetch<Array<{ id: number; date: string; title: string; summary?: string }>>(`/interviews?studentId=${studentId}`).catch(() => []),
+      apiFetch<{ items: Array<{ id: number; date: string; title: string; summary?: string }>; total: number }>(`/interviews?studentId=${studentId}&limit=100`).then((res) => res.items).catch(() => []),
     ])
       .then(([stdData, clsData, intData]) => {
         setStudent(stdData);
@@ -555,7 +555,7 @@ export default function StudentDetailPage({
       {/* Change Class Modal */}
       {changeClassModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-base font-bold text-foreground">تغيير قسم التلميذ</h3>
@@ -617,7 +617,7 @@ export default function StudentDetailPage({
       {/* Remove / Transfer Modal */}
       {removeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-base font-bold text-foreground">تسجيل مغادرة أو شطب التلميذ</h3>

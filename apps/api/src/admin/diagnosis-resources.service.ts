@@ -15,7 +15,7 @@ import {
   type UpdateSupportCounselorInput,
   type UpdateSupportStudentInput,
 } from '@oriachad/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, ilike, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -36,11 +36,22 @@ export class DiagnosisResourcesService {
 
   // ── Support Students ──────────────────────────────────────────────
 
-  async listSupportStudents(): Promise<SupportStudentDto[]> {
+  async listSupportStudents(q?: string): Promise<SupportStudentDto[]> {
+    const conditions = [isNull(supportStudents.archivedAt)];
+    if (q?.trim()) {
+      const qTerm = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(supportStudents.nameAr, qTerm),
+          ilike(supportStudents.fileName, qTerm),
+          ilike(supportStudents.fileType, qTerm),
+        )!,
+      );
+    }
     const rows = await this.db
       .select()
       .from(supportStudents)
-      .where(isNull(supportStudents.archivedAt))
+      .where(and(...conditions))
       .orderBy(supportStudents.nameAr);
     return rows.map((r) => this.toSupportStudentDto(r));
   }
@@ -94,11 +105,22 @@ export class DiagnosisResourcesService {
 
   // ── Support Counselors ────────────────────────────────────────────
 
-  async listSupportCounselors(): Promise<SupportCounselorDto[]> {
+  async listSupportCounselors(q?: string): Promise<SupportCounselorDto[]> {
+    const conditions = [isNull(supportCounselors.archivedAt)];
+    if (q?.trim()) {
+      const qTerm = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(supportCounselors.nameAr, qTerm),
+          ilike(supportCounselors.fileName, qTerm),
+          ilike(supportCounselors.fileType, qTerm),
+        )!,
+      );
+    }
     const rows = await this.db
       .select()
       .from(supportCounselors)
-      .where(isNull(supportCounselors.archivedAt))
+      .where(and(...conditions))
       .orderBy(supportCounselors.nameAr);
     return rows.map((r) => this.toSupportCounselorDto(r));
   }
@@ -152,11 +174,15 @@ export class DiagnosisResourcesService {
 
   // ── Required Procedures ───────────────────────────────────────────
 
-  async listRequiredProcedures(): Promise<RequiredProcedureDto[]> {
+  async listRequiredProcedures(q?: string): Promise<RequiredProcedureDto[]> {
+    const conditions = [isNull(requiredProcedures.archivedAt)];
+    if (q?.trim()) {
+      conditions.push(ilike(requiredProcedures.nameAr, `%${q.trim()}%`));
+    }
     const rows = await this.db
       .select()
       .from(requiredProcedures)
-      .where(isNull(requiredProcedures.archivedAt))
+      .where(and(...conditions))
       .orderBy(requiredProcedures.nameAr);
     return rows.map((r) => ({ id: r.id, nameAr: r.nameAr }));
   }
@@ -199,11 +225,15 @@ export class DiagnosisResourcesService {
 
   // ── Direction Sheds ───────────────────────────────────────────────
 
-  async listDirectionSheds(): Promise<DirectionShedDto[]> {
+  async listDirectionSheds(q?: string): Promise<DirectionShedDto[]> {
+    const conditions = [isNull(directionSheds.archivedAt)];
+    if (q?.trim()) {
+      conditions.push(ilike(directionSheds.nameAr, `%${q.trim()}%`));
+    }
     const rows = await this.db
       .select()
       .from(directionSheds)
-      .where(isNull(directionSheds.archivedAt))
+      .where(and(...conditions))
       .orderBy(directionSheds.nameAr);
     return rows.map((r) => ({ id: r.id, nameAr: r.nameAr }));
   }

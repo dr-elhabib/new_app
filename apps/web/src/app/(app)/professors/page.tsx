@@ -54,33 +54,40 @@ function ProfessorsContent() {
   const [savingAssignments, setSavingAssignments] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
 
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const loadData = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
     setLoading(true);
     const params = new URLSearchParams();
+    params.set('limit', '50');
     if (selectedSubject) params.set('subject', selectedSubject);
     if (activeFilter === 'ACTIVE') params.set('active', 'true');
     if (activeFilter === 'INACTIVE') params.set('active', 'false');
+    if (q.trim()) params.set('q', q.trim());
 
-    Promise.all([
-      apiFetch<ProfessorRow[]>(`/professors?${params.toString()}`),
-      apiFetch<ClassRow[]>('/classes').catch(() => [] as ClassRow[]),
-    ])
-      .then(([profs, cls]) => {
-        setProfessors(profs);
-        setClassesList(cls);
-      })
-      .catch((err: unknown) => {
-        setMsg({
-          type: 'err',
-          text: err instanceof Error ? err.message : 'فشل تحميل بيانات الأساتذة.',
-        });
-      })
-      .finally(() => setLoading(false));
-  }, [selectedSubject, activeFilter]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const timer = setTimeout(() => {
+      Promise.all([
+        apiFetch<{ items: ProfessorRow[]; total: number }>(`/professors?${params}`).then((res) => res.items),
+        apiFetch<ClassRow[]>('/classes').catch(() => [] as ClassRow[]),
+      ])
+        .then(([profs, cls]) => {
+          setProfessors(profs);
+          setClassesList(cls);
+        })
+        .catch((err: unknown) => {
+          setMsg({
+            type: 'err',
+            text: err instanceof Error ? err.message : 'فشل تحميل بيانات الأساتذة.',
+          });
+        })
+        .finally(() => setLoading(false));
+    }, q.trim() ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [selectedSubject, activeFilter, q, refreshKey]);
 
   // Toggle coordinator
   const toggleCoordinator = async (prof: ProfessorRow) => {
@@ -419,15 +426,6 @@ function ProfessorsContent() {
     }
   };
 
-  const filteredBySearch = professors.filter((p) => {
-    if (!q.trim()) return true;
-    const query = q.trim().toLowerCase();
-    return (
-      p.fullName.toLowerCase().includes(query) ||
-      p.subjectCode.toLowerCase().includes(query) ||
-      (p.subjectNameAr && p.subjectNameAr.toLowerCase().includes(query))
-    );
-  });
 
   return (
     <div className="space-y-6">
@@ -488,7 +486,7 @@ function ProfessorsContent() {
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-24 w-full" />
           </div>
-        ) : filteredBySearch.length === 0 ? (
+        ) : professors.length === 0 ? (
           <OdooEmptyState
             title="لا يوجد أساتذة مسجلين في هذا الموسم."
             description="يمكنك استيراد الأساتذة عبر ملف إكسل من منصة الرقمنة."
@@ -503,7 +501,7 @@ function ProfessorsContent() {
         ) : (
           <OdooListView<ProfessorListItem>
             columns={columns}
-            data={filteredBySearch.map((p) => ({ ...p, id: String(p.id) }))}
+            data={professors.map((p) => ({ ...p, id: String(p.id) }))}
             emptyMessage="لا يوجد أساتذة مسجلين في هذا الموسم."
           />
         )}
@@ -512,7 +510,7 @@ function ProfessorsContent() {
       {/* Free Slots Modal */}
       {slotModalProf && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="font-display text-base font-bold text-foreground">
@@ -556,7 +554,7 @@ function ProfessorsContent() {
       {/* Assignment Modal */}
       {assignModalProf && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="font-display text-base font-bold text-foreground">
@@ -621,7 +619,7 @@ function ProfessorsContent() {
       {/* Import Modal */}
       {importModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="font-display text-base font-bold text-foreground">

@@ -52,7 +52,7 @@ export class DashboardService {
     const [setup, items, staleFollowUps, interviewsToday, gradeProgress] = await Promise.all([
       this.setup(scope),
       this.program.list(scope),
-      this.followUps.list(scope).then((rows) => rows.filter((r) => r.stale)),
+      this.followUps.list(scope).then((res) => res.items.filter((r) => r.stale)),
       this.interviews.listOnDate(scope, today),
       this.gradeProgress(scope, today),
     ]);

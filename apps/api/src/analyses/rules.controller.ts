@@ -30,8 +30,15 @@ export class RulesController {
   list(
     @Query('analysis') analysis?: string,
     @Query('diagnosisId') diagnosisId?: string,
+    @Query('target') target?: string,
+    @Query('q') q?: string,
   ): Promise<AnalysisRuleView[]> {
-    return this.rules.list({ analysis, diagnosisId: diagnosisId ? Number(diagnosisId) : undefined });
+    return this.rules.list({
+      analysis,
+      diagnosisId: diagnosisId ? Number(diagnosisId) : undefined,
+      target,
+      q,
+    });
   }
 
   /** Subjects the condition editor offers. */

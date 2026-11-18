@@ -3,6 +3,7 @@ import {
   type ClassCompleteness,
   completeness,
   ErrorCode,
+  formatClassCodeAr,
   AppError,
 } from '@oriachad/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -74,6 +75,7 @@ export class LockService {
   async getCompleteness(
     scope: OwnerScope,
     term: string,
+    filters?: { q?: string; status?: string },
   ): Promise<{ locked: boolean; classes: Array<ClassCompleteness & { classCode: string }> }> {
     const locked = await this.isLocked(scope, term);
 
@@ -213,9 +215,25 @@ export class LockService {
       classCode: classCodeMap.get(cl.classId) ?? '',
     }));
 
+    let filteredClasses = resultClasses;
+    if (filters?.status === 'COMPLETE') {
+      filteredClasses = filteredClasses.filter((c) => c.percent === 100);
+    } else if (filters?.status === 'INCOMPLETE') {
+      filteredClasses = filteredClasses.filter((c) => c.percent < 100);
+    }
+    if (filters?.q?.trim()) {
+      const q = filters.q.trim().toLowerCase();
+      filteredClasses = filteredClasses.filter(
+        (c) =>
+          c.classCode.toLowerCase().includes(q) ||
+          formatClassCodeAr(c.classCode).includes(filters.q!.trim()) ||
+          c.missingSubjects.some((s) => s.toLowerCase().includes(q)),
+      );
+    }
+
     return {
       locked,
-      classes: resultClasses,
+      classes: filteredClasses,
     };
   }
 }

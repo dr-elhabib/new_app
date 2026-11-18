@@ -109,7 +109,7 @@ export class YearProgramService {
     return { created: toCreate.length, skipped: cards.length - toCreate.length };
   }
 
-  async list(scope: OwnerScope, status?: TaskStatus): Promise<ProgramItemView[]> {
+  async list(scope: OwnerScope, status?: TaskStatus, q?: string): Promise<ProgramItemView[]> {
     const rows = await this.db
       .select()
       .from(programItems)
@@ -118,6 +118,7 @@ export class YearProgramService {
           ownedBy(programItems, scope),
           isNull(programItems.archivedAt),
           status ? eq(programItems.status, status) : undefined,
+          q ? sql`${programItems.titleAr} ilike ${'%' + q + '%'}` : undefined,
         ),
       )
       .orderBy(programItems.plannedStart, programItems.id);

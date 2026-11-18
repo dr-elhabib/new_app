@@ -48,10 +48,18 @@ export default function GroupsPage() {
   const [q, setQ] = useState('');
 
   useEffect(() => {
-    apiFetch<GroupRow[]>('/groups')
-      .then(setGroups)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
-  }, []);
+    const qs = new URLSearchParams();
+    qs.set('limit', '50');
+    if (search.trim()) qs.set('q', search.trim());
+    if (targetKindFilter !== 'ALL') qs.set('source', targetKindFilter);
+
+    const timer = setTimeout(() => {
+      apiFetch<{ items: GroupRow[]; total: number }>(`/groups?${qs}`)
+        .then((res) => setGroups(res.items))
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
+    }, search.trim() ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [search, targetKindFilter]);
 
   useEffect(() => {
     if (!creating) return;
@@ -153,20 +161,13 @@ export default function GroupsPage() {
     },
   ];
 
-  const filteredGroups = groups
-    .filter((g) => {
-      if (targetKindFilter !== 'ALL' && g.source !== targetKindFilter) return false;
-      if (!search.trim()) return true;
-      const q = search.trim().toLowerCase();
-      return g.nameAr.toLowerCase().includes(q);
-    })
-    .sort((a, b) => {
-      if (groupByTargetKind) {
+  const sortedGroups = groupByTargetKind
+    ? [...groups].sort((a, b) => {
         const comp = a.source.localeCompare(b.source);
         if (comp !== 0) return comp;
-      }
-      return a.nameAr.localeCompare(b.nameAr);
-    });
+        return a.nameAr.localeCompare(b.nameAr);
+      })
+    : groups;
 
   return (
     <div className="space-y-4">
@@ -245,7 +246,7 @@ export default function GroupsPage() {
       {/* New Group Modal */}
       {creating && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <h2 className="text-lg font-bold text-foreground">إنشاء فوج إرشاد جديد</h2>
               <button
@@ -405,7 +406,7 @@ export default function GroupsPage() {
           actionLabel="+ فوج جديد"
           onAction={() => setCreating(true)}
         />
-      ) : filteredGroups.length === 0 ? (
+      ) : sortedGroups.length === 0 ? (
         <OdooEmptyState
           title="لا توجد نتائج مطابقة لبحثك."
           description="حاول تعديل شروط البحث أو الفلاتر المحددة."
@@ -413,12 +414,12 @@ export default function GroupsPage() {
       ) : currentView === 'list' ? (
         <OdooListView<GroupListItem>
           columns={columns}
-          data={filteredGroups.map((g) => ({ ...g, id: String(g.id) }))}
+          data={sortedGroups.map((g) => ({ ...g, id: String(g.id) }))}
           emptyMessage="لا توجد أفواج مسجلة."
         />
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredGroups.map((g) => (
+          {sortedGroups.map((g) => (
             <li key={g.id}>
               <Link
                 href={`/casework/groups/${g.id}`}

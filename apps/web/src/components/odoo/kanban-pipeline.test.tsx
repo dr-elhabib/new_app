@@ -3,9 +3,22 @@ import { describe, expect, it } from 'vitest';
 import type { FollowUpRow } from '@oriachad/shared';
 import { KanbanPipeline } from './KanbanPipeline';
 
+const base = {
+  number: 1,
+  kind: 'INDIVIDUAL' as const,
+  groupId: null,
+  groupName: null,
+  diagnosisId: null,
+  diagnosisTitle: null,
+  description: null,
+  resourceUrl: null,
+};
+
 const mockRows: FollowUpRow[] = [
   {
+    ...base,
     id: 1,
+    number: 1,
     studentId: 10,
     studentName: 'أمين بن يحيى',
     titleAr: 'متابعة صعوبات في الرياضيات',
@@ -16,7 +29,9 @@ const mockRows: FollowUpRow[] = [
     stale: false,
   },
   {
+    ...base,
     id: 2,
+    number: 2,
     studentId: 20,
     studentName: 'سارة مرابط',
     titleAr: 'تراجع المستوى والغياب المتكرر',
@@ -27,7 +42,9 @@ const mockRows: FollowUpRow[] = [
     stale: true,
   },
   {
+    ...base,
     id: 3,
+    number: 3,
     studentId: 30,
     studentName: 'كريم بلحاج',
     titleAr: 'إعادة إدماج بعد انقطاع',

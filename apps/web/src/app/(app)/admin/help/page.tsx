@@ -28,12 +28,17 @@ export default function AdminHelpPage() {
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'GENERAL' | 'SCREEN'>('ALL');
 
   const load = useCallback(() => {
-    apiFetch<HelpArticleView[]>('/admin/help')
+    const params = new URLSearchParams();
+    if (typeFilter !== 'ALL') params.set('type', typeFilter);
+    if (search.trim()) params.set('q', search.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
+    apiFetch<HelpArticleView[]>(`/admin/help${qs}`)
       .then(setArticles)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
       );
-  }, []);
+  }, [typeFilter, search]);
 
   useEffect(load, [load]);
 
@@ -136,17 +141,7 @@ export default function AdminHelpPage() {
     },
   ];
 
-  const filteredArticles = articles.filter((a) => {
-    if (typeFilter === 'GENERAL' && a.screenKey) return false;
-    if (typeFilter === 'SCREEN' && !a.screenKey) return false;
-    if (!search.trim()) return true;
-    const q = search.trim().toLowerCase();
-    return (
-      a.titleAr.toLowerCase().includes(q) ||
-      (a.screenKey && a.screenKey.toLowerCase().includes(q)) ||
-      (a.slug && a.slug.toLowerCase().includes(q))
-    );
-  });
+  const filteredArticles = articles;
 
   return (
     <div className="space-y-4">
@@ -213,7 +208,7 @@ export default function AdminHelpPage() {
       {/* Edit/Create Article Modal */}
       {draft && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-3xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <h2 className="text-lg font-bold text-foreground">
                 {editingId ? 'تعديل مقالة مساعدة' : 'إضافة مقالة مساعدة جديدة'}

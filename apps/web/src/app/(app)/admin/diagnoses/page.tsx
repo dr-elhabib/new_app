@@ -68,6 +68,7 @@ export default function AdminDiagnosesPage() {
   // Tag color edit
   const [editingTag, setEditingTag] = useState<OdooTag | null>(null);
   const [categoryColors, setCategoryColors] = useState<Record<string, number>>({});
+  const [allCategories, setAllCategories] = useState<string[]>([]);
 
   // Temp item inputs for lists
   const [tempSupportTitle, setTempSupportTitle] = useState('');
@@ -77,8 +78,18 @@ export default function AdminDiagnosesPage() {
 
   const loadDiagnoses = useCallback(() => {
     setLoading(true);
-    apiFetch<DiagnosisView[]>('/admin/diagnoses')
-      .then((data) => setDiagnoses(data))
+    const params = new URLSearchParams();
+    if (categoryFilter) params.set('category', categoryFilter);
+    if (search.trim()) params.set('q', search.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
+    apiFetch<DiagnosisView[]>(`/admin/diagnoses${qs}`)
+      .then((data) => {
+        setDiagnoses(data);
+        if (allCategories.length === 0 && !categoryFilter && !search.trim()) {
+          setAllCategories(Array.from(new Set(data.map((d) => d.categoryAr).filter(Boolean))));
+        }
+      })
       .catch((err: unknown) => {
         setMsg({
           type: 'err',
@@ -86,7 +97,7 @@ export default function AdminDiagnosesPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [categoryFilter, search, allCategories.length]);
 
   const loadSuggestions = useCallback(() => {
     setLoadingSuggestions(true);
@@ -122,8 +133,8 @@ export default function AdminDiagnosesPage() {
   }, [loadDiagnoses, loadSuggestions, loadResources]);
 
   const categories = useMemo(
-    () => Array.from(new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean))),
-    [diagnoses],
+    () => (allCategories.length > 0 ? allCategories : Array.from(new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean)))),
+    [allCategories, diagnoses],
   );
 
   const filterOptions = useMemo(
@@ -135,25 +146,14 @@ export default function AdminDiagnosesPage() {
   );
 
   const filteredDiagnoses = useMemo(() => {
-    return diagnoses
-      .filter((d) => {
-        const matchCat = categoryFilter === '' || d.categoryAr === categoryFilter;
-        const q = search.trim().toLowerCase();
-        const matchSearch =
-          !q ||
-          d.titleAr.toLowerCase().includes(q) ||
-          d.categoryAr.toLowerCase().includes(q) ||
-          (d.descriptionAr && d.descriptionAr.toLowerCase().includes(q));
-        return matchCat && matchSearch;
-      })
-      .sort((a, b) => {
-        if (groupByCat) {
-          const catComp = a.categoryAr.localeCompare(b.categoryAr);
-          if (catComp !== 0) return catComp;
-        }
-        return a.titleAr.localeCompare(b.titleAr);
-      });
-  }, [diagnoses, categoryFilter, search, groupByCat]);
+    return [...diagnoses].sort((a, b) => {
+      if (groupByCat) {
+        const catComp = a.categoryAr.localeCompare(b.categoryAr);
+        if (catComp !== 0) return catComp;
+      }
+      return a.titleAr.localeCompare(b.titleAr);
+    });
+  }, [diagnoses, groupByCat]);
 
   const openCreateModal = () => {
     setEditingId(null);

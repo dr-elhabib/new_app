@@ -7,7 +7,7 @@ import {
   type MembersFilterInput,
   UserRole,
 } from '@oriachad/shared';
-import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { AppEvents } from '../common/events.service';
 import { AuthService } from '../auth/auth.service';
 import type { Database } from '../db/client';
@@ -30,6 +30,18 @@ export class MembersService {
     if (filter.status) conditions.push(eq(users.status, filter.status));
     if (filter.wilaya) conditions.push(eq(establishments.wilaya, filter.wilaya));
     if (filter.schoolType) conditions.push(eq(users.schoolType, filter.schoolType));
+    if (filter.q?.trim()) {
+      const qTerm = `%${filter.q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(users.fullName, qTerm),
+          ilike(users.email, qTerm),
+          ilike(users.phone, qTerm),
+          ilike(establishments.name, qTerm),
+          ilike(establishments.wilaya, qTerm),
+        )!,
+      );
+    }
 
     const whereClause = and(...conditions);
 

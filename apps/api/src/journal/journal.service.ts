@@ -9,7 +9,7 @@ import {
   type JournalUpdateInput,
   todayInAlgiers,
 } from '@oriachad/shared';
-import { and, asc, count, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
@@ -54,21 +54,46 @@ export class JournalService implements OnModuleInit {
 
   async list(
     scope: OwnerScope,
-    q: { from?: string; to?: string; type?: string },
-  ): Promise<JournalEntryView[]> {
-    const rows = await this.db
-      .select()
-      .from(journalEntries)
-      .where(
-        and(
-          ownedBy(journalEntries, scope),
-          q.from ? gte(journalEntries.date, q.from) : undefined,
-          q.to ? lte(journalEntries.date, q.to) : undefined,
-          q.type ? eq(journalEntries.activityType, q.type as Entry['activityType']) : undefined,
-        ),
-      )
-      .orderBy(asc(journalEntries.date), asc(journalEntries.id));
-    return rows.map(toView);
+    q: { from?: string; to?: string; type?: string; q?: string; page?: number; limit?: number },
+  ): Promise<{ items: JournalEntryView[]; total: number }> {
+    const page = Math.max(1, Number(q.page || 1));
+    const limit = Math.max(1, Math.min(100, Number(q.limit || 50)));
+    const offset = (page - 1) * limit;
+
+    const conditions = [
+      ownedBy(journalEntries, scope),
+      q.from ? gte(journalEntries.date, q.from) : undefined,
+      q.to ? lte(journalEntries.date, q.to) : undefined,
+      q.type ? eq(journalEntries.activityType, q.type as Entry['activityType']) : undefined,
+    ];
+    if (q.q) {
+      const search = q.q.trim();
+      conditions.push(
+        or(
+          ilike(journalEntries.titleAr, `%${search}%`),
+          ilike(journalEntries.notes, `%${search}%`),
+        )!,
+      );
+    }
+
+    const [rows, [countRow]] = await Promise.all([
+      this.db
+        .select()
+        .from(journalEntries)
+        .where(and(...conditions))
+        .orderBy(desc(journalEntries.date), desc(journalEntries.id))
+        .limit(limit)
+        .offset(offset),
+      this.db
+        .select({ count: sql<number>`count(*)` })
+        .from(journalEntries)
+        .where(and(...conditions)),
+    ]);
+
+    return {
+      items: rows.map(toView),
+      total: Number(countRow?.count ?? 0),
+    };
   }
 
   async create(scope: OwnerScope, input: JournalCreateInput): Promise<JournalEntryView> {

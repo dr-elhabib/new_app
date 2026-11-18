@@ -46,15 +46,22 @@ export default function AdminReferenceCardsPage() {
   const [targetUserIds, setTargetUserIds] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [publishReport, setPublishReport] = useState<PublishReport | null>(null);
+  const [allCategories, setAllCategories] = useState<string[]>([]);
 
   const loadCards = useCallback(() => {
     setLoading(true);
     const params = new URLSearchParams();
     if (audienceFilter) params.set('audience', audienceFilter);
     if (categoryFilter) params.set('category', categoryFilter);
+    if (search.trim()) params.set('q', search.trim());
 
     apiFetch<ReferenceCardDto[]>(`/admin/cards?${params.toString()}`)
-      .then((data) => setCards(data))
+      .then((data) => {
+        setCards(data);
+        if (allCategories.length === 0 && !audienceFilter && !categoryFilter && !search.trim()) {
+          setAllCategories(Array.from(new Set(data.map((c) => c.category).filter(Boolean))) as string[]);
+        }
+      })
       .catch((err: unknown) => {
         setMsg({
           type: 'err',
@@ -62,7 +69,7 @@ export default function AdminReferenceCardsPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, [audienceFilter, categoryFilter]);
+  }, [audienceFilter, categoryFilter, search, allCategories.length]);
 
   useEffect(() => {
     loadCards();
@@ -121,29 +128,21 @@ export default function AdminReferenceCardsPage() {
     }
   };
 
-  const distinctCategories = Array.from(
-    new Set(cards.map((c) => c.category).filter(Boolean)),
+  const distinctCategories = (
+    allCategories.length > 0
+      ? allCategories
+      : Array.from(new Set(cards.map((c) => c.category).filter(Boolean)))
   ) as string[];
 
-  const filteredCards = cards
-    .filter((c) => {
-      if (!search.trim()) return true;
-      const q = search.trim().toLowerCase();
-      return (
-        c.titleAr.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        (c.category && c.category.toLowerCase().includes(q))
-      );
-    })
-    .sort((a, b) => {
-      if (groupByAudience) {
-        const audA = a.audience || '';
-        const audB = b.audience || '';
-        const comp = audA.localeCompare(audB);
-        if (comp !== 0) return comp;
-      }
-      return a.titleAr.localeCompare(b.titleAr);
-    });
+  const filteredCards = [...cards].sort((a, b) => {
+    if (groupByAudience) {
+      const audA = a.audience || '';
+      const audB = b.audience || '';
+      const comp = audA.localeCompare(audB);
+      if (comp !== 0) return comp;
+    }
+    return a.titleAr.localeCompare(b.titleAr);
+  });
 
   const filterOptions = [
     { id: 'aud-ALL', label: 'جميع الأطوار', active: audienceFilter === 'ALL' },
@@ -373,7 +372,7 @@ export default function AdminReferenceCardsPage() {
       {/* Publish Modal */}
       {publishCard && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             {/* Header */}
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">

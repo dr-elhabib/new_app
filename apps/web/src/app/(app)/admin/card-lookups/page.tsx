@@ -12,7 +12,7 @@ import type {
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooGroup, OdooNotebook, OdooSeparator } from '@/components/odoo/layout';
+import { OdooNotebook } from '@/components/odoo/layout';
 import { OdooEmptyState, OdooInput } from '@/components/odoo/inputs';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
@@ -62,22 +62,23 @@ export default function AdminCardLookupsPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    const qParam = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
     try {
       if (activeTab === 'categories') {
-        const data = await apiFetch<TcCategoryDto[]>('/admin/tc-categories');
+        const data = await apiFetch<TcCategoryDto[]>(`/admin/tc-categories${qParam}`);
         setCategories(data);
       } else if (activeTab === 'audiences') {
-        const data = await apiFetch<AudienceDto[]>('/admin/audiences');
+        const data = await apiFetch<AudienceDto[]>(`/admin/audiences${qParam}`);
         setAudiences(data);
       } else if (activeTab === 'objectives') {
-        const data = await apiFetch<GeneralObjectiveDto[]>('/admin/general-objectives');
+        const data = await apiFetch<GeneralObjectiveDto[]>(`/admin/general-objectives${qParam}`);
         setObjectives(data);
       } else if (activeTab === 'human-tools') {
-        const data = await apiFetch<HumanToolDto[]>('/admin/human-tools');
+        const data = await apiFetch<HumanToolDto[]>(`/admin/human-tools${qParam}`);
         setHumanTools(data);
       } else if (activeTab === 'official-texts') {
         const [texts, cats] = await Promise.all([
-          apiFetch<OfficialTextDto[]>('/admin/official-texts'),
+          apiFetch<OfficialTextDto[]>(`/admin/official-texts${qParam}`),
           apiFetch<OfficialTextCategoryDto[]>('/admin/official-text-categories'),
         ]);
         setOfficialTexts(texts);
@@ -92,7 +93,7 @@ export default function AdminCardLookupsPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, search]);
 
   useEffect(() => {
     loadData();
@@ -115,26 +116,26 @@ export default function AdminCardLookupsPage() {
     setModalOpen(true);
   };
 
-  const openEditModal = (item: any) => {
-    setEditingId(item.id);
+  const openEditModal = (item: Record<string, unknown>) => {
+    setEditingId(Number(item.id));
     setModalTab(activeTab);
     if (activeTab === 'categories') {
-      setNameAr(item.nameAr || '');
-      setCode(item.code || '');
-      setNameEn(item.nameEn || '');
+      setNameAr((item.nameAr as string) || '');
+      setCode((item.code as string) || '');
+      setNameEn((item.nameEn as string) || '');
     } else if (activeTab === 'audiences') {
-      setNameAr(item.nameAr || '');
+      setNameAr((item.nameAr as string) || '');
     } else if (activeTab === 'objectives') {
-      setContentAr(item.contentAr || '');
+      setContentAr((item.contentAr as string) || '');
     } else if (activeTab === 'human-tools') {
-      setFirstName(item.firstName || '');
-      setLastName(item.lastName || '');
-      setAddress(item.address || '');
+      setFirstName((item.firstName as string) || '');
+      setLastName((item.lastName as string) || '');
+      setAddress((item.address as string) || '');
     } else if (activeTab === 'official-texts') {
-      setNumber(item.number || '');
-      setTitleAr(item.titleAr || '');
-      setDate(item.date || '');
-      setCategoryId(item.categoryId || '');
+      setNumber((item.number as string) || '');
+      setTitleAr((item.titleAr as string) || '');
+      setDate((item.date as string) || '');
+      setCategoryId(item.categoryId ? Number(item.categoryId) : '');
     }
     setModalOpen(true);
   };
@@ -246,60 +247,25 @@ export default function AdminCardLookupsPage() {
 
   // Filtered rows
   const filteredCategories = useMemo(
-    () =>
-      categories
-        .filter(
-          (c) =>
-            c.nameAr.includes(search) ||
-            c.code.toLowerCase().includes(search.toLowerCase()) ||
-            c.nameEn.toLowerCase().includes(search.toLowerCase()),
-        )
-        .map((c) => ({ ...c, id: String(c.id) })),
-    [categories, search],
+    () => categories.map((c) => ({ ...c, id: String(c.id) })),
+    [categories],
   );
 
   const filteredAudiences = useMemo(
-    () =>
-      audiences
-        .filter((a) => a.nameAr.includes(search))
-        .map((a) => ({ ...a, id: String(a.id) })),
-    [audiences, search],
+    () => audiences.map((a) => ({ ...a, id: String(a.id) })),
+    [audiences],
   );
 
-  const filteredObjectives = useMemo(
-    () =>
-      objectives.filter(
-        (o) =>
-          o.contentAr.includes(search) ||
-          (o.subObjectives && o.subObjectives.some((s) => s.contentAr.includes(search))),
-      ),
-    [objectives, search],
-  );
+  const filteredObjectives = objectives;
 
   const filteredHumanTools = useMemo(
-    () =>
-      humanTools
-        .filter(
-          (h) =>
-            h.firstName.includes(search) ||
-            h.lastName.includes(search) ||
-            (h.address && h.address.includes(search)),
-        )
-        .map((h) => ({ ...h, id: String(h.id) })),
-    [humanTools, search],
+    () => humanTools.map((h) => ({ ...h, id: String(h.id) })),
+    [humanTools],
   );
 
   const filteredOfficialTexts = useMemo(
-    () =>
-      officialTexts
-        .filter(
-          (ot) =>
-            ot.number.includes(search) ||
-            ot.titleAr.includes(search) ||
-            (ot.category?.nameAr && ot.category.nameAr.includes(search)),
-        )
-        .map((ot) => ({ ...ot, id: String(ot.id) })),
-    [officialTexts, search],
+    () => officialTexts.map((ot) => ({ ...ot, id: String(ot.id) })),
+    [officialTexts],
   );
 
   // Column definitions
@@ -313,7 +279,7 @@ export default function AdminCardLookupsPage() {
     { key: 'nameAr', label: 'الفئة المستهدفة', sortable: true },
   ];
 
-  const objectiveColumns: OdooListColumn<typeof filteredObjectives[0]>[] = [
+  const _objectiveColumns: OdooListColumn<typeof filteredObjectives[0]>[] = [
     { key: 'contentAr', label: 'نص الهدف العام', sortable: true },
   ];
 
@@ -330,11 +296,12 @@ export default function AdminCardLookupsPage() {
     {
       key: 'category',
       label: 'الصنف',
-      render: (_val: unknown, row: any) => row.category?.nameAr || '—',
+      render: (_val: unknown, row: Record<string, unknown>) =>
+        (row.category as { nameAr?: string } | undefined)?.nameAr || '—',
     },
   ];
 
-  const renderActionButtons = (_val: unknown, row: any) => (
+  const renderActionButtons = (_val: unknown, row: Record<string, unknown>) => (
     <div className="flex items-center gap-2">
       <button
         type="button"
@@ -398,7 +365,7 @@ export default function AdminCardLookupsPage() {
                     columns={[
                       ...categoryColumns,
                       {
-                        key: 'actions' as any,
+                        key: 'actions' as never,
                         label: 'إجراءات',
                         render: renderActionButtons,
                       },
@@ -428,7 +395,7 @@ export default function AdminCardLookupsPage() {
                     columns={[
                       ...audienceColumns,
                       {
-                        key: 'actions' as any,
+                        key: 'actions' as never,
                         label: 'إجراءات',
                         render: renderActionButtons,
                       },
@@ -564,7 +531,7 @@ export default function AdminCardLookupsPage() {
                     columns={[
                       ...humanToolColumns,
                       {
-                        key: 'actions' as any,
+                        key: 'actions' as never,
                         label: 'إجراءات',
                         render: renderActionButtons,
                       },
@@ -594,7 +561,7 @@ export default function AdminCardLookupsPage() {
                     columns={[
                       ...officialTextColumns,
                       {
-                        key: 'actions' as any,
+                        key: 'actions' as never,
                         label: 'إجراءات',
                         render: renderActionButtons,
                       },

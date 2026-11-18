@@ -34,12 +34,13 @@ export default function PastSchoolingPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const load = useCallback(() => {
-    apiFetch<PastSchoolingResponse>('/analyses/past-schooling')
+    const qs = searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : '';
+    apiFetch<PastSchoolingResponse>(`/analyses/past-schooling${qs}`)
       .then(setData)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
       );
-  }, []);
+  }, [searchQuery]);
 
   useEffect(load, [load]);
 
@@ -106,22 +107,12 @@ export default function PastSchoolingPage() {
   ];
 
   const notebookTabs: OdooNotebookTab[] = TABS.map((t) => {
-    let items: FindingListItem[] = (byTarget.get(t) ?? []).map((f, i) => ({
+    const items: FindingListItem[] = (byTarget.get(t) ?? []).map((f, i) => ({
       id: `${t}-${f.target.id}-${i}`,
       targetLabel: f.target.labelAr,
       diagnosisTitle: f.diagnosis.titleAr,
       whyAr: f.whyAr,
     }));
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      items = items.filter(
-        (it) =>
-          it.targetLabel.toLowerCase().includes(q) ||
-          it.diagnosisTitle.toLowerCase().includes(q) ||
-          it.whyAr.toLowerCase().includes(q),
-      );
-    }
 
     return {
       id: t,

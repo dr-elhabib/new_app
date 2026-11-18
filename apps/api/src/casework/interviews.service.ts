@@ -13,7 +13,7 @@ import {
   type InterviewView,
   todayInAlgiers,
 } from '@oriachad/shared';
-import { and, asc, desc, eq, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
@@ -428,8 +428,16 @@ export class InterviewsService {
       to?: string;
       studentId?: number;
       status?: InterviewStatus;
+      kind?: 'INDIVIDUAL' | 'GROUP';
+      q?: string;
+      page?: number;
+      limit?: number;
     },
-  ): Promise<InterviewView[]> {
+  ): Promise<{ items: InterviewView[]; total: number }> {
+    const page = Math.max(1, Number(filters?.page || 1));
+    const limit = Math.max(1, Math.min(100, Number(filters?.limit || 50)));
+    const offset = (page - 1) * limit;
+
     const conditions = [
       eq(interviews.adviserId, scope.adviserId),
       eq(interviews.schoolYearId, scope.yearId),
@@ -442,27 +450,68 @@ export class InterviewsService {
     if (filters?.status) {
       conditions.push(eq(interviews.status, filters.status));
     }
+    if (filters?.kind) {
+      conditions.push(eq(interviews.kind, filters.kind));
+    }
     if (filters?.from) {
       conditions.push(gte(interviews.createdAt, new Date(filters.from)));
     }
     if (filters?.to) {
       conditions.push(lte(interviews.createdAt, new Date(filters.to)));
     }
+    if (filters?.q) {
+      const q = filters.q.trim();
+      conditions.push(
+        or(
+          ilike(students.fullName, `%${q}%`),
+          sql`${interviews.number}::text = ${q}`,
+        )!,
+      );
+    }
 
-    const rows = await this.db
-      .select()
-      .from(interviews)
-      .where(and(...conditions))
-      .orderBy(desc(interviews.number));
+    const needsStudentJoin = !!filters?.q;
+    const baseFrom = needsStudentJoin
+      ? this.db.select().from(interviews).leftJoin(students, eq(students.id, interviews.studentId))
+      : this.db.select().from(interviews);
 
-    const [year] = await this.db
-      .select({ label: schoolYears.label })
-      .from(schoolYears)
-      .where(eq(schoolYears.id, scope.yearId));
+    const [rows, [countRow], [year]] = await Promise.all([
+      (needsStudentJoin
+        ? this.db
+            .select({ interview: interviews })
+            .from(interviews)
+            .leftJoin(students, eq(students.id, interviews.studentId))
+            .where(and(...conditions))
+        : this.db
+            .select({ interview: interviews })
+            .from(interviews)
+            .where(and(...conditions))
+      )
+        .orderBy(desc(interviews.number))
+        .limit(limit)
+        .offset(offset),
+      (needsStudentJoin
+        ? this.db
+            .select({ count: sql<number>`count(*)` })
+            .from(interviews)
+            .leftJoin(students, eq(students.id, interviews.studentId))
+            .where(and(...conditions))
+        : this.db
+            .select({ count: sql<number>`count(*)` })
+            .from(interviews)
+            .where(and(...conditions))
+      ),
+      this.db
+        .select({ label: schoolYears.label })
+        .from(schoolYears)
+        .where(eq(schoolYears.id, scope.yearId)),
+    ]);
 
-    return rows.map((r) =>
-      this.toInterviewView(r, year?.label ?? '', undefined),
-    );
+    return {
+      items: rows.map((r) =>
+        this.toInterviewView(r.interview, year?.label ?? '', undefined),
+      ),
+      total: Number(countRow?.count ?? 0),
+    };
   }
 
   /** Interviews scheduled or conducted on one Algeria day (Today home, 2.19). */

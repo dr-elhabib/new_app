@@ -34,14 +34,17 @@ export class HelpController {
   }
 
   @Get('search')
-  search(@Query('q') q = ''): Promise<HelpArticleView[]> {
-    return this.help.search(q);
+  search(
+    @Query('q') q = '',
+    @Query('category') category?: string,
+  ): Promise<HelpArticleView[]> {
+    return this.help.search(q, category);
   }
 
   /** The whole help centre, for browsing by category. */
   @Get('all')
-  all(): Promise<HelpArticleView[]> {
-    return this.help.list();
+  all(@Query('category') category?: string): Promise<HelpArticleView[]> {
+    return this.help.list(category);
   }
 }
 
@@ -51,8 +54,11 @@ export class AdminHelpController {
   constructor(private readonly help: HelpService) {}
 
   @Get()
-  list(): Promise<HelpArticleView[]> {
-    return this.help.list();
+  list(
+    @Query('q') q?: string,
+    @Query('type') type?: string,
+  ): Promise<HelpArticleView[]> {
+    return this.help.adminList(q, type);
   }
 
   @Post()

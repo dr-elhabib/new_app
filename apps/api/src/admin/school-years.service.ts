@@ -13,11 +13,21 @@ export class SchoolYearsAdminService {
     private readonly yearService: SchoolYearService,
   ) {}
 
-  async listAll() {
-    const years = await this.db
+  async listAll(filters?: { status?: string; q?: string }) {
+    let years = await this.db
       .select()
       .from(schoolYears)
       .orderBy(desc(schoolYears.startsOn));
+
+    if (filters?.status === 'PUBLISHED') {
+      years = years.filter((y) => y.published);
+    } else if (filters?.status === 'DRAFT') {
+      years = years.filter((y) => !y.published);
+    }
+    if (filters?.q?.trim()) {
+      const q = filters.q.trim().toLowerCase();
+      years = years.filter((y) => y.label.toLowerCase().includes(q));
+    }
 
     const result = [];
     for (const year of years) {

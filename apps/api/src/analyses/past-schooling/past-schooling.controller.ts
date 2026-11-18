@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import {
   type GroupView,
   type InterviewView,
@@ -18,8 +18,11 @@ export class PastSchoolingController {
 
   @Get()
   @AllowPreviousYear()
-  async get(@Scope() scope: OwnerScope): Promise<PastSchoolingResponse> {
-    const { resolved: _internal, ...response } = await this.pastSchooling.get(scope);
+  async get(
+    @Scope() scope: OwnerScope,
+    @Query('q') q?: string,
+  ): Promise<PastSchoolingResponse> {
+    const { resolved: _internal, ...response } = await this.pastSchooling.get(scope, q);
     return response;
   }
 

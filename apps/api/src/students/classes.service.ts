@@ -4,6 +4,7 @@ import {
   type ClassDetail,
   type ClassRow,
   ErrorCode,
+  formatClassCodeAr,
   parseClassCode,
   type PatchClassInput,
   type SchoolSlot,
@@ -72,20 +73,26 @@ export class ClassesService {
     return codeMap;
   }
 
-  async list(scope: OwnerScope): Promise<ClassRow[]> {
+  async list(
+    scope: OwnerScope,
+    filters?: { level?: string; q?: string; hasStudents?: boolean; hasRepeaters?: boolean },
+  ): Promise<ClassRow[]> {
+    const conditions = [
+      eq(classes.adviserId, scope.adviserId),
+      eq(classes.schoolYearId, scope.yearId),
+      isNull(classes.archivedAt),
+    ];
+    if (filters?.level) {
+      conditions.push(eq(classes.level, filters.level));
+    }
+
     const classList = await this.db
       .select()
       .from(classes)
-      .where(
-        and(
-          eq(classes.adviserId, scope.adviserId),
-          eq(classes.schoolYearId, scope.yearId),
-          isNull(classes.archivedAt),
-        ),
-      )
+      .where(and(...conditions))
       .orderBy(classes.code);
 
-    const result: ClassRow[] = [];
+    let result: ClassRow[] = [];
 
     for (const c of classList) {
       const enrolledStudents = await this.db
@@ -118,6 +125,23 @@ export class ClassesService {
         girls,
         repeaters,
       });
+    }
+
+    if (filters?.hasStudents) {
+      result = result.filter((c) => c.headcount > 0);
+    }
+    if (filters?.hasRepeaters) {
+      result = result.filter((c) => c.repeaters > 0);
+    }
+    if (filters?.q?.trim()) {
+      const q = filters.q.trim().toLowerCase();
+      result = result.filter(
+        (c) =>
+          c.code.toLowerCase().includes(q) ||
+          formatClassCodeAr(c.code).includes(filters.q!.trim()) ||
+          (c.level && c.level.toLowerCase().includes(q)) ||
+          (c.stream && c.stream.toLowerCase().includes(q)),
+      );
     }
 
     return result;

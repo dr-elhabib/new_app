@@ -41,8 +41,18 @@ export class JournalController {
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('type') type?: string,
-  ): Promise<JournalEntryView[]> {
-    return this.journal.list(scope, { from, to, type });
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.journal.list(scope, {
+      from,
+      to,
+      type,
+      q,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   @Get('reports/:kind')

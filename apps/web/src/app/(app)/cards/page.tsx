@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { TechnicalCardDetail, TechnicalCardOrigin, TechnicalCardRow } from '@oriachad/shared';
@@ -17,7 +17,7 @@ function CardsContent() {
   const [cards, setCards] = useState<TechnicalCardRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [_creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [originFilter, setOriginFilter] = useState<'ALL' | TechnicalCardOrigin>('ALL');
   const [groupByOrigin, setGroupByOrigin] = useState(false);
@@ -26,11 +26,16 @@ function CardsContent() {
 
   const load = useCallback(() => {
     setLoading(true);
-    apiFetch<TechnicalCardRow[]>('/cards')
+    const params = new URLSearchParams();
+    if (originFilter !== 'ALL') params.set('origin', originFilter);
+    if (q.trim()) params.set('q', q.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
+    apiFetch<TechnicalCardRow[]>(`/cards${qs}`)
       .then(setCards)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : 'فشل تحميل البطاقات.'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [originFilter, q]);
 
   useEffect(load, [load]);
 
@@ -60,23 +65,15 @@ function CardsContent() {
     }
   };
 
-  const filteredCards = cards
-    .filter((c) => {
-      if (originFilter !== 'ALL' && c.origin !== originFilter) return false;
-      if (!q.trim()) return true;
-      const search = q.trim().toLowerCase();
-      return (
-        c.titleAr.toLowerCase().includes(search) ||
-        (c.category && c.category.toLowerCase().includes(search))
-      );
-    })
-    .sort((a, b) => {
+  const filteredCards = useMemo(() => {
+    return [...cards].sort((a, b) => {
       if (groupByOrigin) {
         const comp = a.origin.localeCompare(b.origin);
         if (comp !== 0) return comp;
       }
       return a.titleAr.localeCompare(b.titleAr);
     });
+  }, [cards, groupByOrigin]);
 
   return (
     <div className="space-y-4">

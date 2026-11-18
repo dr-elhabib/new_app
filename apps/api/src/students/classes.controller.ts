@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   archiveClassSchema,
@@ -27,8 +28,19 @@ export class ClassesController {
   constructor(private readonly classesService: ClassesService) {}
 
   @Get()
-  async list(@Scope() scope: OwnerScope): Promise<ClassRow[]> {
-    return this.classesService.list(scope);
+  async list(
+    @Scope() scope: OwnerScope,
+    @Query('level') level?: string,
+    @Query('q') q?: string,
+    @Query('hasStudents') hasStudents?: string,
+    @Query('hasRepeaters') hasRepeaters?: string,
+  ): Promise<ClassRow[]> {
+    return this.classesService.list(scope, {
+      level,
+      q,
+      hasStudents: hasStudents === 'true',
+      hasRepeaters: hasRepeaters === 'true',
+    });
   }
 
   @Get(':id')

@@ -201,12 +201,23 @@ export type InterviewExport = Omit<InterviewView, 'confidentialNotes'>;
 
 // --- Follow-ups (2.24) ---
 
+export const followUpKindEnum = z.enum(['INDIVIDUAL', 'GROUP']);
+export type FollowUpKind = z.infer<typeof followUpKindEnum>;
+
 export const followUpCreateSchema = z.object({
-  studentId: z.number().int().positive(),
+  kind: followUpKindEnum.default('INDIVIDUAL'),
+  studentId: z.number().int().positive().nullable().optional(),
+  groupId: z.number().int().positive().nullable().optional(),
+  diagnosisId: z.number().int().positive().nullable().optional(),
   titleAr: z.string().trim().min(1).max(255),
+  description: z.string().trim().max(4000).nullable().optional(),
+  resourceUrl: z.string().url().nullable().optional(),
   /** Link an existing interview of the same student to the new follow-up. */
   fromInterviewId: z.number().int().positive().optional(),
-});
+}).refine(
+  (v) => (v.kind === 'INDIVIDUAL' ? !!v.studentId : !!v.groupId),
+  { path: ['studentId'], message: 'studentId required for INDIVIDUAL, groupId for GROUP' },
+);
 export type FollowUpCreateInput = z.infer<typeof followUpCreateSchema>;
 
 export const followUpCloseSchema = z.object({
@@ -219,9 +230,17 @@ export type FollowUpStatus = 'OPEN' | 'RESOLVED' | 'REFERRED';
 
 export interface FollowUpRow {
   id: number;
-  studentId: number;
-  studentName: string;
+  number: number;
+  kind: FollowUpKind;
+  studentId: number | null;
+  studentName: string | null;
+  groupId: number | null;
+  groupName: string | null;
+  diagnosisId: number | null;
+  diagnosisTitle: string | null;
   titleAr: string;
+  description: string | null;
+  resourceUrl: string | null;
   status: FollowUpStatus;
   openedOn: string;
   closedOn: string | null;

@@ -58,12 +58,17 @@ export default function DiagnosisRulesPage() {
     apiFetch<DiagnosisView>(`/admin/diagnoses/${diagnosisId}`)
       .then(setDiagnosis)
       .catch(() => undefined);
-    apiFetch<AnalysisRuleView[]>(`/admin/analysis-rules?diagnosisId=${diagnosisId}`)
+
+    const params = new URLSearchParams({ diagnosisId: String(diagnosisId) });
+    if (targetFilter !== 'ALL') params.set('target', targetFilter);
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+
+    apiFetch<AnalysisRuleView[]>(`/admin/analysis-rules?${params.toString()}`)
       .then(setRules)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
       );
-  }, [diagnosisId]);
+  }, [diagnosisId, targetFilter, searchQuery]);
 
   useEffect(() => {
     load();
@@ -148,16 +153,7 @@ export default function DiagnosisRulesPage() {
     setTargetFilter('ALL');
   };
 
-  const filteredRules = rules.filter((r) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      if (!r.textAr.toLowerCase().includes(q)) return false;
-    }
-    if (targetFilter !== 'ALL' && r.target !== targetFilter) {
-      return false;
-    }
-    return true;
-  });
+  const filteredRules = rules;
 
   return (
     <div className="space-y-4">
@@ -283,7 +279,7 @@ export default function DiagnosisRulesPage() {
       {/* Draft Rule Modal Dialog */}
       {draft && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-3xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <h2 className="text-lg font-bold text-foreground">
                 {editingId ? 'تعديل شرط الاقتراح' : 'إضافة شرط اقتراح جديد'}

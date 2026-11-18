@@ -89,13 +89,17 @@ export default function YearProgramPage() {
   const dragRef = useRef<Drag | null>(null);
 
   const load = useCallback(() => {
-    const q = statusFilter ? `?status=${statusFilter}` : '';
-    apiFetch<ProgramItemView[]>(`/program/year${q}`)
+    const params = new URLSearchParams();
+    if (statusFilter) params.set('status', statusFilter);
+    if (search.trim()) params.set('q', search.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
+    apiFetch<ProgramItemView[]>(`/program/year${qs}`)
       .then(setItems)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
       );
-  }, [statusFilter]);
+  }, [statusFilter, search]);
 
   useEffect(load, [load]);
 
@@ -203,20 +207,14 @@ export default function YearProgramPage() {
   };
 
   const filteredItems = useMemo(() => {
-    return items
-      .filter((item) => {
-        if (!search.trim()) return true;
-        const q = search.trim().toLowerCase();
-        return item.titleAr.toLowerCase().includes(q);
-      })
-      .sort((a, b) => {
-        if (groupByStatus) {
-          const comp = a.status.localeCompare(b.status);
-          if (comp !== 0) return comp;
-        }
-        return a.plannedStart.localeCompare(b.plannedStart);
-      });
-  }, [items, search, groupByStatus]);
+    return [...items].sort((a, b) => {
+      if (groupByStatus) {
+        const comp = a.status.localeCompare(b.status);
+        if (comp !== 0) return comp;
+      }
+      return a.plannedStart.localeCompare(b.plannedStart);
+    });
+  }, [items, groupByStatus]);
 
   const barFor = (item: ProgramItemView) => {
     if (!year) return null;

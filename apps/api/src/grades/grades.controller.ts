@@ -38,8 +38,10 @@ export class GradesController {
   async getCompleteness(
     @Scope() scope: OwnerScope,
     @Query('term') term?: string,
+    @Query('status') status?: string,
+    @Query('q') q?: string,
   ): Promise<{ locked: boolean; classes: Array<ClassCompleteness & { classCode: string }> }> {
-    return this.lockService.getCompleteness(scope, term || 'T1');
+    return this.lockService.getCompleteness(scope, term || 'T1', { status, q });
   }
 
   @Post('lock')

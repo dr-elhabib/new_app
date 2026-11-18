@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type {
   DiagnosisView,
@@ -11,11 +11,14 @@ import type {
 } from '@oriachad/shared';
 import { formatClassCodeAr } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { InterviewKanban } from '@/components/odoo/InterviewKanban';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState, OdooInput, OdooRadioGroup, OdooSelection, OdooTextarea } from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
+import { useUrlParam } from '@/lib/use-url-param';
 
 type InterviewListItem = Omit<InterviewView, 'id'> & { id: string };
 
@@ -27,6 +30,15 @@ export default function InterviewsListPage() {
   const [groupByKind, setGroupByKind] = useState(false);
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const [viewParam, setViewParam] = useUrlParam('view', 'list');
+  const [currentView, setCurrentView] = useState<OdooViewType>(
+    (viewParam as OdooViewType) || 'list',
+  );
+  const handleViewChange = (v: OdooViewType) => {
+    setCurrentView(v);
+    setViewParam(v);
+  };
 
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [newKind, setNewKind] = useState<'INDIVIDUAL' | 'GROUP'>('INDIVIDUAL');
@@ -43,33 +55,37 @@ export default function InterviewsListPage() {
 
   const [cancelTarget, setCancelTarget] = useState<number | null>(null);
 
-  const loadInterviews = useCallback(() => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (statusFilter !== 'ALL') params.set('status', statusFilter);
-
-    apiFetch<InterviewView[]>(`/interviews?${params.toString()}`)
-      .then((data) => setInterviews(data))
-      .catch((err: unknown) => {
-        setMsg({
-          type: 'err',
-          text: err instanceof Error ? err.message : 'فشل تحميل قائمة المقابلات.',
-        });
-      })
-      .finally(() => setLoading(false));
-  }, [statusFilter]);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    loadInterviews();
-  }, [loadInterviews]);
+    setLoading(true);
+    const qs = new URLSearchParams();
+    qs.set('limit', '50');
+    if (statusFilter !== 'ALL') qs.set('status', statusFilter);
+    if (kindFilter !== 'ALL') qs.set('kind', kindFilter);
+    if (search.trim()) qs.set('q', search.trim());
+
+    const timer = setTimeout(() => {
+      apiFetch<{ items: InterviewView[]; total: number }>(`/interviews?${qs}`)
+        .then((res) => setInterviews(res.items))
+        .catch((err: unknown) => {
+          setMsg({
+            type: 'err',
+            text: err instanceof Error ? err.message : 'فشل تحميل قائمة المقابلات.',
+          });
+        })
+        .finally(() => setLoading(false));
+    }, search.trim() ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [statusFilter, kindFilter, search, refreshKey]);
 
   useEffect(() => {
     if (!newModalOpen) return;
     apiFetch<DiagnosisView[]>('/diagnoses')
       .then(setDiagnoses)
       .catch(() => undefined);
-    apiFetch<GroupRow[]>('/groups')
-      .then(setGroups)
+    apiFetch<{ items: GroupRow[]; total: number }>('/groups?limit=100')
+      .then((res) => setGroups(res.items))
       .catch(() => undefined);
   }, [newModalOpen]);
 
@@ -125,7 +141,7 @@ export default function InterviewsListPage() {
       setNewNotes('');
       setNewScheduledAt('');
       setMsg({ type: 'ok', text: `تم إنشاء المقابلة رقم ${created.number} بنجاح.` });
-      loadInterviews();
+      setRefreshKey((k) => k + 1);
     } catch (err: unknown) {
       setMsg({
         type: 'err',
@@ -142,7 +158,7 @@ export default function InterviewsListPage() {
       await apiFetch(`/interviews/${cancelTarget}/cancel`, { method: 'POST' });
       setMsg({ type: 'ok', text: 'تم إلغاء المقابلة بنجاح.' });
       setCancelTarget(null);
-      loadInterviews();
+      setRefreshKey((k) => k + 1);
     } catch (err: unknown) {
       setMsg({
         type: 'err',
@@ -151,23 +167,13 @@ export default function InterviewsListPage() {
     }
   };
 
-  const filtered = interviews
-    .filter((item) => {
-      if (kindFilter !== 'ALL' && item.kind !== kindFilter) return false;
-      if (!search) return true;
-      const q = search.toLowerCase();
-      const num = String(item.number);
-      const fmt = item.formattedNumber?.toLowerCase() ?? '';
-      const studentName = item.student?.fullName.toLowerCase() ?? '';
-      return num.includes(q) || fmt.includes(q) || studentName.includes(q);
-    })
-    .sort((a, b) => {
-      if (groupByKind) {
+  const sorted = groupByKind
+    ? [...interviews].sort((a, b) => {
         const comp = a.kind.localeCompare(b.kind);
         if (comp !== 0) return comp;
-      }
-      return b.number - a.number;
-    });
+        return b.number - a.number;
+      })
+    : interviews;
 
   const columns: OdooListColumn<InterviewListItem>[] = [
     {
@@ -358,6 +364,9 @@ export default function InterviewsListPage() {
           if (id.startsWith('kind-')) setKindFilter('ALL');
           else setStatusFilter('ALL');
         }}
+        currentView={currentView}
+        onViewChange={handleViewChange}
+        availableViews={['kanban', 'list']}
         primaryAction={{
           label: '+ مقابلة جديدة',
           onClick: () => setNewModalOpen(true),
@@ -398,7 +407,7 @@ export default function InterviewsListPage() {
 
       <div className="flex items-center justify-between px-1">
         <span className="text-xs text-muted-foreground">
-          إجمالي النتائج: <strong className="text-foreground">{filtered.length}</strong> مقابلة
+          إجمالي النتائج: <strong className="text-foreground">{sorted.length}</strong> مقابلة
         </span>
       </div>
 
@@ -406,17 +415,22 @@ export default function InterviewsListPage() {
         <div className="p-12 text-center text-muted-foreground text-sm">
           جاري تحميل المقابلات…
         </div>
-      ) : filtered.length === 0 ? (
+      ) : sorted.length === 0 ? (
         <OdooEmptyState
           title="لا توجد مقابلات مسجلة"
           description="لا توجد مقابلات مسجلة تطابق معايير البحث."
           actionLabel="+ مقابلة جديدة"
           onAction={() => setNewModalOpen(true)}
         />
+      ) : currentView === 'kanban' ? (
+        <InterviewKanban
+          items={sorted}
+          onCancel={(id) => setCancelTarget(id)}
+        />
       ) : (
         <OdooListView<InterviewListItem>
           columns={columns}
-          data={filtered.map((item) => ({ ...item, id: String(item.id) }))}
+          data={sorted.map((item) => ({ ...item, id: String(item.id) }))}
           emptyMessage="لا توجد مقابلات مسجلة تطابق معايير البحث."
         />
       )}
@@ -437,7 +451,7 @@ export default function InterviewsListPage() {
       {/* New Interview Modal */}
       {newModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-lg font-bold text-foreground">برمجة مقابلة جديدة</h2>

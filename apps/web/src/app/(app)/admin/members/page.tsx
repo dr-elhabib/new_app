@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AccountStatus, type MemberRow, type SchoolType } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
@@ -30,7 +30,7 @@ export default function AdminMembersPage() {
   const [groupByWilaya, setGroupByWilaya] = useState(false);
 
   const [members, setMembers] = useState<MemberRow[]>([]);
-  const [total, setTotal] = useState(0);
+  const [_total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,6 +59,7 @@ export default function AdminMembersPage() {
       pageSize: '50',
     });
     if (wilaya) query.set('wilaya', wilaya);
+    if (search.trim()) query.set('q', search.trim());
 
     apiFetch<{ items: MemberRow[]; total: number }>(`/admin/members?${query.toString()}`)
       .then((res) => {
@@ -74,7 +75,7 @@ export default function AdminMembersPage() {
 
   useEffect(() => {
     loadMembers();
-  }, [selectedStatus, wilaya]);
+  }, [selectedStatus, wilaya, search]);
 
   const handleBulkActivate = async () => {
     if (selectedIds.length === 0) return;
@@ -141,19 +142,8 @@ export default function AdminMembersPage() {
     }
   };
 
-  const filteredMembers = members
-    .filter((m) => {
-      if (!search.trim()) return true;
-      const q = search.trim().toLowerCase();
-      return (
-        m.fullName.toLowerCase().includes(q) ||
-        m.email.toLowerCase().includes(q) ||
-        (m.phone && m.phone.toLowerCase().includes(q)) ||
-        (m.establishmentName && m.establishmentName.toLowerCase().includes(q)) ||
-        (m.wilaya && m.wilaya.toLowerCase().includes(q))
-      );
-    })
-    .sort((a, b) => {
+  const filteredMembers = useMemo(() => {
+    return [...members].sort((a, b) => {
       if (groupByWilaya) {
         const wilA = a.wilaya || '';
         const wilB = b.wilaya || '';
@@ -162,6 +152,7 @@ export default function AdminMembersPage() {
       }
       return a.fullName.localeCompare(b.fullName);
     });
+  }, [members, groupByWilaya]);
 
   const filterOptions = [
     ...(Object.keys(STATUS_LABELS) as AccountStatus[]).map((st) => ({
@@ -417,7 +408,7 @@ export default function AdminMembersPage() {
       {/* Reject Reason Modal */}
       {rejectingUserId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-base font-bold text-foreground">رفض طلب التسجيل</h2>

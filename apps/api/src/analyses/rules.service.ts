@@ -24,7 +24,12 @@ export class RulesService {
     return Object.fromEntries(rows.map((r) => [r.code, r.nameAr]));
   }
 
-  async list(q: { analysis?: string; diagnosisId?: number }): Promise<AnalysisRuleView[]> {
+  async list(q: {
+    analysis?: string;
+    diagnosisId?: number;
+    target?: string;
+    q?: string;
+  }): Promise<AnalysisRuleView[]> {
     const rows = await this.db
       .select()
       .from(analysisRules)
@@ -33,10 +38,16 @@ export class RulesService {
           isNull(analysisRules.archivedAt),
           q.analysis ? eq(analysisRules.analysis, q.analysis as RuleRow['analysis']) : undefined,
           q.diagnosisId ? eq(analysisRules.diagnosisId, q.diagnosisId) : undefined,
+          q.target && q.target !== 'ALL' ? eq(analysisRules.target, q.target as RuleRow['target']) : undefined,
         ),
       )
       .orderBy(asc(analysisRules.analysis), asc(analysisRules.position), asc(analysisRules.id));
-    return this.views(rows);
+    let views = await this.views(rows);
+    if (q.q?.trim()) {
+      const needle = q.q.trim().toLowerCase();
+      views = views.filter((r) => r.textAr.toLowerCase().includes(needle));
+    }
+    return views;
   }
 
   /** Active rules of one analysis for an adviser's school type (its own type or ALL). */

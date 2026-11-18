@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   type AudienceDto,
@@ -60,8 +61,8 @@ export class CardLookupsController {
 
   @Get('tc-categories')
   @Roles(UserRole.ADMIN, UserRole.ADVISER)
-  listTcCategories(): Promise<TcCategoryDto[]> {
-    return this.svc.listTcCategories();
+  listTcCategories(@Query('q') q?: string): Promise<TcCategoryDto[]> {
+    return this.svc.listTcCategories(q);
   }
 
   @Post('tc-categories')
@@ -93,8 +94,8 @@ export class CardLookupsController {
 
   @Get('audiences')
   @Roles(UserRole.ADMIN, UserRole.ADVISER)
-  listAudiences(): Promise<AudienceDto[]> {
-    return this.svc.listAudiences();
+  listAudiences(@Query('q') q?: string): Promise<AudienceDto[]> {
+    return this.svc.listAudiences(q);
   }
 
   @Post('audiences')
@@ -126,8 +127,8 @@ export class CardLookupsController {
 
   @Get('general-objectives')
   @Roles(UserRole.ADMIN, UserRole.ADVISER)
-  listGeneralObjectives(): Promise<GeneralObjectiveDto[]> {
-    return this.svc.listGeneralObjectives();
+  listGeneralObjectives(@Query('q') q?: string): Promise<GeneralObjectiveDto[]> {
+    return this.svc.listGeneralObjectives(q);
   }
 
   @Post('general-objectives')
@@ -185,8 +186,8 @@ export class CardLookupsController {
 
   @Get('human-tools')
   @Roles(UserRole.ADMIN, UserRole.ADVISER)
-  listHumanTools(): Promise<HumanToolDto[]> {
-    return this.svc.listHumanTools();
+  listHumanTools(@Query('q') q?: string): Promise<HumanToolDto[]> {
+    return this.svc.listHumanTools(q);
   }
 
   @Post('human-tools')
@@ -253,8 +254,8 @@ export class CardLookupsController {
 
   @Get('official-texts')
   @Roles(UserRole.ADMIN, UserRole.ADVISER)
-  listOfficialTexts(): Promise<OfficialTextDto[]> {
-    return this.svc.listOfficialTexts();
+  listOfficialTexts(@Query('q') q?: string): Promise<OfficialTextDto[]> {
+    return this.svc.listOfficialTexts(q);
   }
 
   @Post('official-texts')

@@ -34,10 +34,15 @@ export class YearProgramController {
   /** `view` (timeline | list) is a display choice; both get the same items. */
   @Get()
   @AllowPreviousYear()
-  list(@Scope() scope: OwnerScope, @Query('status') status?: string): Promise<ProgramItemView[]> {
+  list(
+    @Scope() scope: OwnerScope,
+    @Query('status') status?: string,
+    @Query('q') q?: string,
+  ): Promise<ProgramItemView[]> {
     return this.program.list(
       scope,
       status && STATUSES.has(status) ? (status as TaskStatus) : undefined,
+      q,
     );
   }
 

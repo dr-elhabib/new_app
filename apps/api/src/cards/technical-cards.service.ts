@@ -18,7 +18,7 @@ import {
   type TechnicalCardStepDto,
   type UpdateTechnicalCardInput,
 } from '@oriachad/shared';
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -524,17 +524,29 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     await this.copyJoinsFromReference(this.db, refCardId, technicalCardId);
   }
 
-  async list(scope: OwnerScope): Promise<TechnicalCardRow[]> {
+  async list(scope: OwnerScope, filters?: { origin?: string; q?: string }): Promise<TechnicalCardRow[]> {
+    const conditions = [
+      eq(technicalCards.adviserId, scope.adviserId),
+      eq(technicalCards.schoolYearId, scope.yearId),
+      isNull(technicalCards.archivedAt),
+    ];
+    if (filters?.origin && filters.origin !== 'ALL') {
+      conditions.push(eq(technicalCards.origin, filters.origin as never));
+    }
+    if (filters?.q?.trim()) {
+      const q = `%${filters.q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(technicalCards.titleAr, q),
+          ilike(technicalCards.category, q),
+        )!,
+      );
+    }
+
     const cards = await this.db
       .select()
       .from(technicalCards)
-      .where(
-        and(
-          eq(technicalCards.adviserId, scope.adviserId),
-          eq(technicalCards.schoolYearId, scope.yearId),
-          isNull(technicalCards.archivedAt),
-        ),
-      );
+      .where(and(...conditions));
 
     const result: TechnicalCardRow[] = [];
     for (const card of cards) {

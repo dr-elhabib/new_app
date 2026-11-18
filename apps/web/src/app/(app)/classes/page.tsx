@@ -35,11 +35,24 @@ function ClassesContent() {
   const [classToArchive, setClassToArchive] = useState<ClassRow | null>(null);
   const [targetClassId, setTargetClassId] = useState<number | ''>('');
   const [archiving, setArchiving] = useState(false);
+  const [allLevels, setAllLevels] = useState<string[]>([]);
 
   const loadClasses = () => {
     setLoading(true);
-    apiFetch<ClassRow[]>('/classes')
-      .then(setClassesList)
+    const params = new URLSearchParams();
+    if (selectedLevel) params.set('level', selectedLevel);
+    if (hasStudentsOnly) params.set('hasStudents', 'true');
+    if (hasRepeatersOnly) params.set('hasRepeaters', 'true');
+    if (q.trim()) params.set('q', q.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
+    apiFetch<ClassRow[]>(`/classes${qs}`)
+      .then((data) => {
+        setClassesList(data);
+        if (allLevels.length === 0 && !selectedLevel && !hasStudentsOnly && !hasRepeatersOnly && !q.trim()) {
+          setAllLevels(Array.from(new Set(data.map((cls) => cls.level).filter(Boolean))) as string[]);
+        }
+      })
       .catch((err: unknown) => {
         setMsg({
           type: 'err',
@@ -51,7 +64,7 @@ function ClassesContent() {
 
   useEffect(() => {
     loadClasses();
-  }, []);
+  }, [selectedLevel, hasStudentsOnly, hasRepeatersOnly, q]);
 
   const handleArchive = async () => {
     if (!classToArchive) return;
@@ -79,32 +92,19 @@ function ClassesContent() {
     }
   };
 
-  const distinctLevels = Array.from(
-    new Set(classesList.map((cls) => cls.level).filter(Boolean)),
+  const distinctLevels = (
+    allLevels.length > 0
+      ? allLevels
+      : Array.from(new Set(classesList.map((cls) => cls.level).filter(Boolean)))
   ) as string[];
 
-  const filteredClasses = classesList
-    .filter((cls) => {
-      if (selectedLevel && cls.level !== selectedLevel) return false;
-      if (hasStudentsOnly && cls.headcount === 0) return false;
-      if (hasRepeatersOnly && cls.repeaters === 0) return false;
-
-      if (!q.trim()) return true;
-      const query = q.trim().toLowerCase();
-      return (
-        cls.code.toLowerCase().includes(query) ||
-        formatClassCodeAr(cls.code).includes(q.trim()) ||
-        (cls.level && cls.level.toLowerCase().includes(query)) ||
-        (cls.stream && cls.stream.toLowerCase().includes(query))
-      );
-    })
-    .sort((a, b) => {
-      if (groupByLevel) {
-        const levelComp = (a.level || '').localeCompare(b.level || '');
-        if (levelComp !== 0) return levelComp;
-      }
-      return a.code.localeCompare(b.code);
-    });
+  const filteredClasses = [...classesList].sort((a, b) => {
+    if (groupByLevel) {
+      const levelComp = (a.level || '').localeCompare(b.level || '');
+      if (levelComp !== 0) return levelComp;
+    }
+    return a.code.localeCompare(b.code);
+  });
 
   const filterOptions = [
     { id: 'has_students', label: 'أقسام بها تلاميذ', active: hasStudentsOnly },

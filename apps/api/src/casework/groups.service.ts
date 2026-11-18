@@ -32,13 +32,40 @@ export class GroupsService {
     private readonly interviewsService: InterviewsService,
   ) {}
 
-  async list(scope: OwnerScope): Promise<GroupRow[]> {
-    const groups = await this.db
-      .select()
-      .from(guidanceGroups)
-      .where(and(ownedBy(guidanceGroups, scope), isNull(guidanceGroups.archivedAt)))
-      .orderBy(desc(guidanceGroups.id));
-    return Promise.all(groups.map((g) => this.row(g)));
+  async list(
+    scope: OwnerScope,
+    query?: { q?: string; source?: string; page?: number; limit?: number },
+  ): Promise<{ items: GroupRow[]; total: number }> {
+    const page = Math.max(1, Number(query?.page || 1));
+    const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));
+    const offset = (page - 1) * limit;
+
+    const conditions = [ownedBy(guidanceGroups, scope), isNull(guidanceGroups.archivedAt)];
+    if (query?.source) {
+      conditions.push(eq(guidanceGroups.source, query.source as 'CLASS' | 'LIST' | 'DIAGNOSIS' | 'ANALYSIS'));
+    }
+    if (query?.q) {
+      conditions.push(sql`${guidanceGroups.nameAr} ilike ${'%' + query.q.trim() + '%'}`);
+    }
+
+    const [groups, [countRow]] = await Promise.all([
+      this.db
+        .select()
+        .from(guidanceGroups)
+        .where(and(...conditions))
+        .orderBy(desc(guidanceGroups.id))
+        .limit(limit)
+        .offset(offset),
+      this.db
+        .select({ count: sql<number>`count(*)` })
+        .from(guidanceGroups)
+        .where(and(...conditions)),
+    ]);
+
+    return {
+      items: await Promise.all(groups.map((g) => this.row(g))),
+      total: Number(countRow?.count ?? 0),
+    };
   }
 
   async create(scope: OwnerScope, input: GroupCreateInput): Promise<GroupView> {

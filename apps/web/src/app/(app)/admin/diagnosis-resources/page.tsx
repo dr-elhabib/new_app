@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type {
   DirectionShedDto,
   RequiredProcedureDto,
@@ -60,11 +60,12 @@ export default function AdminDiagnosisResourcesPage() {
 
   const loadAll = useCallback(() => {
     setLoading(true);
+    const qParam = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
     Promise.all([
-      apiFetch<SupportStudentDto[]>('/admin/support-students'),
-      apiFetch<SupportCounselorDto[]>('/admin/support-counselors'),
-      apiFetch<RequiredProcedureDto[]>('/admin/required-procedures'),
-      apiFetch<DirectionShedDto[]>('/admin/direction-sheds'),
+      apiFetch<SupportStudentDto[]>(`/admin/support-students${qParam}`),
+      apiFetch<SupportCounselorDto[]>(`/admin/support-counselors${qParam}`),
+      apiFetch<RequiredProcedureDto[]>(`/admin/required-procedures${qParam}`),
+      apiFetch<DirectionShedDto[]>(`/admin/direction-sheds${qParam}`),
     ])
       .then(([ss, sc, rp, ds]) => {
         setSupportStudents(Array.isArray(ss) ? ss : []);
@@ -79,7 +80,7 @@ export default function AdminDiagnosisResourcesPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [search]);
 
   useEffect(() => {
     loadAll();
@@ -164,24 +165,10 @@ export default function AdminDiagnosisResourcesPage() {
     }
   };
 
-  const filterBySearch = useCallback(
-    <T extends BaseResource>(list: T[]): T[] => {
-      const q = search.trim().toLowerCase();
-      if (!q) return list;
-      return list.filter(
-        (item) =>
-          item.nameAr.toLowerCase().includes(q) ||
-          (item.fileName && item.fileName.toLowerCase().includes(q)) ||
-          (item.fileType && item.fileType.toLowerCase().includes(q)),
-      );
-    },
-    [search],
-  );
-
-  const filteredSupportStudents = useMemo(() => filterBySearch(supportStudents), [filterBySearch, supportStudents]);
-  const filteredSupportCounselors = useMemo(() => filterBySearch(supportCounselors), [filterBySearch, supportCounselors]);
-  const filteredRequiredProcedures = useMemo(() => filterBySearch(requiredProcedures), [filterBySearch, requiredProcedures]);
-  const filteredDirectionSheds = useMemo(() => filterBySearch(directionSheds), [filterBySearch, directionSheds]);
+  const filteredSupportStudents = supportStudents;
+  const filteredSupportCounselors = supportCounselors;
+  const filteredRequiredProcedures = requiredProcedures;
+  const filteredDirectionSheds = directionSheds;
 
   const supportColumns = (type: ResourceType, originalList: BaseResource[]): OdooListColumn<ResourceListItem>[] => [
     {
@@ -410,7 +397,7 @@ export default function AdminDiagnosisResourcesPage() {
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">

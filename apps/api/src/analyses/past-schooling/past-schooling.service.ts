@@ -47,7 +47,7 @@ export class PastSchoolingService {
     private readonly interviews: InterviewsService,
   ) {}
 
-  async get(scope: OwnerScope): Promise<PastSchoolingResponse & { resolved?: ResolvedRule[] }> {
+  async get(scope: OwnerScope, q?: string): Promise<PastSchoolingResponse & { resolved?: ResolvedRule[] }> {
     // Past years are history only (decision 0.14); saved results arrive with 3.4.
     if (scope.readOnly) return { readiness: [{ code: 'PAST_YEAR_HISTORY_ONLY', level: 'OK' }], result: null };
 
@@ -160,7 +160,17 @@ export class PastSchoolingService {
       })),
       professorClasses,
     };
-    return { readiness, result: calculatePastSchooling(input, resolved), rules: rulesText, resolved };
+    const calculated = calculatePastSchooling(input, resolved);
+    if (calculated && q?.trim()) {
+      const needle = q.trim().toLowerCase();
+      calculated.findings = calculated.findings.filter(
+        (f) =>
+          f.target.labelAr.toLowerCase().includes(needle) ||
+          f.diagnosis.titleAr.toLowerCase().includes(needle) ||
+          f.whyAr.toLowerCase().includes(needle),
+      );
+    }
+    return { readiness, result: calculated, rules: rulesText, resolved };
   }
 
   /** Creates (or returns) the group a rule proposes, with its diagnosis; one group per rule (bug 3). */

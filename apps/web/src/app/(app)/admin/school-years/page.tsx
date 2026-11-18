@@ -82,7 +82,12 @@ export default function AdminSchoolYearsPage() {
   const loadYears = () => {
     setLoading(true);
     setError(null);
-    apiFetch<SchoolYearRow[]>('/admin/school-years')
+    const params = new URLSearchParams();
+    if (statusFilter !== 'ALL') params.set('status', statusFilter);
+    if (search.trim()) params.set('q', search.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
+    apiFetch<SchoolYearRow[]>(`/admin/school-years${qs}`)
       .then(setYears)
       .catch((err) => setError(err.message || 'فشل تحميل السنوات الدراسية'))
       .finally(() => setLoading(false));
@@ -90,7 +95,7 @@ export default function AdminSchoolYearsPage() {
 
   useEffect(() => {
     loadYears();
-  }, []);
+  }, [statusFilter, search]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -333,13 +338,7 @@ export default function AdminSchoolYearsPage() {
     },
   ];
 
-  const filteredYears = years.filter((y) => {
-    if (statusFilter === 'PUBLISHED' && !y.published) return false;
-    if (statusFilter === 'DRAFT' && y.published) return false;
-    if (!search.trim()) return true;
-    const q = search.trim().toLowerCase();
-    return y.label.toLowerCase().includes(q);
-  });
+  const filteredYears = years;
 
   return (
     <div className="space-y-6">

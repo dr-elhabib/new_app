@@ -33,9 +33,18 @@ export class ProfessorsController {
     @Scope() scope: OwnerScope,
     @Query('subject') subject?: string,
     @Query('active') active?: string,
-  ): Promise<ProfessorRow[]> {
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
     const activeBool = active !== undefined ? active === 'true' : undefined;
-    return this.professorsService.list(scope, { subject, active: activeBool });
+    return this.professorsService.list(scope, {
+      subject,
+      active: activeBool,
+      q,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   @Get(':id')

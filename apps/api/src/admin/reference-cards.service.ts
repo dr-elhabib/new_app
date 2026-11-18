@@ -16,7 +16,7 @@ import {
   type TcCategoryDto,
   type UpdateCardInput,
 } from '@oriachad/shared';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -58,13 +58,23 @@ export class ReferenceCardsService {
     private readonly events: AppEvents,
   ) {}
 
-  async list(filters?: { audience?: string; category?: string }): Promise<ReferenceCardDto[]> {
+  async list(filters?: { audience?: string; category?: string; q?: string }): Promise<ReferenceCardDto[]> {
     const conditions = [isNull(referenceCards.archivedAt)];
     if (filters?.audience) {
       conditions.push(eq(referenceCards.audience, filters.audience as never));
     }
     if (filters?.category) {
       conditions.push(eq(referenceCards.category, filters.category));
+    }
+    if (filters?.q?.trim()) {
+      const q = `%${filters.q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(referenceCards.titleAr, q),
+          ilike(referenceCards.code, q),
+          ilike(referenceCards.category, q),
+        )!,
+      );
     }
 
     const cards = await this.db

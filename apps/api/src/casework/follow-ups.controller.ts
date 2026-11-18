@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import {
   type FollowUpCloseInput,
   followUpCloseSchema,
@@ -20,8 +20,23 @@ export class FollowUpsController {
 
   @Get()
   @AllowPreviousYear()
-  list(@Scope() scope: OwnerScope): Promise<FollowUpRow[]> {
-    return this.followUps.list(scope);
+  list(
+    @Scope() scope: OwnerScope,
+    @Query('q') q?: string,
+    @Query('status') status?: string,
+    @Query('kind') kind?: string,
+    @Query('stale') stale?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.followUps.list(scope, {
+      q,
+      status,
+      kind,
+      stale,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   @Post()

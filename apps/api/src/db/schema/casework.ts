@@ -131,7 +131,7 @@ export const guidanceGroupMembers = pgTable(
   (t) => [primaryKey({ columns: [t.groupId, t.studentId] })],
 );
 
-/** A student's guidance follow-up (2.24): interviews linked over time, closed with a summary. */
+/** A guidance follow-up (2.24): interviews linked over time, closed with a summary. */
 export const followUps = pgTable(
   'follow_ups',
   {
@@ -142,10 +142,17 @@ export const followUps = pgTable(
     schoolYearId: integer('school_year_id')
       .notNull()
       .references(() => schoolYears.id, { onDelete: 'cascade' }),
-    studentId: integer('student_id')
+    number: integer('number').notNull().default(0),
+    kind: varchar('kind', { length: 20 })
+      .$type<'INDIVIDUAL' | 'GROUP'>()
       .notNull()
-      .references(() => students.id, { onDelete: 'cascade' }),
+      .default('INDIVIDUAL'),
+    studentId: integer('student_id').references(() => students.id, { onDelete: 'cascade' }),
+    groupId: integer('group_id').references((): AnyPgColumn => guidanceGroups.id, { onDelete: 'set null' }),
+    diagnosisId: integer('diagnosis_id').references(() => diagnoses.id, { onDelete: 'set null' }),
     titleAr: varchar('title_ar', { length: 255 }).notNull(),
+    description: text('description'),
+    resourceUrl: text('resource_url'),
     openedOn: date('opened_on').notNull(),
     closedOn: date('closed_on'),
     closeSummary: text('close_summary'),
@@ -161,6 +168,8 @@ export const followUps = pgTable(
   (t) => [
     index('follow_ups_adviser_year_idx').on(t.adviserId, t.schoolYearId),
     index('follow_ups_student_idx').on(t.studentId),
+    index('follow_ups_group_idx').on(t.groupId),
+    index('follow_ups_diagnosis_idx').on(t.diagnosisId),
   ],
 );
 

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Loader2, X, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -40,12 +41,13 @@ export const OdooMany2One: React.FC<OdooMany2OneProps> = ({
   const [isLoading, setIsLoading] = React.useState(false);
   const [isOpen, setIsOpen] = React.useState(false);
   const [highlightedIndex, setHighlightedIndex] = React.useState(-1);
+  const [dropdownStyle, setDropdownStyle] = React.useState<React.CSSProperties>({});
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
   const debounceTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
-  // Unmount cleanup for debounce timer
   React.useEffect(() => {
     return () => {
       if (debounceTimerRef.current) {
@@ -54,7 +56,6 @@ export const OdooMany2One: React.FC<OdooMany2OneProps> = ({
     };
   }, []);
 
-  // Sync initialLabel or value changes
   React.useEffect(() => {
     if (value === null) {
       setSelectedLabel('');
@@ -65,13 +66,39 @@ export const OdooMany2One: React.FC<OdooMany2OneProps> = ({
     }
   }, [value, initialLabel]);
 
-  // Close dropdown on click outside
+  const updateDropdownPosition = React.useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    setDropdownStyle({
+      position: 'fixed',
+      top: rect.bottom + 4,
+      left: rect.left,
+      width: rect.width,
+      zIndex: 9999,
+    });
+  }, []);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    updateDropdownPosition();
+    const onScrollOrResize = () => updateDropdownPosition();
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, [isOpen, updateDropdownPosition]);
+
   React.useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current && !containerRef.current.contains(target) &&
+        dropdownRef.current && !dropdownRef.current.contains(target)
+      ) {
         setIsOpen(false);
         setHighlightedIndex(-1);
-        // Reset input to current selected label
         setInputText(selectedLabel);
       }
     };
@@ -148,6 +175,45 @@ export const OdooMany2One: React.FC<OdooMany2OneProps> = ({
       setInputText(selectedLabel);
     }
   };
+
+  const dropdown = isOpen && !readOnly && !disabled ? createPortal(
+    <div
+      ref={dropdownRef}
+      role="listbox"
+      style={dropdownStyle}
+      className="max-h-56 overflow-auto rounded-md border border-border bg-card p-1 text-foreground shadow-lg"
+    >
+      {results.length === 0 && !isLoading ? (
+        <div className="py-2 px-3 text-xs text-muted-foreground text-center">
+          لا توجد نتائج مطابقة
+        </div>
+      ) : (
+        results.map((opt, idx) => {
+          const isHighlighted = idx === highlightedIndex;
+          const isSelected = opt.id === value;
+
+          return (
+            <div
+              key={opt.id}
+              role="option"
+              aria-selected={isSelected}
+              onMouseEnter={() => setHighlightedIndex(idx)}
+              onClick={() => handleSelect(opt)}
+              className={cn(
+                'flex items-center justify-between gap-2 rounded px-2.5 py-1.5 text-sm cursor-pointer transition-colors select-none',
+                isHighlighted ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/50',
+                isSelected && 'font-semibold text-primary',
+              )}
+            >
+              <span className="truncate">{opt.label}</span>
+              {isSelected && <span className="text-xs text-primary font-bold">✓</span>}
+            </div>
+          );
+        })
+      )}
+    </div>,
+    document.body,
+  ) : null;
 
   return (
     <div ref={containerRef} className={cn('relative w-full', className)}>
@@ -231,42 +297,7 @@ export const OdooMany2One: React.FC<OdooMany2OneProps> = ({
         )}
       </div>
 
-      {/* Popover Dropdown */}
-      {isOpen && !readOnly && !disabled && (
-        <div
-          role="listbox"
-          className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md transition-opacity"
-        >
-          {results.length === 0 && !isLoading ? (
-            <div className="py-2 px-3 text-xs text-muted-foreground text-center">
-              لا توجد نتائج مطابقة
-            </div>
-          ) : (
-            results.map((opt, idx) => {
-              const isHighlighted = idx === highlightedIndex;
-              const isSelected = opt.id === value;
-
-              return (
-                <div
-                  key={opt.id}
-                  role="option"
-                  aria-selected={isSelected}
-                  onMouseEnter={() => setHighlightedIndex(idx)}
-                  onClick={() => handleSelect(opt)}
-                  className={cn(
-                    'flex items-center justify-between gap-2 rounded px-2.5 py-1.5 text-sm cursor-pointer transition-colors select-none',
-                    isHighlighted ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/50',
-                    isSelected && 'font-semibold text-primary',
-                  )}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  {isSelected && <span className="text-xs text-primary font-bold">✓</span>}
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
+      {dropdown}
     </div>
   );
 };

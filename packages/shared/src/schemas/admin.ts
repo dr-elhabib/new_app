@@ -19,6 +19,7 @@ export const membersFilterSchema = z.object({
   status: z.nativeEnum(AccountStatus).optional().default(AccountStatus.PENDING),
   wilaya: z.string().optional(),
   schoolType: z.nativeEnum(SchoolType).optional(),
+  q: z.string().optional(),
   page: z.coerce.number().int().positive().optional().default(1),
   pageSize: z.coerce.number().int().positive().max(100).optional().default(20),
 });

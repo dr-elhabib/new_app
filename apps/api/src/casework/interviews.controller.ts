@@ -64,12 +64,20 @@ export class InterviewsController {
     @Query('to') to?: string,
     @Query('studentId') studentId?: string,
     @Query('status') status?: InterviewStatus,
-  ): Promise<InterviewView[]> {
+    @Query('kind') kind?: string,
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
     return this.interviewsService.list(scope, {
       from,
       to,
       studentId: studentId ? Number(studentId) : undefined,
       status,
+      kind: kind as 'INDIVIDUAL' | 'GROUP' | undefined,
+      q,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
     });
   }
 

@@ -37,8 +37,9 @@ export class ReferenceCardsController {
   async list(
     @Query('audience') audience?: string,
     @Query('category') category?: string,
+    @Query('q') q?: string,
   ): Promise<ReferenceCardDto[]> {
-    return this.cardsService.list({ audience, category });
+    return this.cardsService.list({ audience, category, q });
   }
 
   @Get(':id')

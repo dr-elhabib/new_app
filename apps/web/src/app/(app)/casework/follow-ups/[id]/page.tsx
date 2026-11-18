@@ -84,8 +84,8 @@ export default function FollowUpDetailPage() {
   const [summary, setSummary] = useState('');
 
   const load = useCallback(() => {
-    apiFetch<FollowUpRow[]>('/follow-ups')
-      .then((rows) => setRow(rows.find((r) => r.id === Number(id)) ?? null))
+    apiFetch<{ items: FollowUpRow[]; total: number }>('/follow-ups?limit=100')
+      .then((res) => setRow(res.items.find((r) => r.id === Number(id)) ?? null))
       .catch(() => undefined);
     apiFetch<TimelineEntry[]>(`/follow-ups/${id}/timeline`)
       .then(setTimeline)
@@ -214,24 +214,52 @@ export default function FollowUpDetailPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
           <div className="lg:col-span-2 space-y-6">
             <div className="space-y-1">
-              <h1 className="text-2xl font-bold text-foreground">{row?.titleAr ?? 'متابعة'}</h1>
+              <h1 className="text-2xl font-bold text-foreground">
+                {row && <span className="text-muted-foreground font-mono text-base">#{row.number}</span>}{' '}
+                {row?.titleAr ?? 'متابعة'}
+              </h1>
               {row && (
-                <p className="text-sm text-muted-foreground">
-                  التلميذ:{' '}
-                  <Link
-                    href={`/students/${row.studentId}`}
-                    className="font-medium text-foreground hover:underline"
-                  >
-                    {row.studentName}
-                  </Link>
-                  {' · '}
-                  فُتحت بتاريخ: <span className="tabular-nums">{row.openedOn}</span>
-                  {row.closedOn && (
-                    <>
-                      {' · '}أُغلقت بتاريخ: <span className="tabular-nums">{row.closedOn}</span>
-                    </>
+                <div className="text-sm text-muted-foreground space-y-0.5">
+                  <p>
+                    {row.kind === 'GROUP' ? (
+                      <>المجموعة: <span className="font-medium text-foreground">{row.groupName}</span></>
+                    ) : (
+                      <>التلميذ:{' '}
+                        <Link
+                          href={`/students/${row.studentId}`}
+                          className="font-medium text-foreground hover:underline"
+                        >
+                          {row.studentName}
+                        </Link>
+                      </>
+                    )}
+                    {row.kind === 'GROUP' && (
+                      <span className="ms-2 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">جماعية</span>
+                    )}
+                    {' · '}
+                    فُتحت بتاريخ: <span className="tabular-nums">{row.openedOn}</span>
+                    {row.closedOn && (
+                      <>
+                        {' · '}أُغلقت بتاريخ: <span className="tabular-nums">{row.closedOn}</span>
+                      </>
+                    )}
+                  </p>
+                  {row.diagnosisTitle && (
+                    <p>
+                      التشخيص: <span className="font-medium text-foreground">{row.diagnosisTitle}</span>
+                    </p>
                   )}
-                </p>
+                  {row.description && (
+                    <p className="text-xs mt-1">{row.description}</p>
+                  )}
+                  {row.resourceUrl && (
+                    <p className="text-xs mt-1">
+                      <a href={row.resourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                        مرجع خارجي ←
+                      </a>
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 

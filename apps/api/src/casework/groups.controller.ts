@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import {
   type GroupCreateInput,
   groupCreateSchema,
@@ -20,8 +20,19 @@ export class GroupsController {
 
   @Get()
   @AllowPreviousYear()
-  list(@Scope() scope: OwnerScope): Promise<GroupRow[]> {
-    return this.groups.list(scope);
+  list(
+    @Scope() scope: OwnerScope,
+    @Query('q') q?: string,
+    @Query('source') source?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.groups.list(scope, {
+      q,
+      source,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   @Post()

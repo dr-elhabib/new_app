@@ -38,7 +38,11 @@ export default function GradesCompletenessPage() {
   const loadData = useCallback(() => {
     setLoading(true);
     setMsg(null);
-    apiFetch<CompletenessResponse>(`/grades/completeness?term=${selectedTerm}`)
+    const params = new URLSearchParams({ term: selectedTerm });
+    if (statusFilter !== 'ALL') params.set('status', statusFilter);
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+
+    apiFetch<CompletenessResponse>(`/grades/completeness?${params.toString()}`)
       .then((res) => setData(res))
       .catch((err: unknown) => {
         setMsg({
@@ -47,7 +51,7 @@ export default function GradesCompletenessPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, [selectedTerm]);
+  }, [selectedTerm, statusFilter, searchQuery]);
 
   useEffect(() => {
     loadData();
@@ -187,18 +191,7 @@ export default function GradesCompletenessPage() {
 
   const filteredClasses = useMemo(() => {
     if (!data) return [];
-    let list = data.classes.filter((cls) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
-        const codeMatch = cls.classCode.toLowerCase().includes(q);
-        const codeArMatch = formatClassCodeAr(cls.classCode).includes(q);
-        const subMatch = cls.missingSubjects.some((s) => s.toLowerCase().includes(q));
-        if (!codeMatch && !codeArMatch && !subMatch) return false;
-      }
-      if (statusFilter === 'COMPLETE' && cls.percent < 100) return false;
-      if (statusFilter === 'INCOMPLETE' && cls.percent === 100) return false;
-      return true;
-    });
+    let list = [...data.classes];
 
     if (groupByStatus) {
       list = [...list].sort((a, b) => {
@@ -209,7 +202,7 @@ export default function GradesCompletenessPage() {
     }
 
     return list;
-  }, [data, searchQuery, statusFilter, groupByStatus]);
+  }, [data, groupByStatus]);
 
   return (
     <div className="space-y-6">

@@ -7,7 +7,7 @@ import {
   type ProfessorRow,
   type SchoolSlot,
 } from '@oriachad/shared';
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -24,24 +24,31 @@ export class ProfessorsService {
 
   async list(
     scope: OwnerScope,
-    query?: { subject?: string; active?: boolean },
-  ): Promise<ProfessorRow[]> {
-    const profsQuery = this.db
+    query?: { subject?: string; active?: boolean; q?: string; page?: number; limit?: number },
+  ): Promise<{ items: ProfessorRow[]; total: number }> {
+    const conditions = [eq(professors.adviserId, scope.adviserId)];
+    if (query?.subject) {
+      conditions.push(eq(professors.subjectCode, query.subject));
+    }
+    if (query?.q) {
+      const q = query.q.trim();
+      conditions.push(
+        or(
+          ilike(professors.fullName, `%${q}%`),
+          ilike(professors.normalizedName, `%${normalizeName(q)}%`),
+        )!,
+      );
+    }
+
+    const profList = await this.db
       .select()
       .from(professors)
-      .where(
-        and(
-          eq(professors.adviserId, scope.adviserId),
-          query?.subject ? eq(professors.subjectCode, query.subject) : undefined,
-        ),
-      );
+      .where(and(...conditions));
 
-    const profList = await profsQuery;
-    if (profList.length === 0) return [];
+    if (profList.length === 0) return { items: [], total: 0 };
 
     const profIds = profList.map((p) => p.id);
 
-    // Fetch year settings
     const pyList = await this.db
       .select()
       .from(professorYears)
@@ -53,7 +60,6 @@ export class ProfessorsService {
       );
     const pyMap = new Map(pyList.map((py) => [py.professorId, py]));
 
-    // Fetch assignments and class codes
     const assignments = await this.db
       .select({
         professorId: professorAssignments.professorId,
@@ -76,7 +82,7 @@ export class ProfessorsService {
       classCodesByProf.set(a.professorId, list);
     }
 
-    const rows: ProfessorRow[] = [];
+    const allRows: ProfessorRow[] = [];
     for (const p of profList) {
       const py = pyMap.get(p.id);
       const isActive = py?.isActive ?? true;
@@ -87,7 +93,7 @@ export class ProfessorsService {
         continue;
       }
 
-      rows.push({
+      allRows.push({
         id: p.id,
         fullName: p.fullName,
         subjectCode: p.subjectCode,
@@ -100,7 +106,14 @@ export class ProfessorsService {
       });
     }
 
-    return rows;
+    const page = Math.max(1, Number(query?.page || 1));
+    const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));
+    const offset = (page - 1) * limit;
+
+    return {
+      items: allRows.slice(offset, offset + limit),
+      total: allRows.length,
+    };
   }
 
   async get(scope: OwnerScope, id: number): Promise<ProfessorRow> {

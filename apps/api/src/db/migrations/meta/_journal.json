@@ -246,6 +246,20 @@
       "when": 1794787734624,
       "tag": "0034_lyrical_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794954272869,
+      "tag": "0035_opposite_shotgun",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794956048313,
+      "tag": "0036_lyrical_cannonball",
+      "breakpoints": true
     }
   ]
 }

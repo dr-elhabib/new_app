@@ -53,39 +53,42 @@ export default function JournalPage() {
 
   const { from, to, last, firstDow } = monthBounds(month);
 
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const load = useCallback(() => {
-    apiFetch<JournalEntryView[]>(`/journal?from=${from}&to=${to}${type ? `&type=${type}` : ''}`)
-      .then(setEntries)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
-  }, [from, to, type]);
+    setRefreshKey((k) => k + 1);
+  }, []);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    const qs = new URLSearchParams();
+    qs.set('from', from);
+    qs.set('to', to);
+    qs.set('limit', '50');
+    if (type) qs.set('type', type);
+    if (search.trim()) qs.set('q', search.trim());
 
-  const filteredEntries = useMemo(() => {
-    return entries
-      .filter((e) => {
-        if (!search.trim()) return true;
-        const q = search.trim().toLowerCase();
-        return (
-          e.titleAr.toLowerCase().includes(q) ||
-          (e.audience && e.audience.toLowerCase().includes(q)) ||
-          (e.notes && e.notes.toLowerCase().includes(q))
-        );
-      })
-      .sort((a, b) => {
-        if (groupByType) {
-          const comp = a.activityType.localeCompare(b.activityType);
-          if (comp !== 0) return comp;
-        }
-        return b.date.localeCompare(a.date);
-      });
-  }, [entries, search, groupByType]);
+    const timer = setTimeout(() => {
+      apiFetch<{ items: JournalEntryView[]; total: number }>(`/journal?${qs}`)
+        .then((res) => setEntries(res.items))
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
+    }, search.trim() ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [from, to, type, search, refreshKey]);
+
+  const sortedEntries = useMemo(() => {
+    if (!groupByType) return entries;
+    return [...entries].sort((a, b) => {
+      const comp = a.activityType.localeCompare(b.activityType);
+      if (comp !== 0) return comp;
+      return b.date.localeCompare(a.date);
+    });
+  }, [entries, groupByType]);
 
   const byDay = useMemo(() => {
     const m = new Map<string, JournalEntryView[]>();
-    for (const e of filteredEntries) m.set(e.date, [...(m.get(e.date) ?? []), e]);
+    for (const e of sortedEntries) m.set(e.date, [...(m.get(e.date) ?? []), e]);
     return m;
-  }, [filteredEntries]);
+  }, [sortedEntries]);
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,7 +308,7 @@ export default function JournalPage() {
       {/* New Activity Modal */}
       {adding && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <h2 className="text-lg font-bold text-foreground">تسجيل نشاط جديد في السجل</h2>
               <button
@@ -441,7 +444,7 @@ export default function JournalPage() {
             actionLabel="+ نشاط"
             onAction={() => setAdding(true)}
           />
-        ) : filteredEntries.length === 0 ? (
+        ) : sortedEntries.length === 0 ? (
           <OdooEmptyState
             title="لا توجد نتائج مطابقة لبحثك"
             description="حاول تعديل شروط البحث أو الفلاتر المحددة."
@@ -449,7 +452,7 @@ export default function JournalPage() {
         ) : (
           <OdooListView<JournalListItem>
             columns={columns}
-            data={filteredEntries.map((e) => ({ ...e, id: String(e.id) }))}
+            data={sortedEntries.map((e) => ({ ...e, id: String(e.id) }))}
             emptyMessage="لا توجد نشاطات في هذا الشهر."
           />
         )

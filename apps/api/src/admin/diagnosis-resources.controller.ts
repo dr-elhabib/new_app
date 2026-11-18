@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   createDirectionShedSchema,
@@ -46,8 +47,8 @@ export class AdminDiagnosisResourcesController {
   // ── Support Students ──────────────────────────────────────────────
 
   @Get('support-students')
-  listSupportStudents(): Promise<SupportStudentDto[]> {
-    return this.svc.listSupportStudents();
+  listSupportStudents(@Query('q') q?: string): Promise<SupportStudentDto[]> {
+    return this.svc.listSupportStudents(q);
   }
 
   @Post('support-students')
@@ -75,8 +76,8 @@ export class AdminDiagnosisResourcesController {
   // ── Support Counselors ────────────────────────────────────────────
 
   @Get('support-counselors')
-  listSupportCounselors(): Promise<SupportCounselorDto[]> {
-    return this.svc.listSupportCounselors();
+  listSupportCounselors(@Query('q') q?: string): Promise<SupportCounselorDto[]> {
+    return this.svc.listSupportCounselors(q);
   }
 
   @Post('support-counselors')
@@ -104,8 +105,8 @@ export class AdminDiagnosisResourcesController {
   // ── Required Procedures ───────────────────────────────────────────
 
   @Get('required-procedures')
-  listRequiredProcedures(): Promise<RequiredProcedureDto[]> {
-    return this.svc.listRequiredProcedures();
+  listRequiredProcedures(@Query('q') q?: string): Promise<RequiredProcedureDto[]> {
+    return this.svc.listRequiredProcedures(q);
   }
 
   @Post('required-procedures')
@@ -133,8 +134,8 @@ export class AdminDiagnosisResourcesController {
   // ── Direction Sheds ───────────────────────────────────────────────
 
   @Get('direction-sheds')
-  listDirectionSheds(): Promise<DirectionShedDto[]> {
-    return this.svc.listDirectionSheds();
+  listDirectionSheds(@Query('q') q?: string): Promise<DirectionShedDto[]> {
+    return this.svc.listDirectionSheds(q);
   }
 
   @Post('direction-sheds')

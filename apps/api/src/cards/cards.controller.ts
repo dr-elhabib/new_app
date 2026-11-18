@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   createTechnicalCardSchema,
@@ -29,8 +30,12 @@ export class CardsController {
 
   @Get()
   @AllowPreviousYear()
-  async list(@Scope() scope: OwnerScope): Promise<TechnicalCardRow[]> {
-    return this.technicalCardsService.list(scope);
+  async list(
+    @Scope() scope: OwnerScope,
+    @Query('origin') origin?: string,
+    @Query('q') q?: string,
+  ): Promise<TechnicalCardRow[]> {
+    return this.technicalCardsService.list(scope, { origin, q });
   }
 
   @Get(':id')

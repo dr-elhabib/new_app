@@ -22,6 +22,7 @@ import { ProfileModule } from './profile/profile.module';
 import { ProfessorsModule } from './professors/professors.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 import { StudentsModule } from './students/students.module';
+import { SubjectsModule } from './subjects/subjects.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { CardsModule } from './cards/cards.module';
 import { ProgramsModule } from './programs/programs.module';
@@ -50,6 +51,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     AuthModule,
     ProfileModule,
     StudentsModule,
+    SubjectsModule,
     ProfessorsModule,
     GradesModule,
     CardsModule,

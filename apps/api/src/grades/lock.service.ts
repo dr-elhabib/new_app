@@ -19,10 +19,14 @@ import {
   students,
   termLocks,
 } from '../db/schema/index';
+import { CurriculumService } from '../subjects/curriculum.service';
 
 @Injectable()
 export class LockService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    private readonly curriculumService: CurriculumService,
+  ) {}
 
   async isLocked(scope: OwnerScope, term: string, db: Database = this.db): Promise<boolean> {
     const [row] = await db
@@ -81,7 +85,7 @@ export class LockService {
 
     // 1. Fetch classes for this adviser & year
     const classRows = await this.db
-      .select({ id: classes.id, code: classes.code, level: classes.level })
+      .select({ id: classes.id, code: classes.code, level: classes.level, stream: classes.stream })
       .from(classes)
       .where(
         and(
@@ -164,21 +168,35 @@ export class LockService {
       gradesByClass.get(g.classId)!.add(g.subjectCode);
     }
 
-    const expected = classRows.map((c) => {
-      const assignedSet = assignedByClass.get(c.id);
-      let subjectsList: string[];
-      if (assignedSet && assignedSet.size > 0) {
-        subjectsList = Array.from(assignedSet);
-      } else {
-        const gradeSet = gradesByClass.get(c.id);
-        subjectsList = gradeSet ? Array.from(gradeSet) : [];
-      }
-      return {
-        classId: c.id,
-        subjects: subjectsList,
-        students: studentMap.get(c.id) ?? 0,
-      };
-    });
+    const expected = await Promise.all(
+      classRows.map(async (c) => {
+        const curriculumEntries = await this.curriculumService.getSubjectsForClass(
+          c.level,
+          c.stream,
+        );
+
+        let subjectsList: string[];
+        if (curriculumEntries.length > 0) {
+          subjectsList = curriculumEntries
+            .filter((e) => e.subjectCode !== 'TAM')
+            .map((e) => e.subjectCode);
+        } else {
+          const assignedSet = assignedByClass.get(c.id);
+          if (assignedSet && assignedSet.size > 0) {
+            subjectsList = Array.from(assignedSet);
+          } else {
+            const gradeSet = gradesByClass.get(c.id);
+            subjectsList = gradeSet ? Array.from(gradeSet) : [];
+          }
+        }
+
+        return {
+          classId: c.id,
+          subjects: subjectsList,
+          students: studentMap.get(c.id) ?? 0,
+        };
+      }),
+    );
 
     // 4. Present marks per class & subject
     const presentRows = await this.db

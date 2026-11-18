@@ -8,6 +8,7 @@ import { seedAnalysisRules } from './seeds/analysis-rules';
 import { seedCardLookups } from './seeds/card-lookups';
 import { seedDiagnosisResources } from './seeds/diagnosis-resources';
 import { seedDiagnoses } from './seeds/diagnoses';
+import { seedCurriculum } from './seeds/curriculum';
 import { seedHelp } from './seeds/help';
 
 /**
@@ -122,6 +123,7 @@ async function main() {
   await seedAnalysisRules(db);
   await seedHelp(db);
   await seedCardLookups(db);
+  await seedCurriculum(db);
 
   console.log(`Seeded admin ${adminEmail}, demo establishment and school year 2026/2027.`);
   await closeDb();

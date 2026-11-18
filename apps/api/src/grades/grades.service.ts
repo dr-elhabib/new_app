@@ -14,12 +14,14 @@ import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  classes,
   enrollments,
   gradeMatches,
   grades,
   students,
   subjects,
 } from '../db/schema/index';
+import { CurriculumService } from '../subjects/curriculum.service';
 import { LockService } from './lock.service';
 import { assertClassesOwned, assertStudentsOwned } from '../access/owned-ids';
 
@@ -28,6 +30,7 @@ export class GradesService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly lockService: LockService,
+    private readonly curriculumService: CurriculumService,
   ) {}
 
   async assertUnlocked(scope: OwnerScope, term: string, db: Database = this.db): Promise<void> {
@@ -70,16 +73,40 @@ export class GradesService {
     classId?: number,
     term: string = 'T1',
   ): Promise<GradeGrid> {
-    const dbSubjects = await this.db.select().from(subjects);
-    const gridSubjects: GradeGridSubject[] = dbSubjects.map((s) => ({
-      code: s.code,
-      nameAr: s.nameAr,
-    }));
-
     if (!classId) {
-      return { subjects: gridSubjects, rows: [] };
+      const dbSubjects = await this.db.select().from(subjects);
+      return {
+        subjects: dbSubjects.map((s) => ({ code: s.code, nameAr: s.nameAr })),
+        rows: [],
+      };
     }
     await assertClassesOwned(this.db, scope.adviserId, [classId]);
+
+    const [classRow] = await this.db
+      .select({ level: classes.level, stream: classes.stream })
+      .from(classes)
+      .where(eq(classes.id, classId));
+
+    let gridSubjects: GradeGridSubject[];
+    if (classRow) {
+      const entries = await this.curriculumService.getSubjectsForClass(
+        classRow.level,
+        classRow.stream,
+      );
+      if (entries.length > 0) {
+        gridSubjects = entries.map((e) => ({
+          code: e.subjectCode,
+          nameAr: e.nameAr,
+          coefficient: e.coefficient,
+        }));
+      } else {
+        const dbSubjects = await this.db.select().from(subjects);
+        gridSubjects = dbSubjects.map((s) => ({ code: s.code, nameAr: s.nameAr }));
+      }
+    } else {
+      const dbSubjects = await this.db.select().from(subjects);
+      gridSubjects = dbSubjects.map((s) => ({ code: s.code, nameAr: s.nameAr }));
+    }
 
     // Get active students enrolled in class
     const enrolled = await this.db

@@ -458,4 +458,53 @@ describe('students & classes domain and import', () => {
     expect(listPast.body.total).toBe(1);
     expect(listPast.body.items[0]?.fullName).toBe('طالب في السنة السابقة');
   });
+
+  it('POST /api/students creates a student and enrolls in active class', async () => {
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, user.email, password);
+
+    const [cls] = await t.db
+      .insert(classes)
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
+      .returning();
+
+    const payload = {
+      fullName: 'يوسف بن زيان',
+      birthDate: '2011-03-15',
+      sex: 'M',
+      classId: cls!.id,
+      placeOfBirth: 'البياضة',
+      schoolingSystem: 'HALF_BOARD',
+      isFatherOrphan: true,
+      tutorName: 'عمر بن زيان',
+      tutorPhone: '0661234567',
+      tutorEmail: '',
+    };
+
+    const res = await agent
+      .post('/api/students')
+      .set('x-oriachad', '1')
+      .set('x-school-year', String(currentId))
+      .send(payload);
+
+    expect(res.status).toBe(201);
+    expect(res.body.fullName).toBe('يوسف بن زيان');
+    expect(res.body.placeOfBirth).toBe('البياضة');
+    expect(res.body.schoolingSystem).toBe('HALF_BOARD');
+    expect(res.body.isFatherOrphan).toBe(true);
+    expect(res.body.isOrphan).toBe(true);
+    expect(res.body.classId).toBe(cls!.id);
+
+    // Conflict on duplicate in same active year
+    const conflictRes = await agent
+      .post('/api/students')
+      .set('x-oriachad', '1')
+      .set('x-school-year', String(currentId))
+      .send(payload);
+    expect(conflictRes.status).toBe(409);
+  });
 });

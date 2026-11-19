@@ -3,6 +3,7 @@ import {
   AppError,
   ErrorCode,
   normalizeName,
+  type CreateStudentInput,
   type RemoveStudentInput,
   type StudentDetail,
   type StudentSearchResult,
@@ -143,7 +144,131 @@ export class StudentsService {
     return rows;
   }
 
-  async get(scope: OwnerScope, id: number): Promise<StudentDetail> {    const [student] = await this.db
+  async create(scope: OwnerScope, input: CreateStudentInput): Promise<StudentDetail> {
+    const normalized = normalizeName(input.fullName);
+    const birthDate = input.birthDate;
+
+    // Check if class exists and belongs to adviser & active year
+    const [cls] = await this.db
+      .select({ id: classes.id })
+      .from(classes)
+      .where(
+        and(
+          eq(classes.id, input.classId),
+          eq(classes.adviserId, scope.adviserId),
+          eq(classes.schoolYearId, scope.yearId),
+        ),
+      );
+    if (!cls) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    // Check if student with same normalized name and birth date already exists under adviser
+    const [existingStudent] = await this.db
+      .select()
+      .from(students)
+      .where(
+        and(
+          eq(students.adviserId, scope.adviserId),
+          eq(students.normalizedName, normalized),
+          eq(students.birthDate, birthDate),
+        ),
+      );
+
+    let studentId: number;
+
+    if (existingStudent) {
+      // Check if already enrolled in the current active school year
+      const [currentEnr] = await this.db
+        .select({ id: enrollments.id })
+        .from(enrollments)
+        .where(
+          and(
+            eq(enrollments.studentId, existingStudent.id),
+            eq(enrollments.schoolYearId, scope.yearId),
+          ),
+        );
+
+      if (currentEnr) {
+        throw new AppError(ErrorCode.CONFLICT);
+      }
+
+      studentId = existingStudent.id;
+      const isFatherOrphan = input.isFatherOrphan ?? existingStudent.isFatherOrphan;
+      const isMotherOrphan = input.isMotherOrphan ?? existingStudent.isMotherOrphan;
+      const isOrphan = isFatherOrphan || isMotherOrphan;
+
+      await this.db
+        .update(students)
+        .set({
+          status: 'ACTIVE',
+          leftOn: null,
+          fullName: input.fullName,
+          sex: input.sex,
+          placeOfBirth: input.placeOfBirth ?? existingStudent.placeOfBirth,
+          isFatherOrphan,
+          isMotherOrphan,
+          isOrphan,
+          isNeedy: input.isNeedy ?? existingStudent.isNeedy,
+          fatherProfession: input.fatherProfession ?? existingStudent.fatherProfession,
+          motherProfession: input.motherProfession ?? existingStudent.motherProfession,
+          tutorName: input.tutorName ?? existingStudent.tutorName,
+          tutorPhone: input.tutorPhone ?? existingStudent.tutorPhone,
+          tutorEmail: input.tutorEmail ?? existingStudent.tutorEmail,
+          hasChronicDisease: input.hasChronicDisease ?? existingStudent.hasChronicDisease,
+          healthNotes: input.healthNotes ?? existingStudent.healthNotes,
+          specialNeeds: input.specialNeeds ?? existingStudent.specialNeeds,
+        })
+        .where(eq(students.id, studentId));
+    } else {
+      const isFatherOrphan = input.isFatherOrphan ?? false;
+      const isMotherOrphan = input.isMotherOrphan ?? false;
+      const isOrphan = isFatherOrphan || isMotherOrphan;
+
+      const [inserted] = await this.db
+        .insert(students)
+        .values({
+          adviserId: scope.adviserId,
+          fullName: input.fullName,
+          normalizedName: normalized,
+          birthDate,
+          sex: input.sex,
+          placeOfBirth: input.placeOfBirth ?? null,
+          isFatherOrphan,
+          isMotherOrphan,
+          isOrphan,
+          isNeedy: input.isNeedy ?? false,
+          fatherProfession: input.fatherProfession ?? null,
+          motherProfession: input.motherProfession ?? null,
+          tutorName: input.tutorName ?? null,
+          tutorPhone: input.tutorPhone ?? null,
+          tutorEmail: input.tutorEmail || null,
+          hasChronicDisease: input.hasChronicDisease ?? false,
+          healthNotes: input.healthNotes ?? null,
+          specialNeeds: input.specialNeeds ?? null,
+          status: 'ACTIVE',
+        })
+        .returning({ id: students.id });
+      studentId = inserted!.id;
+    }
+
+    // Insert enrollment
+    await this.db.insert(enrollments).values({
+      studentId,
+      schoolYearId: scope.yearId,
+      classId: input.classId,
+      repeating: input.repeating ?? false,
+      schoolingSystem: input.schoolingSystem ?? 'EXTERNAL',
+      isClassLeader: input.isClassLeader ?? false,
+      enrolledOn: input.enrolledOn ?? null,
+      repeatCount: input.repeatCount ?? 0,
+    });
+
+    return this.get(scope, studentId);
+  }
+
+  async get(scope: OwnerScope, id: number): Promise<StudentDetail> {
+    const [student] = await this.db
       .select()
       .from(students)
       .where(
@@ -162,6 +287,10 @@ export class StudentsService {
         classId: enrollments.classId,
         classCode: classes.code,
         repeating: enrollments.repeating,
+        schoolingSystem: enrollments.schoolingSystem,
+        isClassLeader: enrollments.isClassLeader,
+        enrolledOn: enrollments.enrolledOn,
+        repeatCount: enrollments.repeatCount,
       })
       .from(enrollments)
       .innerJoin(classes, eq(classes.id, enrollments.classId))
@@ -180,12 +309,16 @@ export class StudentsService {
         classId: enrollments.classId,
         classCode: classes.code,
         repeating: enrollments.repeating,
+        schoolingSystem: enrollments.schoolingSystem,
+        isClassLeader: enrollments.isClassLeader,
+        enrolledOn: enrollments.enrolledOn,
+        repeatCount: enrollments.repeatCount,
       })
       .from(enrollments)
       .innerJoin(schoolYears, eq(schoolYears.id, enrollments.schoolYearId))
       .innerJoin(classes, eq(classes.id, enrollments.classId))
       .where(eq(enrollments.studentId, id))
-      .orderBy(desc(schoolYears.startsOn));
+      .orderBy(desc(schoolYears.order));
 
     return {
       id: student.id,
@@ -196,16 +329,30 @@ export class StudentsService {
       classCode: currentEnr?.classCode ?? null,
       repeating: currentEnr?.repeating ?? false,
       status: student.status,
+      placeOfBirth: student.placeOfBirth,
+      isFatherOrphan: student.isFatherOrphan,
+      isMotherOrphan: student.isMotherOrphan,
+      isNeedy: student.isNeedy,
+      fatherProfession: student.fatherProfession,
+      motherProfession: student.motherProfession,
+      tutorName: student.tutorName,
+      tutorPhone: student.tutorPhone,
+      tutorEmail: student.tutorEmail,
+      hasChronicDisease: student.hasChronicDisease,
       specialNeeds: student.specialNeeds,
       healthNotes: student.healthNotes,
       isOrphan: student.isOrphan,
       leftOn: student.leftOn,
+      schoolingSystem: currentEnr?.schoolingSystem ?? null,
+      isClassLeader: currentEnr?.isClassLeader ?? null,
+      enrolledOn: currentEnr?.enrolledOn ?? null,
+      repeatCount: currentEnr?.repeatCount ?? null,
       enrollments: history,
     };
   }
 
   async update(scope: OwnerScope, id: number, input: UpdateStudentInput) {
-    await this.get(scope, id);
+    const existing = await this.get(scope, id);
     const updates: Record<string, unknown> = {};
     if (input.fullName !== undefined) {
       updates.fullName = input.fullName;
@@ -213,9 +360,31 @@ export class StudentsService {
     }
     if (input.birthDate !== undefined) updates.birthDate = input.birthDate;
     if (input.sex !== undefined) updates.sex = input.sex;
+    if (input.placeOfBirth !== undefined) updates.placeOfBirth = input.placeOfBirth;
+    if (input.isFatherOrphan !== undefined) updates.isFatherOrphan = input.isFatherOrphan;
+    if (input.isMotherOrphan !== undefined) updates.isMotherOrphan = input.isMotherOrphan;
+    if (input.isNeedy !== undefined) updates.isNeedy = input.isNeedy;
+    if (input.fatherProfession !== undefined) updates.fatherProfession = input.fatherProfession;
+    if (input.motherProfession !== undefined) updates.motherProfession = input.motherProfession;
+    if (input.tutorName !== undefined) updates.tutorName = input.tutorName;
+    if (input.tutorPhone !== undefined) updates.tutorPhone = input.tutorPhone;
+    if (input.tutorEmail !== undefined) updates.tutorEmail = input.tutorEmail;
+    if (input.hasChronicDisease !== undefined) updates.hasChronicDisease = input.hasChronicDisease;
     if (input.specialNeeds !== undefined) updates.specialNeeds = input.specialNeeds;
     if (input.healthNotes !== undefined) updates.healthNotes = input.healthNotes;
-    if (input.isOrphan !== undefined) updates.isOrphan = input.isOrphan;
+
+    // Sync isOrphan
+    const fatherOrphan = input.isFatherOrphan !== undefined ? input.isFatherOrphan : existing.isFatherOrphan;
+    const motherOrphan = input.isMotherOrphan !== undefined ? input.isMotherOrphan : existing.isMotherOrphan;
+    if (input.isFatherOrphan !== undefined || input.isMotherOrphan !== undefined) {
+      updates.isOrphan = Boolean(fatherOrphan || motherOrphan);
+    } else if (input.isOrphan !== undefined) {
+      updates.isOrphan = input.isOrphan;
+      if (!input.isOrphan) {
+        updates.isFatherOrphan = false;
+        updates.isMotherOrphan = false;
+      }
+    }
 
     if (Object.keys(updates).length > 0) {
       await this.db
@@ -228,6 +397,27 @@ export class StudentsService {
           ),
         );
     }
+
+    // Update active year enrollment fields if passed
+    const enrUpdates: Record<string, unknown> = {};
+    if (input.schoolingSystem !== undefined) enrUpdates.schoolingSystem = input.schoolingSystem;
+    if (input.isClassLeader !== undefined) enrUpdates.isClassLeader = input.isClassLeader;
+    if (input.enrolledOn !== undefined) enrUpdates.enrolledOn = input.enrolledOn;
+    if (input.repeatCount !== undefined) enrUpdates.repeatCount = input.repeatCount;
+    if (input.repeating !== undefined) enrUpdates.repeating = input.repeating;
+
+    if (Object.keys(enrUpdates).length > 0) {
+      await this.db
+        .update(enrollments)
+        .set(enrUpdates)
+        .where(
+          and(
+            eq(enrollments.studentId, id),
+            eq(enrollments.schoolYearId, scope.yearId),
+          ),
+        );
+    }
+
     return this.get(scope, id);
   }
 

@@ -12,6 +12,8 @@ import {
 import {
   changeClassSchema,
   type ChangeClassInput,
+  createStudentSchema,
+  type CreateStudentInput,
   removeStudentSchema,
   type RemoveStudentInput,
   type StudentDetail,
@@ -53,6 +55,15 @@ export class StudentsController {
     @Query('q') q?: string,
   ): Promise<StudentSearchResult[]> {
     return this.studentsService.search(scope, q ?? '');
+  }
+
+  @Post()
+  @HttpCode(201)
+  async create(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(createStudentSchema)) body: CreateStudentInput,
+  ): Promise<StudentDetail> {
+    return this.studentsService.create(scope, body);
   }
 
   @Get(':id')

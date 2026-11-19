@@ -14,7 +14,7 @@ const items = [
 describe('SlimSidebar', () => {
   beforeEach(() => pathname.mockReturnValue('/'));
 
-  it('renders a compact 64px (w-16) navigation rail with centered icons', async () => {
+  it('renders a compact 64px (w-16) navigation rail with centered icons and separators between groups', async () => {
     const { SlimSidebar } = await import('./SlimSidebar');
     render(<SlimSidebar items={items} />);
     const nav = screen.getByRole('navigation', { name: 'القائمة الجانبية السريعة' });
@@ -26,9 +26,13 @@ describe('SlimSidebar', () => {
     links.forEach((link) => {
       expect(link.querySelector('svg')).not.toBeNull();
     });
+
+    // Separators between groups in collapsed rail mode
+    const separators = screen.getAllByRole('separator');
+    expect(separators.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('marks current route active and supports collapse/expand toggle', async () => {
+  it('marks current route active and supports collapse/expand toggle with grouped accordions', async () => {
     pathname.mockReturnValue('/students');
     const { SlimSidebar } = await import('./SlimSidebar');
     const user = userEvent.setup();
@@ -41,5 +45,10 @@ describe('SlimSidebar', () => {
     await user.click(toggle);
     const nav = screen.getByRole('navigation', { name: 'القائمة الجانبية السريعة' });
     expect(nav.className).toContain('w-56');
+
+    // When expanded, group headers appear
+    const schoolGroupButton = screen.getByRole('button', { name: /تسجيل بيانات/ });
+    expect(schoolGroupButton).toBeInTheDocument();
+    expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'true');
   });
 });

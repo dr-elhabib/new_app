@@ -58,6 +58,8 @@ export class StudentsService {
     const rows = await this.db
       .select({
         id: students.id,
+        firstName: students.firstName,
+        lastName: students.lastName,
         fullName: students.fullName,
         birthDate: students.birthDate,
         sex: students.sex,
@@ -65,6 +67,8 @@ export class StudentsService {
         classId: enrollments.classId,
         classCode: classes.code,
         repeating: enrollments.repeating,
+        schoolingSystem: enrollments.schoolingSystem,
+        isClassLeader: enrollments.isClassLeader,
       })
       .from(students)
       .innerJoin(
@@ -96,6 +100,8 @@ export class StudentsService {
     return {
       items: rows.map((r) => ({
         id: r.id,
+        firstName: r.firstName,
+        lastName: r.lastName,
         fullName: r.fullName,
         birthDate: r.birthDate,
         sex: r.sex,
@@ -103,6 +109,8 @@ export class StudentsService {
         classCode: r.classCode,
         repeating: r.repeating ?? false,
         status: r.status,
+        schoolingSystem: r.schoolingSystem,
+        isClassLeader: r.isClassLeader,
       })),
       total: Number(countRow?.count ?? 0),
     };

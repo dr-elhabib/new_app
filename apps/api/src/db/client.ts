@@ -40,7 +40,11 @@ export function createDb(env: Env): { db: Database } {
 
 export async function closeDb(): Promise<void> {
   await pool?.end();
-  await embedded?.close();
+  try {
+    await embedded?.close();
+  } catch {
+    // PGlite close quirk in Node.js
+  }
   pool = null;
   embedded = null;
 }

@@ -68,12 +68,15 @@ describe('StudentFormDialog', () => {
     vi.clearAllMocks();
   });
 
-  it('renders tabs, segmented sex, toggle cards, and save-and-new in create mode', () => {
+  it('renders grouped sections, segmented sex, toggle cards, and save-and-new in create mode', () => {
     render(
       <StudentFormDialog open mode="create" classes={mockClasses} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
     );
     expect(screen.getByRole('heading', { name: 'إضافة تلميذ جديد' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'المعلومات الأساسية والتدريس' })).toBeInTheDocument();
+    // Section headers rendered in one scroll (no notebook tabs)
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'المعلومات المدنية' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'بيانات التمدرس' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'الجنس' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'ذكر' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('تلميذ معيد')).toBeInTheDocument();

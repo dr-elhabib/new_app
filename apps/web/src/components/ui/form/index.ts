@@ -10,6 +10,9 @@ export type { ToggleCardProps } from './toggle-card';
 export { FormField } from './form-field';
 export type { FormFieldProps } from './form-field';
 
+export { FormSection } from './form-section';
+export type { FormSectionProps } from './form-section';
+
 export { FormIdentityStrip } from './form-identity-strip';
 export type { FormIdentityStripProps } from './form-identity-strip';
 

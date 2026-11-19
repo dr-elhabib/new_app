@@ -13,6 +13,7 @@ import {
   FormField,
   FormIdentityStrip,
   FormModal,
+  FormSection,
   SegmentedControl,
   ToggleCard,
 } from '@/components/ui/form';
@@ -251,8 +252,8 @@ export function StudentFormDialog({
 
   const age = computeAgeYears(birthDate);
 
-  const basicTab = (
-    <div className="space-y-4">
+  const civilSection = (
+    <FormSection title="المعلومات المدنية">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="اللقب" htmlFor="student-lastName" required>
           <Input
@@ -308,6 +309,13 @@ export function StudentFormDialog({
             placeholder="مكان الميلاد / البلدية"
           />
         </FormField>
+      </div>
+    </FormSection>
+  );
+
+  const schoolingSection = (
+    <FormSection title="بيانات التمدرس">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="القسم" htmlFor="student-classId" required>
           <select
             id="student-classId"
@@ -360,11 +368,11 @@ export function StudentFormDialog({
           />
         </FormField>
       )}
-    </div>
+    </FormSection>
   );
 
-  const familyTab = (
-    <div className="space-y-4">
+  const familySection = (
+    <FormSection title="معلومات الولي والأسرة">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="اسم الولي الكامل" htmlFor="student-tutorName">
           <Input
@@ -438,11 +446,11 @@ export function StudentFormDialog({
           فئة معوزة
         </label>
       </div>
-    </div>
+    </FormSection>
   );
 
-  const healthTab = (
-    <div className="space-y-4">
+  const healthSection = (
+    <FormSection title="الحالة الصحية والخاصة">
       <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"
@@ -468,7 +476,7 @@ export function StudentFormDialog({
           placeholder="تفاصيل الاحتياجات الخاصة"
         />
       </FormField>
-    </div>
+    </FormSection>
   );
 
   const displayName = `${lastName} ${firstName}`.trim();
@@ -493,11 +501,13 @@ export function StudentFormDialog({
           }
         />
       }
-      tabs={[
-        { id: 'basic', label: 'المعلومات الأساسية والتدريس', content: basicTab },
-        { id: 'family', label: 'معلومات الولي والأسرة', content: familyTab },
-        { id: 'health', label: 'الحالة الصحية والخاصة', content: healthTab },
-      ]}
-    />
+    >
+      <div className="space-y-6">
+        {civilSection}
+        {schoolingSection}
+        {familySection}
+        {healthSection}
+      </div>
+    </FormModal>
   );
 }

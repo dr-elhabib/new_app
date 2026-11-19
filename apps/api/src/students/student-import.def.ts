@@ -123,6 +123,8 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
       if (existingStudent) {
         studentId = existingStudent.id;
         const studentUpdates: Record<string, unknown> = { status: 'ACTIVE', leftOn: null };
+        if (r.firstName !== undefined) studentUpdates.firstName = r.firstName;
+        if (r.lastName !== undefined) studentUpdates.lastName = r.lastName;
         if (r.placeOfBirth !== undefined) studentUpdates.placeOfBirth = r.placeOfBirth;
         if (r.isFatherOrphan !== undefined) studentUpdates.isFatherOrphan = r.isFatherOrphan;
         if (r.isMotherOrphan !== undefined) studentUpdates.isMotherOrphan = r.isMotherOrphan;
@@ -150,6 +152,8 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
           .insert(students)
           .values({
             adviserId: ctx.scope.adviserId,
+            firstName: r.firstName ?? null,
+            lastName: r.lastName ?? null,
             fullName,
             normalizedName: normalized,
             birthDate,

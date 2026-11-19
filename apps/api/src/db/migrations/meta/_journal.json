@@ -302,6 +302,13 @@
       "when": 1795121558866,
       "tag": "0042_first_lethal_legion",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795123294904,
+      "tag": "0043_damp_wolverine",
+      "breakpoints": true
     }
   ]
 }

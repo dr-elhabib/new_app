@@ -65,6 +65,8 @@ export const students = pgTable(
     adviserId: integer('adviser_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    firstName: varchar('first_name', { length: 120 }),
+    lastName: varchar('last_name', { length: 120 }),
     fullName: varchar('full_name', { length: 255 }).notNull(),
     normalizedName: varchar('normalized_name', { length: 255 }).notNull(),
     birthDate: date('birth_date', { mode: 'string' }).notNull(),

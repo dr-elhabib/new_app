@@ -40,7 +40,8 @@ export function StudentFormDialog({
   onSuccess,
 }: StudentFormDialogProps) {
   // Core fields
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [sex, setSex] = useState<StudentSex>('M');
   const [placeOfBirth, setPlaceOfBirth] = useState('');
@@ -77,7 +78,19 @@ export function StudentFormDialog({
     setErrorMsg(null);
 
     if (mode === 'edit' && initialData) {
-      setFullName(initialData.fullName || '');
+      let fn = initialData.firstName || '';
+      let ln = initialData.lastName || '';
+      if (!fn && !ln && initialData.fullName) {
+        const parts = initialData.fullName.trim().split(/\s+/);
+        if (parts.length > 1) {
+          ln = parts[0] || '';
+          fn = parts.slice(1).join(' ') || '';
+        } else {
+          ln = parts[0] || '';
+        }
+      }
+      setFirstName(fn);
+      setLastName(ln);
       setBirthDate(initialData.birthDate || '');
       setSex(initialData.sex || 'M');
       setPlaceOfBirth(initialData.placeOfBirth || '');
@@ -114,7 +127,8 @@ export function StudentFormDialog({
         setHealthOpen(true);
       }
     } else {
-      setFullName('');
+      setFirstName('');
+      setLastName('');
       setBirthDate('');
       setSex('M');
       setPlaceOfBirth('');
@@ -145,10 +159,15 @@ export function StudentFormDialog({
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      setErrorMsg('الاسم واللقب مطلوب');
+    if (!lastName.trim()) {
+      setErrorMsg('اللقب مطلوب');
       return;
     }
+    if (!firstName.trim()) {
+      setErrorMsg('الاسم مطلوب');
+      return;
+    }
+    const computedFullName = `${lastName.trim()} ${firstName.trim()}`.trim();
     if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
       setErrorMsg('تاريخ الميلاد بصيغة YYYY-MM-DD مطلوب');
       return;
@@ -161,7 +180,9 @@ export function StudentFormDialog({
     setSubmitting(true);
     try {
       const payload = {
-        fullName: fullName.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        fullName: computedFullName,
         birthDate,
         sex,
         placeOfBirth: placeOfBirth.trim() || undefined,
@@ -232,14 +253,27 @@ export function StudentFormDialog({
           {/* Core Info Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="student-fullName">
-                الاسم واللقب <span className="text-destructive">*</span>
+              <Label htmlFor="student-lastName">
+                اللقب <span className="text-destructive">*</span>
               </Label>
               <Input
-                id="student-fullName"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="اللقب والاسم الكامل"
+                id="student-lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="اللقب"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="student-firstName">
+                الاسم <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="student-firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="الاسم"
                 required
               />
             </div>

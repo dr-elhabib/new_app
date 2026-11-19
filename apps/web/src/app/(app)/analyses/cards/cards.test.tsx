@@ -1,16 +1,16 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StudentCardPage from './student/page';
-import ClassCardPage from './class/page';
-import LevelCardPage from './level/page';
-import SubjectCardPage from './subject/page';
 import SpecialtyCardPage from './specialty/page';
 import EstablishmentCardPage from './establishment/page';
 
 vi.mock('@/lib/api', () => ({
   apiFetch: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/analyses/cards/student',
 }));
 
 const mockDataset: AnalysisCardDataset = {
@@ -124,7 +124,8 @@ describe('Analysis card pages', () => {
 
     render(<StudentCardPage />);
 
-    expect(await screen.findByText('محمد بن علي')).toBeInTheDocument();
+    // The name appears in both the picker trigger and the card header.
+    expect((await screen.findAllByText('محمد بن علي')).length).toBeGreaterThan(0);
     expect(screen.getByText('15.2')).toBeInTheDocument();
     expect(screen.getByText('الرياضيات')).toBeInTheDocument();
   });

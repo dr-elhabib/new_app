@@ -420,7 +420,19 @@ export default function StudentDetailPage({
                     </div>
 
                     <OdooGroup title="المعلومات المدنية">
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">اللقب</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.lastName || '—'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">الاسم</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.firstName || '—'}
+                          </span>
+                        </div>
                         <div className="rounded-lg border border-border bg-card p-3">
                           <span className="text-muted-foreground block text-[11px]">القسم الحالي</span>
                           <span className="text-sm font-bold text-foreground mt-0.5 block">

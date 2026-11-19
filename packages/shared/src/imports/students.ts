@@ -328,7 +328,21 @@ export const studentRowSchema = rawStudentSchema.transform((row) => {
     throw new z.ZodError([{ code: 'custom', message: 'MISSING_CLASS', path: ['classLabel'] }]);
   }
 
+  let firstName = row.firstName || undefined;
+  let lastName = row.lastName || undefined;
+  if (!firstName && !lastName && fullName) {
+    const parts = fullName.split(/\s+/);
+    if (parts.length > 1) {
+      lastName = parts[0];
+      firstName = parts.slice(1).join(' ');
+    } else {
+      lastName = parts[0];
+    }
+  }
+
   return {
+    firstName,
+    lastName,
     fullName,
     birthDate: row.birthDate,
     sex: row.sex,

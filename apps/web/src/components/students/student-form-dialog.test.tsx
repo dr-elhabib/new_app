@@ -52,7 +52,8 @@ describe('StudentFormDialog', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'إضافة تلميذ جديد' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/الاسم واللقب/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^اللقب/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^الاسم/)).toBeInTheDocument();
     expect(screen.getByLabelText(/تاريخ الميلاد/)).toBeInTheDocument();
     expect(screen.getByLabelText(/مكان الازدياد/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^القسم/)).toBeInTheDocument();
@@ -75,14 +76,14 @@ describe('StudentFormDialog', () => {
     await user.click(submitBtn);
 
     expect(apiFetch).not.toHaveBeenCalled();
-    expect(screen.getByText('الاسم واللقب مطلوب')).toBeInTheDocument();
+    expect(screen.getByText('اللقب مطلوب')).toBeInTheDocument();
   });
 
   it('submits valid data via POST /students in create mode', async () => {
     const user = userEvent.setup();
     const onSuccess = vi.fn();
     const onOpenChange = vi.fn();
-    vi.mocked(apiFetch).mockResolvedValueOnce({ id: 1, fullName: 'سامي بلخير' });
+    vi.mocked(apiFetch).mockResolvedValueOnce({ id: 1, fullName: 'بلخير سامي' });
 
     render(
       <StudentFormDialog
@@ -94,7 +95,8 @@ describe('StudentFormDialog', () => {
       />,
     );
 
-    await user.type(screen.getByLabelText(/الاسم واللقب/), 'سامي بلخير');
+    await user.type(screen.getByLabelText(/^اللقب/), 'بلخير');
+    await user.type(screen.getByLabelText(/^الاسم/), 'سامي');
     await user.type(screen.getByLabelText(/تاريخ الميلاد/), '2010-05-15');
     await user.type(screen.getByLabelText(/مكان الازدياد/), 'الوادي');
     await user.selectOptions(screen.getByLabelText(/^القسم/), '10');
@@ -108,7 +110,7 @@ describe('StudentFormDialog', () => {
         '/students',
         expect.objectContaining({
           method: 'POST',
-          body: expect.stringContaining('"fullName":"سامي بلخير"'),
+          body: expect.stringContaining('"fullName":"بلخير سامي"'),
         }),
       );
     });
@@ -121,11 +123,13 @@ describe('StudentFormDialog', () => {
     const user = userEvent.setup();
     const onSuccess = vi.fn();
     const onOpenChange = vi.fn();
-    vi.mocked(apiFetch).mockResolvedValueOnce({ id: 99, fullName: 'أحمد بن علي' });
+    vi.mocked(apiFetch).mockResolvedValueOnce({ id: 99, fullName: 'علي أحمد' });
 
     const initialData: StudentDetail = {
       id: 99,
-      fullName: 'أحمد بن علي',
+      firstName: 'أحمد',
+      lastName: 'علي',
+      fullName: 'علي أحمد',
       birthDate: '2009-02-20',
       sex: 'M',
       classId: 10,
@@ -162,11 +166,11 @@ describe('StudentFormDialog', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'تعديل بيانات التلميذ' })).toBeInTheDocument();
-    const nameInput = screen.getByLabelText(/الاسم واللقب/);
-    expect(nameInput).toHaveValue('أحمد بن علي');
+    const lnInput = screen.getByLabelText(/^اللقب/);
+    expect(lnInput).toHaveValue('علي');
 
-    await user.clear(nameInput);
-    await user.type(nameInput, 'أحمد بن علي المعدل');
+    await user.clear(lnInput);
+    await user.type(lnInput, 'بلقاسم');
 
     const submitBtn = screen.getByRole('button', { name: 'حفظ' });
     await user.click(submitBtn);
@@ -176,7 +180,7 @@ describe('StudentFormDialog', () => {
         '/students/99',
         expect.objectContaining({
           method: 'PATCH',
-          body: expect.stringContaining('"fullName":"أحمد بن علي المعدل"'),
+          body: expect.stringContaining('"lastName":"بلقاسم"'),
         }),
       );
     });

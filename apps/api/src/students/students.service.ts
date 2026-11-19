@@ -203,6 +203,8 @@ export class StudentsService {
         .set({
           status: 'ACTIVE',
           leftOn: null,
+          firstName: input.firstName ?? existingStudent.firstName,
+          lastName: input.lastName ?? existingStudent.lastName,
           fullName: input.fullName,
           sex: input.sex,
           placeOfBirth: input.placeOfBirth ?? existingStudent.placeOfBirth,
@@ -229,6 +231,8 @@ export class StudentsService {
         .insert(students)
         .values({
           adviserId: scope.adviserId,
+          firstName: input.firstName ?? null,
+          lastName: input.lastName ?? null,
           fullName: input.fullName,
           normalizedName: normalized,
           birthDate,
@@ -248,7 +252,7 @@ export class StudentsService {
           specialNeeds: input.specialNeeds ?? null,
           status: 'ACTIVE',
         })
-        .returning({ id: students.id });
+        .returning();
       studentId = inserted!.id;
     }
 
@@ -322,6 +326,8 @@ export class StudentsService {
 
     return {
       id: student.id,
+      firstName: student.firstName,
+      lastName: student.lastName,
       fullName: student.fullName,
       birthDate: student.birthDate,
       sex: student.sex,
@@ -344,7 +350,7 @@ export class StudentsService {
       isOrphan: student.isOrphan,
       leftOn: student.leftOn,
       schoolingSystem: currentEnr?.schoolingSystem ?? null,
-      isClassLeader: currentEnr?.isClassLeader ?? null,
+      isClassLeader: currentEnr?.isClassLeader ?? undefined,
       enrolledOn: currentEnr?.enrolledOn ?? null,
       repeatCount: currentEnr?.repeatCount ?? null,
       enrollments: history,
@@ -354,9 +360,19 @@ export class StudentsService {
   async update(scope: OwnerScope, id: number, input: UpdateStudentInput) {
     const existing = await this.get(scope, id);
     const updates: Record<string, unknown> = {};
+    if (input.firstName !== undefined) updates.firstName = input.firstName;
+    if (input.lastName !== undefined) updates.lastName = input.lastName;
     if (input.fullName !== undefined) {
       updates.fullName = input.fullName;
       updates.normalizedName = normalizeName(input.fullName);
+    } else if (input.firstName !== undefined || input.lastName !== undefined) {
+      const fn = input.firstName !== undefined ? input.firstName : existing.firstName;
+      const ln = input.lastName !== undefined ? input.lastName : existing.lastName;
+      const computed = [ln, fn].filter(Boolean).join(' ');
+      if (computed) {
+        updates.fullName = computed;
+        updates.normalizedName = normalizeName(computed);
+      }
     }
     if (input.birthDate !== undefined) updates.birthDate = input.birthDate;
     if (input.sex !== undefined) updates.sex = input.sex;

@@ -11,6 +11,8 @@ export type SchoolingSystem = z.infer<typeof schoolingSystemSchema>;
 
 export const studentRowViewSchema = z.object({
   id: z.number().int(),
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
   fullName: z.string(),
   birthDate: z.string(),
   sex: studentSexSchema,
@@ -38,6 +40,8 @@ export const studentEnrollmentHistorySchema = z.object({
 export type StudentEnrollmentHistory = z.infer<typeof studentEnrollmentHistorySchema>;
 
 export const createStudentSchema = z.object({
+  firstName: z.string().optional().nullable(),
+  lastName: z.string().optional().nullable(),
   fullName: z.string().min(2, 'الاسم الكامل مطلوب'),
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'صيغة التاريخ YYYY-MM-DD غير صالحة'),
   sex: studentSexSchema,

@@ -17,6 +17,8 @@ const mockStudent = {
   establishmentId: 1,
   classId: 10,
   classCode: '4م1',
+  firstName: 'أمين',
+  lastName: 'بن يحيى',
   fullName: 'أمين بن يحيى',
   birthDate: '2009-03-15',
   sex: 'M',

@@ -54,6 +54,8 @@ export interface ControlPanelProps {
   };
   secondaryActions?: ReactNode;
   systray?: ReactNode;
+  /** Record pager (e.g. `1-20 / 142` with prev/next), shown before the view switcher. */
+  pager?: ReactNode;
   children?: ReactNode;
   className?: string;
 }
@@ -75,6 +77,7 @@ export function ControlPanel({
   primaryAction,
   secondaryActions,
   systray,
+  pager,
   children,
   className,
 }: ControlPanelProps) {
@@ -210,6 +213,9 @@ export function ControlPanel({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+
+          {/* Record pager */}
+          {pager}
 
           {/* View Switcher */}
           {currentView && onViewChange && (

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { type ClassRow, type ImportReport, type StudentRow, formatClassCodeAr } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { RecordPager } from '@/components/odoo/RecordPager';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooAvatar, OdooConfirmDialog } from '@/components/odoo/widgets';
@@ -263,6 +264,16 @@ function StudentsContent() {
           >
             استيراد التلاميذ
           </Button>
+        }
+        pager={
+          total > limit ? (
+            <RecordPager
+              page={page}
+              limit={limit}
+              total={total}
+              onPageChange={(p) => setPageParam(String(p))}
+            />
+          ) : null
         }
         filterOptions={[
           { id: 'ACTIVE', label: 'نشط فقط', active: statusFilter === 'ACTIVE' },

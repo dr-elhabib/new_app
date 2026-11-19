@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pathname = vi.fn();
@@ -34,30 +35,43 @@ const items = [
 describe('Sidebar', () => {
   beforeEach(() => pathname.mockReturnValue('/'));
 
-  it('renders a labelled section per group with an icon per item', () => {
+  it('renders top-level main items directly without accordion header', () => {
     render(<Sidebar items={items} />);
     expect(screen.getByRole('navigation', { name: 'القائمة الرئيسية' })).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'بيانات المدرسة' })).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: /التلاميذ/ });
-    expect(link.querySelector('svg')).not.toBeNull();
-    expect(link.querySelector('span')?.className).toMatch(/truncate/);
+    const homeLink = screen.getByRole('link', { name: /الرئيسية/ });
+    expect(homeLink).toBeInTheDocument();
+    // main does not render as a collapsible accordion toggle
+    expect(screen.queryByRole('button', { name: /الرئيسية/ })).not.toBeInTheDocument();
   });
 
-  it('marks a parent route active for nested pages but keeps "/" exact', () => {
+  it('renders group headers as collapsible buttons with aria-expanded and toggles on click', async () => {
+    const user = userEvent.setup();
+    render(<Sidebar items={items} />);
+
+    // Group toggle buttons
+    const schoolButton = screen.getByRole('button', { name: /تسجيل بيانات/ });
+    expect(schoolButton).toBeInTheDocument();
+    expect(schoolButton).toHaveAttribute('aria-expanded');
+
+    // Clicking toggles aria-expanded
+    const initialExpanded = schoolButton.getAttribute('aria-expanded') === 'true';
+    await user.click(schoolButton);
+    expect(schoolButton).toHaveAttribute('aria-expanded', String(!initialExpanded));
+  });
+
+  it('auto-expands the group containing the active child route', () => {
     pathname.mockReturnValue('/students/123');
     render(<Sidebar items={items} />);
-    expect(screen.getByRole('link', { name: /التلاميذ/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /الرئيسية/ })).not.toHaveAttribute('aria-current');
 
-    pathname.mockReturnValue('/');
-    render(<Sidebar items={items} />);
-    expect(screen.getAllByRole('link', { name: /الرئيسية/ })[1]).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    const schoolButton = screen.getByRole('button', { name: /تسجيل بيانات/ });
+    expect(schoolButton).toHaveAttribute('aria-expanded', 'true');
+
+    const link = screen.getByRole('link', { name: /التلاميذ/ });
+    expect(link).toHaveAttribute('aria-current', 'page');
   });
 
   it('marks unavailable items as arriving soon and gives links a focus ring', () => {
+    pathname.mockReturnValue('/students');
     render(<Sidebar items={items} />);
     const soon = screen.getByRole('link', { name: /الوثائق/ });
     expect(soon).toHaveAttribute('href', '/soon');

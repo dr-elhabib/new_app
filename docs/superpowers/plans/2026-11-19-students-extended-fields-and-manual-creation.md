@@ -41,7 +41,7 @@
 - Produces: `schoolingSystemSchema`, `type SchoolingSystem`, `createStudentSchema`, `type CreateStudentInput`, updated `updateStudentSchema`, updated `studentDetailViewSchema`.
 - Produces: updated `studentImportColumns` with optional column definitions for `placeOfBirth`, `schoolingSystem`, `isFatherOrphan`, `isMotherOrphan`, `isNeedy`, `hasChronicDisease`, `repeatCount`, `fatherProfession`, `motherProfession`, `tutorName`, `tutorPhone`, `tutorEmail`.
 
-- [ ] **Step 1: Write the failing tests for shared schemas and import columns**
+- [x] **Step 1: Write the failing tests for shared schemas and import columns**
 
 Create `packages/shared/src/schemas/students.test.ts` testing `createStudentSchema` validation and `packages/shared/src/imports/students.test.ts` testing that all new columns have `required: false`.
 
@@ -81,21 +81,21 @@ describe('createStudentSchema', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @oriachad/shared test -- src/schemas/students.test.ts`
 Expected: FAIL (cannot find `createStudentSchema`, `schoolingSystemSchema`).
 
-- [ ] **Step 3: Implement shared schemas in `packages/shared/src/schemas/students.ts` and `packages/shared/src/imports/students.ts`**
+- [x] **Step 3: Implement shared schemas in `packages/shared/src/schemas/students.ts` and `packages/shared/src/imports/students.ts`**
 
 Define `schoolingSystemSchema = z.enum(['EXTERNAL', 'HALF_BOARD', 'BOARDING'])`, `createStudentSchema`, update `updateStudentSchema` and `studentDetailViewSchema`. Add optional columns to `studentImportColumns` with `required: false`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @oriachad/shared test -- src/schemas/students.test.ts src/imports/students.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/shared/src/schemas/students.ts packages/shared/src/imports/students.ts packages/shared/src/schemas/students.test.ts packages/shared/src/imports/students.test.ts
@@ -116,15 +116,15 @@ git commit -m "feat(shared): add student extended fields schemas and optional im
 - Produces: `students` table columns (`placeOfBirth`, `isFatherOrphan`, `isMotherOrphan`, `isNeedy`, `fatherProfession`, `motherProfession`, `tutorName`, `tutorPhone`, `tutorEmail`, `hasChronicDisease`).
 - Produces: `enrollments` table columns (`schoolingSystem`, `isClassLeader`, `enrolledOn`, `repeatCount`).
 
-- [ ] **Step 1: Write migration test / schema check test**
+- [x] **Step 1: Write migration test / schema check test**
 
 In `apps/api/test/students.e2e.test.ts`, add a test asserting database schema columns exist by creating/querying students with the new fields.
 
-- [ ] **Step 2: Update `apps/api/src/db/schema/students.ts`**
+- [x] **Step 2: Update `apps/api/src/db/schema/students.ts`**
 
 Add `schoolingSystemEnum` and the new columns to `students` and `enrollments` as specified in Section 5.1 of the design doc.
 
-- [ ] **Step 3: Generate and apply Drizzle migration**
+- [x] **Step 3: Generate and apply Drizzle migration**
 
 Create migration file `apps/api/src/db/migrations/0042_extended_student_fields.sql`:
 ```sql
@@ -155,12 +155,12 @@ ALTER TABLE "enrollments" ADD COLUMN IF NOT EXISTS "repeat_count" integer DEFAUL
 ```
 Register migration in `apps/api/src/db/migrations/meta/_journal.json`.
 
-- [ ] **Step 4: Run migration script / build API**
+- [x] **Step 4: Run migration script / build API**
 
 Run: `pnpm --filter @oriachad/api build`
 Expected: Build succeeds with 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/db/schema/students.ts apps/api/src/db/migrations/
@@ -181,7 +181,7 @@ git commit -m "feat(api): add database schema and migration for extended student
 - Produces: updated `GET /students/:id` returning all extended civil, social, and enrollment fields.
 - Produces: updated `PATCH /students/:id` handling updates to extended fields and synchronizing `isOrphan`.
 
-- [ ] **Step 1: Write failing e2e tests for `POST /students`, enriched `GET`, and `PATCH`**
+- [x] **Step 1: Write failing e2e tests for `POST /students`, enriched `GET`, and `PATCH`**
 
 In `apps/api/test/students.e2e.test.ts`:
 ```typescript
@@ -227,12 +227,12 @@ it('POST /students rejects duplicate enrollment in active year with 409', async 
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @oriachad/api test -- test/students.e2e.test.ts`
 Expected: FAIL (404 on `POST /students` or missing handler).
 
-- [ ] **Step 3: Implement `create`, `get`, and `update` in `StudentsService` & `StudentsController`**
+- [x] **Step 3: Implement `create`, `get`, and `update` in `StudentsService` & `StudentsController`**
 
 In `apps/api/src/students/students.service.ts`:
 - Implement `create(scope: OwnerScope, body: CreateStudentInput)`:
@@ -247,12 +247,12 @@ In `apps/api/src/students/students.service.ts`:
 In `apps/api/src/students/students.controller.ts`:
 - Add `@Post()` method with `createStudentSchema` validation pipe returning status 201.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @oriachad/api test -- test/students.e2e.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/students/students.service.ts apps/api/src/students/students.controller.ts apps/api/test/students.e2e.test.ts
@@ -271,16 +271,16 @@ git commit -m "feat(api): implement student creation and extended fields in serv
 - Consumes: `studentImportColumns` optional keys (`placeOfBirth`, `schoolingSystem`, `isFatherOrphan`, `isMotherOrphan`, `isNeedy`, `hasChronicDisease`, `repeatCount`, `fatherProfession`, `motherProfession`, `tutorName`, `tutorPhone`, `tutorEmail`).
 - Produces: Populated extended fields during student import when columns exist, with safe defaults when omitted.
 
-- [ ] **Step 1: Write tests for partial and full extended Excel imports**
+- [x] **Step 1: Write tests for partial and full extended Excel imports**
 
 In `apps/api/test/students-import-edge.e2e.test.ts`, add a test importing an Excel file containing optional columns like `نظام التمدرس`, `مكان الازدياد`, `مهنة الأب`, and a test importing a file with only minimal columns.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @oriachad/api test -- test/students-import-edge.e2e.test.ts`
 Expected: FAIL (extended fields not populated in DB after import).
 
-- [ ] **Step 3: Update `student-import.def.ts` to map optional fields**
+- [x] **Step 3: Update `student-import.def.ts` to map optional fields**
 
 In `apps/api/src/students/student-import.def.ts`:
 - Extract optional parsed values from row data:
@@ -290,12 +290,12 @@ In `apps/api/src/students/student-import.def.ts`:
   - Parse `repeatCount`: integer parse or 0.
 - Update `studentInsert` and `enrollmentInsert` / update queries with the mapped values.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @oriachad/api test -- test/students-import-edge.e2e.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/students/student-import.def.ts apps/api/test/students-import-edge.e2e.test.ts
@@ -314,7 +314,7 @@ git commit -m "feat(api): support optional extended fields in student Excel impo
 - Produces: `<StudentFormDialog open={boolean} onOpenChange={(open) => void} mode="create" | "edit" initialData?: StudentDetail classes: ClassRow[] onSuccess: () => void />`.
 - Internal form fields: Full Name, Sex, Birth Date, Place of Birth, Class, Schooling System, Repeating, Guardian info, Parental jobs, Social/Orphan checkboxes, Health info.
 
-- [ ] **Step 1: Write unit tests for `StudentFormDialog`**
+- [x] **Step 1: Write unit tests for `StudentFormDialog`**
 
 Create `apps/web/src/components/students/student-form-dialog.test.tsx`:
 - Test that dialog renders core fields (name, birth date, place of birth, class select, schooling system).
@@ -322,12 +322,12 @@ Create `apps/web/src/components/students/student-form-dialog.test.tsx`:
 - Test successful submission calling `POST /students` in create mode.
 - Test successful submission calling `PATCH /students/:id` in edit mode.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @oriachad/web test -- src/components/students/student-form-dialog.test.tsx`
 Expected: FAIL (file does not exist).
 
-- [ ] **Step 3: Implement `StudentFormDialog`**
+- [x] **Step 3: Implement `StudentFormDialog`**
 
 In `apps/web/src/components/students/StudentFormDialog.tsx`:
 - Use Radix/Shadcn `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogFooter`.
@@ -349,12 +349,12 @@ In `apps/web/src/components/students/StudentFormDialog.tsx`:
   - `specialNeeds` text / tags
 - Submit button with loading state, calling API and triggering `onSuccess()`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @oriachad/web test -- src/components/students/student-form-dialog.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web/src/components/students/StudentFormDialog.tsx apps/web/src/components/students/student-form-dialog.test.tsx
@@ -378,7 +378,7 @@ git commit -m "feat(web): add StudentFormDialog component for creating and editi
 - Adds Family & Social Tab displaying tutor contact card, parents' jobs, and orphan/needy flags.
 - Updates Enrollments table with schooling system and repeat count.
 
-- [ ] **Step 1: Write integration tests for list and profile pages**
+- [x] **Step 1: Write integration tests for list and profile pages**
 
 In `apps/web/src/app/(app)/students/students.test.tsx`:
 - Verify clicking "إضافة تلميذ" opens `StudentFormDialog`.
@@ -386,12 +386,12 @@ In `apps/web/src/app/(app)/students/[id]/student-profile.test.tsx`:
 - Verify place of birth, schooling system, and family/social data are rendered.
 - Verify clicking "تعديل البيانات" opens `StudentFormDialog` with pre-filled data.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
 
 Run: `pnpm --filter @oriachad/web test -- src/app/(app)/students/students.test.tsx src/app/(app)/students/[id]/student-profile.test.tsx`
 Expected: FAIL.
 
-- [ ] **Step 3: Integrate dialog in `/students/page.tsx` and update `/students/[id]/page.tsx`**
+- [x] **Step 3: Integrate dialog in `/students/page.tsx` and update `/students/[id]/page.tsx`**
 
 - In `apps/web/src/app/(app)/students/page.tsx`:
   - Add `createDialogOpen` state.
@@ -405,12 +405,12 @@ Expected: FAIL.
   - Update Academic Tab enrollment table columns to show Schooling System (`schoolingSystem`) and repeat years.
   - Mount `<StudentFormDialog open={editDialogOpen} onOpenChange={setEditDialogOpen} mode="edit" initialData={student} classes={classesList} onSuccess={loadData} />`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @oriachad/web test -- src/app/(app)/students/students.test.tsx src/app/(app)/students/[id]/student-profile.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web/src/app/(app)/students/page.tsx apps/web/src/app/(app)/students/[id]/page.tsx apps/web/src/app/(app)/students/students.test.tsx apps/web/src/app/(app)/students/[id]/student-profile.test.tsx
@@ -424,7 +424,7 @@ git commit -m "feat(web): integrate student creation dialog and profile extended
 **Files:**
 - None (verification across monorepo)
 
-- [ ] **Step 1: Run all unit & e2e test suites across monorepo**
+- [x] **Step 1: Run all unit & e2e test suites across monorepo**
 
 Run:
 ```bash
@@ -434,12 +434,12 @@ pnpm --filter @oriachad/web test -- --run
 ```
 Expected: All tests pass with 0 failures.
 
-- [ ] **Step 2: Run monorepo typecheck and build**
+- [x] **Step 2: Run monorepo typecheck and build**
 
 Run: `pnpm build`
 Expected: Clean build across all packages and apps (`shared`, `api`, `web`).
 
-- [ ] **Step 3: Final branch commit and status check**
+- [x] **Step 3: Final branch commit and status check**
 
 Run: `git status`
 Expected: Clean working tree.

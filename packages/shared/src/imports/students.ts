@@ -50,6 +50,66 @@ export const studentImportColumns: ImportColumn[] = [
     headers: ['معيد', 'الإعادة', 'الاعادة', 'صفة التلميذ', 'redoublant'],
     required: false,
   },
+  {
+    key: 'placeOfBirth',
+    headers: ['مكان الميلاد', 'مكان الازدياد', 'مكان الولادة', 'lieu de naissance'],
+    required: false,
+  },
+  {
+    key: 'schoolingSystem',
+    headers: ['نظام التمدرس', 'صفة التمدرس', 'النظام', 'regime'],
+    required: false,
+  },
+  {
+    key: 'isFatherOrphan',
+    headers: ['يتيم الأب', 'يتيم الاب', 'يتيم اب'],
+    required: false,
+  },
+  {
+    key: 'isMotherOrphan',
+    headers: ['يتيم الأم', 'يتيم الام', 'يتيم ام'],
+    required: false,
+  },
+  {
+    key: 'isNeedy',
+    headers: ['معوز', 'الفئات المعوزة', 'حالة عوز'],
+    required: false,
+  },
+  {
+    key: 'hasChronicDisease',
+    headers: ['مرض مزمن', 'أمراض مزمنة', 'المرض المزمن'],
+    required: false,
+  },
+  {
+    key: 'repeatCount',
+    headers: ['عدد سنوات الإعادة', 'عدد مرات الاعادة', 'سنوات الإعادة', 'سنوات الاعادة'],
+    required: false,
+  },
+  {
+    key: 'fatherProfession',
+    headers: ['مهنة الأب', 'مهنة الاب', 'عمل الأب'],
+    required: false,
+  },
+  {
+    key: 'motherProfession',
+    headers: ['مهنة الأم', 'مهنة الام', 'عمل الأم'],
+    required: false,
+  },
+  {
+    key: 'tutorName',
+    headers: ['اسم الولي', 'الولي', 'اسم الولي الكامل', 'الوصي', 'nom du tuteur'],
+    required: false,
+  },
+  {
+    key: 'tutorPhone',
+    headers: ['هاتف الولي', 'رقم الولي', 'رقم هاتف الولي', 'الهاتف', 'telephone'],
+    required: false,
+  },
+  {
+    key: 'tutorEmail',
+    headers: ['بريد الولي', 'البريد الإلكتروني للولي', 'ايميل الولي', 'email'],
+    required: false,
+  },
 ];
 
 /** Map year numbers to Arabic ordinal words for building Arabic class names. */

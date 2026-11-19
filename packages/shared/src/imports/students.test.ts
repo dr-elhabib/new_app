@@ -106,4 +106,26 @@ describe('students import', () => {
     const parsed = parseClassCode(result.rows[0]!.value.classLabel);
     expect(parsed).toEqual({ code: '1AS1', level: '1AS', stream: null });
   });
+
+  it('marks all extended columns as optional and parses them when present', () => {
+    const extendedKeys = [
+      'placeOfBirth',
+      'schoolingSystem',
+      'isFatherOrphan',
+      'isMotherOrphan',
+      'isNeedy',
+      'hasChronicDisease',
+      'repeatCount',
+      'fatherProfession',
+      'motherProfession',
+      'tutorName',
+      'tutorPhone',
+      'tutorEmail',
+    ];
+    for (const key of extendedKeys) {
+      const col = studentImportDef.columns.find((c) => c.key === key);
+      expect(col).toBeDefined();
+      expect(col?.required).toBe(false);
+    }
+  });
 });

@@ -15,6 +15,8 @@ export interface OdooNotebookProps {
   tabs: OdooNotebookTab[];
   defaultTab?: string;
   onChange?: (tabId: string) => void;
+  /** `underline` (default) is the record-view tab bar; `pill` is the solid tab used inside modals. */
+  variant?: 'underline' | 'pill';
   className?: string;
 }
 
@@ -22,6 +24,7 @@ export function OdooNotebook({
   tabs,
   defaultTab,
   onChange,
+  variant = 'underline',
   className,
 }: OdooNotebookProps) {
   const initialTab = defaultTab ?? tabs.find((t) => !t.disabled)?.id ?? tabs[0]?.id ?? '';
@@ -40,7 +43,10 @@ export function OdooNotebook({
       <div
         role="tablist"
         aria-orientation="horizontal"
-        className="flex border-b border-border space-x-1 rtl:space-x-reverse overflow-x-auto"
+        className={cn(
+          'flex space-x-1 rtl:space-x-reverse overflow-x-auto',
+          variant === 'underline' ? 'border-b border-border' : 'gap-1',
+        )}
       >
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab;
@@ -55,11 +61,15 @@ export function OdooNotebook({
               disabled={tab.disabled}
               onClick={() => handleTabClick(tab.id, tab.disabled)}
               className={cn(
-                'relative py-2 px-4 text-sm font-medium transition-colors border-b-2 -mb-px flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10',
-                isActive
-                  ? 'border-primary text-primary font-semibold'
-                  : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border/60',
-                tab.disabled && 'opacity-40 cursor-not-allowed hover:text-muted-foreground hover:border-transparent'
+                'relative py-2 px-4 text-sm font-medium transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10',
+                variant === 'underline'
+                  ? isActive
+                    ? 'border-b-2 -mb-px border-primary text-primary font-semibold'
+                    : 'border-b-2 -mb-px border-transparent text-muted-foreground hover:text-foreground hover:border-border/60'
+                  : isActive
+                    ? 'rounded-lg bg-primary text-primary-foreground font-semibold'
+                    : 'rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground',
+                tab.disabled && 'opacity-40 cursor-not-allowed'
               )}
             >
               <span>{tab.label}</span>

@@ -281,6 +281,27 @@
       "when": 1795042298195,
       "tag": "0039_absent_the_hand",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795105186192,
+      "tag": "0040_absurd_energizer",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795106914235,
+      "tag": "0041_slippery_energizer",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795121558866,
+      "tag": "0042_first_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

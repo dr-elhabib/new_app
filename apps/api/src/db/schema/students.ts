@@ -23,6 +23,11 @@ export const studentStatusEnum = pgEnum('student_status', [
   'TRANSFERRED',
   'REMOVED',
 ]);
+export const schoolingSystemEnum = pgEnum('schooling_system', [
+  'EXTERNAL',
+  'HALF_BOARD',
+  'BOARDING',
+]);
 
 export const classes = pgTable(
   'classes',
@@ -67,6 +72,16 @@ export const students = pgTable(
     specialNeeds: text('special_needs'),
     healthNotes: text('health_notes'),
     isOrphan: boolean('is_orphan'),
+    placeOfBirth: varchar('place_of_birth', { length: 255 }),
+    isFatherOrphan: boolean('is_father_orphan').notNull().default(false),
+    isMotherOrphan: boolean('is_mother_orphan').notNull().default(false),
+    isNeedy: boolean('is_needy').notNull().default(false),
+    fatherProfession: varchar('father_profession', { length: 255 }),
+    motherProfession: varchar('mother_profession', { length: 255 }),
+    tutorName: varchar('tutor_name', { length: 255 }),
+    tutorPhone: varchar('tutor_phone', { length: 50 }),
+    tutorEmail: varchar('tutor_email', { length: 255 }),
+    hasChronicDisease: boolean('has_chronic_disease').notNull().default(false),
     status: studentStatusEnum('status').notNull().default('ACTIVE'),
     leftOn: date('left_on', { mode: 'string' }),
     sensitivePurgedAt: timestamp('sensitive_purged_at', { withTimezone: true }),
@@ -95,6 +110,10 @@ export const enrollments = pgTable(
       .notNull()
       .references(() => classes.id, { onDelete: 'cascade' }),
     repeating: boolean('repeating').notNull().default(false),
+    schoolingSystem: schoolingSystemEnum('schooling_system').notNull().default('EXTERNAL'),
+    isClassLeader: boolean('is_class_leader').notNull().default(false),
+    enrolledOn: date('enrolled_on', { mode: 'string' }),
+    repeatCount: integer('repeat_count').notNull().default(0),
     ...timestamps,
   },
   (t) => [

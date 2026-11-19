@@ -10,6 +10,7 @@ import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooAvatar, OdooConfirmDialog } from '@/components/odoo/widgets';
 import { OdooBinaryFile, OdooEmptyState } from '@/components/odoo/inputs';
 import { StudentKanbanCard } from '@/components/students/StudentKanbanCard';
+import { StudentFormDialog } from '@/components/students/StudentFormDialog';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -45,6 +46,7 @@ function StudentsContent() {
   const [committing, setCommitting] = useState(false);
   const [importSuccessMsg, setImportSuccessMsg] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
   // Load classes
   useEffect(() => {
@@ -235,15 +237,24 @@ function StudentsContent() {
         }}
         availableViews={['list', 'kanban']}
         primaryAction={{
-          label: 'استيراد التلاميذ',
-          onClick: () => {
-            setImportModalOpen(true);
-            setImportSuccessMsg(null);
-            setImportError(null);
-            setCheckReport(null);
-            setSelectedFile(null);
-          },
+          label: 'إضافة تلميذ',
+          onClick: () => setCreateDialogOpen(true),
         }}
+        secondaryActions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setImportModalOpen(true);
+              setImportSuccessMsg(null);
+              setImportError(null);
+              setCheckReport(null);
+              setSelectedFile(null);
+            }}
+          >
+            استيراد التلاميذ
+          </Button>
+        }
         filterOptions={[
           { id: 'ACTIVE', label: 'نشط فقط', active: statusFilter === 'ACTIVE' },
           { id: 'TRANSFERRED', label: 'محول', active: statusFilter === 'TRANSFERRED' },
@@ -512,6 +523,14 @@ function StudentsContent() {
           </div>
         </div>
       )}
+
+      <StudentFormDialog
+        open={createDialogOpen}
+        onOpenChange={setCreateDialogOpen}
+        mode="create"
+        classes={classesList}
+        onSuccess={loadStudents}
+      />
     </div>
   );
 }

@@ -132,4 +132,20 @@ describe('Students Page', () => {
     expect(card).toHaveTextContent('خالد التلميذ');
     expect(card).toHaveTextContent('معيد');
   });
+
+  it('opens StudentFormDialog when clicking "إضافة تلميذ"', async () => {
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url === '/classes') return Promise.resolve([{ id: 1, code: '1AS1', level: '1AS' }]);
+      if (url.startsWith('/students')) return Promise.resolve({ items: [], total: 0 });
+      return Promise.resolve(null);
+    });
+
+    const StudentsPage = (await import('./page')).default;
+    render(<StudentsPage />);
+
+    const addBtn = await screen.findByRole('button', { name: 'إضافة تلميذ' });
+    fireEvent.click(addBtn);
+
+    expect(await screen.findByRole('heading', { name: 'إضافة تلميذ جديد' })).toBeInTheDocument();
+  });
 });

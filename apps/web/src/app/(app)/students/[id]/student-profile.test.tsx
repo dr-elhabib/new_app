@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const apiFetchMock = vi.fn();
@@ -90,5 +90,63 @@ describe('Student Profile Page (OdooSheet)', () => {
 
     // Verify Chatter timeline exists
     expect(document.querySelector('[data-chatter]')).not.toBeNull();
+  });
+
+  it('displays place of birth, schooling system, family and social tab, and opens edit dialog', async () => {
+    const extendedStudent = {
+      ...mockStudent,
+      placeOfBirth: 'الوادي',
+      schoolingSystem: 'HALF_BOARD',
+      tutorName: 'يحيى بن يحيى',
+      tutorPhone: '0661223344',
+      isFatherOrphan: true,
+      isNeedy: true,
+      fatherProfession: 'متقاعد',
+      enrollments: [
+        {
+          id: 101,
+          schoolYearId: 1,
+          yearName: '2024/2025',
+          classId: 10,
+          classCode: '4م1',
+          repeating: false,
+          schoolingSystem: 'HALF_BOARD',
+          isClassLeader: true,
+          enrolledOn: '2024-09-15',
+          repeatCount: 0,
+        },
+      ],
+    };
+
+    apiFetchMock.mockImplementation((url: string) => {
+      if (url.startsWith('/students/42')) return Promise.resolve(extendedStudent);
+      if (url.startsWith('/classes')) return Promise.resolve([{ id: 10, code: '4م1', level: 'M4' }]);
+      if (url.startsWith('/interviews')) return Promise.resolve(mockInterviews);
+      return Promise.resolve([]);
+    });
+
+    const { default: StudentDetailPage } = await import('./page');
+    render(<StudentDetailPage params={{ id: '42' } as unknown as Promise<{ id: string }>} />);
+
+    // General tab displays placeOfBirth and schoolingSystem
+    expect(await screen.findByText('الوادي')).toBeInTheDocument();
+    expect(screen.getByText('نصف داخلي')).toBeInTheDocument();
+
+    // Family tab exists
+    const familyTab = screen.getByRole('tab', { name: /البيانات العائلية والاجتماعية/ });
+    expect(familyTab).toBeInTheDocument();
+    fireEvent.click(familyTab);
+
+    expect(await screen.findByText('يحيى بن يحيى')).toBeInTheDocument();
+    expect(screen.getByText('0661223344')).toBeInTheDocument();
+    expect(screen.getByText('متقاعد')).toBeInTheDocument();
+    expect(screen.getByText(/يتيم الأب/)).toBeInTheDocument();
+    expect(screen.getByText(/فئة معوزة/)).toBeInTheDocument();
+
+    // Clicking "تعديل البيانات" opens StudentFormDialog in edit mode
+    const editBtn = screen.getByRole('button', { name: 'تعديل البيانات' });
+    fireEvent.click(editBtn);
+
+    expect(await screen.findByRole('heading', { name: 'تعديل بيانات التلميذ' })).toBeInTheDocument();
   });
 });

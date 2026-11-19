@@ -18,6 +18,7 @@ import {
   type TagItem,
 } from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
+import { StudentFormDialog } from '@/components/students/StudentFormDialog';
 import { apiFetch } from '@/lib/api';
 
 function parseTags(str?: string | null): TagItem[] {
@@ -111,6 +112,7 @@ export default function StudentDetailPage({
 
   // Restore action
   const [restoring, setRestoring] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
 
   // Load student, classes & interviews
   const loadData = () => {
@@ -294,8 +296,7 @@ export default function StudentDetailPage({
         primaryAction={{
           label: 'تعديل البيانات',
           onClick: () => {
-            setTargetClassId(student.classId || '');
-            setChangeClassModalOpen(true);
+            setEditDialogOpen(true);
           },
         }}
       />
@@ -419,7 +420,7 @@ export default function StudentDetailPage({
                     </div>
 
                     <OdooGroup title="المعلومات المدنية">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs">
                         <div className="rounded-lg border border-border bg-card p-3">
                           <span className="text-muted-foreground block text-[11px]">القسم الحالي</span>
                           <span className="text-sm font-bold text-foreground mt-0.5 block">
@@ -433,6 +434,12 @@ export default function StudentDetailPage({
                           </span>
                         </div>
                         <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">مكان الازدياد</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.placeOfBirth || '—'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
                           <span className="text-muted-foreground block text-[11px]">الجنس</span>
                           <span className="text-sm font-bold text-foreground mt-0.5 block">
                             {student.sex === 'M' ? 'ذكر' : 'أنثى'}
@@ -442,6 +449,16 @@ export default function StudentDetailPage({
                           <span className="text-muted-foreground block text-[11px]">صفة التلميذ</span>
                           <span className="text-sm font-bold text-foreground mt-0.5 block">
                             {student.repeating ? 'معيد' : 'جديد'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">نظام التمدرس</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.schoolingSystem === 'HALF_BOARD'
+                              ? 'نصف داخلي'
+                              : student.schoolingSystem === 'BOARDING'
+                                ? 'داخلي'
+                                : 'خارجي'}
                           </span>
                         </div>
                       </div>
@@ -458,6 +475,79 @@ export default function StudentDetailPage({
                 ),
               },
               {
+                id: 'social',
+                label: 'البيانات العائلية والاجتماعية',
+                content: (
+                  <div className="space-y-6">
+                    <OdooGroup title="معلومات الولي والتواصل">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">اسم الولي الكامل</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.tutorName || '—'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">هاتف الولي</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block" dir="ltr">
+                            {student.tutorPhone || '—'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">البريد الإلكتروني للولي</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.tutorEmail || '—'}
+                          </span>
+                        </div>
+                      </div>
+                    </OdooGroup>
+
+                    <OdooGroup title="المهن والوضعية العائلية والاجتماعية">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">مهنة الأب</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.fatherProfession || '—'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">مهنة الأم</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.motherProfession || '—'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">صفة اليتم</span>
+                          <span className="text-sm font-bold text-foreground mt-0.5 block">
+                            {student.isFatherOrphan && student.isMotherOrphan
+                              ? 'يتيم الأبوين'
+                              : student.isFatherOrphan
+                                ? 'يتيم الأب'
+                                : student.isMotherOrphan
+                                  ? 'يتيم الأم'
+                                  : student.isOrphan
+                                    ? 'يتيم'
+                                    : 'غير يتيم'}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <span className="text-muted-foreground block text-[11px]">الحالة الاجتماعية</span>
+                          <span className="text-sm font-bold mt-0.5 block">
+                            {student.isNeedy ? (
+                              <span className="inline-block px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-semibold">
+                                فئة معوزة
+                              </span>
+                            ) : (
+                              <span className="text-foreground">عادية</span>
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </OdooGroup>
+                  </div>
+                ),
+              },
+              {
                 id: 'academic',
                 label: 'المسار الدراسي والتسجيلات',
                 content: (
@@ -469,6 +559,8 @@ export default function StudentDetailPage({
                             <th className="py-2.5 px-4 font-semibold">السنة الدراسية</th>
                             <th className="py-2.5 px-4 font-semibold">القسم</th>
                             <th className="py-2.5 px-4 font-semibold">الصفة</th>
+                            <th className="py-2.5 px-4 font-semibold">نظام التمدرس</th>
+                            <th className="py-2.5 px-4 font-semibold">المسؤولية</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -478,11 +570,25 @@ export default function StudentDetailPage({
                                 <td className="py-2.5 px-4 font-medium text-foreground">{enr.yearName}</td>
                                 <td className="py-2.5 px-4 font-mono">{enr.classCode}</td>
                                 <td className="py-2.5 px-4">{enr.repeating ? 'معيد' : 'جديد'}</td>
+                                <td className="py-2.5 px-4">
+                                  {enr.schoolingSystem === 'HALF_BOARD'
+                                    ? 'نصف داخلي'
+                                    : enr.schoolingSystem === 'BOARDING'
+                                      ? 'داخلي'
+                                      : 'خارجي'}
+                                </td>
+                                <td className="py-2.5 px-4">
+                                  {enr.isClassLeader ? (
+                                    <span className="text-primary font-medium">مسؤول (دال)</span>
+                                  ) : (
+                                    '—'
+                                  )}
+                                </td>
                               </tr>
                             ))
                           ) : (
                             <tr>
-                              <td colSpan={3} className="py-4 text-center text-muted-foreground">
+                              <td colSpan={5} className="py-4 text-center text-muted-foreground">
                                 لا توجد تسجيلات سابقة
                               </td>
                             </tr>
@@ -694,6 +800,15 @@ export default function StudentDetailPage({
           </div>
         </div>
       )}
+
+      <StudentFormDialog
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        mode="edit"
+        initialData={student}
+        classes={classesList}
+        onSuccess={loadData}
+      />
     </div>
   );
 }

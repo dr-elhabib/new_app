@@ -5,6 +5,7 @@ import { classes, followUps, grades, notifications, students } from '../src/db/s
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 import { eq } from 'drizzle-orm';
+import { LEVEL_ID } from './support/db';
 
 describe('Follow-ups (2.24)', () => {
   let t: TestApp;
@@ -67,7 +68,7 @@ describe('Follow-ups (2.24)', () => {
     const studentId = await student(id);
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: id, schoolYearId: yearId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: id, schoolYearId: yearId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
     await t.db.insert(grades).values([
       { adviserId: id, schoolYearId: yearId, term: 'T1', studentId, classId: cls!.id, subjectCode: 'MATH', mark: '9.5' },

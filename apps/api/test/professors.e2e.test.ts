@@ -9,6 +9,7 @@ import {
 import { createTestApp, type TestApp } from './support/app';
 import { makeXlsx } from './support/make-xlsx';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe('professors domain, assignments, free slots and import', () => {
   let t: TestApp;
@@ -43,11 +44,11 @@ describe('professors domain, assignments, free slots and import', () => {
     // Create 2 classes in current year
     const [c1] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
     const [c2] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS2', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS2', levelId: LEVEL_ID['1AS']! })
       .returning();
 
     const workbook = await makeXlsx([
@@ -177,7 +178,7 @@ describe('professors domain, assignments, free slots and import', () => {
 
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
 
     const [profA] = await t.db

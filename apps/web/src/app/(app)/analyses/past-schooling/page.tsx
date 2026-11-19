@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, GraduationCap, Stethoscope, Users } from 'lucide-react';
 import {
+  type CardSnapshotResponse,
   type Finding,
   type GroupView,
   type InterviewView,

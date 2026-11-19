@@ -7,7 +7,6 @@ import {
   type PatchClassInput,
   type SchoolSlot,
   formatClassCodeAr,
-  formatLevelAr,
 } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/layout';
@@ -141,11 +140,11 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
             <div className="flex items-center gap-3">
               <h2 className="text-2xl font-bold text-foreground">{formatClassCodeAr(cls.code)}</h2>
               <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold">
-                {formatLevelAr(cls.level)}
+                {cls.levelNameAr}
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              الشعبة: <span className="font-medium text-foreground">{cls.stream || 'عام'}</span>
+              الشعبة: <span className="font-medium text-foreground">{cls.specialtyNameAr || 'عام'}</span>
             </p>
           </div>
 

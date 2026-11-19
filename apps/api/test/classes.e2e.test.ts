@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { classes, enrollments, students } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe('classes domain, break slots and calendar', () => {
   let t: TestApp;
@@ -34,7 +35,7 @@ describe('classes domain, break slots and calendar', () => {
 
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS1', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS1', levelId: LEVEL_ID['1AS']! })
       .returning();
 
     // Patch break slots
@@ -70,7 +71,7 @@ describe('classes domain, break slots and calendar', () => {
 
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS2', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS2', levelId: LEVEL_ID['1AS']! })
       .returning();
 
     const patchRes = await agent
@@ -96,7 +97,7 @@ describe('classes domain, break slots and calendar', () => {
 
     const [cls] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS3', level: '1AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '1AS3', levelId: LEVEL_ID['1AS']! })
       .returning();
 
     const [std] = await t.db
@@ -136,12 +137,12 @@ describe('classes domain, break slots and calendar', () => {
 
     const [clsA] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS1', level: '2AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS1', levelId: LEVEL_ID['2AS']! })
       .returning();
 
     const [clsB] = await t.db
       .insert(classes)
-      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS2', level: '2AS' })
+      .values({ adviserId: user.id, schoolYearId: currentId, code: '2AS2', levelId: LEVEL_ID['2AS']! })
       .returning();
 
     const [std] = await t.db
@@ -201,7 +202,7 @@ describe('classes domain, break slots and calendar', () => {
 
     const [clsA] = await t.db
       .insert(classes)
-      .values({ adviserId: userA.id, schoolYearId: currentId, code: '3AS1', level: '3AS' })
+      .values({ adviserId: userA.id, schoolYearId: currentId, code: '3AS1', levelId: LEVEL_ID['3AS']! })
       .returning();
 
     const patchRes = await agentB

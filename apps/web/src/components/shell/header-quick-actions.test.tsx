@@ -113,19 +113,22 @@ describe('HeaderQuickActions', () => {
 
     expect(
       screen.getByRole('menuitem', { name: /بطاقة التلميذ/i }),
-    ).toHaveAttribute('href', '/students');
+    ).toHaveAttribute('href', '/analyses/cards/student');
     expect(
       screen.getByRole('menuitem', { name: /بطاقة القسم/i }),
-    ).toHaveAttribute('href', '/classes');
+    ).toHaveAttribute('href', '/analyses/cards/class');
     expect(
       screen.getByRole('menuitem', { name: /بطاقة المستوى/i }),
-    ).toHaveAttribute('href', '/classes');
+    ).toHaveAttribute('href', '/analyses/cards/level');
     expect(
       screen.getByRole('menuitem', { name: /بطاقة المادة/i }),
-    ).toHaveAttribute('href', '/grades');
+    ).toHaveAttribute('href', '/analyses/cards/subject');
+    expect(
+      screen.getByRole('menuitem', { name: /بطاقة الشعبة/i }),
+    ).toHaveAttribute('href', '/analyses/cards/specialty');
     expect(
       screen.getByRole('menuitem', { name: /بطاقة المؤسسة/i }),
-    ).toHaveAttribute('href', '/profile');
+    ).toHaveAttribute('href', '/analyses/cards/establishment');
     expect(
       screen.getByRole('menuitem', { name: /كافة البطاقات التقنية/i }),
     ).toHaveAttribute('href', '/cards');

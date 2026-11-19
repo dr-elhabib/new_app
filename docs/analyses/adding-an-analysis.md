@@ -1,0 +1,177 @@
+# دليل إضافة تحليل جديد (Adding an Analysis Guide)
+
+هذا الدليل هو المرجع الإلزامي والتعاقدي لإضافة أي تحليل تربوي جديد إلى نظام أورياشاد (Oriachad). يجب احترامه بدقة عند كتابة تحليل جديد، وتحديثه إذا طرأ تغيير على واجهة بطاقات التحليل.
+
+---
+
+## 1. ما هو التحليل وقاعدة المساهمة في البطاقات
+
+في هذا النظام، **كل تحليل يقوم بدوره بدراسة معطيات السنة الدراسية، ويجب أن يساهم بجزء واحد على الأقل (`CardPart`) في بطاقات التحليل الست**:
+
+- بطاقة التلميذ (`STUDENT`)
+- بطاقة القسم (`CLASS`)
+- بطاقة المستوى (`LEVEL`)
+- بطاقة المادة (`SUBJECT`)
+- بطاقة الشعبة (`SPECIALTY` - التعليم الثانوي فقط)
+- بطاقة المؤسسة (`ESTABLISHMENT`)
+
+لا يُسمح بإضافة تحليل معزول في صفحة خاصة به دون توفير منتج بطاقة (`CardPartProducer`) يُسهم في البطاقات الميدانية المشتركة.
+
+---
+
+## 2. عقد أجزاء البطاقة (Card Part Contract)
+
+يعتمد النظام على وظائف نقية (Pure Domain Functions) في حزمة `@oriachad/shared`:
+
+```typescript
+export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'SPECIALTY' | 'ESTABLISHMENT';
+
+export interface CardPart {
+  key: string; // مفتاح ثابت بأحرف كبيرة (مثال: 'GRADES', 'PAST_SCHOOLING')
+  titleAr: string; // عنوان الجزء بالعربية للعرض
+  order: number; // ترتيب ظهور الجزء داخل البطاقة (تصاعدي)
+  data: unknown; // بيانات محددة النوع typed payload
+}
+
+export interface CardPartProducer {
+  key: string;
+  titleAr: string;
+  scopes: CardScope[];
+  order: number;
+  produce(input: CardComputeInput): PartsByEntity;
+}
+```
+
+### متطلبات وظيفة `produce`:
+
+- **نقية بالكامل (Pure)**: بدون استدعاء لقاعدة بيانات أو شبكة أو `new Date()`.
+- **التسامح مع غياب البيانات**: إذا كانت المعطيات فارغة أو غائبة، يجب إرجاع قيم فارغة سليمة (مثل `null` للمعدلات، وتجنب `NaN` تمامًا).
+
+---
+
+## 3. قائمة التحقق للجهة الخلفية (Backend Checklist)
+
+1. **كتابة المنتج (Producer)**:
+   - أنشئ الملف في `packages/shared/src/domain/analysis-cards/<analysis-name>-part.ts`.
+   - حدد نوع البيانات `YourAnalysisPartData` في `packages/shared/src/schemas/analysis-cards.ts`.
+2. **التسجيل في القائمة المشتركة**:
+   - في `packages/shared/src/domain/analysis-cards/calculate.ts`، أضف المنتج إلى `CARD_PART_PRODUCERS`.
+3. **الاختبارات**:
+   - اكتب اختبارات نقية واختبارات معيارية (Golden Tests) تؤكد صحة الحساب والحالات الحدية (غياب التلاميذ، علامات معدومة، إلخ).
+4. **تصدير الدوال**:
+   - أعد تصدير المنتج وأنواعه في `packages/shared/src/index.ts`.
+
+---
+
+## 4. قائمة التحقق للواجهة الأمامية (Frontend Checklist)
+
+1. **كتابة مكوّن العرض (Renderer)**:
+   - في `apps/web/src/components/analyses/cards/part-renderers.tsx`، أضف دالة `renderYourAnalysisPart(data: unknown): React.ReactNode`.
+   - يجب أن تكون الدالة متسامحة وتتحقق من سلامة البيانات قبل العرض وتوفر رسالة ملائمة عند فراغ المعطيات.
+2. **التسجيل في السجل**:
+   - أضف دالة العرض إلى سجل `CARD_PART_RENDERERS`:
+   ```typescript
+   export const CARD_PART_RENDERERS: Record<string, (data: unknown) => ReactNode> = {
+     GRADES: renderGradesPart,
+     PAST_SCHOOLING: renderPastSchoolingPart,
+     YOUR_ANALYSIS: renderYourAnalysisPart,
+   };
+   ```
+
+---
+
+## 5. قواعد النطاقات (Scope Rules)
+
+- يعلن المنتج في خاصية `scopes` عن البطاقات المعنية بتحليله.
+- النطاقات غير المعنية بالتحليل ببساطة لا تتلقى أي مدخلات داخل كائن `PartsByEntity` المعيد.
+- بالنسبة للشعب (`SPECIALTY`)، فهي تنطبق حصريًا على مؤسسات التعليم الثانوي (`isSecondary === true`).
+- المؤسسة (`ESTABLISHMENT`) تُمثّل التجميع الشامل لكافة معطيات المؤسسة السنوية للمستشار.
+
+---
+
+## 6. قواعد التسمية ومسارات الملفات
+
+- **المفتاح (`key`)**: أحرف لاتينية كبيرة وموجزة (مثال: `GRADES`, `PAST_SCHOOLING`, `ORIENTATION`).
+- **العنوان بالعربية (`titleAr`)**: عنوان واضح بلغة عربية سليمة (مثال: `'تحليل المسار السابق'`).
+- **مسارات الكود**:
+  - المنطق النقي: `packages/shared/src/domain/analysis-cards/`
+  - الأنواع والمخططات: `packages/shared/src/schemas/analysis-cards.ts`
+  - العرض في الواجهة: `apps/web/src/components/analyses/cards/part-renderers.tsx`
+
+---
+
+## 7. التوافق واللقطات المخزنة (Snapshot Compatibility)
+
+- تُخزّن البطاقات كـ JSONB داخل جدول `analysis_card_snapshots`.
+- **تغيير المفتاح**: إذا قمت بإعادة تسمية المفتاح `key`، فلن يظهر الجزء للسنوات السابقة ما لم تتم إعادة الحساب (`Recompute`).
+- **المفاتيح غير المعروفة**: قارئ البطاقات يتجاهل تلقائيًا أي مفتاح غير مسجل في `CARD_PART_RENDERERS` دون إلقاء أي استثناءات، مما يضمن التوافق الرجعي.
+
+---
+
+## 8. مثال مصغر تطبيقي (Worked Mini-Example)
+
+لنفترض إضافة جزء بسيط يسمى `ABSENCES` (الغيابات):
+
+### الخطوة 1: تعريف النوع (في `packages/shared/src/schemas/analysis-cards.ts`)
+
+```typescript
+export interface AbsencesPartData {
+  unjustifiedHours: number;
+  justifiedHours: number;
+}
+```
+
+### الخطوة 2: إنشاء المنتج (في `packages/shared/src/domain/analysis-cards/absences-part.ts`)
+
+```typescript
+import type {
+  CardPartProducer,
+  CardComputeInput,
+  PartsByEntity,
+} from '../../schemas/analysis-cards';
+
+export const absencesPart: CardPartProducer = {
+  key: 'ABSENCES',
+  titleAr: 'متابعة الغيابات والتأخرات',
+  scopes: ['STUDENT', 'CLASS'],
+  order: 3,
+  produce(input: CardComputeInput): PartsByEntity {
+    const students: Record<number, any> = {};
+    for (const s of input.students) {
+      students[s.id] = {
+        key: 'ABSENCES',
+        titleAr: 'متابعة الغيابات والتأخرات',
+        order: 3,
+        data: { unjustifiedHours: 0, justifiedHours: 0 },
+      };
+    }
+    return { students };
+  },
+};
+```
+
+### الخطوة 3: التسجيل في `calculate.ts`
+
+```typescript
+export const CARD_PART_PRODUCERS: CardPartProducer[] = [
+  gradesPart,
+  pastSchoolingPart,
+  absencesPart,
+];
+```
+
+### الخطوة 4: العرض في `part-renderers.tsx`
+
+```typescript
+export function renderAbsencesPart(data: unknown): React.ReactNode {
+  const abs = data as AbsencesPartData;
+  return (
+    <div className="text-sm">
+      ساعات الغياب غير المبررة: {abs.unjustifiedHours} | المبررة: {abs.justifiedHours}
+    </div>
+  );
+}
+
+// في CARD_PART_RENDERERS:
+CARD_PART_RENDERERS['ABSENCES'] = renderAbsencesPart;
+```

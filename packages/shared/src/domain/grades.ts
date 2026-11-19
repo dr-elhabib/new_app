@@ -28,7 +28,7 @@ export function completeness(
 
     const subjectsComplete = subjectsTotal - missingSubjects.length;
     const percent =
-      subjectsTotal === 0 ? 100 : Math.round((subjectsComplete / subjectsTotal) * 100);
+      subjectsTotal === 0 ? 0 : Math.round((subjectsComplete / subjectsTotal) * 100);
 
     return {
       classId: exp.classId,

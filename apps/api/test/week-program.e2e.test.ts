@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { classes, holidays, schoolYears } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 const WEEK = 3;
 
@@ -56,7 +57,7 @@ describe('Week program (2.17)', () => {
         adviserId: id,
         schoolYearId: yearId,
         code: '1AS1',
-        level: '1AS',
+        levelId: LEVEL_ID['1AS']!,
         breakSlots: [
           { day: 0, period: 3 },
           { day: 1, period: 5 },

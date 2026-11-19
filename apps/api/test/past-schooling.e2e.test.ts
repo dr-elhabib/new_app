@@ -12,6 +12,7 @@ import {
 } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 /** The golden school's last-year marks (see packages/fixtures): mark = ((i*5 + s*7) % 13) + 6. */
 const SUBJECTS = ['AR', 'MATH', 'FR', 'EN', 'PHY', 'SVT', 'HG', 'ISL', 'CIV'];
@@ -54,7 +55,7 @@ describe('Past schooling (2.26)', () => {
   /** 30 students in 4AM1/4AM2 this year; last year in 3AM1/3AM2 with annual marks and two MATH professors. */
   async function loadGolden(adviserId: number, opts: { grades?: boolean } = {}) {
     const mk = async (yearId: number, code: string, level: string) =>
-      (await t.db.insert(classes).values({ adviserId, schoolYearId: yearId, code, level }).returning())[0]!.id;
+      (await t.db.insert(classes).values({ adviserId, schoolYearId: yearId, code, levelId: LEVEL_ID[level]! }).returning())[0]!.id;
     const now1 = await mk(currentId, '4AM1', '4AM');
     const now2 = await mk(currentId, '4AM2', '4AM');
     const last1 = await mk(pastId, '3AM1', '3AM');

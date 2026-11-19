@@ -9,6 +9,7 @@ export * from './subscriptions';
 export * from './profile';
 export * from './students';
 export * from './subjects';
+export * from './curriculum';
 export * from './professors';
 export * from './grades';
 export * from './cards';

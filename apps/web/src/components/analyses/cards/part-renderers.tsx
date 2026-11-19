@@ -1,0 +1,142 @@
+import React from 'react';
+import type {
+  AggregatedGradesData,
+  CardPart,
+  PastSchoolingPartData,
+  StudentGradesData,
+  SubjectGradesData,
+} from '@oriachad/shared';
+import { CardSection } from './CardSection';
+import { GradeBandTable } from './GradeBandTable';
+
+function formatNumber(val: number | null | undefined): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return '-';
+  return Number.isInteger(val) ? String(val) : val.toFixed(2).replace(/\.?0+$/, '');
+}
+
+/** Renders the GRADES card part for student, subject, or aggregated scopes. */
+export function renderGradesPart(data: unknown): React.ReactNode {
+  if (!data || typeof data !== 'object') return null;
+
+  // Student scope
+  if ('generalAverage' in data && 'subjects' in data && !('totalStudents' in data)) {
+    const sData = data as StudentGradesData;
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border border-border/80 bg-muted/40 p-3 text-center inline-block min-w-[160px]">
+          <span className="text-xs text-muted-foreground block">المعدل العام</span>
+          <span className="text-xl font-bold text-foreground">
+            {formatNumber(sData.generalAverage)}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full border-collapse text-start text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/60 text-muted-foreground">
+                <th className="py-2.5 px-3 text-start font-semibold">المادة</th>
+                <th className="py-2.5 px-3 text-center font-semibold">الفصل 1</th>
+                <th className="py-2.5 px-3 text-center font-semibold">الفصل 2</th>
+                <th className="py-2.5 px-3 text-center font-semibold">الفصل 3</th>
+                <th className="py-2.5 px-3 text-center font-semibold">المعدل السنوي</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {sData.subjects.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                    لا توجد علامات مسجلة لهذا التلميذ
+                  </td>
+                </tr>
+              ) : (
+                sData.subjects.map((s) => (
+                  <tr key={s.subjectCode} className="hover:bg-muted/30 transition-colors">
+                    <td className="py-2 px-3 font-medium text-foreground">{s.nameAr || s.subjectCode}</td>
+                    <td className="py-2 px-3 text-center">{formatNumber(s.marks?.T1)}</td>
+                    <td className="py-2 px-3 text-center">{formatNumber(s.marks?.T2)}</td>
+                    <td className="py-2 px-3 text-center">{formatNumber(s.marks?.T3)}</td>
+                    <td className="py-2 px-3 text-center font-semibold">{formatNumber(s.average)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  // Aggregated scope (Class, Level, Specialty, Establishment) or Subject scope
+  if ('subjects' in data || 'classes' in data) {
+    return <GradeBandTable data={data as AggregatedGradesData | SubjectGradesData} />;
+  }
+
+  return null;
+}
+
+/** Renders the PAST_SCHOOLING card part (findings and why). */
+export function renderPastSchoolingPart(data: unknown): React.ReactNode {
+  if (!data || typeof data !== 'object') return null;
+  const pData = data as PastSchoolingPartData;
+  const findings = pData.findings ?? [];
+
+  if (findings.length === 0) {
+    return (
+      <div className="py-6 text-center text-xs sm:text-sm text-muted-foreground">
+        لا توجد ملاحظات أو تشخيصات مسجلة للمسار السابق
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {findings.map((f, idx) => (
+        <div
+          key={idx}
+          className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 sm:p-4 text-start space-y-1"
+        >
+          <div className="font-semibold text-sm sm:text-base text-amber-900 dark:text-amber-200">
+            {f.diagnosisTitleAr}
+          </div>
+          {f.whyAr && (
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              {f.whyAr}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Registry mapping part key to renderer function. */
+export const CARD_PART_RENDERERS: Record<string, (data: unknown) => React.ReactNode> = {
+  GRADES: renderGradesPart,
+  PAST_SCHOOLING: renderPastSchoolingPart,
+};
+
+/**
+ * Renders an ordered list of card parts, skipping unknown keys.
+ * Each recognized part is wrapped in a CardSection with the part's titleAr.
+ */
+export function renderParts(parts: CardPart[] | undefined | null): React.ReactNode {
+  if (!parts || parts.length === 0) return null;
+
+  const renderedElements = parts
+    .map((part) => {
+      const renderer = CARD_PART_RENDERERS[part.key];
+      if (!renderer) return null;
+      const content = renderer(part.data);
+      if (content === null || content === undefined) return null;
+      return (
+        <CardSection key={`${part.key}-${part.order}`} title={part.titleAr}>
+          {content}
+        </CardSection>
+      );
+    })
+    .filter(Boolean);
+
+  if (renderedElements.length === 0) return null;
+
+  return <div className="space-y-6">{renderedElements}</div>;
+}

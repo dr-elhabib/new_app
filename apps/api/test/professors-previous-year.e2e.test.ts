@@ -4,6 +4,7 @@ import { classes, professorAssignments } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { makeXlsx } from './support/make-xlsx';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+import { LEVEL_ID } from './support/db';
 
 describe("last year's professors (review finding I7)", () => {
   let t: TestApp;
@@ -21,7 +22,7 @@ describe("last year's professors (review finding I7)", () => {
     const { pastId, currentId } = await createCurrentYear(t);
     const { user, password } = await createUser(t.db, { role: 'ADVISER', status: 'ACTIVE', establishmentId, schoolType: 'SECONDARY' });
     const agent = await loginAgent(t, user.email, password);
-    await t.db.insert(classes).values({ adviserId: user.id, schoolYearId: pastId, code: '1AS1', level: '1AS' });
+    await t.db.insert(classes).values({ adviserId: user.id, schoolYearId: pastId, code: '1AS1', levelId: LEVEL_ID['1AS']! });
 
     const upload = await agent
       .post('/api/files?kind=SPREADSHEET')

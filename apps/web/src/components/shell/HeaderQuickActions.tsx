@@ -180,18 +180,18 @@ export function HeaderQuickActions() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* 4. مخرجات النشاط */}
+      {/* 4. مخرجات النشاط والبطاقات */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
             className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
-            aria-label="مخرجات النشاط"
-            title="مخرجات النشاط"
+            aria-label="مخرجات النشاط والبطاقات"
+            title="مخرجات النشاط والبطاقات"
           >
             <CreditCard className="size-4" aria-hidden="true" />
-            <span className="sr-only">مخرجات النشاط</span>
+            <span className="sr-only">مخرجات النشاط والبطاقات</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center" className="w-56 p-1.5 rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
@@ -200,31 +200,37 @@ export function HeaderQuickActions() {
           </DropdownMenuLabel>
           <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem asChild>
-            <Link href="/students" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+            <Link href="/analyses/cards/student" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <User className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>بطاقة التلميذ</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/classes" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+            <Link href="/analyses/cards/class" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>بطاقة القسم</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/classes" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+            <Link href="/analyses/cards/level" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <GraduationCap className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>بطاقة المستوى</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/grades" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+            <Link href="/analyses/cards/subject" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <BookOpen className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>بطاقة المادة</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/profile" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+            <Link href="/analyses/cards/specialty" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+              <Sparkles className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>بطاقة الشعبة</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/analyses/cards/establishment" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <Building2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>بطاقة المؤسسة</span>
             </Link>

@@ -4,11 +4,11 @@ export type MenuGroup = 'main' | 'school' | 'planning' | 'casework' | 'admin' | 
 
 export const MENU_GROUP_LABELS: Record<MenuGroup, string> = {
   main: 'الرئيسية',
-  school: 'بيانات المدرسة',
+  school: 'تسجيل بيانات',
   planning: 'التخطيط والمتابعة',
-  casework: 'الحالات والإرشاد',
+  casework: 'المتابعة والإرشاد',
   admin: 'الإدارة',
-  support: 'الدعم',
+  support: 'الدعم والمساعدة',
 };
 
 export interface MenuItem {

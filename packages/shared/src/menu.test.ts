@@ -84,6 +84,13 @@ describe('menuFor', () => {
 });
 
 describe('menu groups', () => {
+  it('defines origin project group names', () => {
+    expect(MENU_GROUP_LABELS.school).toBe('تسجيل بيانات');
+    expect(MENU_GROUP_LABELS.casework).toBe('المتابعة والإرشاد');
+    expect(MENU_GROUP_LABELS.planning).toBe('التخطيط والمتابعة');
+    expect(MENU_GROUP_LABELS.support).toBe('الدعم والمساعدة');
+  });
+
   it('gives every item a group with an Arabic label', () => {
     for (const item of [...menuFor('ADMIN', null), ...menuFor('ADVISER', 'SECONDARY')]) {
       expect(Object.keys(MENU_GROUP_LABELS)).toContain(item.group);

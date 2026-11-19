@@ -29,8 +29,16 @@ export interface FormModalProps {
   showSaveAndNew?: boolean;
   onSaveAndNew?: () => void;
   submitLabel?: string;
+  /** Width tier per the spec: sm 440px, md 620px (default), lg 800px. */
+  size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
+
+const sizeClass: Record<NonNullable<FormModalProps['size']>, string> = {
+  sm: 'max-w-[440px]',
+  md: 'max-w-[620px]',
+  lg: 'max-w-[800px]',
+};
 
 export function FormModal({
   open,
@@ -46,12 +54,13 @@ export function FormModal({
   showSaveAndNew,
   onSaveAndNew,
   submitLabel = 'حفظ',
+  size = 'md',
   className,
 }: FormModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn('flex max-h-[90vh] w-full max-w-2xl flex-col gap-0 p-0', className)}
+        className={cn('flex max-h-[90vh] w-full flex-col gap-0 p-0', sizeClass[size], className)}
       >
         {/* Sticky header */}
         <div className="flex items-center gap-3 border-b border-border px-6 py-4">
@@ -67,7 +76,7 @@ export function FormModal({
         {identity && <div className="px-6 pt-4">{identity}</div>}
 
         <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             {error && (
               <div className="mb-4 rounded-md bg-destructive/15 p-3 text-sm font-medium text-destructive">
                 {error}

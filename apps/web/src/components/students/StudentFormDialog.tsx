@@ -301,7 +301,7 @@ export function StudentFormDialog({
           />
         </FormField>
 
-        <FormField label="مكان الازدياد" htmlFor="student-placeOfBirth">
+        <FormField label="مكان الازدياد" htmlFor="student-placeOfBirth" className="sm:col-span-2">
           <Input
             id="student-placeOfBirth"
             value={placeOfBirth}

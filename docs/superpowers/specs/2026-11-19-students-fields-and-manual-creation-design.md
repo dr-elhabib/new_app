@@ -203,11 +203,16 @@ export const studentDetailViewSchema = studentRowViewSchema.extend({
    - Automatically keeps `isOrphan` synced if `isFatherOrphan` or `isMotherOrphan` is updated.
 
 4. **Import Enhancements (`packages/shared/src/imports/students.ts`):**
+   - **All new fields are strictly optional (`required: false`)**: If present in the Excel spreadsheet, they are imported and stored; if absent, safe defaults are applied (`EXTERNAL` for schooling system, `false` for orphan/needy/disease flags, `0` for repeat count, `null` for text fields).
    - Add aliases for:
-     - مكان الازدياد / مكان الميلاد -> `placeOfBirth`
-     - نظام التمدرس -> `schoolingSystem` (خارجي, نصف داخلي, داخلي)
-     - مهنة الأب / مهنة الأم -> `fatherProfession`, `motherProfession`
-     - الولي / اسم الولي / هاتف الولي / بريد الولي -> `tutorName`, `tutorPhone`, `tutorEmail`
+     - مكان الازدياد / مكان الميلاد -> `placeOfBirth` (optional)
+     - نظام التمدرس -> `schoolingSystem` (optional, maps 'خارجي' -> EXTERNAL, 'نصف داخلي' -> HALF_BOARD, 'داخلي' -> BOARDING; defaults to EXTERNAL)
+     - مهنة الأب / مهنة الأم -> `fatherProfession`, `motherProfession` (optional)
+     - الولي / اسم الولي / هاتف الولي / بريد الولي -> `tutorName`, `tutorPhone`, `tutorEmail` (optional)
+     - يتيم الأب / يتيم الأم -> `isFatherOrphan`, `isMotherOrphan` (optional)
+     - معوز -> `isNeedy` (optional)
+     - مرض مزمن -> `hasChronicDisease` (optional)
+     - عدد سنوات الإعادة / سنوات الإعادة -> `repeatCount` (optional)
      - يتيم الأب / يتيم الأم -> `isFatherOrphan`, `isMotherOrphan`
      - معوز -> `isNeedy`
      - مرض مزمن -> `hasChronicDisease`
@@ -242,4 +247,4 @@ export const studentDetailViewSchema = studentRowViewSchema.extend({
 1. **`classId` is Required on Creation:** An active student registration in a school must belong to a class. Requiring `classId` ensures immediate visibility in the active year's roster without breaking inner-join queries.
 2. **Graceful Re-enrollment Handling:** If a student with the same name and birth date already exists from a prior school year, `POST /students` re-activates them for the new year rather than creating duplicate identity records.
 3. **Unified Create/Edit Dialog:** The form inside `StudentFormDialog` is shared between creating a new student and editing an existing one, keeping validation and UI synchronized.
-4. **Excel Import Full Field Support:** All new fields receive standard Arabic column aliases so ministerial spreadsheets can populate them on import.
+4. **Excel Import Full Field Support (Optional):** All new fields receive standard Arabic column aliases so ministerial spreadsheets can populate them on import when present. Crucially, **none of the new columns are required** (`required: false`); files lacking them import seamlessly with safe defaults.

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SchoolType } from '../domain/enums';
+import { schoolingSystemSchema, type SchoolingSystem } from '../schemas/students';
 import { normalizeArabic } from '../text/normalize';
 import { parseExcelDate } from '../text/parse';
 import type { ImportColumn, ImportDefinition } from './types';
@@ -220,6 +221,88 @@ const rawStudentSchema = z.object({
     }
     return false;
   }, z.boolean().default(false)),
+  placeOfBirth: z.preprocess(
+    (v) => (v != null && String(v).trim() !== '' ? String(v).trim() : undefined),
+    z.string().optional(),
+  ),
+  schoolingSystem: z.preprocess((v) => {
+    if (v === 'EXTERNAL' || v === 'HALF_BOARD' || v === 'BOARDING') return v;
+    if (typeof v === 'string') {
+      const s = normalizeArabic(v.trim());
+      if (s.includes('نصف') || s.toLowerCase().includes('demi') || s.toLowerCase().includes('half')) return 'HALF_BOARD';
+      if (s.includes('داخلي') || s.toLowerCase().includes('interne') || s.toLowerCase().includes('board')) return 'BOARDING';
+      if (s.includes('خارجي') || s.toLowerCase().includes('externe')) return 'EXTERNAL';
+    }
+    return undefined;
+  }, schoolingSystemSchema.optional()),
+  isFatherOrphan: z.preprocess((v) => {
+    if (v === true || v === false) return v;
+    if (typeof v === 'number') return v === 1;
+    if (typeof v === 'string') {
+      const s = normalizeArabic(v.trim());
+      if (s === 'نعم' || s === '1' || s.toLowerCase() === 'oui' || s.toLowerCase() === 'yes' || s.toLowerCase() === 'x') return true;
+      if (s === 'لا' || s === '0' || s.toLowerCase() === 'non' || s.toLowerCase() === 'no') return false;
+    }
+    return undefined;
+  }, z.boolean().optional()),
+  isMotherOrphan: z.preprocess((v) => {
+    if (v === true || v === false) return v;
+    if (typeof v === 'number') return v === 1;
+    if (typeof v === 'string') {
+      const s = normalizeArabic(v.trim());
+      if (s === 'نعم' || s === '1' || s.toLowerCase() === 'oui' || s.toLowerCase() === 'yes' || s.toLowerCase() === 'x') return true;
+      if (s === 'لا' || s === '0' || s.toLowerCase() === 'non' || s.toLowerCase() === 'no') return false;
+    }
+    return undefined;
+  }, z.boolean().optional()),
+  isNeedy: z.preprocess((v) => {
+    if (v === true || v === false) return v;
+    if (typeof v === 'number') return v === 1;
+    if (typeof v === 'string') {
+      const s = normalizeArabic(v.trim());
+      if (s === 'نعم' || s === '1' || s.toLowerCase() === 'oui' || s.toLowerCase() === 'yes' || s.toLowerCase() === 'x') return true;
+      if (s === 'لا' || s === '0' || s.toLowerCase() === 'non' || s.toLowerCase() === 'no') return false;
+    }
+    return undefined;
+  }, z.boolean().optional()),
+  hasChronicDisease: z.preprocess((v) => {
+    if (v === true || v === false) return v;
+    if (typeof v === 'number') return v === 1;
+    if (typeof v === 'string') {
+      const s = normalizeArabic(v.trim());
+      if (s === 'نعم' || s === '1' || s.toLowerCase() === 'oui' || s.toLowerCase() === 'yes' || s.toLowerCase() === 'x') return true;
+      if (s === 'لا' || s === '0' || s.toLowerCase() === 'non' || s.toLowerCase() === 'no') return false;
+    }
+    return undefined;
+  }, z.boolean().optional()),
+  repeatCount: z.preprocess((v) => {
+    if (typeof v === 'number' && !isNaN(v)) return Math.max(0, Math.floor(v));
+    if (typeof v === 'string' && v.trim() !== '') {
+      const n = parseInt(v.trim(), 10);
+      if (!isNaN(n)) return Math.max(0, n);
+    }
+    return undefined;
+  }, z.number().int().min(0).optional()),
+  fatherProfession: z.preprocess(
+    (v) => (v != null && String(v).trim() !== '' ? String(v).trim() : undefined),
+    z.string().optional(),
+  ),
+  motherProfession: z.preprocess(
+    (v) => (v != null && String(v).trim() !== '' ? String(v).trim() : undefined),
+    z.string().optional(),
+  ),
+  tutorName: z.preprocess(
+    (v) => (v != null && String(v).trim() !== '' ? String(v).trim() : undefined),
+    z.string().optional(),
+  ),
+  tutorPhone: z.preprocess(
+    (v) => (v != null && String(v).trim() !== '' ? String(v).trim() : undefined),
+    z.string().optional(),
+  ),
+  tutorEmail: z.preprocess(
+    (v) => (v != null && String(v).trim() !== '' ? String(v).trim() : undefined),
+    z.string().optional(),
+  ),
 });
 
 export const studentRowSchema = rawStudentSchema.transform((row) => {
@@ -251,6 +334,18 @@ export const studentRowSchema = rawStudentSchema.transform((row) => {
     sex: row.sex,
     classLabel,
     repeating: row.repeating,
+    placeOfBirth: row.placeOfBirth,
+    schoolingSystem: row.schoolingSystem,
+    isFatherOrphan: row.isFatherOrphan,
+    isMotherOrphan: row.isMotherOrphan,
+    isNeedy: row.isNeedy,
+    hasChronicDisease: row.hasChronicDisease,
+    repeatCount: row.repeatCount,
+    fatherProfession: row.fatherProfession,
+    motherProfession: row.motherProfession,
+    tutorName: row.tutorName,
+    tutorPhone: row.tutorPhone,
+    tutorEmail: row.tutorEmail,
   };
 });
 

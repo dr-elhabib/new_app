@@ -122,11 +122,30 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
       let studentId: number;
       if (existingStudent) {
         studentId = existingStudent.id;
+        const studentUpdates: Record<string, unknown> = { status: 'ACTIVE', leftOn: null };
+        if (r.placeOfBirth !== undefined) studentUpdates.placeOfBirth = r.placeOfBirth;
+        if (r.isFatherOrphan !== undefined) studentUpdates.isFatherOrphan = r.isFatherOrphan;
+        if (r.isMotherOrphan !== undefined) studentUpdates.isMotherOrphan = r.isMotherOrphan;
+        if (r.isFatherOrphan !== undefined || r.isMotherOrphan !== undefined) {
+          studentUpdates.isOrphan = Boolean(r.isFatherOrphan || r.isMotherOrphan);
+        }
+        if (r.isNeedy !== undefined) studentUpdates.isNeedy = r.isNeedy;
+        if (r.fatherProfession !== undefined) studentUpdates.fatherProfession = r.fatherProfession;
+        if (r.motherProfession !== undefined) studentUpdates.motherProfession = r.motherProfession;
+        if (r.tutorName !== undefined) studentUpdates.tutorName = r.tutorName;
+        if (r.tutorPhone !== undefined) studentUpdates.tutorPhone = r.tutorPhone;
+        if (r.tutorEmail !== undefined) studentUpdates.tutorEmail = r.tutorEmail;
+        if (r.hasChronicDisease !== undefined) studentUpdates.hasChronicDisease = r.hasChronicDisease;
+
         await ctx.tx
           .update(students)
-          .set({ status: 'ACTIVE', leftOn: null })
+          .set(studentUpdates)
           .where(eq(students.id, studentId));
       } else {
+        const isFatherOrphan = r.isFatherOrphan ?? false;
+        const isMotherOrphan = r.isMotherOrphan ?? false;
+        const isOrphan = isFatherOrphan || isMotherOrphan;
+
         const [inserted] = await ctx.tx
           .insert(students)
           .values({
@@ -136,6 +155,17 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
             birthDate,
             sex,
             status: 'ACTIVE',
+            placeOfBirth: r.placeOfBirth ?? null,
+            isFatherOrphan,
+            isMotherOrphan,
+            isOrphan,
+            isNeedy: r.isNeedy ?? false,
+            fatherProfession: r.fatherProfession ?? null,
+            motherProfession: r.motherProfession ?? null,
+            tutorName: r.tutorName ?? null,
+            tutorPhone: r.tutorPhone ?? null,
+            tutorEmail: r.tutorEmail ?? null,
+            hasChronicDisease: r.hasChronicDisease ?? false,
           })
           .returning();
         studentId = inserted!.id;
@@ -151,13 +181,17 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
           ),
         );
 
+      const enrollmentFields: Record<string, unknown> = {
+        classId,
+        repeating,
+      };
+      if (r.schoolingSystem !== undefined) enrollmentFields.schoolingSystem = r.schoolingSystem;
+      if (r.repeatCount !== undefined) enrollmentFields.repeatCount = r.repeatCount;
+
       if (existingEnrollment) {
         await ctx.tx
           .update(enrollments)
-          .set({
-            classId,
-            repeating,
-          })
+          .set(enrollmentFields)
           .where(eq(enrollments.id, existingEnrollment.id));
       } else {
         await ctx.tx
@@ -167,6 +201,8 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
             schoolYearId: ctx.scope.yearId,
             classId,
             repeating,
+            schoolingSystem: r.schoolingSystem ?? 'EXTERNAL',
+            repeatCount: r.repeatCount ?? 0,
           });
       }
       count++;

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { students } from '../src/db/schema/index';
+import { enrollments, students } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { makeXlsx } from './support/make-xlsx';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
@@ -75,5 +75,72 @@ describe('student import: twins and returning students (review findings I2, I3)'
     const [back] = await all();
     expect(back).toMatchObject({ id: s!.id, status: 'ACTIVE', leftOn: null });
     expect(await all()).toHaveLength(1);
+  });
+
+  it('imports extended optional fields when present in Excel', async () => {
+    const extHeader = [
+      'رقم التعريف',
+      'اللقب والاسم',
+      'تاريخ الميلاد',
+      'الجنس',
+      'القسم',
+      'الإعادة',
+      'مكان الازدياد',
+      'نظام التمدرس',
+      'يتيم الأب',
+      'معوز',
+      'مرض مزمن',
+      'مهنة الأب',
+      'اسم الولي',
+      'هاتف الولي',
+    ];
+    const rows = [
+      [
+        '2001',
+        'سامي بلخير',
+        '2008-04-10',
+        'ذكر',
+        '1AS1',
+        'نعم',
+        'الوادي',
+        'نصف داخلي',
+        'نعم',
+        'نعم',
+        'نعم',
+        'تاجر',
+        'بلخير بلخير',
+        '0662334455',
+      ],
+    ];
+    const res = await agent
+      .post('/api/files?kind=SPREADSHEET')
+      .attach('file', await makeXlsx([extHeader, ...rows]), 'students_ext.xlsx');
+    const fileId = res.body.id as number;
+
+    const checkRes = await check(fileId);
+    expect(checkRes.body.canCommit).toBe(true);
+
+    const commitRes = await commit(fileId);
+    expect(commitRes.status).toBe(200);
+    expect(commitRes.body.committed).toBe(1);
+
+    const [st] = await all();
+    expect(st).toMatchObject({
+      fullName: 'سامي بلخير',
+      placeOfBirth: 'الوادي',
+      isFatherOrphan: true,
+      isOrphan: true,
+      isNeedy: true,
+      hasChronicDisease: true,
+      fatherProfession: 'تاجر',
+      tutorName: 'بلخير بلخير',
+      tutorPhone: '0662334455',
+    });
+
+    const [enr] = await t.db.select().from(enrollments).where(eq(enrollments.studentId, st!.id));
+    expect(enr).toMatchObject({
+      repeating: true,
+      schoolingSystem: 'HALF_BOARD',
+    });
   });
 });

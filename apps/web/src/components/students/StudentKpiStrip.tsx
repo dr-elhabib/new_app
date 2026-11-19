@@ -73,7 +73,7 @@ export function StudentKpiStrip({ classes, activeCount, active, onSelect }: Stud
             type="button"
             onClick={() => onSelect?.(kpi.id)}
             className={cn(
-              'group flex items-center justify-between rounded-xl border bg-card p-4 text-start shadow-card transition-colors',
+              'group flex items-center justify-between rounded-lg border bg-card p-4 text-start shadow-card transition-colors',
               isActive
                 ? 'border-primary ring-2 ring-brand-tint'
                 : 'border-border hover:border-primary/45',
@@ -87,7 +87,7 @@ export function StudentKpiStrip({ classes, activeCount, active, onSelect }: Stud
             </div>
             <span
               className={cn(
-                'flex size-10 items-center justify-center rounded-xl transition-colors',
+                'flex size-10 items-center justify-center rounded-lg transition-colors',
                 kpi.iconWrap,
               )}
             >

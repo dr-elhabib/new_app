@@ -19,7 +19,7 @@
   --foreground: 215 28% 17%;   /* #1F2937 */
   --card: 0 0% 100%;           /* #FFFFFF */
   --card-foreground: 215 28% 17%;
-  --muted: 43 26% 95%;         /* #F5F3EE warm hover/secondary surface */
+  --muted: 48 33% 98%;         /* #FAF9F6 subtle surface (headers, hover) */
   --muted-foreground: 220 9% 46%;  /* #6B7280 */
   --primary: 203 50% 24%;      /* #1E435A */
   --primary-foreground: 0 0% 100%;
@@ -31,8 +31,8 @@
   --destructive-foreground: 0 0% 100%;
   --success: 142 71% 45%;      /* #22C55E solid */
   --warning: 32 95% 44%;       /* #D97706 solid */
-  --border: 43 22% 87%;        /* #E6E2D8 warm border */
-  --input: 43 22% 87%;         /* #E6E2D8 warm input border */
+  --border: 43 22% 87%;        /* #E6E2D8 warm default border */
+  --input: 216 12% 84%;        /* #D1D5DB input border (spec) */
   --ring: 203 50% 24%;         /* spec focus ring = primary #1E435A */
 
   /* ---- Design-system tokens (Odoo v18 Enterprise + Oriashad) ---- */
@@ -40,7 +40,7 @@
   /* Surfaces */
   --canvas: 43 26% 95%;        /* #F5F3EE app canvas */
   --surface: 0 0% 100%;        /* #FFFFFF cards, sheets, modals */
-  --surface-2: 43 26% 95%;     /* #F5F3EE table headers, strips, hover */
+  --surface-2: 48 33% 98%;     /* #FAF9F6 table headers, strips, hover */
   --surface-muted: 43 24% 92%; /* warm disabled inputs, subtle pills */
 
   /* Brand states & tint */
@@ -51,7 +51,7 @@
 
   /* Text hierarchy */
   --text-primary: 215 28% 17%;    /* #1F2937 */
-  --text-secondary: 215 14% 34%;  /* #4B5563 */
+  --text-secondary: 220 9% 46%;   /* #6B7280 (spec) */
   --text-muted: 220 9% 46%;       /* #6B7280 */
   --text-disabled: 218 11% 65%;   /* #9CA3AF */
 

@@ -13,6 +13,7 @@ import { OdooBinaryFile, OdooEmptyState } from '@/components/odoo/inputs';
 import { StudentKanbanCard } from '@/components/students/StudentKanbanCard';
 import { StudentFormDialog } from '@/components/students/StudentFormDialog';
 import { StudentKpiStrip } from '@/components/students/StudentKpiStrip';
+import { StudentBulkBar } from '@/components/students/StudentBulkBar';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -82,6 +83,38 @@ function StudentsContent() {
   useEffect(() => {
     loadStudents();
   }, [loadStudents]);
+
+  // Row selection for the bulk-actions bar (cleared when the result set changes).
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [page, q, selectedClassId, statusFilter]);
+
+  const handleExportSelected = () => {
+    const statusAr: Record<string, string> = {
+      ACTIVE: 'نشط',
+      TRANSFERRED: 'محول',
+      REMOVED: 'مشطوب',
+    };
+    const rows = students.filter((s) => selectedIds.includes(String(s.id)));
+    const header = ['اللقب والاسم', 'تاريخ الميلاد', 'القسم', 'الحالة'];
+    const lines = [
+      header,
+      ...rows.map((s) => [s.fullName, s.birthDate, s.classCode ?? '', statusAr[s.status] ?? s.status]),
+    ];
+    const csv = lines
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'students-selected.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
 
   // Active-student count for the KPI strip (refreshed when the list changes).
   const [activeCount, setActiveCount] = useState<number | null>(null);
@@ -358,6 +391,13 @@ function StudentsContent() {
         </div>
       )}
 
+      {/* Contextual bulk-actions bar */}
+      <StudentBulkBar
+        count={selectedIds.length}
+        onExport={handleExportSelected}
+        onClear={() => setSelectedIds([])}
+      />
+
       {/* Dual View Rendering: List or Kanban */}
       <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
         {loading ? (
@@ -390,6 +430,8 @@ function StudentsContent() {
           <OdooListView<StudentListItem>
             columns={columns}
             data={students.map((std) => ({ ...std, id: String(std.id) }))}
+            selectedIds={selectedIds}
+            onSelectChange={setSelectedIds}
             emptyMessage="لا يوجد تلاميذ مطابقين لمعايير البحث."
           />
         )}

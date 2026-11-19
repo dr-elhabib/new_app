@@ -51,4 +51,31 @@ describe('SlimSidebar', () => {
     expect(schoolGroupButton).toBeInTheDocument();
     expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it('auto-expands a collapsed group in expanded mode when navigating to a route inside it', async () => {
+    const { SlimSidebar } = await import('./SlimSidebar');
+    const user = userEvent.setup();
+    const { rerender } = render(<SlimSidebar items={items} />);
+
+    // Expand sidebar
+    const toggle = screen.getByRole('button', { name: /تبديل عرض القائمة/ });
+    await user.click(toggle);
+
+    const schoolGroupButton = screen.getByRole('button', { name: /تسجيل بيانات/ });
+    // Manually collapse the group
+    await user.click(schoolGroupButton);
+    expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'false');
+
+    // Controlled list remains in DOM but is hidden
+    const listId = schoolGroupButton.getAttribute('aria-controls')!;
+    expect(document.getElementById(listId)).toHaveAttribute('hidden');
+
+    // Navigate to active student route
+    pathname.mockReturnValue('/students');
+    rerender(<SlimSidebar items={items} />);
+
+    // Must auto-expand
+    expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById(listId)).not.toHaveAttribute('hidden');
+  });
 });

@@ -4,7 +4,7 @@ import { groupMenu, type MenuItem } from '@oriachad/shared';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { navIcon } from './nav-icons';
 
@@ -17,6 +17,17 @@ export function Sidebar({ items, onNavigate }: { items: MenuItem[]; onNavigate?:
   const pathname = usePathname();
   const sections = groupMenu(items);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  // Auto-expand any group when navigation leads to an active child inside it
+  useEffect(() => {
+    const activeGroup = sections.find((section) =>
+      section.items.some((item) => item.available && isActive(pathname, item.href)),
+    )?.group;
+
+    if (activeGroup) {
+      setCollapsed((prev) => (prev[activeGroup] ? { ...prev, [activeGroup]: false } : prev));
+    }
+  }, [pathname, sections]);
 
   return (
     <nav aria-label="القائمة الرئيسية" className="space-y-3">
@@ -56,10 +67,7 @@ export function Sidebar({ items, onNavigate }: { items: MenuItem[]; onNavigate?:
           );
         }
 
-        const hasActiveChild = section.items.some(
-          (item) => item.available && isActive(pathname, item.href),
-        );
-        const isOpen = hasActiveChild ? !collapsed[section.group] : !collapsed[section.group];
+        const isOpen = !collapsed[section.group];
 
         return (
           <div key={section.group} className="space-y-1">
@@ -83,39 +91,38 @@ export function Sidebar({ items, onNavigate }: { items: MenuItem[]; onNavigate?:
               )}
             </button>
 
-            {isOpen && (
-              <ul
-                id={`menu-section-${section.group}`}
-                aria-label={section.labelAr}
-                className="space-y-0.5 ps-1"
-              >
-                {section.items.map((item) => {
-                  const Icon = navIcon(item.key);
-                  const active = item.available && isActive(pathname, item.href);
-                  return (
-                    <li key={item.key}>
-                      <Link
-                        href={item.href}
-                        onClick={onNavigate}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          'flex items-center gap-2.5 rounded-md border-s-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          active
-                            ? 'border-primary bg-secondary font-medium text-secondary-foreground'
-                            : 'border-transparent text-slate-700 hover:bg-muted',
-                        )}
-                      >
-                        <Icon aria-hidden="true" className="size-4 shrink-0" />
-                        <span className="truncate">{item.labelAr}</span>
-                        {!item.available && (
-                          <span className="ms-auto text-xs text-muted-foreground">قريبًا</span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <ul
+              id={`menu-section-${section.group}`}
+              aria-label={section.labelAr}
+              hidden={!isOpen}
+              className={cn('space-y-0.5 ps-1', !isOpen && 'hidden')}
+            >
+              {section.items.map((item) => {
+                const Icon = navIcon(item.key);
+                const active = item.available && isActive(pathname, item.href);
+                return (
+                  <li key={item.key}>
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-md border-s-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        active
+                          ? 'border-primary bg-secondary font-medium text-secondary-foreground'
+                          : 'border-transparent text-slate-700 hover:bg-muted',
+                      )}
+                    >
+                      <Icon aria-hidden="true" className="size-4 shrink-0" />
+                      <span className="truncate">{item.labelAr}</span>
+                      {!item.available && (
+                        <span className="ms-auto text-xs text-muted-foreground">قريبًا</span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         );
       })}

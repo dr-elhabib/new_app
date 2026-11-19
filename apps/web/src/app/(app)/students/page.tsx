@@ -11,6 +11,7 @@ import { OdooAvatar, OdooConfirmDialog } from '@/components/odoo/widgets';
 import { OdooBinaryFile, OdooEmptyState } from '@/components/odoo/inputs';
 import { StudentKanbanCard } from '@/components/students/StudentKanbanCard';
 import { StudentFormDialog } from '@/components/students/StudentFormDialog';
+import { StudentKpiStrip } from '@/components/students/StudentKpiStrip';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -80,6 +81,14 @@ function StudentsContent() {
   useEffect(() => {
     loadStudents();
   }, [loadStudents]);
+
+  // Active-student count for the KPI strip (refreshed when the list changes).
+  const [activeCount, setActiveCount] = useState<number | null>(null);
+  useEffect(() => {
+    apiFetch<{ total: number }>('/students?status=ACTIVE&limit=1')
+      .then((r) => setActiveCount(r.total))
+      .catch(() => setActiveCount(null));
+  }, [total]);
 
   // Handle file select and check
   const handleCheckFile = async () => {
@@ -299,6 +308,29 @@ function StudentsContent() {
         onFilterRemove={(id) => {
           if (id === 'status') setStatusFilter('ALL');
           if (id === 'class') setSelectedClassId('');
+          setPageParam('1');
+        }}
+      />
+
+      {/* KPI summary strip */}
+      <StudentKpiStrip
+        classes={classesList}
+        activeCount={activeCount}
+        active={
+          statusFilter === 'ACTIVE'
+            ? 'active'
+            : (statusFilter === 'ALL' || !statusFilter) && !selectedClassId && !q.trim()
+              ? 'all'
+              : null
+        }
+        onSelect={(kpi) => {
+          if (kpi === 'all') {
+            setStatusFilter('ALL');
+            setSelectedClassId('');
+            setQ('');
+          } else if (kpi === 'active') {
+            setStatusFilter('ACTIVE');
+          }
           setPageParam('1');
         }}
       />

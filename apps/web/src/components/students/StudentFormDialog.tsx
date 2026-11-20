@@ -254,7 +254,7 @@ export function StudentFormDialog({
 
   const civilSection = (
     <FormSection title="المعلومات المدنية">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <FormField label="اللقب" htmlFor="student-lastName" required>
           <Input
             id="student-lastName"
@@ -301,7 +301,7 @@ export function StudentFormDialog({
           />
         </FormField>
 
-        <FormField label="مكان الازدياد" htmlFor="student-placeOfBirth" className="sm:col-span-2">
+        <FormField label="مكان الازدياد" htmlFor="student-placeOfBirth" className="sm:col-span-2 lg:col-span-1">
           <Input
             id="student-placeOfBirth"
             value={placeOfBirth}
@@ -373,7 +373,7 @@ export function StudentFormDialog({
 
   const familySection = (
     <FormSection title="معلومات الولي والأسرة">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <FormField label="اسم الولي الكامل" htmlFor="student-tutorName">
           <Input
             id="student-tutorName"
@@ -407,7 +407,7 @@ export function StudentFormDialog({
             placeholder="مهنة الأم"
           />
         </FormField>
-        <FormField label="البريد الإلكتروني للولي" htmlFor="student-tutorEmail" className="sm:col-span-2">
+        <FormField label="البريد الإلكتروني للولي" htmlFor="student-tutorEmail" className="sm:col-span-2 lg:col-span-3">
           <Input
             id="student-tutorEmail"
             type="email"
@@ -492,6 +492,7 @@ export function StudentFormDialog({
       onSubmit={handleSubmit}
       showSaveAndNew={mode === 'create'}
       onSaveAndNew={handleSaveAndNew}
+      size="xl"
       identity={
         <FormIdentityStrip
           name={displayName}

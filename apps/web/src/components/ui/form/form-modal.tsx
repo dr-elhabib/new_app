@@ -29,8 +29,8 @@ export interface FormModalProps {
   showSaveAndNew?: boolean;
   onSaveAndNew?: () => void;
   submitLabel?: string;
-  /** Width tier per the spec: sm 440px, md 620px (default), lg 800px. */
-  size?: 'sm' | 'md' | 'lg';
+  /** Width tier: sm 440px, md 620px (default), lg 800px, xl 980px. */
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }
 
@@ -38,6 +38,7 @@ const sizeClass: Record<NonNullable<FormModalProps['size']>, string> = {
   sm: 'max-w-[440px]',
   md: 'max-w-[620px]',
   lg: 'max-w-[800px]',
+  xl: 'max-w-[980px]',
 };
 
 export function FormModal({

@@ -45,7 +45,9 @@ export function OdooNotebook({
         aria-orientation="horizontal"
         className={cn(
           'flex space-x-1 rtl:space-x-reverse overflow-x-auto',
-          variant === 'underline' ? 'border-b border-border' : 'gap-1',
+          variant === 'underline'
+            ? 'border-b border-border'
+            : 'w-fit max-w-full gap-1 rounded-lg border border-border bg-surface-2 p-1',
         )}
       >
         {tabs.map((tab) => {
@@ -67,8 +69,8 @@ export function OdooNotebook({
                     ? 'border-b-2 -mb-px border-primary text-primary font-semibold'
                     : 'border-b-2 -mb-px border-transparent text-muted-foreground hover:text-foreground hover:border-border/60'
                   : isActive
-                    ? 'rounded-lg bg-primary text-primary-foreground font-semibold'
-                    : 'rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground',
+                    ? 'rounded-md bg-primary text-primary-foreground font-semibold shadow-sm'
+                    : 'rounded-md text-muted-foreground hover:bg-card hover:text-foreground',
                 tab.disabled && 'opacity-40 cursor-not-allowed'
               )}
             >

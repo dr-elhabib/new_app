@@ -88,7 +88,7 @@ describe('StudentFormDialog', () => {
       <StudentFormDialog open mode="create" classes={mockClasses} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
     );
     await user.type(screen.getByLabelText(/تاريخ الميلاد/), '2010-05-15');
-    expect(screen.getByText(/سنة/)).toBeInTheDocument();
+    expect(screen.getByText(/\d+\s*سنة/)).toBeInTheDocument();
   });
 
   it('blocks submit and shows the existing error when اللقب is empty', async () => {

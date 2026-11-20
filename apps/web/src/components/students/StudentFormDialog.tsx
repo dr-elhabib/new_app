@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { HeartHandshake, User, Users } from 'lucide-react';
 import {
   type ClassRow,
   type SchoolingSystem,
@@ -11,16 +12,15 @@ import {
 import { Badge } from '@/components/ui/badge';
 import {
   FormField,
-  FormIdentityStrip,
   FormModal,
   SegmentedControl,
   ToggleCard,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { toast } from '@/components/ui/use-toast';
-import { apiFetch } from '@/lib/api';
 import { computeAgeYears } from '@/lib/age';
+import { apiFetch } from '@/lib/api';
+import { getSelectedYearId } from '@/lib/session';
 
 export interface StudentFormDialogProps {
   open: boolean;
@@ -29,7 +29,7 @@ export interface StudentFormDialogProps {
   initialData?: StudentDetail | null;
   classes: ClassRow[];
   onSuccess: () => void;
-  /** Academic-year label shown as a badge in the modal header. */
+  /** Academic-year label shown in modal subtitle. */
   yearLabel?: string;
 }
 
@@ -45,7 +45,7 @@ const SYSTEM_OPTIONS: { value: SchoolingSystem; label: string }[] = [
 ];
 
 const selectClass =
-  'h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'h-10 w-full rounded-xl border border-input bg-card px-3 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function StudentFormDialog({
   open,
@@ -56,6 +56,8 @@ export function StudentFormDialog({
   onSuccess,
   yearLabel,
 }: StudentFormDialogProps) {
+  const activeYearName = yearLabel || '2026/2027';
+
   // Core fields
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -63,7 +65,7 @@ export function StudentFormDialog({
   const [sex, setSex] = useState<StudentSex>('M');
   const [placeOfBirth, setPlaceOfBirth] = useState('');
   const [classId, setClassId] = useState<number | ''>('');
-  const [schoolingSystem, setSchoolingSystem] = useState<SchoolingSystem>('EXTERNAL');
+  const [schoolingSystem, setSchoolingSystem] = useState<SchoolingSystem>('HALF_BOARD');
   const [repeating, setRepeating] = useState(false);
   const [repeatCount, setRepeatCount] = useState(0);
   const [isClassLeader, setIsClassLeader] = useState(false);
@@ -95,7 +97,7 @@ export function StudentFormDialog({
     setSex('M');
     setPlaceOfBirth('');
     setClassId(classes[0]?.id || '');
-    setSchoolingSystem('EXTERNAL');
+    setSchoolingSystem('HALF_BOARD');
     setRepeating(false);
     setRepeatCount(0);
     setIsClassLeader(false);
@@ -250,10 +252,22 @@ export function StudentFormDialog({
   };
 
   const age = computeAgeYears(birthDate);
+  const displayName = `${lastName} ${firstName}`.trim();
+  const selectedClass = classes.find((c) => c.id === Number(classId));
+
+  const initials =
+    lastName.trim() && firstName.trim()
+      ? `${lastName.trim()[0]}.${firstName.trim()[0]}`
+      : lastName.trim()
+        ? lastName.trim()[0]
+        : firstName.trim()
+          ? firstName.trim()[0]
+          : 'ت.ج';
 
   const basicTab = (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="space-y-4 pt-1">
+      {/* Row 1: Last Name & First Name */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="اللقب" htmlFor="student-lastName" required>
           <Input
             id="student-lastName"
@@ -261,6 +275,7 @@ export function StudentFormDialog({
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
             placeholder="اللقب"
+            className="rounded-xl h-10"
           />
         </FormField>
         <FormField label="الاسم" htmlFor="student-firstName" required>
@@ -269,24 +284,20 @@ export function StudentFormDialog({
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="الاسم"
+            className="rounded-xl h-10"
           />
         </FormField>
+      </div>
 
-        <FormField label="الجنس" required>
-          <SegmentedControl
-            value={sex}
-            onChange={setSex}
-            options={SEX_OPTIONS}
-            aria-label="الجنس"
-          />
-        </FormField>
+      {/* Row 2: Birth Date & Place of Birth */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField
           label="تاريخ الميلاد"
           htmlFor="student-birthDate"
           required
           trailing={
             age !== null ? (
-              <Badge variant="secondary" className="tabular-nums">
+              <Badge variant="secondary" className="tabular-nums text-[10px]">
                 {age} سنة
               </Badge>
             ) : undefined
@@ -297,20 +308,31 @@ export function StudentFormDialog({
             type="date"
             value={birthDate}
             onChange={(e) => setBirthDate(e.target.value)}
+            className="rounded-xl h-10"
           />
         </FormField>
-
-        <FormField label="مكان الازدياد" htmlFor="student-placeOfBirth" className="sm:col-span-2 lg:col-span-1">
+        <FormField label="مكان الازدياد" htmlFor="student-placeOfBirth">
           <Input
             id="student-placeOfBirth"
             value={placeOfBirth}
             onChange={(e) => setPlaceOfBirth(e.target.value)}
             placeholder="مكان الميلاد / البلدية"
+            className="rounded-xl h-10"
           />
         </FormField>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* Row 3: Sex & Class */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-end">
+        <FormField label="الجنس" required>
+          <SegmentedControl
+            value={sex}
+            onChange={setSex}
+            options={SEX_OPTIONS}
+            aria-label="الجنس"
+            className="h-10 rounded-xl"
+          />
+        </FormField>
         <FormField label="القسم" htmlFor="student-classId" required>
           <select
             id="student-classId"
@@ -326,38 +348,46 @@ export function StudentFormDialog({
             ))}
           </select>
         </FormField>
-
-        <FormField label="نظام التمدرس" className="sm:col-span-2">
-          <SegmentedControl
-            value={schoolingSystem}
-            onChange={setSchoolingSystem}
-            options={SYSTEM_OPTIONS}
-            aria-label="نظام التمدرس"
-          />
-        </FormField>
       </div>
 
+      {/* Row 4: Schooling System */}
+      <FormField label="نظام التمدرس">
+        <SegmentedControl
+          value={schoolingSystem}
+          onChange={setSchoolingSystem}
+          options={SYSTEM_OPTIONS}
+          aria-label="نظام التمدرس"
+          className="h-10 rounded-xl"
+        />
+      </FormField>
+
+      {/* Row 5: Repeating & Class Leader */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <ToggleCard
           label="تلميذ معيد"
+          subtext="هل يعيد التلميذ السنة الدراسية؟"
           tone="amber"
           checked={repeating}
           onCheckedChange={setRepeating}
+          className="rounded-xl p-3.5"
         />
         <ToggleCard
           label="مسؤول القسم (دال)"
+          subtext="تعيين التلميذ كممثل للقسم"
           tone="brand"
           checked={isClassLeader}
           onCheckedChange={setIsClassLeader}
+          className="rounded-xl p-3.5"
         />
       </div>
+
       {repeating && (
         <FormField label="عدد مرات الإعادة" htmlFor="student-repeatCount">
           <Input
             id="student-repeatCount"
             type="number"
             min="0"
-            className="w-28 tabular-nums"
+            className="w-32 tabular-nums rounded-xl h-10"
             value={repeatCount}
             onChange={(e) => setRepeatCount(Math.max(0, parseInt(e.target.value, 10) || 0))}
           />
@@ -367,14 +397,15 @@ export function StudentFormDialog({
   );
 
   const familyTab = (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="space-y-4 pt-1">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="اسم الولي الكامل" htmlFor="student-tutorName">
           <Input
             id="student-tutorName"
             value={tutorName}
             onChange={(e) => setTutorName(e.target.value)}
             placeholder="اسم ولقب الولي"
+            className="rounded-xl h-10"
           />
         </FormField>
         <FormField label="هاتف الولي" htmlFor="student-tutorPhone">
@@ -384,6 +415,7 @@ export function StudentFormDialog({
             value={tutorPhone}
             onChange={(e) => setTutorPhone(e.target.value)}
             placeholder="06XXXXXXXX"
+            className="rounded-xl h-10"
           />
         </FormField>
         <FormField label="مهنة الأب" htmlFor="student-fatherProfession">
@@ -392,6 +424,7 @@ export function StudentFormDialog({
             value={fatherProfession}
             onChange={(e) => setFatherProfession(e.target.value)}
             placeholder="مهنة الأب"
+            className="rounded-xl h-10"
           />
         </FormField>
         <FormField label="مهنة الأم" htmlFor="student-motherProfession">
@@ -400,107 +433,158 @@ export function StudentFormDialog({
             value={motherProfession}
             onChange={(e) => setMotherProfession(e.target.value)}
             placeholder="مهنة الأم"
-          />
-        </FormField>
-        <FormField label="البريد الإلكتروني للولي" htmlFor="student-tutorEmail" className="sm:col-span-2 lg:col-span-3">
-          <Input
-            id="student-tutorEmail"
-            type="email"
-            value={tutorEmail}
-            onChange={(e) => setTutorEmail(e.target.value)}
-            placeholder="example@domain.dz"
+            className="rounded-xl h-10"
           />
         </FormField>
       </div>
-      <div className="flex flex-wrap items-center gap-6 border-t border-border/50 pt-3">
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isFatherOrphan}
-            onChange={(e) => setIsFatherOrphan(e.target.checked)}
-            className="h-4 w-4 rounded border-input"
-          />
-          يتيم الأب
-        </label>
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isMotherOrphan}
-            onChange={(e) => setIsMotherOrphan(e.target.checked)}
-            className="h-4 w-4 rounded border-input"
-          />
-          يتيم الأم
-        </label>
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isNeedy}
-            onChange={(e) => setIsNeedy(e.target.checked)}
-            className="h-4 w-4 rounded border-input"
-          />
-          فئة معوزة
-        </label>
+
+      <FormField label="البريد الإلكتروني للولي" htmlFor="student-tutorEmail">
+        <Input
+          id="student-tutorEmail"
+          type="email"
+          value={tutorEmail}
+          onChange={(e) => setTutorEmail(e.target.value)}
+          placeholder="example@domain.dz"
+          className="rounded-xl h-10"
+        />
+      </FormField>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-border/70 pt-4">
+        <ToggleCard
+          label="يتيم الأب"
+          checked={isFatherOrphan}
+          onCheckedChange={setIsFatherOrphan}
+          className="rounded-xl p-3"
+        />
+        <ToggleCard
+          label="يتيم الأم"
+          checked={isMotherOrphan}
+          onCheckedChange={setIsMotherOrphan}
+          className="rounded-xl p-3"
+        />
+        <ToggleCard
+          label="فئة معوزة"
+          checked={isNeedy}
+          onCheckedChange={setIsNeedy}
+          className="rounded-xl p-3"
+        />
       </div>
     </div>
   );
 
   const healthTab = (
-    <div className="space-y-4">
-      <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          checked={hasChronicDisease}
-          onChange={(e) => setHasChronicDisease(e.target.checked)}
-          className="h-4 w-4 rounded border-input"
-        />
-        يعاني من مرض مزمن
-      </label>
+    <div className="space-y-4 pt-1">
+      <ToggleCard
+        label="يعاني من مرض مزمن"
+        subtext="هل يعاني التلميذ من أي أمراض مزمنة أو متابعة طبية مستمرة؟"
+        tone="amber"
+        checked={hasChronicDisease}
+        onCheckedChange={setHasChronicDisease}
+        className="rounded-xl p-3.5"
+      />
+
       <FormField label="ملاحظات صحية" htmlFor="student-healthNotes">
         <Input
           id="student-healthNotes"
           value={healthNotes}
           onChange={(e) => setHealthNotes(e.target.value)}
           placeholder="تفاصيل الحالة الصحية أو الأمراض"
+          className="rounded-xl h-10"
         />
       </FormField>
+
       <FormField label="احتياجات خاصة / إعاقة" htmlFor="student-specialNeeds">
         <Input
           id="student-specialNeeds"
           value={specialNeeds}
           onChange={(e) => setSpecialNeeds(e.target.value)}
-          placeholder="تفاصيل الاحتياجات الخاصة"
+          placeholder="تفاصيل الاحتياجات الخاصة أو التسهيلات المطلوبة"
+          className="rounded-xl h-10"
         />
       </FormField>
     </div>
   );
-
-  const displayName = `${lastName} ${firstName}`.trim();
 
   return (
     <FormModal
       open={open}
       onOpenChange={onOpenChange}
       title={mode === 'create' ? 'إضافة تلميذ جديد' : 'تعديل بيانات التلميذ'}
-      yearLabel={yearLabel}
+      description={`أدخل بيانات التلميذ لتسجيله في الموسم الدراسي ${activeYearName}`}
       error={errorMsg}
       submitting={submitting}
       onSubmit={handleSubmit}
       showSaveAndNew={mode === 'create'}
       onSaveAndNew={handleSaveAndNew}
-      size="xl"
+      size="lg"
+      tabsVariant="underline"
       identity={
-        <FormIdentityStrip
-          name={displayName}
-          placeholder="اسم التلميذ الجديد…"
-          badges={
-            mode === 'create' ? <Badge variant="secondary">جديد</Badge> : null
-          }
-        />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50/40 p-3.5 px-4 shadow-2xs">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-full bg-blue-100 text-blue-800 font-bold flex items-center justify-center text-sm border border-blue-200/80 shrink-0 select-none">
+              {initials}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-foreground">
+                  {displayName || 'اسم التلميذ الجديد…'}
+                </span>
+                {mode === 'create' ? (
+                  <span className="px-2 py-0.5 rounded-full bg-sky-100/90 text-sky-700 text-[10px] font-semibold">
+                    جديد
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                    مسجل
+                  </span>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground mt-0.5 block">
+                {selectedClass
+                  ? `${selectedClass.levelNameAr || ''} ${selectedClass.specialtyNameAr || ''} ${formatClassCodeAr(selectedClass.code)}`
+                  : 'لم يتم تحديد القسم بعد'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {selectedClass && (
+              <span className="px-2.5 py-1 rounded-xl bg-white border border-slate-200/80 text-slate-700 font-mono text-xs font-semibold shadow-2xs">
+                {selectedClass.code}
+              </span>
+            )}
+            <span className="px-2.5 py-1 rounded-xl bg-white border border-slate-200/80 text-slate-700 text-xs font-medium shadow-2xs">
+              {schoolingSystem === 'HALF_BOARD'
+                ? 'نصف داخلي'
+                : schoolingSystem === 'BOARDING'
+                  ? 'داخلي'
+                  : 'خارجي'}
+            </span>
+            <span className="px-2.5 py-1 rounded-xl bg-sky-100/70 border border-sky-200/60 text-sky-800 text-xs font-semibold shadow-2xs">
+              {sex === 'M' ? 'ذكر' : 'أنثى'}
+            </span>
+          </div>
+        </div>
       }
       tabs={[
-        { id: 'basic', label: 'المعلومات الأساسية والتدريس', content: basicTab },
-        { id: 'family', label: 'معلومات الولي والأسرة', content: familyTab },
-        { id: 'health', label: 'الحالة الصحية والخاصة', content: healthTab },
+        {
+          id: 'basic',
+          label: 'المعلومات الأساسية والتدريس',
+          icon: <User className="w-4 h-4 text-slate-500" aria-hidden="true" />,
+          content: basicTab,
+        },
+        {
+          id: 'family',
+          label: 'معلومات الولي والأسرة',
+          icon: <Users className="w-4 h-4 text-slate-500" aria-hidden="true" />,
+          content: familyTab,
+        },
+        {
+          id: 'health',
+          label: 'الحالة الصحية والخاصة',
+          icon: <HeartHandshake className="w-4 h-4 text-slate-500" aria-hidden="true" />,
+          content: healthTab,
+        },
       ]}
     />
   );

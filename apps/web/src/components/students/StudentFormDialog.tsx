@@ -265,7 +265,7 @@ export function StudentFormDialog({
           : 'ت.ج';
 
   const basicTab = (
-    <div className="space-y-4 pt-1">
+    <div className="space-y-4 pt-1 pb-2">
       {/* Row 1: Last Name & First Name */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="اللقب" htmlFor="student-lastName" required>
@@ -397,7 +397,7 @@ export function StudentFormDialog({
   );
 
   const familyTab = (
-    <div className="space-y-4 pt-1">
+    <div className="space-y-4 pt-1 pb-2">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="اسم الولي الكامل" htmlFor="student-tutorName">
           <Input
@@ -473,7 +473,7 @@ export function StudentFormDialog({
   );
 
   const healthTab = (
-    <div className="space-y-4 pt-1">
+    <div className="space-y-4 pt-1 pb-2">
       <ToggleCard
         label="يعاني من مرض مزمن"
         subtext="هل يعاني التلميذ من أي أمراض مزمنة أو متابعة طبية مستمرة؟"

@@ -87,7 +87,7 @@ export function FormModal({
         {identity && <div className="px-6 pt-4">{identity}</div>}
 
         <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
             {error && (
               <div className="mb-4 rounded-xl bg-destructive/15 p-3 text-sm font-medium text-destructive">
                 {error}

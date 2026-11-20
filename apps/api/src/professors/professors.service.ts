@@ -24,7 +24,15 @@ export class ProfessorsService {
 
   async list(
     scope: OwnerScope,
-    query?: { subject?: string; active?: boolean; q?: string; page?: number; limit?: number },
+    query?: {
+      subject?: string;
+      active?: boolean;
+      q?: string;
+      page?: number;
+      limit?: number;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
+    },
   ): Promise<{ items: ProfessorRow[]; total: number }> {
     const conditions = [eq(professors.adviserId, scope.adviserId)];
     if (query?.subject) {
@@ -105,6 +113,20 @@ export class ProfessorsService {
         classCodes: classCodesByProf.get(p.id) ?? [],
       });
     }
+
+    const sortBy = query?.sortBy || 'fullName';
+    const sortOrder = query?.sortOrder || 'asc';
+    allRows.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'subjectCode') {
+        cmp = (a.subjectCode || '').localeCompare(b.subjectCode || '');
+      } else if (sortBy === 'active' || sortBy === 'isActive') {
+        cmp = Number(a.isActive) - Number(b.isActive);
+      } else {
+        cmp = a.fullName.localeCompare(b.fullName);
+      }
+      return sortOrder === 'desc' ? -cmp : cmp;
+    });
 
     const page = Math.max(1, Number(query?.page || 1));
     const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));

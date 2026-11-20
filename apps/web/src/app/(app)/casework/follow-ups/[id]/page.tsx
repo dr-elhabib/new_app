@@ -84,9 +84,28 @@ export default function FollowUpDetailPage() {
   const [summary, setSummary] = useState('');
 
   const load = useCallback(() => {
-    apiFetch<{ items: FollowUpRow[]; total: number }>('/follow-ups?limit=100')
-      .then((res) => setRow(res.items.find((r) => r.id === Number(id)) ?? null))
-      .catch(() => undefined);
+    const handleResponse = (res: unknown) => {
+      const list = Array.isArray(res) ? res : ((res as { items?: FollowUpRow[] })?.items ?? []);
+      return list.find((r: FollowUpRow) => r.id === Number(id)) ?? null;
+    };
+
+    apiFetch<unknown>('/follow-ups')
+      .then((res) => {
+        const found = handleResponse(res);
+        if (found) {
+          setRow(found);
+        } else {
+          apiFetch<unknown>('/follow-ups?limit=100')
+            .then((r2) => setRow(handleResponse(r2)))
+            .catch(() => undefined);
+        }
+      })
+      .catch(() => {
+        apiFetch<unknown>('/follow-ups?limit=100')
+          .then((r2) => setRow(handleResponse(r2)))
+          .catch(() => undefined);
+      });
+
     apiFetch<TimelineEntry[]>(`/follow-ups/${id}/timeline`)
       .then(setTimeline)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
@@ -214,10 +233,12 @@ export default function FollowUpDetailPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
           <div className="lg:col-span-2 space-y-6">
             <div className="space-y-1">
-              <h1 className="text-2xl font-bold text-foreground">
-                {row && <span className="text-muted-foreground font-mono text-base">#{row.number}</span>}{' '}
-                {row?.titleAr ?? 'متابعة'}
-              </h1>
+              <div className="flex items-center gap-2">
+                {row && <span className="text-muted-foreground font-mono text-base font-semibold">#{row.number}</span>}
+                <h1 className="text-2xl font-bold text-foreground">
+                  {row?.titleAr ?? 'متابعة'}
+                </h1>
+              </div>
               {row && (
                 <div className="text-sm text-muted-foreground space-y-0.5">
                   <p>

@@ -353,11 +353,10 @@ export default function AdminDiagnosisResourcesPage() {
 
   return (
     <div className="space-y-4">
-      {/* Hidden for accessibility / test assertions */}
-      <h1 className="sr-only">موارد التشخيص والدعم</h1>
-
       {/* ControlPanel Header */}
       <ControlPanel
+        title="موارد التشخيص والدعم"
+        subtitle="إدارة الدعامات والموارد الملحقة بالتشخيصات الرسمية (دعامات التلاميذ، المستشارين، الإجراءات، والتوجيهات)."
         breadcrumbs={[
           { label: 'الإدارة', href: '/admin' },
           { label: 'موارد التشخيص والدعم' },

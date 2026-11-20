@@ -100,6 +100,7 @@ export const schoolYears = pgTable(
   {
     id: serial('id').primaryKey(),
     label: varchar('label', { length: 20 }).notNull(), // e.g. "2026/2027"
+    order: integer('order').notNull().default(0),
     startsOn: date('starts_on').notNull(),
     endsOn: date('ends_on').notNull(),
     published: boolean('published').notNull().default(false),

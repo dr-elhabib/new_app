@@ -21,8 +21,10 @@ export class PastSchoolingController {
   async get(
     @Scope() scope: OwnerScope,
     @Query('q') q?: string,
+    @Query('run') run?: string,
   ): Promise<PastSchoolingResponse> {
-    const { resolved: _internal, ...response } = await this.pastSchooling.get(scope, q);
+    const shouldRun = run === 'true' || run === '1';
+    const { resolved: _internal, ...response } = await this.pastSchooling.get(scope, q, shouldRun);
     return response;
   }
 

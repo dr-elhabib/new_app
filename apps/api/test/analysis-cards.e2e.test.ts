@@ -57,7 +57,7 @@ describe('Analysis cards snapshot', () => {
     expect(computed.status).toBeLessThan(300);
     expect(computed.body.computedAt).toBeTruthy();
     const json = JSON.stringify(computed.body.dataset);
-    expect(json).toContain('4AM1');
+    expect(json).toContain('رابعة متوسط 1');
     expect(json).toContain('GRADES');
 
     const after = await agent.get('/api/analyses/cards');

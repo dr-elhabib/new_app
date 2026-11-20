@@ -45,8 +45,8 @@ describe('pilot journey: sign-up to a working year', () => {
     const [past, current] = await t.db
       .insert(schoolYears)
       .values([
-        { label: '1999/2000', startsOn: day(-465), endsOn: day(-110), published: true },
-        { label: '2000/2001', startsOn: day(-100), endsOn: day(200), published: true },
+        { label: '1999/2000', order: 1, startsOn: day(-465), endsOn: day(-110), published: true },
+        { label: '2000/2001', order: 2, startsOn: day(-100), endsOn: day(200), published: true },
       ])
       .returning();
     pastId = past!.id;
@@ -202,7 +202,7 @@ describe('pilot journey: sign-up to a working year', () => {
   });
 
   it('7. past schooling: matches by diagnosis, one student without data, a group is created', async () => {
-    const res = await adviser.get('/api/analyses/past-schooling');
+    const res = await adviser.get('/api/analyses/past-schooling?run=true');
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.readiness.some((r: { level: string }) => r.level === 'BLOCKING')).toBe(false);
     expect(res.body.readiness).toContainEqual(
@@ -279,7 +279,8 @@ describe('pilot journey: sign-up to a working year', () => {
 
     const journal = await adviser.get('/api/journal');
     expect(journal.status, JSON.stringify(journal.body)).toBe(200);
-    expect(journal.body).toContainEqual(expect.objectContaining({ activityType: 'TASK', sourceKind: 'TASK', sourceId: taskId }));
+    const journalItems = Array.isArray(journal.body) ? journal.body : journal.body.items;
+    expect(journalItems).toContainEqual(expect.objectContaining({ activityType: 'TASK', sourceKind: 'TASK', sourceId: taskId }));
   });
 
   it('12. an interview is scheduled and submitted twice: one interview', async () => {
@@ -299,7 +300,8 @@ describe('pilot journey: sign-up to a working year', () => {
     expect(second.status, JSON.stringify(second.body)).toBe(200);
     expect(second.body.id).toBe(first.body.id);
     const list = await adviser.get('/api/interviews');
-    expect(list.body.filter((i: { status: string }) => i.status === 'DONE')).toHaveLength(1);
+    const interviewItems = Array.isArray(list.body) ? list.body : list.body.items;
+    expect(interviewItems.filter((i: { status: string }) => i.status === 'DONE')).toHaveLength(1);
   });
 
   it('13. a follow-up is opened from the interview and its timeline lists it', async () => {

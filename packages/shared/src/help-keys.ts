@@ -9,16 +9,16 @@ export const HELP_SCREENS: Record<string, string> = {
   '/pending': 'auth.pending',
   '/profile': 'profile',
   '/help': 'help',
-  '/students': 'students.list',
-  '/students/[id]': 'students.detail',
-  '/classes': 'classes.list',
-  '/classes/[id]': 'classes.detail',
-  '/professors': 'professors',
-  '/grades': 'grades.board',
-  '/grades/grid': 'grades.grid',
-  '/grades/import': 'grades.import',
-  '/cards': 'cards.list',
-  '/cards/[id]': 'cards.detail',
+  '/data/students': 'students.list',
+  '/data/students/[id]': 'students.detail',
+  '/data/classes': 'classes.list',
+  '/data/classes/[id]': 'classes.detail',
+  '/data/professors': 'professors',
+  '/data/grades': 'grades.board',
+  '/data/grades/grid': 'grades.grid',
+  '/data/grades/import': 'grades.import',
+  '/casework/cards': 'cards.list',
+  '/casework/cards/[id]': 'cards.detail',
   '/program/year': 'program.year',
   '/program/week': 'program.week',
   '/program/tasks/[id]': 'program.task',
@@ -29,7 +29,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/casework/groups': 'groups.list',
   '/casework/groups/[id]': 'groups.detail',
   '/casework/catalogue': 'catalogue',
-  '/journal': 'journal',
+  '/planning/journal': 'journal',
   '/analyses': 'analyses.centre',
   '/analyses/past-schooling': 'analyses.past-schooling',
   '/admin/members': 'admin.members',
@@ -44,7 +44,16 @@ export const HELP_SCREENS: Record<string, string> = {
 };
 
 /** Pages without help: the placeholder and the print-layout demo. Print sub-pages are skipped by path. */
-export const HELP_EXEMPT_ROUTES = ['/soon', '/print-demo'];
+export const HELP_EXEMPT_ROUTES = [
+  '/soon',
+  '/print-demo',
+  '/analyses/cards/student',
+  '/analyses/cards/class',
+  '/analyses/cards/level',
+  '/analyses/cards/specialty',
+  '/analyses/cards/subject',
+  '/analyses/cards/establishment',
+];
 
 const PATTERNS = Object.entries(HELP_SCREENS).map(([route, key]) => ({
   key,

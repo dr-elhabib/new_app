@@ -34,7 +34,14 @@ export class GroupsService {
 
   async list(
     scope: OwnerScope,
-    query?: { q?: string; source?: string; page?: number; limit?: number },
+    query?: {
+      q?: string;
+      source?: string;
+      page?: number;
+      limit?: number;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
+    },
   ): Promise<{ items: GroupRow[]; total: number }> {
     const page = Math.max(1, Number(query?.page || 1));
     const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));
@@ -48,12 +55,29 @@ export class GroupsService {
       conditions.push(sql`${guidanceGroups.nameAr} ilike ${'%' + query.q.trim() + '%'}`);
     }
 
+    const orderDirection = query?.sortOrder === 'asc' ? asc : desc;
+    let orderClause = orderDirection(guidanceGroups.id);
+    if (query?.sortBy === 'nameAr') {
+      orderClause = orderDirection(guidanceGroups.nameAr);
+    } else if (query?.sortBy === 'source') {
+      orderClause = orderDirection(guidanceGroups.source);
+    }
+
+    if (!query?.page && !query?.limit) {
+      const all = await this.db
+        .select()
+        .from(guidanceGroups)
+        .where(and(...conditions))
+        .orderBy(orderClause);
+      return all.map((g) => this.toRow(g)) as any;
+    }
+
     const [groups, [countRow]] = await Promise.all([
       this.db
         .select()
         .from(guidanceGroups)
         .where(and(...conditions))
-        .orderBy(desc(guidanceGroups.id))
+        .orderBy(orderClause)
         .limit(limit)
         .offset(offset),
       this.db

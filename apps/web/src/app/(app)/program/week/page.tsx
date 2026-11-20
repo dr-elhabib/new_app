@@ -198,7 +198,7 @@ export default function WeekProgramPage() {
               البرنامج السنوي
             </Link>
             <span>·</span>
-            <Link href="/cards" className="hover:text-primary underline">
+            <Link href="/casework/cards" className="hover:text-primary underline">
               البطاقات التقنية
             </Link>
           </div>

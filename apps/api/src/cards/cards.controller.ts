@@ -34,8 +34,11 @@ export class CardsController {
     @Scope() scope: OwnerScope,
     @Query('origin') origin?: string,
     @Query('q') q?: string,
+    @Query('category') category?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ): Promise<TechnicalCardRow[]> {
-    return this.technicalCardsService.list(scope, { origin, q });
+    return this.technicalCardsService.list(scope, { origin, q, category, sortBy, sortOrder });
   }
 
   @Get(':id')

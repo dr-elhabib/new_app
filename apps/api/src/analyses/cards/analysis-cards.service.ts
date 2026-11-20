@@ -6,9 +6,11 @@ import {
   calculateAnalysisCards,
   ErrorCode,
   type Finding,
+  formatClassCodeAr,
 } from '@oriachad/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
+import { SchoolYearService } from '../../access/school-year.service';
 import type { Database } from '../../db/client';
 import { DB } from '../../db/db.module';
 import {
@@ -32,6 +34,7 @@ export class AnalysisCardsService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly pastSchooling: PastSchoolingService,
+    private readonly years: SchoolYearService,
   ) {}
 
   async compute(scope: OwnerScope): Promise<CardSnapshotResponse> {
@@ -94,23 +97,57 @@ export class AnalysisCardsService {
         ),
       );
 
-    const gradeRows = await this.db
-      .select({
-        studentId: grades.studentId,
-        term: grades.term,
-        subject: grades.subjectCode,
-        mark: grades.mark,
-        isAbsent: grades.isAbsent,
-      })
-      .from(grades)
-      .where(and(eq(grades.adviserId, scope.adviserId), eq(grades.schoolYearId, scope.yearId)));
+    const studentIds = studentRows.map((s) => s.id);
+    const previousYearId = await this.years.previousYearId(scope.yearId);
+
+    const gradeRows = studentIds.length
+      ? await this.db
+          .select({
+            studentId: grades.studentId,
+            schoolYearId: grades.schoolYearId,
+            term: grades.term,
+            subject: grades.subjectCode,
+            mark: grades.mark,
+            isAbsent: grades.isAbsent,
+          })
+          .from(grades)
+          .where(
+            and(
+              eq(grades.adviserId, scope.adviserId),
+              inArray(grades.studentId, studentIds),
+              previousYearId
+                ? inArray(grades.schoolYearId, [scope.yearId, previousYearId])
+                : eq(grades.schoolYearId, scope.yearId),
+            ),
+          )
+      : [];
 
     const marks = new Map<number, Record<Term, Record<string, number | null>>>();
+    const currentYearStudentIds = new Set<number>();
+
+    // 1. Current year marks take priority if present
     for (const g of gradeRows) {
-      if (!TERMS.includes(g.term as Term)) continue;
-      const m = marks.get(g.studentId) ?? { T1: {}, T2: {}, T3: {} };
-      m[g.term as Term][g.subject] = g.isAbsent || g.mark === null ? null : Number(g.mark);
-      marks.set(g.studentId, m);
+      if (g.schoolYearId === scope.yearId && TERMS.includes(g.term as Term)) {
+        currentYearStudentIds.add(g.studentId);
+        const m = marks.get(g.studentId) ?? { T1: {}, T2: {}, T3: {} };
+        m[g.term as Term][g.subject] = g.isAbsent || g.mark === null ? null : Number(g.mark);
+        marks.set(g.studentId, m);
+      }
+    }
+
+    // 2. If a student has no marks in current year, fall back to previous year grades
+    // (Algerian orientation workflow: past schooling analysis is conducted in current year on previous year marks)
+    for (const g of gradeRows) {
+      if (
+        previousYearId &&
+        g.schoolYearId === previousYearId &&
+        !currentYearStudentIds.has(g.studentId) &&
+        TERMS.includes(g.term as Term)
+      ) {
+        const m = marks.get(g.studentId) ?? { T1: {}, T2: {}, T3: {} };
+        m[g.term as Term][g.subject] = g.isAbsent || g.mark === null ? null : Number(g.mark);
+        marks.set(g.studentId, m);
+      }
     }
 
     const subjectRows = await this.db.select({ code: subjects.code, nameAr: subjects.nameAr }).from(subjects);
@@ -121,7 +158,7 @@ export class AnalysisCardsService {
     const levelByCode = new Map(allLevels.map((l) => [l.code, l]));
     const streamByCode = new Map(allStreams.map((s) => [s.code, s]));
 
-    const past = await this.pastSchooling.get(scope);
+    const past = await this.pastSchooling.storedOrComputed(scope);
     const findings: Finding[] = (past.result?.findings ?? []).map((f) => {
       if (f.target.kind === 'LEVEL') {
         const l = levelByCode.get(String(f.target.id));
@@ -138,7 +175,7 @@ export class AnalysisCardsService {
       subjectNamesAr: Object.fromEntries(subjectRows.map((s) => [s.code, s.nameAr])),
       classes: classRows.map((c) => ({
         id: c.id,
-        label: c.code,
+        label: formatClassCodeAr(c.code),
         levelId: c.levelId,
         levelLabel: c.levelNameAr,
         specialtyId: c.specialtyId,

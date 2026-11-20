@@ -34,6 +34,8 @@ export interface CardPart {
 
 export interface EntityCard {
   label: string;
+  classId?: number;
+  classLabel?: string;
   parts: CardPart[];
 }
 

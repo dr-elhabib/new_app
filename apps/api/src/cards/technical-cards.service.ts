@@ -524,7 +524,10 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     await this.copyJoinsFromReference(this.db, refCardId, technicalCardId);
   }
 
-  async list(scope: OwnerScope, filters?: { origin?: string; q?: string }): Promise<TechnicalCardRow[]> {
+  async list(
+    scope: OwnerScope,
+    filters?: { origin?: string; q?: string; category?: string; sortBy?: string; sortOrder?: 'asc' | 'desc' },
+  ): Promise<TechnicalCardRow[]> {
     const conditions = [
       eq(technicalCards.adviserId, scope.adviserId),
       eq(technicalCards.schoolYearId, scope.yearId),
@@ -532,6 +535,9 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     ];
     if (filters?.origin && filters.origin !== 'ALL') {
       conditions.push(eq(technicalCards.origin, filters.origin as never));
+    }
+    if (filters?.category && filters.category !== 'ALL') {
+      conditions.push(eq(technicalCards.category, filters.category));
     }
     if (filters?.q?.trim()) {
       const q = `%${filters.q.trim()}%`;
@@ -595,6 +601,24 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         })),
       });
     }
+
+    const sortBy = filters?.sortBy || 'titleAr';
+    const sortOrder = filters?.sortOrder || 'asc';
+    result.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'category') {
+        cmp = (a.category || '').localeCompare(b.category || '');
+      } else if (sortBy === 'origin') {
+        cmp = (a.origin || '').localeCompare(b.origin || '');
+      } else if (sortBy === 'timeType') {
+        cmp = (a.timeType || '').localeCompare(b.timeType || '');
+      } else if (sortBy === 'stepsCount') {
+        cmp = a.stepsCount - b.stepsCount;
+      } else {
+        cmp = a.titleAr.localeCompare(b.titleAr);
+      }
+      return sortOrder === 'desc' ? -cmp : cmp;
+    });
 
     return result;
   }

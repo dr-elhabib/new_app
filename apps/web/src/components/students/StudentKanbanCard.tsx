@@ -19,7 +19,7 @@ export function StudentKanbanCard({ student }: { student: StudentRow }) {
           </div>
           <div className="min-w-0">
             <Link
-              href={`/students/${student.id}`}
+              href={`/data/students/${student.id}`}
               className="font-bold text-sm text-foreground hover:text-primary transition-colors truncate block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
             >
               {student.fullName}
@@ -71,7 +71,7 @@ export function StudentKanbanCard({ student }: { student: StudentRow }) {
           الميلاد: {student.birthDate}
         </span>
         <Link
-          href={`/students/${student.id}`}
+          href={`/data/students/${student.id}`}
           className="text-xs font-semibold text-primary hover:underline"
         >
           عرض الاستمارة ←

@@ -49,7 +49,7 @@ export function AboutDialog({
             type="button"
             title="عن التطبيق"
             aria-label="عن التطبيق"
-            className="size-9 rounded-xl border border-border/70 bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-all flex items-center justify-center shadow-3xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="size-9 rounded-xl border border-border/70 bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors flex items-center justify-center shadow-3xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Info className="size-4" aria-hidden="true" />
             <span className="sr-only">عن التطبيق</span>

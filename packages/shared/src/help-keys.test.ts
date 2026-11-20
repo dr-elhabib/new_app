@@ -42,20 +42,20 @@ describe('help keys', () => {
 
 describe('screenKeyFor', () => {
   it('matches a path to its key, with any segment for [id]', () => {
-    expect(screenKeyFor('/grades/import')).toBe('grades.import');
+    expect(screenKeyFor('/data/grades/import')).toBe('grades.import');
     expect(screenKeyFor('/casework/groups/42')).toBe('groups.detail');
     expect(screenKeyFor('/admin/diagnoses/7/rules')).toBe('admin.diagnoses.rules');
     expect(screenKeyFor('/')).toBe('home');
   });
 
   it('prefers the static route over a dynamic one', () => {
-    expect(screenKeyFor('/grades/grid')).toBe('grades.grid');
+    expect(screenKeyFor('/data/grades/grid')).toBe('grades.grid');
     expect(screenKeyFor('/admin/cards/new')).toBe('admin.cards.edit');
   });
 
   it('is null for unknown paths and print pages', () => {
     expect(screenKeyFor('/nope')).toBeNull();
-    expect(screenKeyFor('/journal/print/annual')).toBeNull();
+    expect(screenKeyFor('/planning/journal/print/annual')).toBeNull();
     expect(screenKeyFor('/program/week/print')).toBeNull();
   });
 });

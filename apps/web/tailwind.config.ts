@@ -26,21 +26,65 @@ export default {
         sand: token('--sand'),
         ink: token('--ink'),
         clay: token('--clay'),
+        // Surfaces
+        canvas: token('--canvas'),
+        surface: {
+          DEFAULT: token('--surface'),
+          raised: token('--surface-2'),
+          muted: token('--surface-muted'),
+        },
         background: token('--background'),
         foreground: token('--foreground'),
         card: { DEFAULT: token('--card'), foreground: token('--card-foreground') },
         muted: { DEFAULT: token('--muted'), foreground: token('--muted-foreground') },
-        primary: { DEFAULT: token('--primary'), foreground: token('--primary-foreground') },
+        primary: {
+          DEFAULT: token('--primary'),
+          foreground: token('--primary-foreground'),
+          hover: token('--primary-hover'),
+          active: token('--primary-active'),
+        },
+        // Soft brand tint (Odoo "info/neutral highlight")
+        tint: { DEFAULT: token('--brand-tint'), foreground: token('--brand-tint-foreground') },
         secondary: { DEFAULT: token('--secondary'), foreground: token('--secondary-foreground') },
         accent: { DEFAULT: token('--accent'), foreground: token('--accent-foreground') },
+        // Text hierarchy — use as text-fg, text-fg-secondary, text-fg-muted, text-fg-disabled
+        fg: {
+          DEFAULT: token('--text-primary'),
+          secondary: token('--text-secondary'),
+          muted: token('--text-muted'),
+          disabled: token('--text-disabled'),
+        },
         destructive: {
           DEFAULT: token('--destructive'),
           foreground: token('--destructive-foreground'),
         },
-        success: token('--success'),
-        warning: token('--warning'),
-        border: token('--border'),
-        input: token('--input'),
+        // Semantic families: `.bg` surface, `.foreground` text, `.solid`/DEFAULT accent
+        success: {
+          DEFAULT: token('--success'),
+          bg: token('--success-bg'),
+          foreground: token('--success-foreground'),
+          solid: token('--success'),
+        },
+        info: {
+          DEFAULT: token('--info'),
+          bg: token('--info-bg'),
+          foreground: token('--info-foreground'),
+          solid: token('--info'),
+        },
+        warning: {
+          DEFAULT: token('--warning'),
+          bg: token('--warning-bg'),
+          foreground: token('--warning-foreground'),
+          solid: token('--warning'),
+        },
+        danger: {
+          DEFAULT: token('--danger'),
+          bg: token('--danger-bg'),
+          foreground: token('--danger-foreground'),
+          solid: token('--danger'),
+        },
+        border: { DEFAULT: token('--border'), subtle: token('--border-subtle') },
+        input: { DEFAULT: token('--input'), hover: token('--input-hover') },
         ring: token('--ring'),
         chevron: {
           active: token('--chevron-active'),
@@ -65,6 +109,21 @@ export default {
           900: '#1C1917',
           950: '#0C0A09',
         },
+      },
+      // Elevation (spec §1.3)
+      boxShadow: {
+        card: '0 1px 3px rgba(15, 23, 42, 0.05)',
+        dropdown: '0 10px 25px rgba(15, 23, 42, 0.10)',
+        modal: '0 20px 50px rgba(15, 23, 42, 0.18)',
+      },
+      // Z-index layers (spec §1.3)
+      zIndex: {
+        header: '20',
+        sidebar: '30',
+        dropdown: '40',
+        modal: '50',
+        palette: '60',
+        toast: '70',
       },
     },
   },

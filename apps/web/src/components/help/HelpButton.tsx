@@ -60,7 +60,7 @@ export function HelpButton({
             type="button"
             aria-label="مساعدة حول هذه الصفحة"
             title="مساعدة حول هذه الصفحة"
-            className="size-9 rounded-xl border border-border/70 bg-card text-sm font-bold text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-all shadow-3xs flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="size-9 rounded-xl border border-border/70 bg-card text-sm font-bold text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors shadow-3xs flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             ؟
           </button>

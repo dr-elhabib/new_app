@@ -54,7 +54,16 @@ export class JournalService implements OnModuleInit {
 
   async list(
     scope: OwnerScope,
-    q: { from?: string; to?: string; type?: string; q?: string; page?: number; limit?: number },
+    q: {
+      from?: string;
+      to?: string;
+      type?: string;
+      q?: string;
+      page?: number;
+      limit?: number;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
+    },
   ): Promise<{ items: JournalEntryView[]; total: number }> {
     const page = Math.max(1, Number(q.page || 1));
     const limit = Math.max(1, Math.min(100, Number(q.limit || 50)));
@@ -76,12 +85,31 @@ export class JournalService implements OnModuleInit {
       );
     }
 
+    const orderDirection = q.sortOrder === 'asc' ? asc : desc;
+    let orderClauses = [orderDirection(journalEntries.date), orderDirection(journalEntries.id)];
+    if (q.sortBy === 'titleAr') {
+      orderClauses = [orderDirection(journalEntries.titleAr), orderDirection(journalEntries.id)];
+    } else if (q.sortBy === 'activityType' || q.sortBy === 'type') {
+      orderClauses = [orderDirection(journalEntries.activityType), orderDirection(journalEntries.id)];
+    } else if (q.sortBy === 'duration') {
+      orderClauses = [orderDirection(journalEntries.durationMinutes), orderDirection(journalEntries.id)];
+    }
+
+    if (!q.page && !q.limit) {
+      const allRows = await this.db
+        .select()
+        .from(journalEntries)
+        .where(and(...conditions))
+        .orderBy(...orderClauses);
+      return allRows.map(toView) as any;
+    }
+
     const [rows, [countRow]] = await Promise.all([
       this.db
         .select()
         .from(journalEntries)
         .where(and(...conditions))
-        .orderBy(desc(journalEntries.date), desc(journalEntries.id))
+        .orderBy(...orderClauses)
         .limit(limit)
         .offset(offset),
       this.db

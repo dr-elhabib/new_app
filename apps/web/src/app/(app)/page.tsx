@@ -323,7 +323,7 @@ function DashboardContent() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display font-semibold">اكتمال النقاط</h2>
           {data.gradeProgress ? (
-            <Link href="/grades" className="text-sm underline hover:text-primary">
+            <Link href="/data/grades" className="text-sm underline hover:text-primary">
               {TERM_AR[data.gradeProgress.term] ?? data.gradeProgress.term}
               {data.gradeProgress.locked ? ' · معتمد ومقفل' : ''}
             </Link>

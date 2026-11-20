@@ -9,6 +9,7 @@ import { holidays, schoolYears, terms } from '../db/schema/index';
 export interface SchoolYearDto {
   id: number;
   label: string;
+  order: number;
   startsOn: string;
   endsOn: string;
 }
@@ -25,12 +26,13 @@ export class SchoolYearsController {
       .select({
         id: schoolYears.id,
         label: schoolYears.label,
+        order: schoolYears.order,
         startsOn: schoolYears.startsOn,
         endsOn: schoolYears.endsOn,
       })
       .from(schoolYears)
       .where(eq(schoolYears.published, true))
-      .orderBy(desc(schoolYears.startsOn));
+      .orderBy(desc(schoolYears.order));
   }
 
   @Roles(UserRole.ADVISER, UserRole.ADMIN)

@@ -68,6 +68,8 @@ export class InterviewsController {
     @Query('q') q?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ) {
     return this.interviewsService.list(scope, {
       from,
@@ -78,6 +80,8 @@ export class InterviewsController {
       q,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
+      sortBy,
+      sortOrder,
     });
   }
 

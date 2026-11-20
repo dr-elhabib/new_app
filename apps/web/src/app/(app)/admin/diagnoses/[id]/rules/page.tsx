@@ -157,11 +157,11 @@ export default function DiagnosisRulesPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">متى يُقترح هذا التشخيص</h1>
-
       <ControlPanel
+        title={diagnosis ? `شروط اقتراح: ${diagnosis.titleAr}` : 'شروط اقتراح التشخيص'}
+        subtitle="تعريف القواعد الحسابية والتحليلية التي تقترح هذا التشخيص للتلاميذ والأفواج آلياً."
         breadcrumbs={[
-          { label: 'الإدارة' },
+          { label: 'الإدارة', href: '/admin' },
           { label: 'دليل التشخيصات', href: '/admin/diagnoses' },
           { label: diagnosis ? diagnosis.titleAr : 'التشخيص' },
           { label: 'شروط الاقتراح' },

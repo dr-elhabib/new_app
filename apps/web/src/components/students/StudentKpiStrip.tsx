@@ -34,60 +34,72 @@ export function StudentKpiStrip({ classes, activeCount, active, onSelect }: Stud
       label: 'إجمالي التلاميذ',
       value: total,
       icon: <Users className="size-5" aria-hidden="true" />,
-      valueClass: 'text-foreground',
-      iconWrap: 'bg-muted text-primary',
+      valueClass: 'text-slate-900',
+      iconWrap: 'bg-slate-100 text-slate-600',
     },
     {
       id: 'active',
       label: 'التلاميذ النشطون',
       value: activeCount ?? '—',
       icon: <UserCheck className="size-5" aria-hidden="true" />,
-      valueClass: 'text-success-foreground',
-      iconWrap: 'bg-success-bg text-success-foreground',
+      valueClass: active === 'active' ? 'text-primary' : 'text-slate-900',
+      iconWrap:
+        active === 'active'
+          ? 'bg-white text-primary shadow-2xs'
+          : 'bg-emerald-50 text-emerald-700',
     },
     {
       id: 'new',
       label: 'التلاميذ الجدد',
       value: newcomers,
       icon: <UserPlus className="size-5" aria-hidden="true" />,
-      valueClass: 'text-info',
-      iconWrap: 'bg-info-bg text-info-foreground',
+      valueClass: 'text-slate-900',
+      iconWrap: 'bg-blue-50 text-blue-600',
     },
     {
       id: 'classes',
       label: 'الأقسام المسجلة',
       value: classes.length,
       icon: <GraduationCap className="size-5" aria-hidden="true" />,
-      valueClass: 'text-primary',
-      iconWrap: 'bg-muted text-primary',
+      valueClass: 'text-slate-900',
+      iconWrap: 'bg-slate-100 text-slate-600',
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div aria-label="ملخص التلاميذ وفلاتر سريعة" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {kpis.map((kpi) => {
         const isActive = active === kpi.id;
         return (
           <button
             key={kpi.id}
             type="button"
+            data-kpi={kpi.id}
+            aria-pressed={isActive}
             onClick={() => onSelect?.(kpi.id)}
             className={cn(
-              'group flex items-center justify-between rounded-lg border bg-card p-4 text-start shadow-card transition-colors',
+              'group flex h-[82px] items-center justify-between rounded-xl border bg-card p-3 sm:p-4 text-start transition-colors shadow-soft',
               isActive
-                ? 'border-primary ring-2 ring-brand-tint'
-                : 'border-border hover:border-primary/45',
+                ? 'border-[1.5px] border-primary bg-[#EBF2FA] ring-1 ring-primary/20'
+                : 'border-border hover:border-slate-300',
             )}
           >
-            <div>
-              <div className="mb-1 text-xs font-semibold text-muted-foreground">{kpi.label}</div>
-              <div className={cn('text-xl font-bold tabular-nums sm:text-2xl', kpi.valueClass)}>
+            <div className="flex h-full flex-col justify-between">
+              <span
+                className={cn(
+                  'text-xs font-semibold',
+                  isActive ? 'text-primary font-bold' : 'text-slate-600',
+                )}
+              >
+                {kpi.label}
+              </span>
+              <span className={cn('text-2xl font-bold leading-none tabular-nums', kpi.valueClass)}>
                 {kpi.value}
-              </div>
+              </span>
             </div>
             <span
               className={cn(
-                'flex size-10 items-center justify-center rounded-lg transition-colors',
+                'hidden sm:flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors',
                 kpi.iconWrap,
               )}
             >

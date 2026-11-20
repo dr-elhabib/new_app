@@ -16,6 +16,8 @@ export default function CaseworkCataloguePage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [sortBy, setSortBy] = useState<string>('categoryAr');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [groupByCat, setGroupByCat] = useState(false);
   const [currentView, setCurrentView] = useState<'kanban' | 'list'>('kanban');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -32,6 +34,8 @@ export default function CaseworkCataloguePage() {
     const params = new URLSearchParams();
     if (search) params.set('q', search);
     if (categoryFilter) params.set('category', categoryFilter);
+    if (sortBy) params.set('sortBy', sortBy);
+    if (sortOrder) params.set('sortOrder', sortOrder);
 
     apiFetch<DiagnosisView[]>(`/diagnoses?${params.toString()}`)
       .then((data) => {
@@ -48,7 +52,7 @@ export default function CaseworkCataloguePage() {
         });
       })
       .finally(() => setLoading(false));
-  }, [search, categoryFilter, selectedDiag]);
+  }, [search, categoryFilter, sortBy, sortOrder, selectedDiag]);
 
   useEffect(() => {
     loadCatalogue();
@@ -188,8 +192,13 @@ export default function CaseworkCataloguePage() {
   return (
     <div className="space-y-4">
       <ControlPanel
-        breadcrumbs={[{ label: 'الإرشاد', href: '/casework' }, { label: 'دليل التشخيصات' }]}
-        searchPlaceholder="بحث في التشخيصات أو الإجراءات..."
+        breadcrumbs={[
+          { label: 'المتابعة والإرشاد', href: '/casework/catalogue' },
+          { label: 'دليل التشخيصات' },
+        ]}
+        title="دليل التشخيصات"
+        subtitle="دليل وموارد التشخيص والدعم النفسي والتربوي"
+        searchPlaceholder="بحث في التشخيصات أو الإجراءات…"
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={filterOptions}
@@ -206,8 +215,6 @@ export default function CaseworkCataloguePage() {
         onViewChange={(v) => setCurrentView(v as 'kanban' | 'list')}
         availableViews={['kanban', 'list']}
       />
-
-      <h1 className="sr-only">دليل التشخيصات</h1>
 
       {msg && (
         <div
@@ -239,6 +246,12 @@ export default function CaseworkCataloguePage() {
           columns={diagColumns}
           data={diagnoses.map((d) => ({ ...d, id: String(d.id) }))}
           emptyMessage="لا توجد تشخيصات مسجلة حالياً."
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSort={(col, dir) => {
+            setSortBy(col);
+            setSortOrder(dir);
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

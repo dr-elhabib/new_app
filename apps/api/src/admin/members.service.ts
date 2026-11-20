@@ -7,7 +7,7 @@ import {
   type MembersFilterInput,
   UserRole,
 } from '@oriachad/shared';
-import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { AppEvents } from '../common/events.service';
 import { AuthService } from '../auth/auth.service';
 import type { Database } from '../db/client';
@@ -54,6 +54,26 @@ export class MembersService {
     const total = Number(countRow?.count ?? 0);
     const offset = (filter.page - 1) * filter.pageSize;
 
+    const sortOrderFn = filter.sortOrder === 'asc' ? asc : desc;
+    let orderClause = [desc(users.createdAt)];
+    if (filter.sortBy === 'fullName') {
+      orderClause = [sortOrderFn(users.fullName)];
+    } else if (filter.sortBy === 'email') {
+      orderClause = [sortOrderFn(users.email)];
+    } else if (filter.sortBy === 'phone') {
+      orderClause = [sortOrderFn(users.phone)];
+    } else if (filter.sortBy === 'establishmentName') {
+      orderClause = [sortOrderFn(establishments.name)];
+    } else if (filter.sortBy === 'wilaya') {
+      orderClause = [sortOrderFn(establishments.wilaya)];
+    } else if (filter.sortBy === 'status') {
+      orderClause = [sortOrderFn(users.status)];
+    } else if (filter.sortBy === 'createdAt') {
+      orderClause = [sortOrderFn(users.createdAt)];
+    } else if (filter.sortBy === 'id') {
+      orderClause = [sortOrderFn(users.id)];
+    }
+
     const rows = await this.db
       .select({
         id: users.id,
@@ -71,7 +91,7 @@ export class MembersService {
       .from(users)
       .leftJoin(establishments, eq(users.establishmentId, establishments.id))
       .where(whereClause)
-      .orderBy(desc(users.createdAt))
+      .orderBy(...orderClause)
       .limit(filter.pageSize)
       .offset(offset);
 

@@ -21,8 +21,10 @@ export class DiagnosesController {
     @Scope() scope: OwnerScope,
     @Query('q') q?: string,
     @Query('category') category?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ): Promise<DiagnosisView[]> {
-    return this.diagnosesService.listCatalogue(scope, { q, category });
+    return this.diagnosesService.listCatalogue(scope, { q, category, sortBy, sortOrder });
   }
 
   @Get(':id')

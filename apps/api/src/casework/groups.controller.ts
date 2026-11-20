@@ -26,12 +26,16 @@ export class GroupsController {
     @Query('source') source?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ) {
     return this.groups.list(scope, {
       q,
       source,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
+      sortBy,
+      sortOrder,
     });
   }
 

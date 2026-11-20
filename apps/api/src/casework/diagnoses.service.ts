@@ -18,7 +18,7 @@ import {
   type SupportStudentDto,
   type UpdateDiagnosisInput,
 } from '@oriachad/shared';
-import { and, desc, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, isNull, or } from 'drizzle-orm';
 import { DiagnosisResourcesService } from '../admin/diagnosis-resources.service';
 import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
@@ -42,7 +42,7 @@ export class DiagnosesService {
 
   async listCatalogue(
     scope: OwnerScope,
-    filters?: { q?: string; category?: string },
+    filters?: { q?: string; category?: string; sortBy?: string; sortOrder?: 'asc' | 'desc' },
   ): Promise<DiagnosisView[]> {
     const conditions = [isNull(diagnoses.archivedAt)];
     if (filters?.category) {
@@ -59,11 +59,23 @@ export class DiagnosesService {
       );
     }
 
+    const sortOrderFn = filters?.sortOrder === 'desc' ? desc : asc;
+    let orderClause = [asc(diagnoses.categoryAr), asc(diagnoses.titleAr)];
+    if (filters?.sortBy === 'titleAr') {
+      orderClause = [sortOrderFn(diagnoses.titleAr), asc(diagnoses.categoryAr)];
+    } else if (filters?.sortBy === 'categoryAr' || filters?.sortBy === 'category') {
+      orderClause = [sortOrderFn(diagnoses.categoryAr), asc(diagnoses.titleAr)];
+    } else if (filters?.sortBy === 'version') {
+      orderClause = [sortOrderFn(diagnoses.version), asc(diagnoses.titleAr)];
+    } else if (filters?.sortBy === 'id') {
+      orderClause = [sortOrderFn(diagnoses.id)];
+    }
+
     const rows = await this.db
       .select()
       .from(diagnoses)
       .where(and(...conditions))
-      .orderBy(diagnoses.categoryAr, diagnoses.titleAr);
+      .orderBy(...orderClause);
 
     // Fetch adviser's private supports
     const privates = await this.db
@@ -243,7 +255,12 @@ export class DiagnosesService {
   }
 
   // Admin catalogue CRUD & suggestions
-  async adminList(filters?: { q?: string; category?: string }): Promise<DiagnosisView[]> {
+  async adminList(filters?: {
+    q?: string;
+    category?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }): Promise<DiagnosisView[]> {
     const conditions = [isNull(diagnoses.archivedAt)];
     if (filters?.category) {
       conditions.push(eq(diagnoses.categoryAr, filters.category));
@@ -259,11 +276,23 @@ export class DiagnosesService {
       );
     }
 
+    const sortOrderFn = filters?.sortOrder === 'desc' ? desc : asc;
+    let orderClause = [asc(diagnoses.categoryAr), asc(diagnoses.titleAr)];
+    if (filters?.sortBy === 'titleAr') {
+      orderClause = [sortOrderFn(diagnoses.titleAr), asc(diagnoses.categoryAr)];
+    } else if (filters?.sortBy === 'categoryAr' || filters?.sortBy === 'category') {
+      orderClause = [sortOrderFn(diagnoses.categoryAr), asc(diagnoses.titleAr)];
+    } else if (filters?.sortBy === 'version') {
+      orderClause = [sortOrderFn(diagnoses.version), asc(diagnoses.titleAr)];
+    } else if (filters?.sortBy === 'id') {
+      orderClause = [sortOrderFn(diagnoses.id)];
+    }
+
     const rows = await this.db
       .select()
       .from(diagnoses)
       .where(and(...conditions))
-      .orderBy(diagnoses.categoryAr, diagnoses.titleAr);
+      .orderBy(...orderClause);
 
     const resourceMap = await this.resourcesService.getResourcesForDiagnoses(rows.map((r) => r.id));
 

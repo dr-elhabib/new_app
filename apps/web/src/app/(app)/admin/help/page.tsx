@@ -26,11 +26,15 @@ export default function AdminHelpPage() {
   const [articleToRemove, setArticleToRemove] = useState<HelpArticleView | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'GENERAL' | 'SCREEN'>('ALL');
+  const [sortBy, setSortBy] = useState<string>('category');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const load = useCallback(() => {
     const params = new URLSearchParams();
     if (typeFilter !== 'ALL') params.set('type', typeFilter);
     if (search.trim()) params.set('q', search.trim());
+    if (sortBy) params.set('sortBy', sortBy);
+    if (sortOrder) params.set('sortOrder', sortOrder);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
     apiFetch<HelpArticleView[]>(`/admin/help${qs}`)
@@ -38,7 +42,7 @@ export default function AdminHelpPage() {
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
       );
-  }, [typeFilter, search]);
+  }, [typeFilter, search, sortBy, sortOrder]);
 
   useEffect(load, [load]);
 
@@ -141,18 +145,16 @@ export default function AdminHelpPage() {
     },
   ];
 
-  const filteredArticles = articles;
-
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">تحرير المساعدة</h1>
-
       <ControlPanel
+        title="مقالات المساعدة والدليل"
+        subtitle="إدارة مقالات المساعدة التفاعلية والتوجيهات السياقية المرتبطة بشاشات النظام."
         breadcrumbs={[
-          { label: 'الإدارة' },
+          { label: 'الإدارة', href: '/admin' },
           { label: 'تحرير المساعدة' },
         ]}
-        searchPlaceholder="بحث في مقالات المساعدة أو الشاشة..."
+        searchPlaceholder="بحث في مقالات المساعدة أو الشاشة…"
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={[
@@ -201,7 +203,13 @@ export default function AdminHelpPage() {
       {/* Articles Table */}
       <OdooListView<HelpListItem>
         columns={columns}
-        data={filteredArticles.map((a) => ({ ...a, id: String(a.id) }))}
+        data={articles.map((a) => ({ ...a, id: String(a.id) }))}
+        sortBy={sortBy}
+        sortOrder={sortOrder}
+        onSort={(col, dir) => {
+          setSortBy(col);
+          setSortOrder(dir);
+        }}
         emptyMessage="لا توجد مقالات مساعدة مسجلة."
       />
 

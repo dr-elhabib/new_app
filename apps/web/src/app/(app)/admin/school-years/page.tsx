@@ -36,6 +36,7 @@ interface HolidayRecord {
 interface SchoolYearRow {
   id: number;
   label: string;
+  order: number;
   startsOn: string;
   endsOn: string;
   published: boolean;
@@ -57,6 +58,8 @@ export default function AdminSchoolYearsPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
+  const [sortBy, setSortBy] = useState<string>('order');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -66,6 +69,7 @@ export default function AdminSchoolYearsPage() {
 
   // Form fields
   const [label, setLabel] = useState('');
+  const [order, setOrder] = useState<number>(0);
   const [startsOn, setStartsOn] = useState('');
   const [endsOn, setEndsOn] = useState('');
   const [terms, setTerms] = useState<TermInput[]>([
@@ -85,6 +89,8 @@ export default function AdminSchoolYearsPage() {
     const params = new URLSearchParams();
     if (statusFilter !== 'ALL') params.set('status', statusFilter);
     if (search.trim()) params.set('q', search.trim());
+    if (sortBy) params.set('sortBy', sortBy);
+    if (sortOrder) params.set('sortOrder', sortOrder);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
     apiFetch<SchoolYearRow[]>(`/admin/school-years${qs}`)
@@ -95,11 +101,12 @@ export default function AdminSchoolYearsPage() {
 
   useEffect(() => {
     loadYears();
-  }, [statusFilter, search]);
+  }, [statusFilter, search, sortBy, sortOrder]);
 
   const openCreateModal = () => {
     setEditingId(null);
     setLabel('');
+    setOrder(years.length > 0 ? Math.max(...years.map((y) => y.order ?? 0)) + 1 : 1);
     setStartsOn('');
     setEndsOn('');
     setTerms([
@@ -115,6 +122,7 @@ export default function AdminSchoolYearsPage() {
   const openEditModal = (y: SchoolYearRow) => {
     setEditingId(y.id);
     setLabel(y.label);
+    setOrder(y.order ?? 0);
     setStartsOn(y.startsOn);
     setEndsOn(y.endsOn);
     setTerms(
@@ -176,6 +184,7 @@ export default function AdminSchoolYearsPage() {
 
     const payload: SchoolYearInput = {
       label: label.trim(),
+      order,
       startsOn,
       endsOn,
       terms: terms.map((t) => ({
@@ -260,6 +269,12 @@ export default function AdminSchoolYearsPage() {
 
   const columns: OdooListColumn<SchoolYearListItem>[] = [
     {
+      key: 'order',
+      label: 'الترتيب',
+      sortable: true,
+      render: (_val, y) => <span className="font-semibold tabular-nums text-foreground">{y.order}</span>,
+    },
+    {
       key: 'label',
       label: 'السنة الدراسية',
       sortable: true,
@@ -342,10 +357,11 @@ export default function AdminSchoolYearsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="sr-only">السنوات الدراسية</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'السنوات الدراسية' }]}
-        searchPlaceholder="بحث بالسنة الدراسية..."
+        title="السنوات الدراسية"
+        subtitle="إدارة المواسم الدراسية، الفصول، العطل وتواريخ الامتحانات الرسمية"
+        searchPlaceholder="بحث بالسنة الدراسية…"
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={[
@@ -394,6 +410,12 @@ export default function AdminSchoolYearsPage() {
         <OdooListView<SchoolYearListItem>
           columns={columns}
           data={filteredYears.map((y) => ({ ...y, id: String(y.id) }))}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSort={(col, dir) => {
+            setSortBy(col);
+            setSortOrder(dir);
+          }}
           emptyMessage="لا توجد سنوات دراسية مسجلة حاليًا"
         />
       )}
@@ -456,7 +478,7 @@ export default function AdminSchoolYearsPage() {
 
                 {/* 1. Year details */}
                 <OdooGroup title="البيانات العامة للسنة الدراسية" colSpan={2}>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 col-span-full">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 col-span-full">
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold text-foreground">
                         السنة الدراسية <span className="text-destructive">*</span>
@@ -470,6 +492,19 @@ export default function AdminSchoolYearsPage() {
                         onClear={() => setLabel('')}
                       />
                       <p className="text-[11px] text-muted-foreground">صيغة السنة: عام/عام (مثال: 2027/2028)</p>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-foreground">
+                        الترتيب <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        value={order}
+                        onChange={(e) => setOrder(Number(e.target.value))}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      />
+                      <p className="text-[11px] text-muted-foreground">ترتيب زمني تصاعدي (1, 2, ...)</p>
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold text-foreground">

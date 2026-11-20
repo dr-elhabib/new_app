@@ -28,8 +28,10 @@ export class SchoolYearsAdminController {
   async list(
     @Query('status') status?: string,
     @Query('q') q?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ) {
-    return this.service.listAll({ status, q });
+    return this.service.listAll({ status, q, sortBy, sortOrder });
   }
 
   @Post()

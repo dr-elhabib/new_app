@@ -1,7 +1,7 @@
 'use client';
 
 import { groupMenu, type MenuItem } from '@oriachad/shared';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -46,23 +46,28 @@ export function SlimSidebar({
       aria-label="القائمة الجانبية السريعة"
       className={cn(
         'relative flex flex-col items-center border-s border-border bg-card/95 py-3 transition-[width,padding] duration-200 select-none backdrop-blur',
-        expanded ? 'w-56 px-2' : 'w-16 px-1.5',
+        expanded ? 'w-56 lg:w-64 px-3' : 'w-16 px-1.5',
         className,
       )}
     >
-      <div className="mb-2 flex w-full justify-end px-1">
+      <div className={cn("mb-2 flex w-full items-center px-1", expanded ? "justify-between" : "justify-center")}>
+        {expanded && (
+          <span className="text-[11px] font-semibold text-muted-foreground/80 px-1.5 select-none">
+            القائمة الرئيسية
+          </span>
+        )}
         <Button
           type="button"
           variant="ghost"
           size="icon"
           aria-label="تبديل عرض القائمة"
-          className="size-7 rounded-md text-muted-foreground hover:bg-muted"
+          className="size-7 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           onClick={() => setExpanded((prev) => !prev)}
         >
           {expanded ? (
-            <ChevronRight aria-hidden="true" className="size-4" />
+            <PanelRightClose aria-hidden="true" className="size-4" />
           ) : (
-            <ChevronLeft aria-hidden="true" className="size-4" />
+            <PanelRightOpen aria-hidden="true" className="size-4" />
           )}
         </Button>
       </div>
@@ -126,14 +131,14 @@ export function SlimSidebar({
                           aria-current={active ? 'page' : undefined}
                           title={item.labelAr}
                           className={cn(
-                            'group flex items-center gap-2.5 rounded-lg py-2 px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'group flex h-9 items-center gap-2.5 rounded-lg px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             active
-                              ? 'bg-primary text-primary-foreground shadow-sm font-semibold'
+                              ? 'bg-primary text-primary-foreground shadow-2xs font-semibold'
                               : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                             !item.available && 'opacity-50 cursor-not-allowed',
                           )}
                         >
-                          <Icon aria-hidden="true" className="size-5 shrink-0" />
+                          <Icon aria-hidden="true" className="size-4 shrink-0" />
                           <span className="truncate text-sm">{item.labelAr}</span>
                         </Link>
                       </li>
@@ -184,9 +189,9 @@ export function SlimSidebar({
                         aria-current={active ? 'page' : undefined}
                         title={item.labelAr}
                         className={cn(
-                          'group flex items-center gap-2.5 rounded-lg py-2 px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'group flex h-9 items-center gap-2.5 rounded-lg px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           active
-                            ? 'bg-primary text-primary-foreground shadow-sm font-semibold'
+                            ? 'bg-primary text-primary-foreground shadow-2xs font-semibold'
                             : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                           !item.available && 'opacity-50 cursor-not-allowed',
                         )}
@@ -194,7 +199,9 @@ export function SlimSidebar({
                         <Icon aria-hidden="true" className="size-4 shrink-0" />
                         <span className="truncate text-xs font-medium">{item.labelAr}</span>
                         {!item.available && (
-                          <span className="ms-auto text-[10px] text-muted-foreground">قريبًا</span>
+                          <span className="ms-auto text-[10px] font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+                            قريبًا
+                          </span>
                         )}
                       </Link>
                     </li>

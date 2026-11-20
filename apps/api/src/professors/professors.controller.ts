@@ -36,6 +36,8 @@ export class ProfessorsController {
     @Query('q') q?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ) {
     const activeBool = active !== undefined ? active === 'true' : undefined;
     return this.professorsService.list(scope, {
@@ -44,6 +46,8 @@ export class ProfessorsController {
       q,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
+      sortBy,
+      sortOrder,
     });
   }
 

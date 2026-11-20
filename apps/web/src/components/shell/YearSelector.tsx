@@ -40,7 +40,7 @@ export function YearSelector({ currentYearId }: { currentYearId: number | null }
         <button
           type="button"
           aria-label="السنة الدراسية"
-          className={`group inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all shadow-3xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`group inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors shadow-3xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             isPast
               ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 hover:bg-amber-500/20'
               : 'border-border/70 bg-muted/40 hover:bg-muted/70 text-foreground'

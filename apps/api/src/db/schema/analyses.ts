@@ -1,5 +1,13 @@
 import { boolean, index, integer, jsonb, pgTable, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { AnalysisCardDataset, AnalysisCode, Condition, RuleTarget, SchoolType } from '@oriachad/shared';
+import type {
+  AnalysisCardDataset,
+  AnalysisCode,
+  Condition,
+  PastSchoolingResult,
+  ResolvedRule,
+  RuleTarget,
+  SchoolType,
+} from '@oriachad/shared';
 import { diagnoses } from './casework';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
@@ -49,4 +57,30 @@ export const analysisCardSnapshots = pgTable(
     payload: jsonb('payload').$type<AnalysisCardDataset>().notNull(),
   },
   (t) => [uniqueIndex('analysis_card_snapshots_adviser_year_uq').on(t.adviserId, t.schoolYearId)],
+);
+
+/** Payload of a stored past-schooling run: the full result plus the resolved rules the accept/plan actions need. */
+export interface PastSchoolingSnapshotPayload {
+  result: PastSchoolingResult;
+  resolved: ResolvedRule[];
+}
+
+/**
+ * Per-adviser, per-school-year cached past-schooling run (3.4). One row per
+ * (adviser, school year); the payload is recomputed and overwritten on re-run.
+ */
+export const pastSchoolingSnapshots = pgTable(
+  'past_schooling_snapshots',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    computedAt: timestamp('computed_at', { withTimezone: true }).notNull(),
+    payload: jsonb('payload').$type<PastSchoolingSnapshotPayload>().notNull(),
+  },
+  (t) => [uniqueIndex('past_schooling_snapshots_adviser_year_uq').on(t.adviserId, t.schoolYearId)],
 );

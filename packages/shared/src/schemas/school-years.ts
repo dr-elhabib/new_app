@@ -22,6 +22,7 @@ export type HolidayInput = z.infer<typeof holidayInputSchema>;
 export const schoolYearInputSchema = z
   .object({
     label: z.string().regex(/^\d{4}\/\d{4}$/, 'صيغة السنة الدراسية يجب أن تكون مثلاً: 2027/2028'),
+    order: z.number().int().optional(),
     startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاريخ بداية السنة مطلوب'),
     endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاريخ نهاية السنة مطلوب'),
     terms: z.array(termInputSchema).length(3, 'يجب تحديد الفصول الدراسية الثلاثة'),

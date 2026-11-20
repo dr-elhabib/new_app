@@ -324,13 +324,14 @@ export default function AdminCardLookupsPage() {
 
   return (
     <div className="space-y-4 p-6">
-      <h1 className="sr-only">معطيات البطاقات</h1>
       <ControlPanel
         breadcrumbs={[
           { label: 'الإدارة', href: '/admin' },
           { label: 'معطيات البطاقات' },
         ]}
-        searchPlaceholder="بحث في المعطيات..."
+        title="معطيات البطاقات"
+        subtitle="إدارة الجداول المرجعية وتصنيفات البطاقات التقنية"
+        searchPlaceholder="بحث في المعطيات…"
         searchQuery={search}
         onSearchChange={setSearch}
         primaryAction={{

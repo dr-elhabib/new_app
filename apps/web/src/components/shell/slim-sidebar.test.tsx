@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => pathname() }));
 
 const items = [
   { key: 'home', labelAr: 'الرئيسية', href: '/', available: true, group: 'main' as const },
-  { key: 'students', labelAr: 'التلاميذ', href: '/students', available: true, group: 'school' as const },
+  { key: 'students', labelAr: 'التلاميذ', href: '/data/students', available: true, group: 'school' as const },
   { key: 'interviews', labelAr: 'المقابلات', href: '/casework/interviews', available: true, group: 'casework' as const },
 ];
 
@@ -33,7 +33,7 @@ describe('SlimSidebar', () => {
   });
 
   it('marks current route active and supports collapse/expand toggle with grouped accordions', async () => {
-    pathname.mockReturnValue('/students');
+    pathname.mockReturnValue('/data/students');
     const { SlimSidebar } = await import('./SlimSidebar');
     const user = userEvent.setup();
     render(<SlimSidebar items={items} />);
@@ -71,7 +71,7 @@ describe('SlimSidebar', () => {
     expect(document.getElementById(listId)).toHaveAttribute('hidden');
 
     // Navigate to active student route
-    pathname.mockReturnValue('/students');
+    pathname.mockReturnValue('/data/students');
     rerender(<SlimSidebar items={items} />);
 
     // Must auto-expand

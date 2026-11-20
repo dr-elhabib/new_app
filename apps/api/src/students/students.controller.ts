@@ -39,6 +39,8 @@ export class StudentsController {
     @Query('status') status?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ) {
     return this.studentsService.list(scope, {
       classId: classId ? Number(classId) : undefined,
@@ -46,6 +48,8 @@ export class StudentsController {
       status,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
+      sortBy,
+      sortOrder,
     });
   }
 

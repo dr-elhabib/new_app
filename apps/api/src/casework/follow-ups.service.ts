@@ -9,7 +9,7 @@ import {
   type TimelineEntry,
   todayInAlgiers,
 } from '@oriachad/shared';
-import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
@@ -105,7 +105,16 @@ export class FollowUpsService {
 
   async list(
     scope: OwnerScope,
-    query?: { q?: string; status?: string; kind?: string; stale?: string; page?: number; limit?: number },
+    query?: {
+      q?: string;
+      status?: string;
+      kind?: string;
+      stale?: string;
+      page?: number;
+      limit?: number;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
+    },
   ): Promise<{ items: FollowUpRow[]; total: number; stats: { total: number; closed: number } }> {
     const page = Math.max(1, Number(query?.page || 1));
     const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));
@@ -153,9 +162,21 @@ export class FollowUpsService {
 
     const scopeConditions = [ownedBy(followUps, scope), isNull(followUps.archivedAt)];
 
+    const orderDirection = query?.sortOrder === 'asc' ? asc : desc;
+    let orderClauses = [orderDirection(followUps.lastActivityOn), orderDirection(followUps.id)];
+    if (query?.sortBy === 'openedOn') {
+      orderClauses = [orderDirection(followUps.openedOn), orderDirection(followUps.id)];
+    } else if (query?.sortBy === 'titleAr') {
+      orderClauses = [orderDirection(followUps.titleAr), orderDirection(followUps.id)];
+    } else if (query?.sortBy === 'number') {
+      orderClauses = [orderDirection(followUps.number), orderDirection(followUps.id)];
+    } else if (query?.sortBy === 'status') {
+      orderClauses = [orderDirection(followUps.status), orderDirection(followUps.id)];
+    }
+
     const [rows, [countRow], [statsRow]] = await Promise.all([
       baseQuery
-        .orderBy(desc(followUps.lastActivityOn), desc(followUps.id))
+        .orderBy(...orderClauses)
         .limit(limit)
         .offset(offset),
       this.db
@@ -173,26 +194,32 @@ export class FollowUpsService {
         .where(and(...scopeConditions)),
     ]);
 
+    const items = rows.map(({ fu, studentName, groupName, diagnosisTitle }) => ({
+      id: fu.id,
+      number: fu.number,
+      kind: fu.kind,
+      studentId: fu.studentId,
+      studentName: studentName ?? null,
+      groupId: fu.groupId,
+      groupName: groupName ?? null,
+      diagnosisId: fu.diagnosisId,
+      diagnosisTitle: diagnosisTitle ?? null,
+      titleAr: fu.titleAr,
+      description: fu.description,
+      resourceUrl: fu.resourceUrl,
+      status: fu.status,
+      openedOn: fu.openedOn,
+      closedOn: fu.closedOn,
+      lastActivityOn: fu.lastActivityOn,
+      stale: fu.status === 'OPEN' && fu.lastActivityOn < staleBefore,
+    }));
+
+    if (!query?.page && !query?.limit) {
+      return items as any;
+    }
+
     return {
-      items: rows.map(({ fu, studentName, groupName, diagnosisTitle }) => ({
-        id: fu.id,
-        number: fu.number,
-        kind: fu.kind,
-        studentId: fu.studentId,
-        studentName: studentName ?? null,
-        groupId: fu.groupId,
-        groupName: groupName ?? null,
-        diagnosisId: fu.diagnosisId,
-        diagnosisTitle: diagnosisTitle ?? null,
-        titleAr: fu.titleAr,
-        description: fu.description,
-        resourceUrl: fu.resourceUrl,
-        status: fu.status,
-        openedOn: fu.openedOn,
-        closedOn: fu.closedOn,
-        lastActivityOn: fu.lastActivityOn,
-        stale: fu.status === 'OPEN' && fu.lastActivityOn < staleBefore,
-      })),
+      items,
       total: Number(countRow?.count ?? 0),
       stats: {
         total: Number(statsRow?.total ?? 0),

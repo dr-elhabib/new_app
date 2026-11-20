@@ -31,18 +31,18 @@ export class SchoolYearService {
     return id;
   }
 
-  /** The published year with the greatest endsOn before the current year's startsOn. */
-  async previousYearId(): Promise<number | null> {
-    const currentId = await this.currentYearId();
-    if (!currentId) return null;
+  /** The published year with the greatest order before the given year's (or current year's) order. */
+  async previousYearId(forYearId?: number): Promise<number | null> {
+    const targetId = forYearId ?? (await this.currentYearId());
+    if (!targetId) return null;
 
-    const [current] = await this.db
-      .select({ startsOn: schoolYears.startsOn })
+    const [target] = await this.db
+      .select({ order: schoolYears.order })
       .from(schoolYears)
-      .where(eq(schoolYears.id, currentId))
+      .where(eq(schoolYears.id, targetId))
       .limit(1);
 
-    if (!current) return null;
+    if (!target) return null;
 
     const [prev] = await this.db
       .select({ id: schoolYears.id })
@@ -50,10 +50,10 @@ export class SchoolYearService {
       .where(
         and(
           eq(schoolYears.published, true),
-          lt(schoolYears.endsOn, current.startsOn),
+          lt(schoolYears.order, target.order),
         ),
       )
-      .orderBy(desc(schoolYears.endsOn))
+      .orderBy(desc(schoolYears.order))
       .limit(1);
 
     return prev ? prev.id : null;

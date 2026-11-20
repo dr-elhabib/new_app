@@ -52,6 +52,8 @@ export default function FollowUpsPage() {
 
   const [filterState, setFilterState] = useState<'all' | 'open' | 'stale' | 'closed'>('all');
   const [groupByStatus, setGroupByStatus] = useState(false);
+  const [sortBy, setSortBy] = useState<string>('lastActivityOn');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   // Create follow-up modal state
   const [newModalOpen, setNewModalOpen] = useState(false);
@@ -77,6 +79,8 @@ export default function FollowUpsPage() {
     if (filterState === 'open') { qs.set('status', 'OPEN'); qs.set('stale', 'false'); }
     else if (filterState === 'stale') { qs.set('status', 'OPEN'); qs.set('stale', 'true'); }
     else if (filterState === 'closed') qs.set('status', 'CLOSED');
+    qs.set('sortBy', groupByStatus ? 'status' : sortBy);
+    qs.set('sortOrder', sortOrder);
 
     const timer = setTimeout(() => {
       apiFetch<{ items?: FollowUpRow[]; total?: number; stats?: { total: number; closed: number } } | FollowUpRow[]>(`/follow-ups?${qs}`)
@@ -92,7 +96,7 @@ export default function FollowUpsPage() {
         .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
     }, searchQuery.trim() ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [searchQuery, filterState, refreshKey]);
+  }, [searchQuery, filterState, sortBy, sortOrder, groupByStatus, refreshKey]);
 
   const searchStudents = useCallback(async (q: string): Promise<Many2OneOption[]> => {
     const data = await apiFetch<{ items: Array<{ id: number; fullName: string; classCode?: string | null }> }>(
@@ -299,7 +303,10 @@ export default function FollowUpsPage() {
     <div className="space-y-4">
       {/* 1. ControlPanel Header */}
       <ControlPanel
-        breadcrumbs={[{ label: 'المتابعات' }]}
+        breadcrumbs={[
+          { label: 'المتابعة والإرشاد', href: '/casework/follow-ups' },
+          { label: 'المتابعات' },
+        ]}
         primaryAction={{
           label: '+ متابعة جديدة',
           onClick: () => setNewModalOpen(true),
@@ -399,6 +406,11 @@ export default function FollowUpsPage() {
         <OdooListView<FollowUpListItem>
           columns={columns}
           data={rows.map((r) => ({ ...r, id: String(r.id) }))}
+          onSort={(key, direction) => {
+            const field = key === 'number' ? 'number' : key === 'openedOn' ? 'openedOn' : key === 'status' ? 'status' : 'lastActivityOn';
+            setSortBy(field);
+            setSortOrder(direction);
+          }}
           emptyMessage="لا توجد متابعات مطابقة لشروط البحث"
         />
       )}

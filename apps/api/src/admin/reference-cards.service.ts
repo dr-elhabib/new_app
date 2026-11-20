@@ -16,7 +16,7 @@ import {
   type TcCategoryDto,
   type UpdateCardInput,
 } from '@oriachad/shared';
-import { and, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -58,7 +58,13 @@ export class ReferenceCardsService {
     private readonly events: AppEvents,
   ) {}
 
-  async list(filters?: { audience?: string; category?: string; q?: string }): Promise<ReferenceCardDto[]> {
+  async list(filters?: {
+    audience?: string;
+    category?: string;
+    q?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }): Promise<ReferenceCardDto[]> {
     const conditions = [isNull(referenceCards.archivedAt)];
     if (filters?.audience) {
       conditions.push(eq(referenceCards.audience, filters.audience as never));
@@ -77,11 +83,25 @@ export class ReferenceCardsService {
       );
     }
 
+    const sortOrderFn = filters?.sortOrder === 'desc' ? desc : asc;
+    let orderClause = [asc(referenceCards.id)];
+    if (filters?.sortBy === 'titleAr') {
+      orderClause = [sortOrderFn(referenceCards.titleAr)];
+    } else if (filters?.sortBy === 'code') {
+      orderClause = [sortOrderFn(referenceCards.code)];
+    } else if (filters?.sortBy === 'category') {
+      orderClause = [sortOrderFn(referenceCards.category)];
+    } else if (filters?.sortBy === 'version') {
+      orderClause = [sortOrderFn(referenceCards.version)];
+    } else if (filters?.sortBy === 'id') {
+      orderClause = [sortOrderFn(referenceCards.id)];
+    }
+
     const cards = await this.db
       .select()
       .from(referenceCards)
       .where(and(...conditions))
-      .orderBy(referenceCards.id);
+      .orderBy(...orderClause);
 
     if (cards.length === 0) return [];
 

@@ -6,8 +6,10 @@ import type {
   StudentGradesData,
   SubjectGradesData,
 } from '@oriachad/shared';
+import { cn } from '@/lib/utils';
 import { CardSection } from './CardSection';
 import { GradeBandTable } from './GradeBandTable';
+import { StatTile } from './StatTile';
 
 function formatNumber(val: number | null | undefined): string {
   if (val === null || val === undefined || Number.isNaN(val)) return '-';
@@ -23,12 +25,12 @@ export function renderGradesPart(data: unknown): React.ReactNode {
     const sData = data as StudentGradesData;
     return (
       <div className="space-y-4">
-        <div className="rounded-lg border border-border/80 bg-muted/40 p-3 text-center inline-block min-w-[160px]">
-          <span className="text-xs text-muted-foreground block">المعدل العام</span>
-          <span className="text-xl font-bold text-foreground">
-            {formatNumber(sData.generalAverage)}
-          </span>
-        </div>
+        <StatTile
+          label="المعدل العام"
+          value={formatNumber(sData.generalAverage)}
+          accent
+          className="inline-block min-w-[160px]"
+        />
 
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-start text-xs sm:text-sm">
@@ -49,15 +51,25 @@ export function renderGradesPart(data: unknown): React.ReactNode {
                   </td>
                 </tr>
               ) : (
-                sData.subjects.map((s) => (
-                  <tr key={s.subjectCode} className="hover:bg-muted/30 transition-colors">
-                    <td className="py-2 px-3 font-medium text-foreground">{s.nameAr || s.subjectCode}</td>
-                    <td className="py-2 px-3 text-center">{formatNumber(s.marks?.T1)}</td>
-                    <td className="py-2 px-3 text-center">{formatNumber(s.marks?.T2)}</td>
-                    <td className="py-2 px-3 text-center">{formatNumber(s.marks?.T3)}</td>
-                    <td className="py-2 px-3 text-center font-semibold">{formatNumber(s.average)}</td>
-                  </tr>
-                ))
+                sData.subjects.map((s) => {
+                  const below = s.average !== null && s.average !== undefined && s.average < 10;
+                  return (
+                    <tr key={s.subjectCode} className="hover:bg-muted/30 transition-colors">
+                      <td className="py-2 px-3 font-medium text-foreground">{s.nameAr || s.subjectCode}</td>
+                      <td className="py-2 px-3 text-center tabular-nums">{formatNumber(s.marks?.T1)}</td>
+                      <td className="py-2 px-3 text-center tabular-nums">{formatNumber(s.marks?.T2)}</td>
+                      <td className="py-2 px-3 text-center tabular-nums">{formatNumber(s.marks?.T3)}</td>
+                      <td
+                        className={cn(
+                          'py-2 px-3 text-center font-semibold tabular-nums',
+                          below && 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+                        )}
+                      >
+                        {formatNumber(s.average)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -115,6 +127,11 @@ export const CARD_PART_RENDERERS: Record<string, (data: unknown) => React.ReactN
   PAST_SCHOOLING: renderPastSchoolingPart,
 };
 
+/** Display title per part key, overriding the stored one (the grades card reflects last year's results). */
+const CARD_PART_TITLES_AR: Record<string, string> = {
+  GRADES: 'الماضي الدراسي',
+};
+
 /**
  * Renders an ordered list of card parts, skipping unknown keys.
  * Each recognized part is wrapped in a CardSection with the part's titleAr.
@@ -129,7 +146,7 @@ export function renderParts(parts: CardPart[] | undefined | null): React.ReactNo
       const content = renderer(part.data);
       if (content === null || content === undefined) return null;
       return (
-        <CardSection key={`${part.key}-${part.order}`} title={part.titleAr}>
+        <CardSection key={`${part.key}-${part.order}`} title={CARD_PART_TITLES_AR[part.key] ?? part.titleAr}>
           {content}
         </CardSection>
       );

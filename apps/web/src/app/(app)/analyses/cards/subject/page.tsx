@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import { BookOpen } from 'lucide-react';
 import type { AnalysisCardDataset } from '@oriachad/shared';
 import { CardEntityPicker } from '@/components/analyses/cards/CardEntityPicker';
+import { CardHeader } from '@/components/analyses/cards/CardHeader';
 import { renderParts } from '@/components/analyses/cards/part-renderers';
 import { CardPageShell } from '../CardPageShell';
 
@@ -27,25 +29,27 @@ export default function SubjectCardPage() {
       label: entity.label,
     }));
 
+    const picker = (
+      <CardEntityPicker
+        label="المادة"
+        options={subjectOptions}
+        value={currentCode ?? null}
+        onChange={(val) => setSelectedSubjectCode(String(val))}
+        placeholder="اختر مادة..."
+      />
+    );
+
     return (
       <div className="space-y-6">
-        <CardEntityPicker
-          label="المادة"
-          options={subjectOptions}
-          value={currentCode ?? null}
-          onChange={(val) => setSelectedSubjectCode(String(val))}
-          placeholder="اختر مادة..."
+        <CardHeader
+          icon={BookOpen}
+          eyebrow="بطاقة المادة"
+          title={currentSubject?.label ?? '—'}
+          controls={picker}
         />
 
         {currentSubject ? (
-          <div className="space-y-4">
-            <div className="border-b border-border/80 pb-2">
-              <h2 className="font-display text-lg font-bold text-foreground">
-                بطاقة المادة: {currentSubject.label}
-              </h2>
-            </div>
-            {renderParts(currentSubject.parts)}
-          </div>
+          renderParts(currentSubject.parts)
         ) : (
           <div className="py-8 text-center text-muted-foreground text-sm">
             يرجى اختيار مادة لعرض بطاقتها.

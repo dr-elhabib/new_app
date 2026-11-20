@@ -28,6 +28,8 @@ export class FollowUpsController {
     @Query('stale') stale?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ) {
     return this.followUps.list(scope, {
       q,
@@ -36,6 +38,8 @@ export class FollowUpsController {
       stale,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
+      sortBy,
+      sortOrder,
     });
   }
 

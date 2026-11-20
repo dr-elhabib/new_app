@@ -45,7 +45,7 @@ export class PurgeJob implements OnModuleInit {
       .select({ startsOn: schoolYears.startsOn, endsOn: schoolYears.endsOn })
       .from(schoolYears)
       .where(eq(schoolYears.published, true))
-      .orderBy(asc(schoolYears.startsOn));
+      .orderBy(asc(schoolYears.order));
 
     const candidates = await this.db
       .select({ id: students.id, adviserId: students.adviserId, leftOn: students.leftOn })

@@ -32,6 +32,8 @@ export default function AdminReferenceCardsPage() {
   const [audienceFilter, setAudienceFilter] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('');
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<string>('id');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [groupByAudience, setGroupByAudience] = useState(false);
 
   // Archive confirm
@@ -54,13 +56,18 @@ export default function AdminReferenceCardsPage() {
     if (audienceFilter) params.set('audience', audienceFilter);
     if (categoryFilter) params.set('category', categoryFilter);
     if (search.trim()) params.set('q', search.trim());
+    if (sortBy) params.set('sortBy', sortBy);
+    if (sortOrder) params.set('sortOrder', sortOrder);
 
     apiFetch<ReferenceCardDto[]>(`/admin/cards?${params.toString()}`)
       .then((data) => {
-        setCards(data);
-        if (allCategories.length === 0 && !audienceFilter && !categoryFilter && !search.trim()) {
-          setAllCategories(Array.from(new Set(data.map((c) => c.category).filter(Boolean))) as string[]);
-        }
+        const list = Array.isArray(data) ? data : [];
+        setCards(list);
+        setAllCategories((prev) =>
+          prev.length === 0 && !audienceFilter && !categoryFilter && !search.trim()
+            ? (Array.from(new Set(list.map((c) => c.category).filter(Boolean))) as string[])
+            : prev,
+        );
       })
       .catch((err: unknown) => {
         setMsg({
@@ -69,7 +76,7 @@ export default function AdminReferenceCardsPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, [audienceFilter, categoryFilter, search, allCategories.length]);
+  }, [audienceFilter, categoryFilter, search, sortBy, sortOrder]);
 
   useEffect(() => {
     loadCards();
@@ -133,16 +140,6 @@ export default function AdminReferenceCardsPage() {
       ? allCategories
       : Array.from(new Set(cards.map((c) => c.category).filter(Boolean)))
   ) as string[];
-
-  const filteredCards = [...cards].sort((a, b) => {
-    if (groupByAudience) {
-      const audA = a.audience || '';
-      const audB = b.audience || '';
-      const comp = audA.localeCompare(audB);
-      if (comp !== 0) return comp;
-    }
-    return a.titleAr.localeCompare(b.titleAr);
-  });
 
   const filterOptions = [
     { id: 'aud-ALL', label: 'جميع الأطوار', active: audienceFilter === 'ALL' },
@@ -291,8 +288,9 @@ export default function AdminReferenceCardsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="sr-only">البطاقات المرجعية</h1>
       <ControlPanel
+        title="البطاقات المرجعية"
+        subtitle="إدارة ونشر البطاقات المرجعية الرسمية لمستشاري التوجيه."
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'البطاقات المرجعية' }]}
         primaryAction={{ label: '+ بطاقة مرجعية جديدة', href: '/admin/cards/new' }}
         searchPlaceholder="بحث في البطاقات المرجعية أو الرمز أو الفئة..."
@@ -341,7 +339,7 @@ export default function AdminReferenceCardsPage() {
         <div className="p-12 text-center text-muted-foreground text-sm">
           جاري تحميل البطاقات المرجعية…
         </div>
-      ) : filteredCards.length === 0 ? (
+      ) : cards.length === 0 ? (
         <OdooEmptyState
           title="لا توجد بطاقات مرجعية مطابقة."
           description="قم بتعديل شروط البحث أو الفلاتر، أو أنشئ بطاقة مرجعية جديدة."
@@ -351,7 +349,13 @@ export default function AdminReferenceCardsPage() {
       ) : (
         <OdooListView<CardListItem>
           columns={columns}
-          data={filteredCards.map((c) => ({ ...c, id: String(c.id) }))}
+          data={cards.map((c) => ({ ...c, id: String(c.id) }))}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSort={(col, dir) => {
+            setSortBy(col);
+            setSortOrder(dir);
+          }}
           emptyMessage="لا توجد بطاقات مرجعية مسجلة."
         />
       )}

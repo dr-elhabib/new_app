@@ -53,6 +53,8 @@ export interface PastSchoolingResponse {
   readiness: import('../domain/past-schooling/readiness').ReadinessItem[];
   /** null while a blocking readiness item is open, and on past years (history only). */
   result: import('../domain/past-schooling/calculate').PastSchoolingResult | null;
+  /** ISO timestamp of the stored run this result came from; null when the result is freshly computed and unsaved or absent. */
+  computedAt?: string | null;
   /** Rules in force, as text, for the "why" panel. */
   rules?: Array<{ id: number; target: RuleTarget; textAr: string; diagnosisId: number; proposeGroup: boolean }>;
 }

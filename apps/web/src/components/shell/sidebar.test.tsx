@@ -12,7 +12,7 @@ const items = [
   {
     key: 'students',
     labelAr: 'التلاميذ',
-    href: '/students',
+    href: '/data/students',
     available: true,
     group: 'school' as const,
   },
@@ -74,8 +74,8 @@ describe('Sidebar', () => {
     await user.click(schoolButton);
     expect(schoolButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Simulate navigation to /students/123
-    pathname.mockReturnValue('/students/123');
+    // Simulate navigation to /data/students/123
+    pathname.mockReturnValue('/data/students/123');
     rerender(<Sidebar items={items} />);
 
     // Must auto-expand back to true
@@ -85,7 +85,7 @@ describe('Sidebar', () => {
   });
 
   it('marks unavailable items as arriving soon and gives links a focus ring', () => {
-    pathname.mockReturnValue('/students');
+    pathname.mockReturnValue('/data/students');
     render(<Sidebar items={items} />);
     const soon = screen.getByRole('link', { name: /الوثائق/ });
     expect(soon).toHaveAttribute('href', '/soon');

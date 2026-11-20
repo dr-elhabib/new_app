@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Network } from 'lucide-react';
 import type { AnalysisCardDataset } from '@oriachad/shared';
 import { CardEntityPicker } from '@/components/analyses/cards/CardEntityPicker';
+import { CardHeader } from '@/components/analyses/cards/CardHeader';
 import { renderParts } from '@/components/analyses/cards/part-renderers';
 import { CardPageShell } from '../CardPageShell';
 
@@ -27,25 +29,27 @@ export default function SpecialtyCardPage() {
       label: entity.label,
     }));
 
+    const picker = (
+      <CardEntityPicker
+        label="الشعبة"
+        options={specialtyOptions}
+        value={currentId}
+        onChange={(val) => setSelectedSpecialtyId(Number(val))}
+        placeholder="اختر شعبة..."
+      />
+    );
+
     return (
       <div className="space-y-6">
-        <CardEntityPicker
-          label="الشعبة"
-          options={specialtyOptions}
-          value={currentId}
-          onChange={(val) => setSelectedSpecialtyId(Number(val))}
-          placeholder="اختر شعبة..."
+        <CardHeader
+          icon={Network}
+          eyebrow="بطاقة الشعبة"
+          title={currentSpecialty?.label ?? '—'}
+          controls={picker}
         />
 
         {currentSpecialty ? (
-          <div className="space-y-4">
-            <div className="border-b border-border/80 pb-2">
-              <h2 className="font-display text-lg font-bold text-foreground">
-                بطاقة الشعبة: {currentSpecialty.label}
-              </h2>
-            </div>
-            {renderParts(currentSpecialty.parts)}
-          </div>
+          renderParts(currentSpecialty.parts)
         ) : (
           <div className="py-8 text-center text-muted-foreground text-sm">
             يرجى اختيار شعبة لعرض بطاقتها.

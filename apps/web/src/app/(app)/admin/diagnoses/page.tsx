@@ -31,6 +31,8 @@ export default function AdminDiagnosesPage() {
   // Search & Filters
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [sortBy, setSortBy] = useState<string>('categoryAr');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [groupByCat, setGroupByCat] = useState(false);
   const [currentView, setCurrentView] = useState<'list' | 'kanban'>('list');
 
@@ -81,14 +83,19 @@ export default function AdminDiagnosesPage() {
     const params = new URLSearchParams();
     if (categoryFilter) params.set('category', categoryFilter);
     if (search.trim()) params.set('q', search.trim());
+    if (sortBy) params.set('sortBy', sortBy);
+    if (sortOrder) params.set('sortOrder', sortOrder);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
     apiFetch<DiagnosisView[]>(`/admin/diagnoses${qs}`)
       .then((data) => {
-        setDiagnoses(data);
-        if (allCategories.length === 0 && !categoryFilter && !search.trim()) {
-          setAllCategories(Array.from(new Set(data.map((d) => d.categoryAr).filter(Boolean))));
-        }
+        const list = Array.isArray(data) ? data : [];
+        setDiagnoses(list);
+        setAllCategories((prev) =>
+          prev.length === 0 && !categoryFilter && !search.trim()
+            ? Array.from(new Set(list.map((d) => d.categoryAr).filter(Boolean)))
+            : prev,
+        );
       })
       .catch((err: unknown) => {
         setMsg({
@@ -97,7 +104,7 @@ export default function AdminDiagnosesPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, [categoryFilter, search, allCategories.length]);
+  }, [categoryFilter, search, sortBy, sortOrder]);
 
   const loadSuggestions = useCallback(() => {
     setLoadingSuggestions(true);
@@ -144,16 +151,6 @@ export default function AdminDiagnosesPage() {
     ],
     [categories, categoryFilter],
   );
-
-  const filteredDiagnoses = useMemo(() => {
-    return [...diagnoses].sort((a, b) => {
-      if (groupByCat) {
-        const catComp = a.categoryAr.localeCompare(b.categoryAr);
-        if (catComp !== 0) return catComp;
-      }
-      return a.titleAr.localeCompare(b.titleAr);
-    });
-  }, [diagnoses, groupByCat]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -424,7 +421,7 @@ export default function AdminDiagnosesPage() {
 
   const renderKanbanView = () => (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {filteredDiagnoses.map((diag) => {
+      {diagnoses.map((diag) => {
         const totalResources =
           (diag.supportStudents?.length ?? 0) +
           (diag.supportCounselors?.length ?? 0) +
@@ -498,7 +495,7 @@ export default function AdminDiagnosesPage() {
     <div className="space-y-4 pt-3">
       <div className="flex items-center justify-end pb-1">
         <span className="text-xs text-muted-foreground">
-          عرض <strong className="text-foreground tabular-nums">{filteredDiagnoses.length}</strong> من إجمالي{' '}
+          عرض <strong className="text-foreground tabular-nums">{diagnoses.length}</strong> من إجمالي{' '}
           <strong className="text-foreground tabular-nums">{diagnoses.length}</strong> تشخيصاً رسمياً
         </span>
       </div>
@@ -507,7 +504,7 @@ export default function AdminDiagnosesPage() {
         <div className="p-12 text-center text-muted-foreground text-sm">
           جاري تحميل الدليل الرسمي…
         </div>
-      ) : filteredDiagnoses.length === 0 ? (
+      ) : diagnoses.length === 0 ? (
         <OdooEmptyState
           title={search || categoryFilter ? 'لا توجد نتائج تطابق معايير البحث.' : 'لا توجد تشخيصات مسجلة حالياً.'}
           description={
@@ -521,7 +518,13 @@ export default function AdminDiagnosesPage() {
       ) : currentView === 'list' ? (
         <OdooListView<DiagnosisListItem>
           columns={diagColumns}
-          data={filteredDiagnoses.map((d) => ({ ...d, id: String(d.id) }))}
+          data={diagnoses.map((d) => ({ ...d, id: String(d.id) }))}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSort={(col, dir) => {
+            setSortBy(col);
+            setSortOrder(dir);
+          }}
           emptyMessage="لا توجد تشخيصات مسجلة حالياً."
         />
       ) : (
@@ -586,7 +589,7 @@ export default function AdminDiagnosesPage() {
     {
       id: 'catalogue',
       label: 'الدليل الرسمي للتشخيصات',
-      badge: filteredDiagnoses.length,
+      badge: diagnoses.length,
       content: catalogueContent,
     },
     {
@@ -601,6 +604,8 @@ export default function AdminDiagnosesPage() {
     <div className="space-y-4">
       {/* ControlPanel Header with Search, Filter Chips, View Switcher & Primary Action */}
       <ControlPanel
+        title="قائمة التشخيصات الرسمية"
+        subtitle="إدارة وتصنيف التشخيصات الرسمية المعتمدة ومراجعة مقترحات مستشاري التوجيه."
         breadcrumbs={[
           { label: 'الإدارة', href: '/admin' },
           { label: 'دليل التشخيصات والدعامات' },
@@ -626,8 +631,6 @@ export default function AdminDiagnosesPage() {
         onViewChange={(v) => setCurrentView(v as 'list' | 'kanban')}
         availableViews={['list', 'kanban']}
       />
-
-      <h1 className="sr-only">دليل التشخيصات ومقترحات الدعم</h1>
 
       {msg && (
         <div

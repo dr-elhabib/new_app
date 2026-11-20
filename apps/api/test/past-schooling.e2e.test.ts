@@ -127,7 +127,7 @@ describe('Past schooling (2.26)', () => {
     const { newcomer } = await loadGolden(id);
     const [studentRule, , secondaryRule] = await rules();
 
-    const res = await agent.get('/api/analyses/past-schooling');
+    const res = await agent.get('/api/analyses/past-schooling?run=true');
     expect(res.status).toBe(200);
     expect(res.body.readiness.every((r: { level: string }) => r.level !== 'BLOCKING')).toBe(true);
     expect(res.body.readiness).toContainEqual(expect.objectContaining({ code: 'STUDENTS_WITHOUT_LAST_YEAR_DATA', count: 1 }));
@@ -138,6 +138,28 @@ describe('Past schooling (2.26)', () => {
     expect(findings.some((f) => f.ruleId === secondaryRule)).toBe(false);
     expect(res.body.result.noData.studentIds).toEqual([newcomer]);
     expect(res.body.result.byDiagnosis.map((d: { diagnosis: { id: number } }) => d.diagnosis.id).sort()).toEqual([dCore, dMath].sort());
+    expect(res.body.computedAt).toBeTruthy();
+
+    // Saved results (3.4): a plain GET serves the stored run without recomputing (same timestamp).
+    const cached = await agent.get('/api/analyses/past-schooling');
+    expect(cached.body.result.findings).toHaveLength(res.body.result.findings.length);
+    expect(cached.body.computedAt).toBe(res.body.computedAt);
+  });
+
+  it('a plain GET before any run returns no result; running then caches it', async () => {
+    const { agent, id } = await adviser('MIDDLE');
+    await loadGolden(id);
+    await rules();
+
+    const first = await agent.get('/api/analyses/past-schooling');
+    expect(first.status).toBe(200);
+    expect(first.body.result).toBeNull();
+    expect(first.body.computedAt ?? null).toBeNull();
+
+    await agent.get('/api/analyses/past-schooling?run=true');
+    const after = await agent.get('/api/analyses/past-schooling');
+    expect(after.body.result).not.toBeNull();
+    expect(after.body.computedAt).toBeTruthy();
   });
 
   it('no last-year grades → 200 with NO_LAST_YEAR_GRADES blocking and result null', async () => {

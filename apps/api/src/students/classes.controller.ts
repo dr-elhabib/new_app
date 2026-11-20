@@ -34,12 +34,16 @@ export class ClassesController {
     @Query('q') q?: string,
     @Query('hasStudents') hasStudents?: string,
     @Query('hasRepeaters') hasRepeaters?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ): Promise<ClassRow[]> {
     return this.classesService.list(scope, {
       level,
       q,
       hasStudents: hasStudents === 'true',
       hasRepeaters: hasRepeaters === 'true',
+      sortBy,
+      sortOrder,
     });
   }
 

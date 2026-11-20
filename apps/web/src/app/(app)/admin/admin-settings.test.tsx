@@ -39,8 +39,8 @@ describe('Admin Diagnoses & Settings Page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockApiFetch.mockImplementation(async (url: string) => {
-      if (url === '/admin/diagnoses') return mockDiagnoses;
-      if (url === '/admin/supports/suggestions') return [];
+      if (url.startsWith('/admin/diagnoses')) return mockDiagnoses;
+      if (url.startsWith('/admin/supports/suggestions')) return [];
       if (url.includes('/archive')) return { success: true };
       return {};
     });

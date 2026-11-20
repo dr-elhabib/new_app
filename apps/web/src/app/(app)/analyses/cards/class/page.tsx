@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { AnalysisCardDataset } from '@oriachad/shared';
+import { Users } from 'lucide-react';
+import { type AnalysisCardDataset, formatClassCodeAr } from '@oriachad/shared';
 import { CardEntityPicker } from '@/components/analyses/cards/CardEntityPicker';
+import { CardHeader } from '@/components/analyses/cards/CardHeader';
 import { renderParts } from '@/components/analyses/cards/part-renderers';
 import { CardPageShell } from '../CardPageShell';
 
@@ -24,28 +26,30 @@ export default function ClassCardPage() {
 
     const classOptions = classEntries.map(([id, entity]) => ({
       id: Number(id),
-      label: entity.label,
+      label: formatClassCodeAr(entity.label),
     }));
+
+    const picker = (
+      <CardEntityPicker
+        label="القسم"
+        options={classOptions}
+        value={currentId}
+        onChange={(val) => setSelectedClassId(Number(val))}
+        placeholder="اختر قسمًا..."
+      />
+    );
 
     return (
       <div className="space-y-6">
-        <CardEntityPicker
-          label="القسم"
-          options={classOptions}
-          value={currentId}
-          onChange={(val) => setSelectedClassId(Number(val))}
-          placeholder="اختر قسمًا..."
+        <CardHeader
+          icon={Users}
+          eyebrow="بطاقة القسم"
+          title={currentClass ? formatClassCodeAr(currentClass.label) : '—'}
+          controls={picker}
         />
 
         {currentClass ? (
-          <div className="space-y-4">
-            <div className="border-b border-border/80 pb-2">
-              <h2 className="font-display text-lg font-bold text-foreground">
-                بطاقة القسم: {currentClass.label}
-              </h2>
-            </div>
-            {renderParts(currentClass.parts)}
-          </div>
+          renderParts(currentClass.parts)
         ) : (
           <div className="py-8 text-center text-muted-foreground text-sm">
             يرجى اختيار قسم لعرض بطاقته.

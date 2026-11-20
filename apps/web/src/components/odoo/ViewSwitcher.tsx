@@ -32,7 +32,7 @@ export function ViewSwitcher({
       role="group"
       aria-label="أنماط العرض"
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5 select-none',
+        'inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 select-none',
         className,
       )}
     >
@@ -52,8 +52,8 @@ export function ViewSwitcher({
               className={cn(
                 'size-8 rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 active
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
-                  : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                  : 'text-slate-500 hover:bg-white/50 hover:text-slate-800',
               )}
             >
               <Icon aria-hidden="true" className="size-4" />

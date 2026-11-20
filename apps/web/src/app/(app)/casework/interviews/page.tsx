@@ -28,6 +28,8 @@ export default function InterviewsListPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [kindFilter, setKindFilter] = useState<'ALL' | 'INDIVIDUAL' | 'GROUP'>('ALL');
   const [groupByKind, setGroupByKind] = useState(false);
+  const [sortBy, setSortBy] = useState<string>('number');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -64,6 +66,8 @@ export default function InterviewsListPage() {
     if (statusFilter !== 'ALL') qs.set('status', statusFilter);
     if (kindFilter !== 'ALL') qs.set('kind', kindFilter);
     if (search.trim()) qs.set('q', search.trim());
+    qs.set('sortBy', groupByKind ? 'kind' : sortBy);
+    qs.set('sortOrder', sortOrder);
 
     const timer = setTimeout(() => {
       apiFetch<{ items: InterviewView[]; total: number }>(`/interviews?${qs}`)
@@ -77,7 +81,7 @@ export default function InterviewsListPage() {
         .finally(() => setLoading(false));
     }, search.trim() ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [statusFilter, kindFilter, search, refreshKey]);
+  }, [statusFilter, kindFilter, search, sortBy, sortOrder, groupByKind, refreshKey]);
 
   useEffect(() => {
     if (!newModalOpen) return;
@@ -167,13 +171,7 @@ export default function InterviewsListPage() {
     }
   };
 
-  const sorted = groupByKind
-    ? [...interviews].sort((a, b) => {
-        const comp = a.kind.localeCompare(b.kind);
-        if (comp !== 0) return comp;
-        return b.number - a.number;
-      })
-    : interviews;
+  const sorted = interviews;
 
   const columns: OdooListColumn<InterviewListItem>[] = [
     {
@@ -310,9 +308,11 @@ export default function InterviewsListPage() {
     <div className="space-y-4">
       <ControlPanel
         breadcrumbs={[
-          { label: 'الإرشاد', href: '/casework/interviews' },
+          { label: 'المتابعة والإرشاد', href: '/casework/interviews' },
           { label: 'سجل المقابلات' },
         ]}
+        title="سجل المقابلات"
+        subtitle="إدارة وتتبع المقابلات الفردية والجماعية للتلاميذ"
         searchPlaceholder="بحث برقم المقابلة أو اسم التلميذ…"
         searchQuery={search}
         onSearchChange={setSearch}
@@ -431,6 +431,11 @@ export default function InterviewsListPage() {
         <OdooListView<InterviewListItem>
           columns={columns}
           data={sorted.map((item) => ({ ...item, id: String(item.id) }))}
+          onSort={(key, direction) => {
+            const field = key === 'formattedNumber' ? 'number' : key === 'conductedAt' ? 'date' : key;
+            setSortBy(field);
+            setSortOrder(direction);
+          }}
           emptyMessage="لا توجد مقابلات مسجلة تطابق معايير البحث."
         />
       )}

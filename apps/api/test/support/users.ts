@@ -96,6 +96,7 @@ export async function createCurrentYear(
       label: `${y - 2}/${y - 1}`,
       startsOn: `${y - 2}-09-01`,
       endsOn: `${y - 1}-07-05`,
+      order: 1,
       published: true,
     })
     .returning();
@@ -105,6 +106,7 @@ export async function createCurrentYear(
       label: `${y - 1}/${y}`,
       startsOn: `${y - 1}-09-01`,
       endsOn: `${y}-07-05`,
+      order: 2,
       published: true,
     })
     .returning();

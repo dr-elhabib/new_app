@@ -20,6 +20,8 @@ export const membersFilterSchema = z.object({
   wilaya: z.string().optional(),
   schoolType: z.nativeEnum(SchoolType).optional(),
   q: z.string().optional(),
+  sortBy: z.string().optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
   page: z.coerce.number().int().positive().optional().default(1),
   pageSize: z.coerce.number().int().positive().max(100).optional().default(20),
 });

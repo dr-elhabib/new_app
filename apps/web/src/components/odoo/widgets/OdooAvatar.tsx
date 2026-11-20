@@ -45,8 +45,8 @@ export function OdooAvatar({
     <div className={cn('relative inline-flex shrink-0', className)}>
       <div
         className={cn(
-          'relative flex items-center justify-center rounded-full overflow-hidden font-medium select-none',
-          'bg-primary/10 text-primary border border-border/50',
+          'relative flex items-center justify-center rounded-full overflow-hidden font-bold select-none',
+          'bg-slate-100 text-slate-700 border border-slate-200/60',
           sizeClasses[size]
         )}
       >

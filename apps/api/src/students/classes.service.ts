@@ -91,7 +91,14 @@ export class ClassesService {
 
   async list(
     scope: OwnerScope,
-    filters?: { level?: string; q?: string; hasStudents?: boolean; hasRepeaters?: boolean },
+    filters?: {
+      level?: string;
+      q?: string;
+      hasStudents?: boolean;
+      hasRepeaters?: boolean;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
+    },
   ): Promise<ClassRow[]> {
     const conditions = [
       eq(classes.adviserId, scope.adviserId),
@@ -174,6 +181,26 @@ export class ClassesService {
           (c.stream && c.stream.toLowerCase().includes(q)),
       );
     }
+
+    const sortBy = filters?.sortBy || 'code';
+    const sortOrder = filters?.sortOrder || 'asc';
+    result.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'level') {
+        cmp = (a.level || '').localeCompare(b.level || '');
+      } else if (sortBy === 'headcount') {
+        cmp = a.headcount - b.headcount;
+      } else if (sortBy === 'boys') {
+        cmp = a.boys - b.boys;
+      } else if (sortBy === 'girls') {
+        cmp = a.girls - b.girls;
+      } else if (sortBy === 'repeaters') {
+        cmp = a.repeaters - b.repeaters;
+      } else {
+        cmp = a.code.localeCompare(b.code);
+      }
+      return sortOrder === 'desc' ? -cmp : cmp;
+    });
 
     return result;
   }

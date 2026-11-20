@@ -10,7 +10,7 @@ import {
   type StudentStatus,
   type UpdateStudentInput,
 } from '@oriachad/shared';
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
@@ -28,6 +28,8 @@ export class StudentsService {
       status?: string;
       page?: number;
       limit?: number;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
     },
   ) {
     const page = Math.max(1, Number(query.page || 1));
@@ -36,7 +38,7 @@ export class StudentsService {
 
     const conditions = [eq(students.adviserId, scope.adviserId)];
 
-    if (query.status) {
+    if (query.status && query.status !== 'ALL') {
       conditions.push(eq(students.status, query.status as StudentStatus));
     }
 
@@ -44,15 +46,30 @@ export class StudentsService {
       conditions.push(eq(enrollments.classId, Number(query.classId)));
     }
 
-    if (query.q) {
+    if (query.q?.trim()) {
       const q = query.q.trim();
       const normQ = normalizeName(q);
-      conditions.push(
-        or(
-          ilike(students.fullName, `%${q}%`),
-          ilike(students.normalizedName, `%${normQ}%`),
-        )!,
-      );
+      const qConditions = [
+        ilike(students.fullName, `%${q}%`),
+        ilike(students.normalizedName, `%${normQ}%`),
+        ilike(classes.code, `%${q}%`),
+      ];
+      if (!isNaN(Number(q))) {
+        qConditions.push(eq(students.id, Number(q)));
+      }
+      conditions.push(or(...qConditions)!);
+    }
+
+    const orderDirection = query.sortOrder === 'desc' ? desc : asc;
+    let orderClause = orderDirection(students.fullName);
+    if (query.sortBy === 'birthDate') {
+      orderClause = orderDirection(students.birthDate);
+    } else if (query.sortBy === 'classCode') {
+      orderClause = orderDirection(classes.code);
+    } else if (query.sortBy === 'status') {
+      orderClause = orderDirection(students.status);
+    } else if (query.sortBy === 'sex') {
+      orderClause = orderDirection(students.sex);
     }
 
     const rows = await this.db
@@ -80,7 +97,7 @@ export class StudentsService {
       )
       .innerJoin(classes, eq(classes.id, enrollments.classId))
       .where(and(...conditions))
-      .orderBy(students.fullName)
+      .orderBy(orderClause)
       .limit(limit)
       .offset(offset);
 

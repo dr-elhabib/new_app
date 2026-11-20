@@ -8,7 +8,7 @@ import {
   type HelpArticleView,
   normalizeArabic,
 } from '@oriachad/shared';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Database } from '../db/client';
@@ -102,24 +102,47 @@ export class HelpService implements OnModuleInit {
     return rows.map(view);
   }
 
-  async adminList(q?: string, type?: string): Promise<HelpArticleView[]> {
-    const rows = await this.db.select().from(helpArticles).orderBy(asc(helpArticles.category), asc(helpArticles.id));
-    let filtered = rows;
+  async adminList(
+    q?: string,
+    type?: string,
+    sortBy?: string,
+    sortOrder?: 'asc' | 'desc',
+  ): Promise<HelpArticleView[]> {
+    const conditions = [];
     if (type === 'SCREEN') {
-      filtered = filtered.filter((a) => Boolean(a.screenKey));
+      conditions.push(isNotNull(helpArticles.screenKey));
     } else if (type === 'GENERAL') {
-      filtered = filtered.filter((a) => !a.screenKey);
+      conditions.push(isNull(helpArticles.screenKey));
     }
     if (q?.trim()) {
-      const needle = q.trim().toLowerCase();
-      filtered = filtered.filter(
-        (a) =>
-          a.titleAr.toLowerCase().includes(needle) ||
-          (a.screenKey && a.screenKey.toLowerCase().includes(needle)) ||
-          (a.slug && a.slug.toLowerCase().includes(needle)),
+      const needle = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(helpArticles.titleAr, needle),
+          ilike(helpArticles.screenKey, needle),
+          ilike(helpArticles.slug, needle),
+        )!,
       );
     }
-    return filtered.map(view);
+
+    const sortOrderFn = sortOrder === 'desc' ? desc : asc;
+    let orderClause = [asc(helpArticles.category), asc(helpArticles.id)];
+    if (sortBy === 'titleAr') {
+      orderClause = [sortOrderFn(helpArticles.titleAr)];
+    } else if (sortBy === 'category') {
+      orderClause = [sortOrderFn(helpArticles.category)];
+    } else if (sortBy === 'screenKey') {
+      orderClause = [sortOrderFn(helpArticles.screenKey)];
+    } else if (sortBy === 'id') {
+      orderClause = [sortOrderFn(helpArticles.id)];
+    }
+
+    const baseQuery = this.db.select().from(helpArticles);
+    const rows = await (conditions.length > 0
+      ? baseQuery.where(and(...conditions)).orderBy(...orderClause)
+      : baseQuery.orderBy(...orderClause));
+
+    return rows.map(view);
   }
 
   async create(input: HelpArticleInput): Promise<HelpArticleView> {

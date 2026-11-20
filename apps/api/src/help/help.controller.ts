@@ -57,8 +57,10 @@ export class AdminHelpController {
   list(
     @Query('q') q?: string,
     @Query('type') type?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ): Promise<HelpArticleView[]> {
-    return this.help.adminList(q, type);
+    return this.help.adminList(q, type, sortBy, sortOrder);
   }
 
   @Post()

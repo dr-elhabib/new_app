@@ -38,8 +38,10 @@ export class ReferenceCardsController {
     @Query('audience') audience?: string,
     @Query('category') category?: string,
     @Query('q') q?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ): Promise<ReferenceCardDto[]> {
-    return this.cardsService.list({ audience, category, q });
+    return this.cardsService.list({ audience, category, q, sortBy, sortOrder });
   }
 
   @Get(':id')

@@ -9,6 +9,7 @@ import {
   pastSchoolingReadiness,
   type PastSchoolingInput,
   type PastSchoolingResponse,
+  type PastSchoolingResult,
   type ResolvedRule,
   readinessBlocks,
   type RuleTarget,
@@ -28,6 +29,7 @@ import {
   enrollments,
   grades,
   guidanceGroups,
+  pastSchoolingSnapshots,
   professorAssignments,
   professors,
   students,
@@ -36,6 +38,21 @@ import {
 import { RulesService } from '../rules.service';
 
 const ANALYSIS = 'PAST_SCHOOLING';
+
+/** Narrows the findings list to the search needle (the stored result is kept intact). */
+function filterFindings(result: PastSchoolingResult, q?: string): PastSchoolingResult {
+  const needle = q?.trim().toLowerCase();
+  if (!needle) return result;
+  return {
+    ...result,
+    findings: result.findings.filter(
+      (f) =>
+        f.target.labelAr.toLowerCase().includes(needle) ||
+        f.diagnosis.titleAr.toLowerCase().includes(needle) ||
+        f.whyAr.toLowerCase().includes(needle),
+    ),
+  };
+}
 
 /** Past schooling (2.26): this year's students checked on last year's annual marks. Calculated on request. */
 @Injectable()
@@ -49,16 +66,42 @@ export class PastSchoolingService {
     private readonly interviews: InterviewsService,
   ) {}
 
-  async get(scope: OwnerScope, q?: string): Promise<PastSchoolingResponse & { resolved?: ResolvedRule[] }> {
+  async get(
+    scope: OwnerScope,
+    q?: string,
+    run = false,
+  ): Promise<PastSchoolingResponse & { resolved?: ResolvedRule[] }> {
     // Past years are history only (decision 0.14); saved results arrive with 3.4.
     if (scope.readOnly) return { readiness: [{ code: 'PAST_YEAR_HISTORY_ONLY', level: 'OK' }], result: null };
 
-    const previousYearId = await this.years.previousYearId();
+    const previousYearId = await this.years.previousYearId(scope.yearId);
     const [adviser] = await this.db
       .select({ schoolType: users.schoolType })
       .from(users)
       .where(eq(users.id, scope.adviserId));
     const ruleRows = await this.rules.activeFor(ANALYSIS, adviser?.schoolType ?? null);
+
+    const names = await this.rules.subjectNamesAr();
+    const rulesText = ruleRows.map((r) => ({
+      id: r.id,
+      target: r.target as RuleTarget,
+      textAr: formatRule(r, names),
+      diagnosisId: r.diagnosisId,
+      proposeGroup: r.proposeGroup,
+    }));
+
+    // If there is no previous year for this school year, do not execute past schooling analysis
+    if (!previousYearId) {
+      const readiness = pastSchoolingReadiness({
+        hasPreviousYear: false,
+        currentStudents: 0,
+        lastYearGrades: 0,
+        studentsWithoutData: 0,
+        professorAssignments: 0,
+        rules: ruleRows.length,
+      });
+      return { readiness, result: null, rules: rulesText };
+    }
 
     const current = await this.db
       .select({
@@ -83,19 +126,31 @@ export class PastSchoolingService {
       );
     const ids = current.map((s) => s.id);
 
-    const marks =
-      previousYearId && ids.length
-        ? await this.db
-            .select({ studentId: grades.studentId, subject: grades.subjectCode, mark: grades.mark })
-            .from(grades)
-            .where(
-              and(
-                eq(grades.adviserId, scope.adviserId),
-                eq(grades.schoolYearId, previousYearId),
-                inArray(grades.studentId, ids),
-              ),
-            )
-        : [];
+    const marks = ids.length
+      ? await this.db
+          .select({ studentId: grades.studentId, subject: grades.subjectCode, mark: grades.mark })
+          .from(grades)
+          .where(
+            and(
+              eq(grades.adviserId, scope.adviserId),
+              eq(grades.schoolYearId, previousYearId),
+              inArray(grades.studentId, ids),
+            ),
+          )
+      : [];
+
+    // If there are no previous year marks, do not execute past schooling analysis
+    if (marks.length === 0) {
+      const readiness = pastSchoolingReadiness({
+        hasPreviousYear: true,
+        currentStudents: ids.length,
+        lastYearGrades: 0,
+        studentsWithoutData: ids.length,
+        professorAssignments: 0,
+        rules: ruleRows.length,
+      });
+      return { readiness, result: null, rules: rulesText };
+    }
     const marksByStudentAndSubject = new Map<number, Map<string, Array<number | null>>>();
     for (const m of marks) {
       const studentMap = marksByStudentAndSubject.get(m.studentId) ?? new Map<string, Array<number | null>>();
@@ -120,7 +175,7 @@ export class PastSchoolingService {
       marksByStudent.set(studentId, studentRecord);
     }
 
-    const professorClasses = previousYearId && ids.length ? await this.professorClasses(scope, previousYearId, ids) : [];
+    const professorClasses = ids.length ? await this.professorClasses(scope, previousYearId, ids) : [];
 
     const readiness = pastSchoolingReadiness({
       hasPreviousYear: previousYearId !== null,
@@ -130,27 +185,34 @@ export class PastSchoolingService {
       professorAssignments: professorClasses.length,
       rules: ruleRows.length,
     });
-    const names = await this.rules.subjectNamesAr();
-    const rulesText = ruleRows.map((r) => ({
-      id: r.id,
-      target: r.target as RuleTarget,
-      textAr: formatRule(r, names),
-      diagnosisId: r.diagnosisId,
-      proposeGroup: r.proposeGroup,
-    }));
     if (readinessBlocks(readiness)) return { readiness, result: null, rules: rulesText };
 
-    const resolved: ResolvedRule[] = [];
-    for (const r of ruleRows) {
-      resolved.push({
-        id: r.id,
-        target: r.target as RuleTarget,
-        combine: r.combine,
-        conditions: r.conditions,
-        proposeGroup: r.proposeGroup,
-        diagnosis: await this.diagnoses.snapshot(r.diagnosisId),
-      });
+    // Not an explicit run: serve the last stored result (3.4) instead of recomputing.
+    if (!run) {
+      const stored = await this.loadSnapshot(scope);
+      if (!stored) return { readiness, result: null, rules: rulesText };
+      return {
+        readiness,
+        result: filterFindings(stored.result, q),
+        computedAt: stored.computedAt.toISOString(),
+        rules: rulesText,
+        resolved: stored.resolved,
+      };
     }
+
+    // Resolve each rule's diagnosis snapshot, fetching each distinct diagnosis only once (rules may share one).
+    const snapshots = new Map<number, ResolvedRule['diagnosis']>();
+    for (const id of new Set(ruleRows.map((r) => r.diagnosisId))) {
+      snapshots.set(id, await this.diagnoses.snapshot(id));
+    }
+    const resolved: ResolvedRule[] = ruleRows.map((r) => ({
+      id: r.id,
+      target: r.target as RuleTarget,
+      combine: r.combine,
+      conditions: r.conditions,
+      proposeGroup: r.proposeGroup,
+      diagnosis: snapshots.get(r.diagnosisId)!,
+    }));
 
     const classMap = new Map(current.map((c) => [c.classId, c]));
     const input: PastSchoolingInput = {
@@ -165,21 +227,59 @@ export class PastSchoolingService {
       professorClasses,
     };
     const calculated = calculatePastSchooling(input, resolved);
-    if (calculated && q?.trim()) {
-      const needle = q.trim().toLowerCase();
-      calculated.findings = calculated.findings.filter(
-        (f) =>
-          f.target.labelAr.toLowerCase().includes(needle) ||
-          f.diagnosis.titleAr.toLowerCase().includes(needle) ||
-          f.whyAr.toLowerCase().includes(needle),
+
+    // Persist the full (unfiltered) run so page loads and accept/plan actions reuse it (3.4).
+    const computedAt = new Date();
+    await this.db
+      .insert(pastSchoolingSnapshots)
+      .values({
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        computedAt,
+        payload: { result: calculated, resolved },
+      })
+      .onConflictDoUpdate({
+        target: [pastSchoolingSnapshots.adviserId, pastSchoolingSnapshots.schoolYearId],
+        set: { payload: { result: calculated, resolved }, computedAt },
+      });
+
+    return {
+      readiness,
+      result: filterFindings(calculated, q),
+      computedAt: computedAt.toISOString(),
+      rules: rulesText,
+      resolved,
+    };
+  }
+
+  /** The last stored run for this adviser + year, or null when none has been computed yet. */
+  private async loadSnapshot(
+    scope: OwnerScope,
+  ): Promise<{ result: PastSchoolingResult; resolved: ResolvedRule[]; computedAt: Date } | null> {
+    const [row] = await this.db
+      .select({ computedAt: pastSchoolingSnapshots.computedAt, payload: pastSchoolingSnapshots.payload })
+      .from(pastSchoolingSnapshots)
+      .where(
+        and(
+          eq(pastSchoolingSnapshots.adviserId, scope.adviserId),
+          eq(pastSchoolingSnapshots.schoolYearId, scope.yearId),
+        ),
       );
-    }
-    return { readiness, result: calculated, rules: rulesText, resolved };
+    if (!row) return null;
+    return { result: row.payload.result, resolved: row.payload.resolved, computedAt: row.computedAt };
+  }
+
+  /** The stored run, computing and saving one first if none exists. Used by accept/plan and the cards builder. */
+  async storedOrComputed(scope: OwnerScope): Promise<{ result: PastSchoolingResult | null; resolved: ResolvedRule[] }> {
+    const stored = await this.loadSnapshot(scope);
+    if (stored) return { result: stored.result, resolved: stored.resolved };
+    const { result = null, resolved = [] } = await this.get(scope, undefined, true);
+    return { result, resolved };
   }
 
   /** Creates (or returns) the group a rule proposes, with its diagnosis; one group per rule (bug 3). */
   async acceptGroup(scope: OwnerScope, ruleId: number): Promise<GroupView> {
-    const { result, resolved } = await this.get(scope);
+    const { result, resolved } = await this.storedOrComputed(scope);
     const proposal = result?.proposedGroups.find((g) => g.ruleId === ruleId);
     if (!proposal || !resolved) throw new AppError(ErrorCode.NOT_FOUND);
     const groupId = await this.db.transaction(async (tx) => {
@@ -200,7 +300,7 @@ export class PastSchoolingService {
 
   /** A new interview for a matched student, with the rule's diagnosis already filled in. */
   async planInterview(scope: OwnerScope, ruleId: number, studentId: number): Promise<InterviewView> {
-    const { result, resolved } = await this.get(scope);
+    const { result, resolved } = await this.storedOrComputed(scope);
     const matched = result?.findings.some(
       (f) => f.ruleId === ruleId && f.target.kind === 'STUDENT' && f.target.id === studentId,
     );

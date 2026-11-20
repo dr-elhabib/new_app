@@ -77,6 +77,16 @@ export interface CardPartProducer {
      YOUR_ANALYSIS: renderYourAnalysisPart,
    };
    ```
+3. **عنوان العرض (اختياري)**:
+   - يُعرض كل جزء داخل `CardSection`، وافتراضيًا يكون عنوانه هو `titleAr` المخزَّن في اللقطة.
+   - لعرض عنوان مختلف دون إعادة حساب اللقطة، أضف مدخلاً في سجل `CARD_PART_TITLES_AR` (في نفس ملف `part-renderers.tsx`):
+   ```typescript
+   const CARD_PART_TITLES_AR: Record<string, string> = {
+     GRADES: 'الماضي الدراسي',
+     YOUR_ANALYSIS: 'اسم العرض',
+   };
+   ```
+   - عند غياب المدخل يُستعمل `part.titleAr` كما هو، فهذا التجاوز اختياري وخاص بالعرض فقط (لا يغيّر البيانات المخزَّنة).
 
 ---
 

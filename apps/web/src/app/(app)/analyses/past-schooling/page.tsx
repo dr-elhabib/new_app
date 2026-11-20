@@ -9,14 +9,10 @@ import {
   type GroupView,
   type InterviewView,
   type PastSchoolingResponse,
+  readinessBlocks,
   RULE_TARGET_AR,
   type RuleTarget,
 } from '@oriachad/shared';
-
-interface CardSnapshotResponse {
-  computedAt: string | null;
-  dataset?: unknown;
-}
 import { ReadinessBlock } from '@/components/analyses/ReadinessBlock';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooNotebook, type OdooNotebookTab } from '@/components/odoo/layout';
@@ -39,6 +35,7 @@ export default function PastSchoolingPage() {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [computing, setComputing] = useState(false);
+  const [running, setRunning] = useState(false);
 
   const handleComputeCards = async () => {
     setComputing(true);
@@ -58,18 +55,36 @@ export default function PastSchoolingPage() {
     }
   };
 
-  const load = useCallback(() => {
-    const qs = searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : '';
+  const load = useCallback((execute = false) => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (execute) params.set('run', 'true');
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
+    if (execute) setRunning(true);
     apiFetch<PastSchoolingResponse>(`/analyses/past-schooling${qs}`)
       .then(setData)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
-      );
+      )
+      .finally(() => {
+        if (execute) setRunning(false);
+      });
   }, [searchQuery]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    // Initial load checks data readiness only without automatic analysis execution
+    load(false);
+  }, [load]);
+
+  const handleExecuteAnalysis = () => {
+    load(true);
+  };
+
+  const isReady = useMemo(() => Boolean(data && !readinessBlocks(data.readiness)), [data]);
 
   const result = data?.result ?? null;
+  const computedAtLabel = data?.computedAt ? new Date(data.computedAt).toLocaleString('ar-DZ') : null;
   const ruleText = useMemo(() => new Map((data?.rules ?? []).map((r) => [r.id, r.textAr])), [data]);
   const byTarget = useMemo(() => {
     const m = new Map<RuleTarget, Finding[]>();
@@ -166,11 +181,33 @@ export default function PastSchoolingPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="بحث في المعنيين والتشخيصات والنتائج..."
-        primaryAction={{
-          label: computing ? 'جاري الحفظ...' : 'حفظ النتائج',
-          onClick: handleComputeCards,
-          disabled: computing,
-        }}
+        primaryAction={
+          result
+            ? {
+                label: computing ? 'جاري الحفظ…' : 'حفظ النتائج',
+                onClick: handleComputeCards,
+                disabled: computing,
+              }
+            : isReady
+            ? {
+                label: running ? 'جاري تنفيذ التحليل…' : 'تنفيذ التحليل',
+                onClick: handleExecuteAnalysis,
+                disabled: running,
+              }
+            : undefined
+        }
+        secondaryActions={
+          result ? (
+            <button
+              type="button"
+              onClick={handleExecuteAnalysis}
+              disabled={running}
+              className="inline-flex items-center justify-center rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {running ? 'جاري التحديث…' : 'إعادة تنفيذ التحليل'}
+            </button>
+          ) : undefined
+        }
       />
 
       <h1 className="sr-only">الماضي الدراسي</h1>
@@ -193,8 +230,48 @@ export default function PastSchoolingPage() {
 
       {data && <ReadinessBlock items={data.readiness} />}
 
+      {!result && isReady && (
+        <div className="p-8 sm:p-10 text-center rounded-xl border border-emerald-500/30 bg-emerald-500/5 shadow-2xs space-y-4 max-w-xl mx-auto my-6">
+          <div className="text-4xl">📊</div>
+          <h2 className="font-display text-lg font-bold text-foreground">
+            البيانات جاهزة لتنفيذ التحليل
+          </h2>
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
+            تم التحقق من جاهزية السنة الدراسية السابقة، نقاط التلاميذ المسجلين، وقواعد التحليل. اضغط على الزر أدناه لتنفيذ التحليل واستخراج النتائج والأفواج المقترحة.
+          </p>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={handleExecuteAnalysis}
+              disabled={running}
+              className="inline-flex items-center justify-center rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow hover:bg-primary/90 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {running ? 'جاري تنفيذ التحليل…' : 'تنفيذ التحليل الآن'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!result && !isReady && data && (
+        <div className="p-8 text-center rounded-xl border border-border bg-card shadow-2xs space-y-2 max-w-lg mx-auto my-6">
+          <div className="text-3xl">⚠️</div>
+          <h2 className="font-semibold text-base text-foreground">
+            البيانات غير جاهزة لتنفيذ التحليل
+          </h2>
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+            يرجى مراجعة عناصر الجاهزية أعلاه واستكمال البيانات المطلوبة (مثل استيراد علامات السنة السابقة) ليتاح زر تنفيذ التحليل.
+          </p>
+        </div>
+      )}
+
       {result && (
         <>
+          {computedAtLabel && (
+            <p className="text-xs text-muted-foreground">
+              آخر تنفيذ للتحليل: {computedAtLabel} — النتائج محفوظة، اضغط «إعادة تنفيذ التحليل» لتحديثها.
+            </p>
+          )}
+
           {/* Summary Stat Buttons */}
           <section aria-label="الملخص" className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <OdooStatButton

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError, ErrorCode, type SchoolYearInput } from '@oriachad/shared';
-import { desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, max } from 'drizzle-orm';
 import { SchoolYearService } from '../access/school-year.service';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
@@ -13,21 +13,35 @@ export class SchoolYearsAdminService {
     private readonly yearService: SchoolYearService,
   ) {}
 
-  async listAll(filters?: { status?: string; q?: string }) {
-    let years = await this.db
-      .select()
-      .from(schoolYears)
-      .orderBy(desc(schoolYears.startsOn));
-
+  async listAll(filters?: { status?: string; q?: string; sortBy?: string; sortOrder?: 'asc' | 'desc' }) {
+    const conditions = [];
     if (filters?.status === 'PUBLISHED') {
-      years = years.filter((y) => y.published);
+      conditions.push(eq(schoolYears.published, true));
     } else if (filters?.status === 'DRAFT') {
-      years = years.filter((y) => !y.published);
+      conditions.push(eq(schoolYears.published, false));
     }
     if (filters?.q?.trim()) {
-      const q = filters.q.trim().toLowerCase();
-      years = years.filter((y) => y.label.toLowerCase().includes(q));
+      conditions.push(ilike(schoolYears.label, `%${filters.q.trim()}%`));
     }
+
+    const sortOrderFn = filters?.sortOrder === 'asc' ? asc : desc;
+    let orderClause = [desc(schoolYears.order)];
+    if (filters?.sortBy === 'label') {
+      orderClause = [sortOrderFn(schoolYears.label)];
+    } else if (filters?.sortBy === 'startsOn') {
+      orderClause = [sortOrderFn(schoolYears.startsOn)];
+    } else if (filters?.sortBy === 'endsOn') {
+      orderClause = [sortOrderFn(schoolYears.endsOn)];
+    } else if (filters?.sortBy === 'order') {
+      orderClause = [sortOrderFn(schoolYears.order)];
+    } else if (filters?.sortBy === 'id') {
+      orderClause = [sortOrderFn(schoolYears.id)];
+    }
+
+    const baseQuery = this.db.select().from(schoolYears);
+    const years = await (conditions.length > 0
+      ? baseQuery.where(and(...conditions)).orderBy(...orderClause)
+      : baseQuery.orderBy(...orderClause));
 
     const result = [];
     for (const year of years) {
@@ -61,10 +75,17 @@ export class SchoolYearsAdminService {
       });
     }
 
+    let order = input.order;
+    if (order === undefined) {
+      const [maxRow] = await this.db.select({ maxOrder: max(schoolYears.order) }).from(schoolYears);
+      order = (maxRow?.maxOrder ?? 0) + 1;
+    }
+
     const [year] = await this.db
       .insert(schoolYears)
       .values({
         label: input.label,
+        order,
         startsOn: input.startsOn,
         endsOn: input.endsOn,
         published: false,
@@ -120,6 +141,7 @@ export class SchoolYearsAdminService {
         label: input.label,
         startsOn: input.startsOn,
         endsOn: input.endsOn,
+        ...(input.order !== undefined ? { order: input.order } : {}),
       })
       .where(eq(schoolYears.id, id));
 

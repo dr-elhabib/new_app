@@ -70,7 +70,7 @@ describe('menuFor', () => {
     expect(href('ADVISER', 'program')).toBe('/program/year');
     expect(href('ADVISER', 'interviews')).toBe('/casework/interviews');
     expect(href('ADVISER', 'catalogue')).toBe('/casework/catalogue');
-    expect(href('ADVISER', 'journal')).toBe('/journal');
+    expect(href('ADVISER', 'journal')).toBe('/planning/journal');
     expect(href('ADVISER', 'orientation')).toBe('/analyses');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
@@ -124,5 +124,17 @@ describe('menu groups', () => {
     expect(casework?.items.map((i) => i.key)).toEqual(
       expect.arrayContaining(['interviews', 'catalogue', 'orientation']),
     );
+  });
+
+  it('prefixes routes with their parent group slugs (/data, /planning, /casework)', () => {
+    const menu = menuFor('ADVISER', 'SECONDARY');
+    const byKey = Object.fromEntries(menu.map((i) => [i.key, i.href]));
+
+    expect(byKey.students).toBe('/data/students');
+    expect(byKey.classes).toBe('/data/classes');
+    expect(byKey.professors).toBe('/data/professors');
+    expect(byKey.grades).toBe('/data/grades');
+    expect(byKey.journal).toBe('/planning/journal');
+    expect(byKey.cards).toBe('/casework/cards');
   });
 });

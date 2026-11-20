@@ -37,6 +37,8 @@ export default function GroupsPage() {
   const [search, setSearch] = useState('');
   const [targetKindFilter, setTargetKindFilter] = useState<'ALL' | 'CLASS' | 'DIAGNOSIS' | 'LIST'>('ALL');
   const [groupByTargetKind, setGroupByTargetKind] = useState(false);
+  const [sortBy, setSortBy] = useState<string>('id');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [mode, setMode] = useState<Mode>('CLASS');
   const [nameAr, setNameAr] = useState('');
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -52,6 +54,8 @@ export default function GroupsPage() {
     qs.set('limit', '50');
     if (search.trim()) qs.set('q', search.trim());
     if (targetKindFilter !== 'ALL') qs.set('source', targetKindFilter);
+    qs.set('sortBy', groupByTargetKind ? 'source' : sortBy);
+    qs.set('sortOrder', sortOrder);
 
     const timer = setTimeout(() => {
       apiFetch<{ items: GroupRow[]; total: number }>(`/groups?${qs}`)
@@ -59,7 +63,7 @@ export default function GroupsPage() {
         .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
     }, search.trim() ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [search, targetKindFilter]);
+  }, [search, targetKindFilter, sortBy, sortOrder, groupByTargetKind]);
 
   useEffect(() => {
     if (!creating) return;
@@ -161,23 +165,19 @@ export default function GroupsPage() {
     },
   ];
 
-  const sortedGroups = groupByTargetKind
-    ? [...groups].sort((a, b) => {
-        const comp = a.source.localeCompare(b.source);
-        if (comp !== 0) return comp;
-        return a.nameAr.localeCompare(b.nameAr);
-      })
-    : groups;
+  const sortedGroups = groups;
 
   return (
     <div className="space-y-4">
       <h1 className="sr-only">أفواج الإرشاد</h1>
       <ControlPanel
         breadcrumbs={[
-          { label: 'الإرشاد' },
+          { label: 'المتابعة والإرشاد', href: '/casework/groups' },
           { label: 'أفواج الإرشاد' },
         ]}
-        searchPlaceholder="بحث باسم الفوج الإرشادي..."
+        title="أفواج الإرشاد"
+        subtitle="إنشاء وإدارة مجموعات التلاميذ للتوجيه والإرشاد المتخصص"
+        searchPlaceholder="بحث باسم الفوج الإرشادي…"
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={[
@@ -415,6 +415,11 @@ export default function GroupsPage() {
         <OdooListView<GroupListItem>
           columns={columns}
           data={sortedGroups.map((g) => ({ ...g, id: String(g.id) }))}
+          onSort={(key, direction) => {
+            const field = key === 'name' ? 'nameAr' : key;
+            setSortBy(field);
+            setSortOrder(direction);
+          }}
           emptyMessage="لا توجد أفواج مسجلة."
         />
       ) : (

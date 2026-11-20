@@ -432,6 +432,8 @@ export class InterviewsService {
       q?: string;
       page?: number;
       limit?: number;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
     },
   ): Promise<{ items: InterviewView[]; total: number }> {
     const page = Math.max(1, Number(filters?.page || 1));
@@ -474,6 +476,38 @@ export class InterviewsService {
       ? this.db.select().from(interviews).leftJoin(students, eq(students.id, interviews.studentId))
       : this.db.select().from(interviews);
 
+    const orderDirection = filters?.sortOrder === 'asc' ? asc : desc;
+    let orderClause = orderDirection(interviews.number);
+    if (filters?.sortBy === 'date' || filters?.sortBy === 'createdAt') {
+      orderClause = orderDirection(interviews.createdAt);
+    } else if (filters?.sortBy === 'status') {
+      orderClause = orderDirection(interviews.status);
+    }
+
+    if (!filters?.page && !filters?.limit) {
+      const [allRows, [year]] = await Promise.all([
+        (needsStudentJoin
+          ? this.db
+              .select({ interview: interviews })
+              .from(interviews)
+              .leftJoin(students, eq(students.id, interviews.studentId))
+              .where(and(...conditions))
+          : this.db
+              .select({ interview: interviews })
+              .from(interviews)
+              .where(and(...conditions))
+        ).orderBy(orderClause),
+        this.db
+          .select({ label: schoolYears.label })
+          .from(schoolYears)
+          .where(eq(schoolYears.id, scope.yearId)),
+      ]);
+
+      return allRows.map((r) =>
+        this.toInterviewView(r.interview, year?.label ?? '', undefined),
+      ) as any;
+    }
+
     const [rows, [countRow], [year]] = await Promise.all([
       (needsStudentJoin
         ? this.db
@@ -486,7 +520,7 @@ export class InterviewsService {
             .from(interviews)
             .where(and(...conditions))
       )
-        .orderBy(desc(interviews.number))
+        .orderBy(orderClause)
         .limit(limit)
         .offset(offset),
       (needsStudentJoin

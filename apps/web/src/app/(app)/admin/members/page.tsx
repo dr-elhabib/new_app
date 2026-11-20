@@ -27,6 +27,8 @@ export default function AdminMembersPage() {
   const [wilaya, setWilaya] = useState('');
   const [wilayas, setWilayas] = useState<string[]>([]);
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<string>('createdAt');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [groupByWilaya, setGroupByWilaya] = useState(false);
 
   const [members, setMembers] = useState<MemberRow[]>([]);
@@ -60,6 +62,8 @@ export default function AdminMembersPage() {
     });
     if (wilaya) query.set('wilaya', wilaya);
     if (search.trim()) query.set('q', search.trim());
+    if (sortBy) query.set('sortBy', sortBy);
+    if (sortOrder) query.set('sortOrder', sortOrder);
 
     apiFetch<{ items: MemberRow[]; total: number }>(`/admin/members?${query.toString()}`)
       .then((res) => {
@@ -75,7 +79,7 @@ export default function AdminMembersPage() {
 
   useEffect(() => {
     loadMembers();
-  }, [selectedStatus, wilaya, search]);
+  }, [selectedStatus, wilaya, search, sortBy, sortOrder]);
 
   const handleBulkActivate = async () => {
     if (selectedIds.length === 0) return;
@@ -141,18 +145,6 @@ export default function AdminMembersPage() {
       setError(err instanceof Error ? err.message : 'فشل تحديث الصلاحية');
     }
   };
-
-  const filteredMembers = useMemo(() => {
-    return [...members].sort((a, b) => {
-      if (groupByWilaya) {
-        const wilA = a.wilaya || '';
-        const wilB = b.wilaya || '';
-        const comp = wilA.localeCompare(wilB);
-        if (comp !== 0) return comp;
-      }
-      return a.fullName.localeCompare(b.fullName);
-    });
-  }, [members, groupByWilaya]);
 
   const filterOptions = [
     ...(Object.keys(STATUS_LABELS) as AccountStatus[]).map((st) => ({
@@ -312,10 +304,11 @@ export default function AdminMembersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="sr-only">إدارة الأعضاء والمستشارين</h1>
       <ControlPanel
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'الأعضاء' }]}
-        searchPlaceholder="بحث باسم المستشار أو البريد أو المؤسسة..."
+        title="إدارة الأعضاء والمستشارين"
+        subtitle="متابعة وتفعيل حسابات مستشاري التوجيه ومراجعة الاعتمادات"
+        searchPlaceholder="بحث باسم المستشار أو البريد أو المؤسسة…"
         searchQuery={search}
         onSearchChange={setSearch}
         filterOptions={filterOptions}
@@ -362,7 +355,7 @@ export default function AdminMembersPage() {
 
       {loading ? (
         <div className="p-12 text-center text-muted-foreground text-sm">جاري التحميل…</div>
-      ) : filteredMembers.length === 0 ? (
+      ) : members.length === 0 ? (
         <OdooEmptyState
           title="لا توجد طلبات في هذه الفئة."
           description="سيظهر هنا أعضاء الفئة المختارة عند توفرهم."
@@ -370,7 +363,13 @@ export default function AdminMembersPage() {
       ) : (
         <OdooListView<MemberListItem>
           columns={columns}
-          data={filteredMembers.map((m) => ({ ...m, id: String(m.id) }))}
+          data={members.map((m) => ({ ...m, id: String(m.id) }))}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSort={(col, dir) => {
+            setSortBy(col);
+            setSortOrder(dir);
+          }}
           selectedIds={selectedStatus === AccountStatus.PENDING ? selectedIds : undefined}
           onSelectChange={
             selectedStatus === AccountStatus.PENDING ? setSelectedIds : undefined

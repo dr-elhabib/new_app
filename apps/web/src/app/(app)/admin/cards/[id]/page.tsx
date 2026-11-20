@@ -690,11 +690,15 @@ export default function CardEditorPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">{pageTitle}</h1>
-
       <ControlPanel
+        title={pageTitle}
+        subtitle={
+          isNew
+            ? 'تعريف بطاقة تقنية مرجعية رسمية جديدة لمستشاري التوجيه.'
+            : `تعديل معطيات وخطوات البطاقة المرجعية ${code}.`
+        }
         breadcrumbs={[
-          { label: 'الإدارة' },
+          { label: 'الإدارة', href: '/admin' },
           { label: 'البطاقات المرجعية', href: '/admin/cards' },
           { label: isNew ? 'بطاقة جديدة' : titleAr },
         ]}

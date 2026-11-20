@@ -293,7 +293,7 @@ export default function YearProgramPage() {
               البرنامج الأسبوعي
             </Link>
             <Link
-              href="/cards"
+              href="/casework/cards"
               className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
             >
               البطاقات التقنية

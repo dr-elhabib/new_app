@@ -63,7 +63,7 @@ export function HeaderQuickActions() {
         asChild
         variant="ghost"
         size="icon"
-        className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
+        className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-colors"
         aria-label="البرنامج الأسبوعي"
         title="البرنامج الأسبوعي"
       >
@@ -79,7 +79,7 @@ export function HeaderQuickActions() {
           <Button
             variant="ghost"
             size="icon"
-            className="relative size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
+            className="relative size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-colors"
             aria-label="للإنجاز هذا الأسبوع"
             title="للإنجاز هذا الأسبوع"
           >
@@ -146,7 +146,7 @@ export function HeaderQuickActions() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
+            className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-colors"
             aria-label="السجلات"
             title="السجلات"
           >
@@ -160,7 +160,7 @@ export function HeaderQuickActions() {
           </DropdownMenuLabel>
           <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem asChild>
-            <Link href="/journal" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+            <Link href="/planning/journal" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
               <FileText className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>سجل النشاطات اليومية</span>
             </Link>
@@ -186,7 +186,7 @@ export function HeaderQuickActions() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-all"
+            className="size-8 rounded-lg text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-2xs transition-colors"
             aria-label="مخرجات النشاط والبطاقات"
             title="مخرجات النشاط والبطاقات"
           >
@@ -237,7 +237,7 @@ export function HeaderQuickActions() {
           </DropdownMenuItem>
           <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem asChild>
-            <Link href="/cards" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10">
+            <Link href="/casework/cards" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10">
               <CreditCard className="size-3.5 text-primary" aria-hidden="true" />
               <span>كافة البطاقات التقنية</span>
             </Link>

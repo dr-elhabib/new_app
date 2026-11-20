@@ -30,9 +30,9 @@ describe('Button', () => {
   it('renders as a child element with asChild (navigation stays a real <a>)', () => {
     render(
       <Button asChild>
-        <a href="/students">التلاميذ</a>
+        <a href="/data/students">التلاميذ</a>
       </Button>,
     );
-    expect(screen.getByRole('link', { name: 'التلاميذ' })).toHaveAttribute('href', '/students');
+    expect(screen.getByRole('link', { name: 'التلاميذ' })).toHaveAttribute('href', '/data/students');
   });
 });

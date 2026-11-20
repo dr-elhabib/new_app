@@ -95,7 +95,7 @@ describe('HeaderQuickActions', () => {
 
     expect(
       screen.getByRole('menuitem', { name: /سجل النشاطات اليومية/i }),
-    ).toHaveAttribute('href', '/journal');
+    ).toHaveAttribute('href', '/planning/journal');
     expect(
       screen.getByRole('menuitem', { name: /سجل المقابلات/i }),
     ).toHaveAttribute('href', '/casework/interviews');
@@ -131,6 +131,6 @@ describe('HeaderQuickActions', () => {
     ).toHaveAttribute('href', '/analyses/cards/establishment');
     expect(
       screen.getByRole('menuitem', { name: /كافة البطاقات التقنية/i }),
-    ).toHaveAttribute('href', '/cards');
+    ).toHaveAttribute('href', '/casework/cards');
   });
 });

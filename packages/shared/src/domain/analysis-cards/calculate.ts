@@ -20,6 +20,7 @@ function collect<K extends string | number>(
   results: PartsByEntity[],
   scope: MapKey,
   labelOf: (key: K) => string | undefined,
+  metaOf?: (key: K) => { classId?: number; classLabel?: string } | undefined,
 ): Record<K, EntityCard> {
   const grouped = new Map<string, CardPart[]>();
   for (const r of results) {
@@ -34,8 +35,10 @@ function collect<K extends string | number>(
   const out: Record<string, EntityCard> = {};
   for (const [k, parts] of grouped) {
     const key = (scope === 'subjects' ? k : Number(k)) as K;
+    const meta = metaOf ? metaOf(key) : undefined;
     out[k] = {
       label: labelOf(key) ?? String(key),
+      ...(meta ?? {}),
       parts: [...parts].sort((a, b) => a.order - b.order),
     };
   }
@@ -47,6 +50,12 @@ export function calculateAnalysisCards(input: CardComputeInput, now: string): An
   const results = CARD_PART_PRODUCERS.map((p) => p.produce(input));
 
   const studentLabel = (id: number) => input.students.find((s) => s.id === id)?.nameAr;
+  const studentMeta = (id: number) => {
+    const st = input.students.find((s) => s.id === id);
+    if (!st) return undefined;
+    const cl = input.classes.find((c) => c.id === st.classId);
+    return { classId: st.classId, classLabel: cl?.label };
+  };
   const classLabel = (id: number) => input.classes.find((c) => c.id === id)?.label;
   const levelLabel = (id: number) => input.classes.find((c) => c.levelId === id)?.levelLabel;
   const specialtyLabel = (id: number) =>
@@ -59,7 +68,7 @@ export function calculateAnalysisCards(input: CardComputeInput, now: string): An
 
   return {
     computedAt: now,
-    students: collect<number>(results, 'students', studentLabel),
+    students: collect<number>(results, 'students', studentLabel, studentMeta),
     classes: collect<number>(results, 'classes', classLabel),
     levels: collect<number>(results, 'levels', levelLabel),
     subjects: collect<string>(results, 'subjects', subjectLabel),

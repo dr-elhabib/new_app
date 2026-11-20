@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AppError,
+  type CreateProfessorInput,
   ErrorCode,
   normalizeName,
   type PatchProfessorInput,
@@ -21,6 +22,80 @@ import type { OwnerScope } from '../access/scope';
 @Injectable()
 export class ProfessorsService {
   constructor(@Inject(DB) private readonly db: Database) {}
+
+  async create(scope: OwnerScope, input: CreateProfessorInput): Promise<ProfessorRow> {
+    const fullName = input.fullName.trim();
+    if (!fullName) {
+      throw new AppError(ErrorCode.VALIDATION, { field: 'fullName', message: 'اسم الأستاذ مطلوب' });
+    }
+    const normalizedName = normalizeName(fullName);
+    const subjectCode = input.subjectCode.trim();
+
+    // 1. Check or insert professor by (adviserId, normalizedName, subjectCode)
+    const [existingProf] = await this.db
+      .select({ id: professors.id })
+      .from(professors)
+      .where(
+        and(
+          eq(professors.adviserId, scope.adviserId),
+          eq(professors.normalizedName, normalizedName),
+          eq(professors.subjectCode, subjectCode),
+        ),
+      );
+
+    let profId: number;
+    if (existingProf) {
+      profId = existingProf.id;
+      await this.db
+        .update(professors)
+        .set({
+          fullName,
+          phone: input.phone || null,
+          email: input.email || null,
+          updatedAt: new Date(),
+        })
+        .where(eq(professors.id, profId));
+    } else {
+      const [newProf] = await this.db
+        .insert(professors)
+        .values({
+          adviserId: scope.adviserId,
+          fullName,
+          normalizedName,
+          subjectCode,
+          phone: input.phone || null,
+          email: input.email || null,
+        })
+        .returning();
+      profId = newProf!.id;
+    }
+
+    // 2. Insert/update professorYears
+    await this.db
+      .insert(professorYears)
+      .values({
+        professorId: profId,
+        schoolYearId: scope.yearId,
+        isActive: input.isActive ?? true,
+        isCoordinator: input.isCoordinator ?? false,
+        freeSlots: [],
+      })
+      .onConflictDoUpdate({
+        target: [professorYears.professorId, professorYears.schoolYearId],
+        set: {
+          isActive: input.isActive ?? true,
+          isCoordinator: input.isCoordinator ?? false,
+          updatedAt: new Date(),
+        },
+      });
+
+    // 3. Assign classes if provided
+    if (input.classIds && input.classIds.length > 0) {
+      await this.assignClasses(scope, profId, input.classIds);
+    }
+
+    return this.get(scope, profId);
+  }
 
   async list(
     scope: OwnerScope,

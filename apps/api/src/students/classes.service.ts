@@ -3,6 +3,7 @@ import {
   type ArchiveClassInput,
   type ClassDetail,
   type ClassRow,
+  type CreateClassInput,
   ErrorCode,
   formatClassCodeAr,
   parseClassCode,
@@ -87,6 +88,43 @@ export class ClassesService {
     }
 
     return codeMap;
+  }
+
+  async create(scope: OwnerScope, input: CreateClassInput): Promise<ClassRow> {
+    const rawCode = input.code.trim();
+    const parsed = parseClassCode(rawCode);
+    if (!parsed) {
+      throw new AppError(ErrorCode.VALIDATION, { field: 'code', message: 'رمز القسم غير صالح' });
+    }
+
+    const [existing] = await this.db
+      .select({ id: classes.id })
+      .from(classes)
+      .where(
+        and(
+          eq(classes.adviserId, scope.adviserId),
+          eq(classes.schoolYearId, scope.yearId),
+          eq(classes.code, parsed.code),
+          isNull(classes.archivedAt),
+        ),
+      );
+
+    if (existing) {
+      throw new AppError(ErrorCode.CONFLICT, { field: 'code', message: 'هذا القسم مسجل بالفعل' });
+    }
+
+    const map = await this.ensureClasses(this.db, scope, [parsed.code]);
+    const id = map.get(parsed.code);
+    if (!id) {
+      throw new AppError(ErrorCode.UNKNOWN, { message: 'فشل إنشاء القسم' });
+    }
+
+    const rows = await this.list(scope, { q: parsed.code });
+    const created = rows.find((r) => r.id === id);
+    if (!created) {
+      throw new AppError(ErrorCode.UNKNOWN, { message: 'فشل استرجاع بيانات القسم بعد إنشائه' });
+    }
+    return created;
   }
 
   async list(

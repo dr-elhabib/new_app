@@ -8,6 +8,9 @@ import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { ClassFormDialog } from '@/components/classes/ClassFormDialog';
+import { useCurriculumData } from '@/lib/curriculum-data';
+import { useSession } from '@/lib/session';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
@@ -31,6 +34,17 @@ function ClassesContent() {
   const [groupByLevel, setGroupByLevel] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<string>('code');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  // User session
+  const { session } = useSession();
+
+  // Create class modal
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+
+  // Levels from database based on establishment type
+  const { levels: dbLevels } = useCurriculumData({
+    schoolType: session?.user?.schoolType,
+  });
 
   // Archive modal
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
@@ -96,28 +110,36 @@ function ClassesContent() {
     }
   };
 
-  const distinctLevels = (
-    allLevels.length > 0
-      ? allLevels
-      : Array.from(new Set(classesList.map((cls) => cls.level).filter(Boolean)))
-  ) as string[];
+  const levelItems = dbLevels.length > 0
+    ? dbLevels.map((l) => ({ code: l.code, label: l.nameAr }))
+    : (allLevels.length > 0
+        ? allLevels
+        : Array.from(new Set(classesList.map((cls) => cls.level).filter(Boolean)))
+      ).map((lvl) => ({ code: String(lvl), label: formatLevelAr(String(lvl)) }));
 
   const filteredClasses = classesList;
 
   const filterOptions = [
     { id: 'has_students', label: 'أقسام بها تلاميذ', active: hasStudentsOnly },
     { id: 'has_repeaters', label: 'تضم معيدين', active: hasRepeatersOnly },
-    ...distinctLevels.map((lvl) => ({
-      id: `lvl-${lvl}`,
-      label: formatLevelAr(lvl),
-      active: selectedLevel === lvl,
+    ...levelItems.map((lvl) => ({
+      id: `lvl-${lvl.code}`,
+      label: lvl.label,
+      active: selectedLevel === lvl.code,
     })),
   ];
 
   const activeFilters = [
     ...(hasStudentsOnly ? [{ id: 'has_students', label: 'أقسام بها تلاميذ' }] : []),
     ...(hasRepeatersOnly ? [{ id: 'has_repeaters', label: 'تضم معيدين' }] : []),
-    ...(selectedLevel ? [{ id: `lvl-${selectedLevel}`, label: formatLevelAr(selectedLevel) }] : []),
+    ...(selectedLevel
+      ? [
+          {
+            id: `lvl-${selectedLevel}`,
+            label: levelItems.find((l) => l.code === selectedLevel)?.label || formatLevelAr(selectedLevel),
+          },
+        ]
+      : []),
   ];
 
   const columns: OdooListColumn<ClassListItem>[] = [
@@ -235,6 +257,10 @@ function ClassesContent() {
           else if (id === 'has_repeaters') setHasRepeatersOnly(false);
           else if (id.startsWith('lvl-')) setSelectedLevel('');
         }}
+        primaryAction={{
+          label: 'إضافة قسم',
+          onClick: () => setCreateModalOpen(true),
+        }}
         secondaryActions={
           <Link
             href="/data/professors"
@@ -328,6 +354,14 @@ function ClassesContent() {
           )}
         </OdooConfirmDialog>
       )}
+
+      {/* Add Class Form Modal */}
+      <ClassFormDialog
+        open={createModalOpen}
+        onOpenChange={setCreateModalOpen}
+        establishmentType={session?.user?.schoolType}
+        onSuccess={loadClasses}
+      />
     </div>
   );
 }

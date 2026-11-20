@@ -17,6 +17,9 @@ import {
   OdooMany2ManyCheckboxes,
   OdooMany2ManyTags,
 } from '@/components/odoo/inputs';
+import { ProfessorFormDialog } from '@/components/professors/ProfessorFormDialog';
+import { useSubjects } from '@/lib/curriculum-data';
+import { useSession } from '@/lib/session';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
 
@@ -34,6 +37,18 @@ function ProfessorsContent() {
   const [activeFilter, setActiveFilter] = useUrlParam('active', 'ALL');
   const [viewParam, setViewParam] = useUrlParam('view', 'list');
   const [view, setView] = useState<OdooViewType>((viewParam as OdooViewType) || 'list');
+
+  // User session
+  const { session } = useSession();
+
+  // Add / Edit Professor Modal
+  const [formModalOpen, setFormModalOpen] = useState(false);
+  const [editingProf, setEditingProf] = useState<ProfessorRow | null>(null);
+
+  // Subjects from database based on establishment type
+  const { subjects: dbSubjects } = useSubjects({
+    schoolType: session?.user?.schoolType,
+  });
 
   // Import modal
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -358,6 +373,19 @@ function ProfessorsContent() {
               type="button"
               variant="ghost"
               size="sm"
+              onClick={() => {
+                setEditingProf(original);
+                setFormModalOpen(true);
+              }}
+              className="text-xs font-semibold text-slate-900 hover:text-slate-700 dark:text-slate-200"
+            >
+              تعديل
+            </Button>
+            <span className="text-border">|</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => openAssignModal(original)}
               className="text-xs text-primary hover:text-primary"
             >
@@ -405,17 +433,28 @@ function ProfessorsContent() {
     { id: 'INACTIVE', label: 'غير النشطين', active: activeFilter === 'INACTIVE' },
   ];
 
-  const groupByOptions = uniqueSubjects.map((s) => ({
-    id: s,
-    label: s,
-    active: selectedSubject === s,
+  const subjectFilterItems = dbSubjects.length > 0
+    ? dbSubjects.map((s) => ({ id: s.code, label: s.nameAr }))
+    : uniqueSubjects.map((s) => ({ id: s, label: s }));
+
+  const groupByOptions = subjectFilterItems.map((s) => ({
+    id: s.id,
+    label: s.label,
+    active: selectedSubject === s.id,
   }));
 
   const activeFilters = [
     ...(activeFilter !== 'ALL'
       ? [{ id: activeFilter, label: activeFilter === 'ACTIVE' ? 'النشطون فقط' : 'غير النشطين' }]
       : []),
-    ...(selectedSubject ? [{ id: `subject:${selectedSubject}`, label: `المادة: ${selectedSubject}` }] : []),
+    ...(selectedSubject
+      ? [
+          {
+            id: `subject:${selectedSubject}`,
+            label: `المادة: ${subjectFilterItems.find((s) => s.id === selectedSubject)?.label || selectedSubject}`,
+          },
+        ]
+      : []),
   ];
 
   const handleFilterToggle = (id: string) => {
@@ -451,21 +490,35 @@ function ProfessorsContent() {
         onViewChange={handleViewChange}
         availableViews={['list']}
         primaryAction={{
-          label: 'استيراد قائمة الأساتذة',
+          label: 'إضافة أستاذ',
           onClick: () => {
-            setImportModalOpen(true);
-            setSelectedFile(null);
-            setCheckReport(null);
-            setImportError(null);
+            setEditingProf(null);
+            setFormModalOpen(true);
           },
         }}
         secondaryActions={
-          <Link
-            href="/data/classes"
-            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
-          >
-            الأقسام التربوية
-          </Link>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setImportModalOpen(true);
+                setSelectedFile(null);
+                setCheckReport(null);
+                setImportError(null);
+              }}
+              className="text-xs"
+            >
+              استيراد قائمة الأساتذة
+            </Button>
+            <Link
+              href="/data/classes"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+            >
+              الأقسام التربوية
+            </Link>
+          </div>
         }
         filterOptions={filterOptions}
         onFilterToggle={handleFilterToggle}
@@ -769,6 +822,16 @@ function ProfessorsContent() {
           </div>
         </div>
       )}
+
+      {/* Professor Add / Edit Form Modal */}
+      <ProfessorFormDialog
+        open={formModalOpen}
+        onOpenChange={setFormModalOpen}
+        initialData={editingProf}
+        classesList={classesList}
+        establishmentType={session?.user?.schoolType}
+        onSuccess={loadData}
+      />
     </div>
   );
 }

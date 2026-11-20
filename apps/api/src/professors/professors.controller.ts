@@ -7,12 +7,15 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Put,
   Query,
 } from '@nestjs/common';
 import {
   assignClassesSchema,
   type AssignClassesInput,
+  createProfessorSchema,
+  type CreateProfessorInput,
   patchProfessorSchema,
   type PatchProfessorInput,
   type ProfessorRow,
@@ -26,6 +29,14 @@ import { ProfessorsService } from './professors.service';
 @Controller('professors')
 export class ProfessorsController {
   constructor(private readonly professorsService: ProfessorsService) {}
+
+  @Post()
+  async create(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(createProfessorSchema)) body: CreateProfessorInput,
+  ): Promise<ProfessorRow> {
+    return this.professorsService.create(scope, body);
+  }
 
   @Get()
   @AllowPreviousYear()

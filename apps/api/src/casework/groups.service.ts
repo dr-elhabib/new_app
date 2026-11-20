@@ -69,7 +69,7 @@ export class GroupsService {
         .from(guidanceGroups)
         .where(and(...conditions))
         .orderBy(orderClause);
-      return all.map((g) => this.toRow(g)) as any;
+      return Promise.all(all.map((g) => this.row(g))) as any;
     }
 
     const [groups, [countRow]] = await Promise.all([

@@ -61,3 +61,8 @@ export const archiveClassSchema = z.object({
   moveStudentsTo: z.number().int().nullable().optional(),
 });
 export type ArchiveClassInput = z.infer<typeof archiveClassSchema>;
+
+export const createClassSchema = z.object({
+  code: z.string().min(1, 'رمز القسم مطلوب'),
+});
+export type CreateClassInput = z.infer<typeof createClassSchema>;

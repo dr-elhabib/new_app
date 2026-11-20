@@ -14,6 +14,8 @@ import {
   type ArchiveClassInput,
   type ClassDetail,
   type ClassRow,
+  createClassSchema,
+  type CreateClassInput,
   patchClassSchema,
   type PatchClassInput,
 } from '@oriachad/shared';
@@ -26,6 +28,14 @@ import { ClassesService } from './classes.service';
 @Controller('classes')
 export class ClassesController {
   constructor(private readonly classesService: ClassesService) {}
+
+  @Post()
+  async create(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(createClassSchema)) body: CreateClassInput,
+  ): Promise<ClassRow> {
+    return this.classesService.create(scope, body);
+  }
 
   @Get()
   async list(

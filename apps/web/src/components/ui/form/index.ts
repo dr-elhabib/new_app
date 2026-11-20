@@ -18,3 +18,7 @@ export type { FormIdentityStripProps } from './form-identity-strip';
 
 export { FormModal } from './form-modal';
 export type { FormModalProps, FormModalTab } from './form-modal';
+
+export { SearchSelection } from './search-selection';
+export type { SearchSelectionProps, SearchSelectionOption } from './search-selection';
+

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   FormField,
   FormModal,
+  SearchSelection,
   ToggleCard,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -295,43 +296,34 @@ export function ProfessorFormDialog({
         </FormField>
       </div>
 
-      {/* Row 2: Assigned Classes Pills Selector */}
+      {/* Row 2: Assigned Classes Search Selection */}
       <FormField
         label="إسناد الأقسام التربوية"
-        helper="انقر على أي قسم لإسناده أو إلغاء إسناده لهذا الأستاذ"
+        helper="ابحث بالرمز أو الشعبة أو المستوى وانقر لإسناد أو إلغاء إسناد القسم"
       >
-        {classesList.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground text-center">
-            لا توجد أقسام مسجلة لهذا الموسم حتى الآن.
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/40">
-            {classesList.map((cls) => {
-              const selected = selectedClassIds.includes(cls.id);
-              return (
-                <button
-                  key={cls.id}
-                  type="button"
-                  onClick={() => toggleClassAssignment(cls.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    selected
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs dark:bg-primary dark:text-primary-foreground dark:border-primary'
-                      : 'bg-white text-slate-700 border-slate-300/80 hover:bg-slate-100 dark:bg-card dark:text-slate-300 dark:border-slate-700'
-                  }`}
-                  aria-pressed={selected}
-                >
-                  {selected ? (
-                    <Check className="h-3 w-3 stroke-[2.5]" />
-                  ) : (
-                    <Plus className="h-3 w-3 text-muted-foreground" />
-                  )}
-                  <span>{formatClassCodeAr(cls.code)}</span>
-                  <span className="opacity-70 font-mono text-[10px]">({cls.code})</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <SearchSelection<ClassRow>
+          mode="multiple"
+          variant="pills"
+          value={selectedClassIds}
+          onChange={(newVals) => setSelectedClassIds(newVals)}
+          searchEndpoint="/classes"
+          searchParam="q"
+          options={classesList.map((cls) => ({
+            value: cls.id,
+            label: formatClassCodeAr(cls.code),
+            badge: cls.code,
+            description: cls.headcount ? `${cls.headcount} تلميذ` : undefined,
+          }))}
+          mapItem={(cls) => ({
+            value: cls.id,
+            label: formatClassCodeAr(cls.code),
+            badge: cls.code,
+            description: cls.headcount ? `${cls.headcount} تلميذ` : undefined,
+          })}
+          searchPlaceholder="ابحث برمز القسم، الشعبة أو المستوى (مثال: 2AS، علوم، تقني)…"
+          emptyText="لا توجد أقسام مسجلة لهذا الموسم حتى الآن"
+          noResultsText="لا توجد نتائج مطابقة للبحث"
+        />
       </FormField>
 
       {/* Row 3: Toggles */}

@@ -697,6 +697,34 @@ export default function InterviewsListPage() {
                         {/* 7. الإجراءات */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
+                            {/* Status specific primary action */}
+                            {item.status === 'SCHEDULED' ? (
+                              <button
+                                type="button"
+                                onClick={() => handleStartInterview(item.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+                              >
+                                <Play className="size-3 text-slate-400 fill-slate-400" />
+                                بدء المقابلة
+                              </button>
+                            ) : item.status === 'IN_PROGRESS' ? (
+                              <Link
+                                href={`/casework/interviews/${item.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] px-3 py-1 text-xs font-semibold text-white shadow-xs transition-colors"
+                              >
+                                <ArrowUpLeft className="size-3 text-white" />
+                                متابعة الجلسة
+                              </Link>
+                            ) : (
+                              <Link
+                                href={`/casework/interviews/${item.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+                              >
+                                <FileText className="size-3 text-slate-400" />
+                                عرض المحضر
+                              </Link>
+                            )}
+
                             {/* More Options Popover Menu */}
                             <div className="relative">
                               <button
@@ -737,34 +765,6 @@ export default function InterviewsListPage() {
                                 </div>
                               )}
                             </div>
-
-                            {/* Status specific primary action */}
-                            {item.status === 'SCHEDULED' ? (
-                              <button
-                                type="button"
-                                onClick={() => handleStartInterview(item.id)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
-                              >
-                                <Play className="size-3 text-slate-400 fill-slate-400" />
-                                بدء المقابلة
-                              </button>
-                            ) : item.status === 'IN_PROGRESS' ? (
-                              <Link
-                                href={`/casework/interviews/${item.id}`}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] px-3 py-1 text-xs font-semibold text-white shadow-xs transition-colors"
-                              >
-                                <ArrowUpLeft className="size-3 text-white" />
-                                متابعة الجلسة
-                              </Link>
-                            ) : (
-                              <Link
-                                href={`/casework/interviews/${item.id}`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
-                              >
-                                <FileText className="size-3 text-slate-400" />
-                                عرض المحضر
-                              </Link>
-                            )}
                           </div>
                         </td>
                       </tr>

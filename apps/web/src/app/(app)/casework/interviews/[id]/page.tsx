@@ -42,6 +42,7 @@ import {
   OdooMany2ManyCheckboxes,
   OdooTextarea,
 } from '@/components/odoo/inputs';
+import { SearchSelection } from '@/components/ui/form/search-selection';
 
 const OUTCOME_OPTIONS: OdooBadgeSelectOption[] = [
   { value: 'RESOLVED', label: 'تم الحل' },
@@ -569,7 +570,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </div>
               </div>
 
-              {/* 4 Interactive Support Groups (Origin Parity) */}
+              {/* 4 Interactive Support Groups with SearchSelection */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* 1. سندات التلميذ */}
                 <div className="rounded-xl border border-border bg-card p-4 space-y-2">
@@ -581,14 +582,22 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     </span>
                   </div>
                   {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 ? (
-                    <OdooMany2ManyCheckboxes
-                      options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
-                        value: String(s.id),
-                        label: s.nameAr,
-                      }))}
-                      selectedValues={tabSupportStudentIds}
-                      onChange={setTabSupportStudentIds}
+                    <SearchSelection
+                      mode="multiple"
+                      variant="dropdown"
+                      value={tabSupportStudentIds.map(Number)}
+                      onChange={(newVals: (string | number)[]) => setTabSupportStudentIds(newVals.map(String))}
+                      placeholder="ابحث واختر سندات التلميذ المعتمدة…"
+                      searchPlaceholder="ابحث باسم السند..."
                       disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                      options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
+                        value: s.id,
+                        label: s.nameAr,
+                        badge: 'سند تلميذ',
+                        badgeTone: 'blue',
+                      }))}
+                      emptyText="لا توجد سندات تلميذ مدرجة لهذا التشخيص"
+                      noResultsText="لا توجد نتائج مطابقة للبحث"
                     />
                   ) : (
                     <p className="text-xs text-muted-foreground py-2">لا توجد سندات تلميذ مدرجة لهذا التشخيص.</p>
@@ -605,14 +614,22 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     </span>
                   </div>
                   {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 ? (
-                    <OdooMany2ManyCheckboxes
-                      options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
-                        value: String(s.id),
-                        label: s.nameAr,
-                      }))}
-                      selectedValues={tabSupportCounselorIds}
-                      onChange={setTabSupportCounselorIds}
+                    <SearchSelection
+                      mode="multiple"
+                      variant="dropdown"
+                      value={tabSupportCounselorIds.map(Number)}
+                      onChange={(newVals: (string | number)[]) => setTabSupportCounselorIds(newVals.map(String))}
+                      placeholder="ابحث واختر سندات المستشار المعتمدة…"
+                      searchPlaceholder="ابحث باسم السند أو الدليل..."
                       disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                      options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
+                        value: s.id,
+                        label: s.nameAr,
+                        badge: 'سند مستشار',
+                        badgeTone: 'purple',
+                      }))}
+                      emptyText="لا توجد سندات مستشار مدرجة لهذا التشخيص"
+                      noResultsText="لا توجد نتائج مطابقة للبحث"
                     />
                   ) : (
                     <p className="text-xs text-muted-foreground py-2">لا توجد سندات مستشار مدرجة لهذا التشخيص.</p>
@@ -629,14 +646,22 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     </span>
                   </div>
                   {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 ? (
-                    <OdooMany2ManyCheckboxes
-                      options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
-                        value: String(p.id),
-                        label: p.nameAr,
-                      }))}
-                      selectedValues={tabRequiredProcedureIds}
-                      onChange={setTabRequiredProcedureIds}
+                    <SearchSelection
+                      mode="multiple"
+                      variant="dropdown"
+                      value={tabRequiredProcedureIds.map(Number)}
+                      onChange={(newVals: (string | number)[]) => setTabRequiredProcedureIds(newVals.map(String))}
+                      placeholder="ابحث واختر الإجراءات المتخذة…"
+                      searchPlaceholder="ابحث في الإجراءات المطلوبة..."
                       disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                      options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
+                        value: p.id,
+                        label: p.nameAr,
+                        badge: 'إجراء',
+                        badgeTone: 'amber',
+                      }))}
+                      emptyText="لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص"
+                      noResultsText="لا توجد نتائج مطابقة للبحث"
                     />
                   ) : (
                     <p className="text-xs text-muted-foreground py-2">لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص.</p>
@@ -653,14 +678,22 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     </span>
                   </div>
                   {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 ? (
-                    <OdooMany2ManyCheckboxes
-                      options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
-                        value: String(d.id),
-                        label: d.nameAr,
-                      }))}
-                      selectedValues={tabDirectionShedIds}
-                      onChange={setTabDirectionShedIds}
+                    <SearchSelection
+                      mode="multiple"
+                      variant="dropdown"
+                      value={tabDirectionShedIds.map(Number)}
+                      onChange={(newVals: (string | number)[]) => setTabDirectionShedIds(newVals.map(String))}
+                      placeholder="ابحث واختر التوجيهات الإرشادية…"
+                      searchPlaceholder="ابحث في التوجيهات..."
                       disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                      options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
+                        value: d.id,
+                        label: d.nameAr,
+                        badge: 'توجيه',
+                        badgeTone: 'emerald',
+                      }))}
+                      emptyText="لا توجد توجيهات إرشادية مدرجة لهذا التشخيص"
+                      noResultsText="لا توجد نتائج مطابقة للبحث"
                     />
                   ) : (
                     <p className="text-xs text-muted-foreground py-2">لا توجد توجيهات إرشادية مدرجة لهذا التشخيص.</p>

@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Download,
   FileText,
+  FolderClosed,
   LayoutGrid,
   List,
   MoreHorizontal,
@@ -18,7 +19,6 @@ import {
   Radio,
   Search,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import type {
   DiagnosisView,
@@ -303,11 +303,11 @@ export default function InterviewsListPage() {
       {/* 1. Header Section */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="text-xs font-medium text-muted-foreground mb-1">
-            المتابعة والإرشاد / <span className="text-foreground">المقابلات الإرشادية</span>
+          <div className="text-xs font-medium text-slate-500 mb-1">
+            المتابعة والإرشاد / <span className="text-slate-700">المقابلات الإرشادية</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">المقابلات الإرشادية</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">المقابلات الإرشادية</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             جدولة، تنفيذ وتوثيق المقابلات الفردية والجماعية مع التلاميذ والأولياء
           </p>
         </div>
@@ -316,15 +316,15 @@ export default function InterviewsListPage() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted shadow-2xs transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
           >
-            <Download className="size-3.5" />
+            <Download className="size-3.5 text-slate-500" />
             تصدير السجل
           </button>
           <button
             type="button"
             onClick={() => setNewModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 shadow-xs transition-colors dark:bg-primary dark:text-primary-foreground"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
           >
             <Plus className="size-3.5" />
             مقابلة جديدة
@@ -337,8 +337,8 @@ export default function InterviewsListPage() {
           role="alert"
           className={`p-3.5 rounded-xl text-xs sm:text-sm border flex items-center justify-between ${
             msg.type === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-red-800'
           }`}
         >
           <span>{msg.text}</span>
@@ -350,76 +350,79 @@ export default function InterviewsListPage() {
 
       {/* 2. Top Stats / KPI Cards Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        {/* Card 1: إجمالي المقابلات */}
+        {/* Card 1: إجمالي المقابلات (Far Right in RTL) */}
         <div
           onClick={() => setStatusFilter('ALL')}
-          className={`cursor-pointer rounded-2xl border bg-card p-4 shadow-2xs transition-all hover:border-primary/40 ${
-            statusFilter === 'ALL' ? 'border-primary ring-1 ring-primary/20 bg-primary/5' : 'border-border'
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-slate-300 ${
+            statusFilter === 'ALL' ? 'border-slate-800 ring-1 ring-slate-800/10' : 'border-slate-200/80'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-md">
-              <span className="size-1.5 rounded-full bg-blue-500" />
-              الكل
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-2xl sm:text-3xl font-bold font-mono text-foreground">{totalCount}</div>
-            <span className="text-xs font-medium text-muted-foreground">إجمالي المقابلات</span>
+          <div className="flex items-start justify-between">
+            <div className="flex flex-col items-start gap-1">
+              <span className="text-xs font-medium text-slate-500">إجمالي المقابلات</span>
+              <div className="text-3xl font-bold font-mono text-slate-900 mt-1">{totalCount}</div>
+            </div>
+            <div className="flex flex-col items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200/60 px-2 py-0.5 rounded-md">
+                <span className="size-1.5 rounded-full bg-blue-500" />
+                الكل
+              </span>
+              <FolderClosed className="size-4 text-slate-400" />
+            </div>
           </div>
         </div>
 
         {/* Card 2: جارية الآن */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS')}
-          className={`cursor-pointer rounded-2xl border bg-card p-4 shadow-2xs transition-all hover:border-sky-300 ${
-            statusFilter === 'IN_PROGRESS' ? 'border-sky-500 ring-1 ring-sky-200 bg-sky-50/40' : 'border-border'
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-sky-300 ${
+            statusFilter === 'IN_PROGRESS' ? 'border-sky-500 ring-1 ring-sky-200 bg-sky-50/20' : 'border-slate-200/80'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center justify-center size-7 rounded-lg bg-sky-50 text-sky-600 border border-sky-100">
-              <Radio className="size-3.5 animate-pulse" />
+          <div className="flex items-start justify-between">
+            <div className="flex flex-col items-start gap-1">
+              <span className="text-xs font-medium text-slate-500">جارية الآن</span>
+              <div className="text-3xl font-bold font-mono text-sky-600 mt-1">{inProgressCount}</div>
+            </div>
+            <span className="inline-flex items-center justify-center size-8 rounded-lg bg-sky-50 text-sky-500 border border-sky-100">
+              <Radio className="size-4" />
             </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-2xl sm:text-3xl font-bold font-mono text-sky-600">{inProgressCount}</div>
-            <span className="text-xs font-medium text-muted-foreground">جارية الآن</span>
           </div>
         </div>
 
         {/* Card 3: مبرمجة */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'SCHEDULED' ? 'ALL' : 'SCHEDULED')}
-          className={`cursor-pointer rounded-2xl border bg-card p-4 shadow-2xs transition-all hover:border-amber-300 ${
-            statusFilter === 'SCHEDULED' ? 'border-amber-500 ring-1 ring-amber-200 bg-amber-50/40' : 'border-border'
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-amber-300 ${
+            statusFilter === 'SCHEDULED' ? 'border-amber-500 ring-1 ring-amber-200 bg-amber-50/20' : 'border-slate-200/80'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center justify-center size-7 rounded-lg bg-amber-50 text-amber-600 border border-amber-100">
-              <Calendar className="size-3.5" />
+          <div className="flex items-start justify-between">
+            <div className="flex flex-col items-start gap-1">
+              <span className="text-xs font-medium text-slate-500">مبرمجة</span>
+              <div className="text-3xl font-bold font-mono text-amber-600 mt-1">{scheduledCount}</div>
+            </div>
+            <span className="inline-flex items-center justify-center size-8 rounded-lg bg-amber-50 text-amber-500 border border-amber-100">
+              <Calendar className="size-4" />
             </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-2xl sm:text-3xl font-bold font-mono text-amber-600">{scheduledCount}</div>
-            <span className="text-xs font-medium text-muted-foreground">مبرمجة</span>
           </div>
         </div>
 
         {/* Card 4: منجزة وموثقة */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'DONE' ? 'ALL' : 'DONE')}
-          className={`cursor-pointer rounded-2xl border bg-card p-4 shadow-2xs transition-all hover:border-emerald-300 ${
-            statusFilter === 'DONE' ? 'border-emerald-500 ring-1 ring-emerald-200 bg-emerald-50/40' : 'border-border'
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-emerald-300 ${
+            statusFilter === 'DONE' ? 'border-emerald-500 ring-1 ring-emerald-200 bg-emerald-50/20' : 'border-slate-200/80'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center justify-center size-7 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100">
-              <CheckCircle2 className="size-3.5" />
+          <div className="flex items-start justify-between">
+            <div className="flex flex-col items-start gap-1">
+              <span className="text-xs font-medium text-slate-500">منجزة وموثقة</span>
+              <div className="text-3xl font-bold font-mono text-emerald-600 mt-1">{doneCount}</div>
+            </div>
+            <span className="inline-flex items-center justify-center size-8 rounded-lg bg-emerald-50 text-emerald-500 border border-emerald-100">
+              <CheckCircle2 className="size-4" />
             </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-600">{doneCount}</div>
-            <span className="text-xs font-medium text-muted-foreground">منجزة وموثقة</span>
           </div>
         </div>
       </div>
@@ -429,26 +432,26 @@ export default function InterviewsListPage() {
         {/* Right side: Search & Quick Filter Pills */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-2xl">
           <div className="relative flex-1">
-            <Search className="absolute right-3 top-2.5 size-4 text-muted-foreground pointer-events-none" />
+            <Search className="absolute right-3.5 top-2.5 size-4 text-slate-400 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث برقم المقابلة، التلميذ أو التشخيص..."
-              className="w-full rounded-xl border border-border bg-card pr-9 pl-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
+              className="w-full rounded-xl border border-slate-200 bg-white pr-9 pl-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 shadow-xs"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute left-2.5 top-2 text-xs text-muted-foreground hover:text-foreground"
+                className="absolute left-2.5 top-2 text-xs text-slate-400 hover:text-slate-700"
               >
                 ✕
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/40 border border-border/60 shrink-0">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-xs shrink-0">
             {(
               [
                 { id: 'ALL', label: 'الكل' },
@@ -461,10 +464,10 @@ export default function InterviewsListPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setQuickFilter(tab.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-all ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                   quickFilter === tab.id
-                    ? 'bg-slate-900 text-white shadow-xs dark:bg-primary dark:text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                    ? 'bg-[#1E293B] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 {tab.label}
@@ -479,21 +482,21 @@ export default function InterviewsListPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'newest' | 'oldest' | 'number')}
-              className="appearance-none rounded-xl border border-border bg-card pl-7 pr-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary"
+              className="appearance-none rounded-xl border border-slate-200 bg-white pl-8 pr-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-400"
             >
               <option value="newest">الأحدث أولاً</option>
               <option value="oldest">الأقدم أولاً</option>
               <option value="number">حسب الرقم</option>
             </select>
-            <ChevronDown className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground pointer-events-none" />
+            <ChevronDown className="absolute left-2.5 top-2.5 size-3.5 text-slate-400 pointer-events-none" />
           </div>
 
-          <div className="flex items-center rounded-xl border border-border bg-card p-0.5 shadow-2xs">
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
             <button
               type="button"
               onClick={() => handleViewChange('list')}
               className={`rounded-lg p-1.5 transition-colors ${
-                currentView === 'list' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
+                currentView === 'list' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700'
               }`}
               title="عرض الجدول"
             >
@@ -503,7 +506,7 @@ export default function InterviewsListPage() {
               type="button"
               onClick={() => handleViewChange('kanban')}
               className={`rounded-lg p-1.5 transition-colors ${
-                currentView === 'kanban' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
+                currentView === 'kanban' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700'
               }`}
               title="عرض كانبان"
             >
@@ -517,24 +520,24 @@ export default function InterviewsListPage() {
       {currentView === 'kanban' ? (
         <InterviewKanban items={filteredInterviews} onCancel={setCancelTarget} />
       ) : (
-        <div className="rounded-2xl border border-border bg-card shadow-2xs overflow-hidden">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <thead>
-                <tr className="border-b border-border bg-muted/25 text-[11px] font-semibold text-muted-foreground">
-                  <th className="py-3 px-4 text-start">رقم المقابلة والعنوان</th>
-                  <th className="py-3 px-4 text-start">التلميذ / المجموعة</th>
-                  <th className="py-3 px-4 text-start">التشخيص</th>
-                  <th className="py-3 px-4 text-start">النوع</th>
-                  <th className="py-3 px-4 text-start">الموعد</th>
-                  <th className="py-3 px-4 text-start">الحالة</th>
-                  <th className="py-3 px-4 text-start">الإجراءات</th>
+                <tr className="border-b border-slate-200/80 bg-white text-[11px] font-semibold text-slate-500">
+                  <th className="py-3.5 px-4 text-start font-medium">رقم المقابلة والعنوان</th>
+                  <th className="py-3.5 px-4 text-start font-medium">التلميذ / المجموعة</th>
+                  <th className="py-3.5 px-4 text-start font-medium">التشخيص</th>
+                  <th className="py-3.5 px-4 text-start font-medium">النوع</th>
+                  <th className="py-3.5 px-4 text-start font-medium">الموعد</th>
+                  <th className="py-3.5 px-4 text-start font-medium">الحالة</th>
+                  <th className="py-3.5 px-4 text-start font-medium">الإجراءات</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60 text-xs">
+              <tbody className="divide-y divide-slate-100 text-xs bg-white">
                 {filteredInterviews.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-muted-foreground">
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
                       لا توجد مقابلات مطابقة لشروط البحث
                     </td>
                   </tr>
@@ -562,32 +565,32 @@ export default function InterviewsListPage() {
                     return (
                       <tr
                         key={item.id}
-                        className="hover:bg-muted/30 transition-colors group"
+                        className="hover:bg-slate-50/70 transition-colors group"
                       >
                         {/* 1. رقم المقابلة والعنوان */}
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           <Link
                             href={`/casework/interviews/${item.id}`}
-                            className="block font-mono font-bold text-foreground text-xs hover:text-primary transition-colors"
+                            className="block font-mono font-bold text-slate-900 text-xs hover:text-blue-600 transition-colors"
                           >
                             {formattedNum}
                           </Link>
-                          <div className="text-[11px] text-muted-foreground truncate max-w-xs mt-0.5" title={titleText}>
+                          <div className="text-[11px] text-slate-600 truncate max-w-xs mt-0.5" title={titleText}>
                             {titleText}
                           </div>
                         </td>
 
                         {/* 2. التلميذ / المجموعة */}
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2.5">
-                            <span className="size-8 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                            <span className="size-8 rounded-full bg-blue-50 border border-blue-100 text-blue-700 font-bold text-[11px] flex items-center justify-center shrink-0">
                               {initials}
                             </span>
                             <div className="min-w-0">
-                              <div className="font-bold text-foreground truncate max-w-[170px]" title={targetName}>
+                              <div className="font-bold text-slate-800 truncate max-w-[170px]" title={targetName}>
                                 {targetName}
                               </div>
-                              <div className="text-[11px] font-mono text-muted-foreground mt-0.5">
+                              <div className="text-[11px] font-mono text-slate-400 mt-0.5">
                                 {targetClass}
                               </div>
                             </div>
@@ -595,50 +598,50 @@ export default function InterviewsListPage() {
                         </td>
 
                         {/* 3. التشخيص */}
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           {item.diagnosisSnapshot?.titleAr ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-50 text-purple-700 border border-purple-200/70">
-                              <Sparkles className="size-3 text-purple-500 shrink-0" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F3E8FF] text-[#7E22CE] border border-[#E9D5FF]">
+                              <Sparkles className="size-3 text-[#9333EA] shrink-0" />
                               <span className="truncate max-w-[160px]" title={item.diagnosisSnapshot.titleAr}>
                                 {item.diagnosisSnapshot.titleAr}
                               </span>
                             </span>
                           ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
+                            <span className="text-slate-400 text-xs">—</span>
                           )}
                         </td>
 
                         {/* 4. النوع */}
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           {isGroup ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]">
                               جماعية
                             </span>
                           ) : isParent ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]">
                               مع الولي
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]">
                               فردية
                             </span>
                           )}
                         </td>
 
                         {/* 5. الموعد */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           {item.scheduledAt ? (
-                            <span className="text-xs text-foreground font-medium">
+                            <span className="text-xs text-slate-700 font-medium">
                               {formatArabicDateTime(item.scheduledAt)}
                             </span>
                           ) : item.conductedAt ? (
-                            <span className="text-xs text-foreground font-medium">
+                            <span className="text-xs text-slate-700 font-medium">
                               {formatArabicDateTime(item.conductedAt)}
                             </span>
                           ) : (
                             <Link
                               href={`/casework/interviews/${item.id}`}
-                              className="inline-flex items-center gap-1 text-[11px] text-amber-700 bg-amber-50 border border-dashed border-amber-300 rounded-md px-2 py-0.5 hover:bg-amber-100 transition-colors"
+                              className="inline-flex items-center gap-1 text-[11px] text-[#B45309] bg-[#FEF3C7] border border-dashed border-[#F59E0B] rounded-md px-2 py-0.5 hover:bg-[#FDE68A] transition-colors"
                             >
                               <Calendar className="size-3" />
                               تحديد الموعد
@@ -647,32 +650,32 @@ export default function InterviewsListPage() {
                         </td>
 
                         {/* 6. الحالة */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           {item.status === 'SCHEDULED' ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                              <span className="size-1.5 rounded-full bg-amber-500" />
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]">
+                              <span className="size-1.5 rounded-full bg-[#F59E0B]" />
                               مبرمجة
                             </span>
                           ) : item.status === 'IN_PROGRESS' ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200">
-                              <span className="size-1.5 rounded-full bg-sky-500 animate-pulse" />
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]">
+                              <span className="size-1.5 rounded-full bg-[#0284C7] animate-pulse" />
                               جارية الآن
                             </span>
                           ) : item.status === 'DONE' ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <CheckCircle2 className="size-3 text-emerald-600" />
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]">
+                              <CheckCircle2 className="size-3 text-[#16A34A]" />
                               منجزة
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-muted text-muted-foreground">
-                              <span className="size-1.5 rounded-full bg-muted-foreground" />
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium bg-slate-100 text-slate-500 border border-slate-200">
+                              <span className="size-1.5 rounded-full bg-slate-400" />
                               ملغاة
                             </span>
                           )}
                         </td>
 
                         {/* 7. الإجراءات */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             {/* More Options Popover Menu */}
                             <div className="relative">
@@ -682,7 +685,7 @@ export default function InterviewsListPage() {
                                   e.stopPropagation();
                                   setActiveMenuId(activeMenuId === item.id ? null : item.id);
                                 }}
-                                className="size-7 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted shadow-2xs transition-colors"
+                                className="size-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 shadow-xs transition-colors"
                                 title="خيارات إضافية"
                               >
                                 <MoreHorizontal className="size-3.5" />
@@ -691,11 +694,11 @@ export default function InterviewsListPage() {
                               {activeMenuId === item.id && (
                                 <div
                                   onClick={(e) => e.stopPropagation()}
-                                  className="absolute left-0 top-8 z-30 w-36 rounded-xl border border-border bg-card p-1 shadow-lg text-start"
+                                  className="absolute left-0 top-8 z-30 w-36 rounded-xl border border-slate-200 bg-white p-1 shadow-lg text-start"
                                 >
                                   <Link
                                     href={`/casework/interviews/${item.id}`}
-                                    className="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                                    className="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                                   >
                                     فتح المقابلة
                                   </Link>
@@ -706,7 +709,7 @@ export default function InterviewsListPage() {
                                         setCancelTarget(item.id);
                                         setActiveMenuId(null);
                                       }}
-                                      className="w-full text-start rounded-lg px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors"
+                                      className="w-full text-start rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
                                     >
                                       إلغاء المقابلة
                                     </button>
@@ -720,25 +723,25 @@ export default function InterviewsListPage() {
                               <button
                                 type="button"
                                 onClick={() => handleStartInterview(item.id)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-input bg-card px-3 py-1 text-xs font-semibold text-foreground hover:bg-muted shadow-2xs transition-colors"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
                               >
-                                <Play className="size-3 text-slate-500 fill-slate-500" />
+                                <Play className="size-3 text-slate-400 fill-slate-400" />
                                 بدء المقابلة
                               </button>
                             ) : item.status === 'IN_PROGRESS' ? (
                               <Link
                                 href={`/casework/interviews/${item.id}`}
-                                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90 shadow-2xs transition-colors"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] px-3 py-1 text-xs font-semibold text-white shadow-xs transition-colors"
                               >
-                                <ArrowUpLeft className="size-3" />
+                                <ArrowUpLeft className="size-3 text-white" />
                                 متابعة الجلسة
                               </Link>
                             ) : (
                               <Link
                                 href={`/casework/interviews/${item.id}`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-input bg-card px-3 py-1 text-xs font-semibold text-foreground hover:bg-muted shadow-2xs transition-colors"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
                               >
-                                <FileText className="size-3 text-slate-500" />
+                                <FileText className="size-3 text-slate-400" />
                                 عرض المحضر
                               </Link>
                             )}
@@ -770,18 +773,18 @@ export default function InterviewsListPage() {
       {/* New Interview Modal */}
       {newModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between shrink-0">
               <div>
-                <h2 className="text-lg font-bold text-foreground">برمجة مقابلة جديدة</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                <h2 className="text-lg font-bold text-slate-900">برمجة مقابلة جديدة</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
                   سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setNewModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                className="text-slate-400 hover:text-slate-700 text-lg px-2 py-1 rounded-md hover:bg-slate-100 transition-colors"
                 title="إغلاق"
               >
                 ✕
@@ -810,7 +813,7 @@ export default function InterviewsListPage() {
                     <OdooSeparator />
                     <OdooGroup title="المتابعة (اختياري)" colSpan={1}>
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-foreground">ربط بمتابعة قائمة</label>
+                        <label className="block text-xs font-semibold text-slate-800">ربط بمتابعة قائمة</label>
                         <OdooSelection
                           value={newFollowUpId === '' ? '' : String(newFollowUpId)}
                           onChange={(val) => handleFollowUpChange(val === '' ? '' : Number(val))}
@@ -835,7 +838,7 @@ export default function InterviewsListPage() {
                 <OdooGroup title="الطرف المستفيد" colSpan={1}>
                   {newKind === 'INDIVIDUAL' ? (
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground">التلميذ المعني</label>
+                      <label className="block text-xs font-semibold text-slate-800">التلميذ المعني</label>
                       <OdooMany2One
                         value={newStudentId ? String(newStudentId) : null}
                         onChange={(id) => {
@@ -849,7 +852,7 @@ export default function InterviewsListPage() {
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground">الفوج</label>
+                      <label className="block text-xs font-semibold text-slate-800">الفوج</label>
                       <OdooSelection
                         value={newGroupId === '' ? '' : String(newGroupId)}
                         onChange={(val) => setNewGroupId(val === '' ? '' : Number(val))}
@@ -860,9 +863,9 @@ export default function InterviewsListPage() {
                         }))}
                       />
                       {groups.length === 0 && (
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-slate-400">
                           لا توجد أفواج بعد: أنشئ فوجًا من{' '}
-                          <Link href="/casework/groups" className="underline text-primary">
+                          <Link href="/casework/groups" className="underline text-blue-600">
                             صفحة الأفواج
                           </Link>
                           .
@@ -876,7 +879,7 @@ export default function InterviewsListPage() {
 
                 <OdooGroup title="التفاصيل والبرمجة" colSpan={1}>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">التشخيص (اختياري)</label>
+                    <label className="block text-xs font-semibold text-slate-800">التشخيص (اختياري)</label>
                     <OdooSelection
                       value={newDiagnosisId === '' ? '' : String(newDiagnosisId)}
                       onChange={(val) => setNewDiagnosisId(val === '' ? '' : Number(val))}
@@ -889,7 +892,7 @@ export default function InterviewsListPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">
+                    <label className="block text-xs font-semibold text-slate-800">
                       تاريخ وتوقيت البرمجة (اختياري)
                     </label>
                     <OdooInput
@@ -901,7 +904,7 @@ export default function InterviewsListPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">
+                    <label className="block text-xs font-semibold text-slate-800">
                       ملاحظات أو هدف الجلسة
                     </label>
                     <OdooTextarea
@@ -915,18 +918,18 @@ export default function InterviewsListPage() {
                 </OdooGroup>
               </div>
 
-              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+              <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50/50 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setNewModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#0F172A] px-4 text-xs font-semibold text-white disabled:opacity-50 transition-colors"
                 >
                   {creating ? 'جاري الحفظ…' : 'إنشاء المقابلة'}
                 </button>

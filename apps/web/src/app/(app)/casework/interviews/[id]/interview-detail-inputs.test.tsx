@@ -217,4 +217,94 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
       }),
     );
   });
+
+  it('origin parity: handles "بدء المقابلة" (start), tab switching, and inline saves', async () => {
+    const user = userEvent.setup();
+    const interviewData = {
+      ...mockInterview,
+      diagnosisSnapshot: {
+        id: 99,
+        titleAr: 'صعوبة في مادة الرياضيات',
+        categoryAr: 'صعوبات تعلم',
+        supports: [],
+        supportStudents: [{ id: 5, nameAr: 'بطاقة الرياضيات للتلميذ' }],
+        supportCounselors: [{ id: 6, nameAr: 'دليل المستشار' }],
+        requiredProcedures: [{ id: 7, nameAr: 'إشعار الولي' }],
+        directionSheds: [{ id: 8, nameAr: 'توجيه خارجي' }],
+      },
+    };
+
+    apiFetchMock.mockImplementation((url: string, opts?: { method?: string; body?: string }) => {
+      if (url === '/interviews/101' && opts?.method === 'PATCH') {
+        return Promise.resolve({ ...interviewData, notes: 'ملاحظات محدثة' });
+      }
+      if (url === '/interviews/101') return Promise.resolve(interviewData);
+      if (url === '/interviews/101/start') {
+        return Promise.resolve({
+          ...interviewData,
+          status: 'IN_PROGRESS',
+          conductedAt: new Date().toISOString(),
+        });
+      }
+      if (url === '/interviews/101/select-supports') {
+        return Promise.resolve({ success: true });
+      }
+      return Promise.resolve({});
+    });
+
+    const { default: InterviewDetailPage } = await import('./page');
+    render(
+      <InterviewDetailPage
+        params={{ id: '101' } as unknown as Promise<{ id: string }>}
+      />,
+    );
+
+    await screen.findAllByText('أمين بن يحيى');
+
+    // 1. Verify "بدء المقابلة" button exists and calls /interviews/101/start
+    const startBtns = screen.getAllByRole('button', { name: /بدء المقابلة/i });
+    expect(startBtns.length).toBeGreaterThan(0);
+    await user.click(startBtns[startBtns.length - 1]!);
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/interviews/101/start',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    // 2. Tab switching to "أعراض التشخيص والسندات الإرشادية"
+    const supportsTab = screen.getByRole('tab', { name: /أعراض التشخيص والسندات الإرشادية/i });
+    await user.click(supportsTab);
+
+    // Verify sections in Tab 2
+    expect(screen.getByText('سندات المستشار')).toBeInTheDocument();
+    expect(screen.getByText('دليل المستشار')).toBeInTheDocument();
+
+    // Click "حفظ السندات المختارة"
+    const saveSupportsBtn = screen.getByRole('button', { name: /حفظ السندات المختارة/i });
+    await user.click(saveSupportsBtn);
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/interviews/101/select-supports',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"diagnosisId":99'),
+      }),
+    );
+
+    // 3. Tab switching to "الملاحظات والنتائج"
+    const notesTab = screen.getByRole('tab', { name: /الملاحظات والنتائج/i });
+    await user.click(notesTab);
+
+    expect(screen.getByText('ملاحظات المستشار وسير المقابلة')).toBeInTheDocument();
+
+    const saveNotesBtn = screen.getByRole('button', { name: /حفظ الملاحظات/i });
+    await user.click(saveNotesBtn);
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/interviews/101',
+      expect.objectContaining({
+        method: 'PATCH',
+      }),
+    );
+  });
 });

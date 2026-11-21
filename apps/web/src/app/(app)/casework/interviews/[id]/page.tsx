@@ -2,13 +2,28 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users } from 'lucide-react';
+import {
+  Users,
+  Play,
+  CheckCircle,
+  FileText,
+  Calendar,
+  Save,
+  Printer,
+  User,
+  GraduationCap,
+  Stethoscope,
+  BookOpen,
+  Compass,
+  AlertTriangle,
+} from 'lucide-react';
 import type {
   InterviewView,
   InterviewConductInput,
   InterviewUpdateInput,
   InterviewExport,
   InterviewOutcome,
+  SelectSupportsInput,
 } from '@oriachad/shared';
 import { formatClassCodeAr } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
@@ -18,7 +33,7 @@ import { OfflineCasework } from '@/lib/offline-casework';
 import { SyncPill } from '@/components/casework/SyncPill';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooSheet } from '@/components/odoo/OdooSheet';
+import { OdooSheet, type SheetTab } from '@/components/odoo/OdooSheet';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooConfirmDialog, OdooSignature } from '@/components/odoo/widgets';
 import {
@@ -56,12 +71,26 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [counselorSignature, setCounselorSignature] = useState<string | null>(null);
 
+  // Tab 2 interactive support selection state
+  const [tabSupportStudentIds, setTabSupportStudentIds] = useState<string[]>([]);
+  const [tabSupportCounselorIds, setTabSupportCounselorIds] = useState<string[]>([]);
+  const [tabRequiredProcedureIds, setTabRequiredProcedureIds] = useState<string[]>([]);
+  const [tabDirectionShedIds, setTabDirectionShedIds] = useState<string[]>([]);
+  const [savingSupports, setSavingSupports] = useState(false);
+
+  // Tab 3 inline notes state
+  const [inlineNotes, setInlineNotes] = useState('');
+  const [inlineConfidential, setInlineConfidential] = useState('');
+  const [inlineNextStep, setInlineNextStep] = useState('');
+  const [savingInlineNotes, setSavingInlineNotes] = useState(false);
+
   // Conduct form
   const [conductOpen, setConductOpen] = useState(false);
   const [conductOutcome, setConductOutcome] = useState<InterviewOutcome>('RESOLVED');
   const [conductNotes, setConductNotes] = useState('');
   const [conductConfidential, setConductConfidential] = useState('');
   const [conductNextStep, setConductNextStep] = useState('');
+  const [conductOpenNewInterview, setConductOpenNewInterview] = useState(false);
   const [conductTickedKeys, setConductTickedKeys] = useState<string[]>([]);
   const [conductSupportStudentIds, setConductSupportStudentIds] = useState<string[]>([]);
   const [conductSupportCounselorIds, setConductSupportCounselorIds] = useState<string[]>([]);
@@ -77,17 +106,33 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [editNextStep, setEditNextStep] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const syncResourceStates = (data: InterviewView) => {
+    const studentIds = (data.selectedResourceIds?.supportStudentIds ?? []).map(String);
+    const counselorIds = (data.selectedResourceIds?.supportCounselorIds ?? []).map(String);
+    const procedureIds = (data.selectedResourceIds?.requiredProcedureIds ?? []).map(String);
+    const directionIds = (data.selectedResourceIds?.directionShedIds ?? []).map(String);
+
+    setConductSupportStudentIds(studentIds);
+    setConductSupportCounselorIds(counselorIds);
+    setConductRequiredProcedureIds(procedureIds);
+    setConductDirectionShedIds(directionIds);
+
+    setTabSupportStudentIds(studentIds);
+    setTabSupportCounselorIds(counselorIds);
+    setTabRequiredProcedureIds(procedureIds);
+    setTabDirectionShedIds(directionIds);
+
+    setInlineNotes(data.notes ?? '');
+    setInlineConfidential(data.confidentialNotes ?? '');
+    setInlineNextStep(data.nextStep ?? '');
+  };
+
   const loadInterview = useCallback(() => {
     setLoading(true);
     apiFetch<InterviewView>(`/interviews/${interviewId}`)
       .then((data) => {
         setInterview(data);
-        if (data.selectedResourceIds) {
-          setConductSupportStudentIds((data.selectedResourceIds.supportStudentIds ?? []).map(String));
-          setConductSupportCounselorIds((data.selectedResourceIds.supportCounselorIds ?? []).map(String));
-          setConductRequiredProcedureIds((data.selectedResourceIds.requiredProcedureIds ?? []).map(String));
-          setConductDirectionShedIds((data.selectedResourceIds.directionShedIds ?? []).map(String));
-        }
+        syncResourceStates(data);
       })
       .catch((err: unknown) => {
         setMsg({
@@ -101,6 +146,88 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   useEffect(() => {
     loadInterview();
   }, [loadInterview]);
+
+  // Start interview action (Origin parity: doInterview)
+  const handleStart = async () => {
+    try {
+      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/start`, {
+        method: 'POST',
+      });
+      setInterview(updated);
+      setMsg({ type: 'ok', text: 'تم بدء المقابلة بنجاح وهي الآن جارية.' });
+    } catch (err: unknown) {
+      setMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'فشل بدء المقابلة.',
+      });
+    }
+  };
+
+  // Save selected supports interactively (Origin parity: selectSupports)
+  const handleSaveSupports = async () => {
+    if (!interview?.diagnosisSnapshot?.id) return;
+    setSavingSupports(true);
+    setMsg(null);
+    try {
+      const payload: SelectSupportsInput = {
+        diagnosisId: interview.diagnosisSnapshot.id,
+        supportStudentIds: tabSupportStudentIds.map(Number),
+        supportCounselorIds: tabSupportCounselorIds.map(Number),
+        requiredProcedureIds: tabRequiredProcedureIds.map(Number),
+        directionShedIds: tabDirectionShedIds.map(Number),
+      };
+      await apiFetch(`/interviews/${interviewId}/select-supports`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setInterview((prev) =>
+        prev
+          ? {
+              ...prev,
+              selectedResourceIds: {
+                supportStudentIds: payload.supportStudentIds,
+                supportCounselorIds: payload.supportCounselorIds,
+                requiredProcedureIds: payload.requiredProcedureIds,
+                directionShedIds: payload.directionShedIds,
+              },
+            }
+          : prev,
+      );
+      setMsg({ type: 'ok', text: 'تم حفظ السندات والإجراءات المختارة بنجاح.' });
+    } catch (err: unknown) {
+      setMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'فشل حفظ السندات والإجراءات.',
+      });
+    } finally {
+      setSavingSupports(false);
+    }
+  };
+
+  // Save inline notes (Origin parity: update-notes)
+  const handleSaveInlineNotes = async () => {
+    setSavingInlineNotes(true);
+    setMsg(null);
+    try {
+      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          notes: inlineNotes.trim() || null,
+          confidentialNotes: inlineConfidential.trim() || null,
+          nextStep: inlineNextStep.trim() || null,
+        }),
+      });
+      setInterview(updated);
+      setMsg({ type: 'ok', text: 'تم حفظ الملاحظات بنجاح.' });
+    } catch (err: unknown) {
+      setMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'فشل حفظ الملاحظات.',
+      });
+    } finally {
+      setSavingInlineNotes(false);
+    }
+  };
 
   const handleConduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,7 +252,20 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         method: 'POST',
         body: JSON.stringify(body),
       });
+
+      if (conductOpenNewInterview) {
+        try {
+          await apiFetch(`/interviews/${interviewId}/end`, {
+            method: 'POST',
+            body: JSON.stringify({ openNewInterview: true }),
+          });
+        } catch {
+          // ignore auto-clone secondary error
+        }
+      }
+
       setInterview(updated);
+      syncResourceStates(updated);
       setConductOpen(false);
       setMsg({ type: 'ok', text: 'تم تسجيل إنجاز المقابلة بنجاح.' });
     } catch (err: unknown) {
@@ -182,6 +322,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         body: JSON.stringify(body),
       });
       setInterview(updated);
+      syncResourceStates(updated);
       setEditOpen(false);
       setMsg({ type: 'ok', text: 'تم حفظ التعديلات بنجاح.' });
     } catch (err: unknown) {
@@ -260,7 +401,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     } catch (err: unknown) {
       setMsg({
         type: 'err',
-        text: err instanceof Error ? err.message : 'فشل تحميل بيانات الطباعة.',
+        text: err instanceof Error ? err.message : 'تعذّر إعداد وثيقة الطباعة.',
       });
     }
   };
@@ -294,14 +435,315 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
   const outcomeLabel = (o: string) =>
     o === 'RESOLVED' ? 'تم الحل' : o === 'CONTINUE' ? 'متابعة' : 'تحويل';
+
   const statusLabel =
-    interview.status === 'DONE' ? 'منجزة' : interview.status === 'CANCELLED' ? 'ملغاة' : 'مبرمجة';
+    interview.status === 'DONE'
+      ? 'منجزة'
+      : interview.status === 'IN_PROGRESS'
+        ? 'جارية'
+        : interview.status === 'CANCELLED'
+          ? 'ملغاة'
+          : 'مبرمجة';
+
   const statusColor =
     interview.status === 'DONE'
       ? 'bg-emerald-100 text-emerald-800'
-      : interview.status === 'CANCELLED'
-        ? 'bg-gray-100 text-gray-600'
-        : 'bg-amber-100 text-amber-800';
+      : interview.status === 'IN_PROGRESS'
+        ? 'bg-sky-100 text-sky-800'
+        : interview.status === 'CANCELLED'
+          ? 'bg-gray-100 text-gray-600'
+          : 'bg-amber-100 text-amber-800';
+
+  const ribbonConfig =
+    interview.status === 'CANCELLED'
+      ? { text: 'ملغاة', variant: 'danger' as const }
+      : interview.status === 'IN_PROGRESS'
+        ? { text: 'جارية', variant: 'info' as const }
+        : interview.status === 'DONE'
+          ? { text: 'منجزة', variant: 'success' as const }
+          : undefined;
+
+  // 3-Tab Workspace Setup (Matching Origin Project Details View)
+  const notebookTabs: SheetTab[] = [
+    {
+      id: 'target',
+      label: 'التلميذ / المجموعة',
+      content: (
+        <div className="space-y-4 pt-2">
+          {interview.student ? (
+            <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <User className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-foreground">
+                      {interview.student.fullName}
+                    </h3>
+                    <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                      {interview.student.classCode && (
+                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                          <GraduationCap className="h-3.5 w-3.5" />
+                          {formatClassCodeAr(interview.student.classCode)}
+                        </span>
+                      )}
+                      <span>• المعرّف: #{interview.student.id}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/casework/cards/${interview.student.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    بطاقة التلميذ
+                  </Link>
+                  <Link
+                    href={`/students/${interview.student.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                  >
+                    الملف المدرسي
+                  </Link>
+                </div>
+              </div>
+
+              {interview.attendance && interview.attendance.length > 0 && (
+                <div className="mt-4">
+                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">أعضاء الفوج الحاضرون</h4>
+                  <div className="divide-y divide-border rounded-lg border border-border">
+                    {interview.attendance.map((a) => (
+                      <div key={a.studentId} className="flex items-center justify-between px-3 py-2 text-xs">
+                        <span className="font-medium text-foreground">{a.fullName ?? `#${a.studentId}`}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                          }`}
+                        >
+                          {a.present ? 'حاضر' : 'غائب'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground text-sm">
+              لا يوجد طالب أو فوج مسند لهذه المقابلة.
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'supports',
+      label: 'أعراض التشخيص والسندات الإرشادية',
+      content: (
+        <div className="space-y-5 pt-2">
+          {interview.diagnosisSnapshot ? (
+            <div className="space-y-4">
+              {/* Diagnosis Header Card */}
+              <div className="rounded-xl border border-border bg-muted/20 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="inline-block rounded-md bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-800 mb-1">
+                      {interview.diagnosisSnapshot.categoryAr}
+                    </span>
+                    <h3 className="text-sm font-bold text-foreground">
+                      مظهر التشخيص: {interview.diagnosisSnapshot.titleAr}
+                    </h3>
+                  </div>
+                  {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                    <button
+                      type="button"
+                      onClick={handleSaveSupports}
+                      disabled={savingSupports}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {savingSupports ? 'جاري الحفظ…' : 'حفظ السندات المختارة'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 4 Interactive Support Groups (Origin Parity) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* 1. سندات التلميذ */}
+                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+                  <div className="flex items-center gap-2 border-b border-border pb-2">
+                    <BookOpen className="h-4 w-4 text-blue-600" />
+                    <h4 className="text-xs font-bold text-foreground">سندات التلميذ</h4>
+                    <span className="text-[10px] text-muted-foreground">
+                      ({interview.diagnosisSnapshot.supportStudents?.length ?? 0})
+                    </span>
+                  </div>
+                  {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 ? (
+                    <OdooMany2ManyCheckboxes
+                      options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
+                        value: String(s.id),
+                        label: s.nameAr,
+                      }))}
+                      selectedValues={tabSupportStudentIds}
+                      onChange={setTabSupportStudentIds}
+                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground py-2">لا توجد سندات تلميذ مدرجة لهذا التشخيص.</p>
+                  )}
+                </div>
+
+                {/* 2. سندات المستشار */}
+                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+                  <div className="flex items-center gap-2 border-b border-border pb-2">
+                    <User className="h-4 w-4 text-purple-600" />
+                    <h4 className="text-xs font-bold text-foreground">سندات المستشار</h4>
+                    <span className="text-[10px] text-muted-foreground">
+                      ({interview.diagnosisSnapshot.supportCounselors?.length ?? 0})
+                    </span>
+                  </div>
+                  {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 ? (
+                    <OdooMany2ManyCheckboxes
+                      options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
+                        value: String(s.id),
+                        label: s.nameAr,
+                      }))}
+                      selectedValues={tabSupportCounselorIds}
+                      onChange={setTabSupportCounselorIds}
+                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground py-2">لا توجد سندات مستشار مدرجة لهذا التشخيص.</p>
+                  )}
+                </div>
+
+                {/* 3. الإجراءات المطلوبة */}
+                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+                  <div className="flex items-center gap-2 border-b border-border pb-2">
+                    <Stethoscope className="h-4 w-4 text-amber-600" />
+                    <h4 className="text-xs font-bold text-foreground">الإجراءات المطلوبة</h4>
+                    <span className="text-[10px] text-muted-foreground">
+                      ({interview.diagnosisSnapshot.requiredProcedures?.length ?? 0})
+                    </span>
+                  </div>
+                  {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 ? (
+                    <OdooMany2ManyCheckboxes
+                      options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
+                        value: String(p.id),
+                        label: p.nameAr,
+                      }))}
+                      selectedValues={tabRequiredProcedureIds}
+                      onChange={setTabRequiredProcedureIds}
+                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground py-2">لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص.</p>
+                  )}
+                </div>
+
+                {/* 4. التوجيهات الإرشادية */}
+                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+                  <div className="flex items-center gap-2 border-b border-border pb-2">
+                    <Compass className="h-4 w-4 text-emerald-600" />
+                    <h4 className="text-xs font-bold text-foreground">التوجيهات الإرشادية</h4>
+                    <span className="text-[10px] text-muted-foreground">
+                      ({interview.diagnosisSnapshot.directionSheds?.length ?? 0})
+                    </span>
+                  </div>
+                  {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 ? (
+                    <OdooMany2ManyCheckboxes
+                      options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
+                        value: String(d.id),
+                        label: d.nameAr,
+                      }))}
+                      selectedValues={tabDirectionShedIds}
+                      onChange={setTabDirectionShedIds}
+                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground py-2">لا توجد توجيهات إرشادية مدرجة لهذا التشخيص.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground text-sm">
+              لم يتم ربط تشخيص بهذه المقابلة.
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'notes',
+      label: 'الملاحظات والنتائج',
+      content: (
+        <div className="space-y-4 pt-2">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <h4 className="text-xs font-bold text-foreground">ملاحظات المستشار وسير المقابلة</h4>
+            {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+              <button
+                type="button"
+                onClick={handleSaveInlineNotes}
+                disabled={savingInlineNotes}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingInlineNotes ? 'جاري الحفظ…' : 'حفظ الملاحظات'}
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-foreground">ملاحظات عامة</label>
+              <OdooTextarea
+                rows={4}
+                value={inlineNotes}
+                onChange={(e) => setInlineNotes(e.target.value)}
+                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                placeholder="أدخل الملاحظات والتوصيات الناتجة عن المقابلة..."
+              />
+            </div>
+
+            <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1">
+              <div className="flex items-center gap-1.5 text-red-800 text-xs font-semibold">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                <span>ملاحظات سرية (للمستشار فقط، لا تظهر في التقارير المطبوعة)</span>
+              </div>
+              <OdooTextarea
+                rows={2}
+                value={inlineConfidential}
+                onChange={(e) => setInlineConfidential(e.target.value)}
+                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                placeholder="ملاحظات حساسة أو شخصية..."
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-foreground">الخطوة التالية</label>
+              <OdooTextarea
+                rows={2}
+                value={inlineNextStep}
+                onChange={(e) => setInlineNextStep(e.target.value)}
+                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                placeholder="الإجراء القادم أو موعد الجلسة التالية..."
+              />
+            </div>
+
+            <div className="pt-2">
+              <p className="text-xs text-muted-foreground">
+                يمكن للمستشار التوقيع إلكترونياً على محضر المقابلة في أسفل الصفحة.
+              </p>
+            </div>
+          </div>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -313,35 +755,30 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         ]}
         primaryAction={
           interview.status === 'SCHEDULED'
-            ? { label: 'إجراء المقابلة', onClick: () => setConductOpen(true) }
-            : undefined
+            ? { label: 'بدء المقابلة', onClick: handleStart }
+            : interview.status === 'IN_PROGRESS'
+              ? { label: 'تسجيل الإنجاز', onClick: () => setConductOpen(true) }
+              : undefined
         }
       />
 
       <OdooSheet
-        ribbon={
-          interview.status === 'CANCELLED'
-            ? { text: 'ملغاة', variant: 'danger' }
-            : undefined
-        }
+        ribbon={ribbonConfig}
         stages={[
           { id: 'SCHEDULED', label: 'مبرمجة' },
-          { id: 'CONDUCT', label: 'قيد الإجراء' },
+          { id: 'IN_PROGRESS', label: 'جارية' },
           { id: 'DONE', label: 'منجزة' },
           { id: 'CANCELLED', label: 'ملغاة' },
         ]}
-        activeStageId={
-          interview.status === 'DONE'
-            ? 'DONE'
-            : interview.status === 'CANCELLED'
-              ? 'CANCELLED'
-              : conductOpen
-                ? 'CONDUCT'
-                : 'SCHEDULED'
-        }
+        activeStageId={interview.status}
         onStageChange={(stageId) => {
-          if (stageId === 'CONDUCT' && interview.status === 'SCHEDULED') setConductOpen(true);
+          if (stageId === 'IN_PROGRESS' && interview.status === 'SCHEDULED') {
+            handleStart();
+          } else if (stageId === 'DONE' && (interview.status === 'SCHEDULED' || interview.status === 'IN_PROGRESS')) {
+            setConductOpen(true);
+          }
         }}
+        tabs={notebookTabs}
         smartButtons={
           interview.studentId
             ? [
@@ -360,7 +797,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
           <div>
             <h1 className="mt-1 text-2xl font-bold text-foreground">
-              المقابلة رقم {interview.formattedNumber ?? `#${interview.number}`}
+              تنفيذ إجراء المقابلات الإرشادية رقم {interview.formattedNumber ?? `#${interview.number}`}
             </h1>
             <div className="mt-1 flex items-center gap-2">
               <span
@@ -380,7 +817,8 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
               <SyncPill onSynced={loadInterview} />
             </div>
           </div>
-          <div className="flex gap-2">
+
+          <div className="flex flex-wrap gap-2">
             {interview.followUpId ? (
               <Link
                 href={`/casework/follow-ups/${interview.followUpId}`}
@@ -427,21 +865,25 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </>
               )
             )}
+
             <button
               type="button"
               onClick={handlePrint}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
             >
+              <Printer className="h-4 w-4" />
               طباعة
             </button>
+
             {interview.status === 'SCHEDULED' && (
               <>
                 <button
                   type="button"
-                  onClick={openEditForm}
-                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                  onClick={handleStart}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
                 >
-                  تعديل
+                  <Play className="h-4 w-4" />
+                  بدء المقابلة
                 </button>
                 <button
                   type="button"
@@ -452,6 +894,13 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </button>
                 <button
                   type="button"
+                  onClick={openEditForm}
+                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  تعديل
+                </button>
+                <button
+                  type="button"
                   onClick={() => setCancelConfirmOpen(true)}
                   className="rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
                 >
@@ -459,6 +908,34 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </button>
               </>
             )}
+
+            {interview.status === 'IN_PROGRESS' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setConductOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  تسجيل الإنجاز
+                </button>
+                <button
+                  type="button"
+                  onClick={openEditForm}
+                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  تعديل
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCancelConfirmOpen(true)}
+                  className="rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  إلغاء
+                </button>
+              </>
+            )}
+
             {interview.status === 'DONE' && (
               <button
                 type="button"
@@ -483,225 +960,60 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           </div>
         )}
 
-        {/* Details Section inside OdooGroup */}
-        <div className="space-y-6 pt-4">
-          <OdooGroup title="معلومات المقابلة">
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {interview.student && (
-                <div>
-                  <dt className="text-xs font-medium text-muted-foreground">التلميذ المعني</dt>
-                  <dd className="mt-1 text-sm text-foreground">
-                    <Link
-                      href={`/students/${interview.student.id}`}
-                      className="text-primary hover:underline font-medium"
-                    >
-                      {interview.student.fullName}
-                    </Link>
-                    {interview.student.classCode && (
-                      <span className="ms-2 text-xs text-muted-foreground">
-                        ({formatClassCodeAr(interview.student.classCode)})
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              )}
-              {interview.scheduledAt && (
-                <div>
-                  <dt className="text-xs font-medium text-muted-foreground">تاريخ البرمجة</dt>
-                  <dd className="mt-1 text-sm text-foreground tabular-nums">
-                    {new Date(interview.scheduledAt).toLocaleString('ar-DZ')}
-                  </dd>
-                </div>
-              )}
-              {interview.conductedAt && (
-                <div>
-                  <dt className="text-xs font-medium text-muted-foreground">تاريخ الإنجاز</dt>
-                  <dd className="mt-1 text-sm text-foreground tabular-nums">
-                    {new Date(interview.conductedAt).toLocaleString('ar-DZ')}
-                  </dd>
-                </div>
-              )}
-              {interview.outcome && (
-                <div>
-                  <dt className="text-xs font-medium text-muted-foreground">النتيجة</dt>
-                  <dd className="mt-1 text-sm text-foreground">{outcomeLabel(interview.outcome)}</dd>
-                </div>
-              )}
-              <div>
-                <dt className="text-xs font-medium text-muted-foreground">تاريخ الإنشاء</dt>
-                <dd className="mt-1 text-sm text-foreground tabular-nums">
-                  {new Date(interview.createdAt).toLocaleString('ar-DZ')}
-                </dd>
+        {/* Top Metadata Cards (Origin Parity: Info Cards) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 pb-4">
+          <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-700 shrink-0">
+              <Calendar className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">تاريخ المقابلة</div>
+              <div className="text-sm font-semibold text-foreground">
+                {interview.conductedAt
+                  ? new Date(interview.conductedAt).toLocaleDateString('ar-DZ')
+                  : interview.scheduledAt
+                    ? new Date(interview.scheduledAt).toLocaleDateString('ar-DZ')
+                    : 'لم يحدد بعد'}
               </div>
-            </dl>
-          </OdooGroup>
+            </div>
+          </div>
 
-          <OdooSeparator />
+          <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+              <Stethoscope className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">التشخيص</div>
+              <div className="text-sm font-semibold text-foreground truncate max-w-[200px]">
+                {interview.diagnosisSnapshot?.titleAr || interview.diagnosisSnapshot?.categoryAr || 'غير محدد'}
+              </div>
+            </div>
+          </div>
 
-          {/* Diagnosis Snapshot */}
-          {interview.diagnosisSnapshot && (
-            <>
-              <OdooGroup title="التشخيص المحدد">
-                <div>
-                  <p className="text-sm font-medium text-foreground">
-                    {interview.diagnosisSnapshot.titleAr}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{interview.diagnosisSnapshot.categoryAr}</p>
-                </div>
-                {interview.tickedSupportKeys.length > 0 &&
-                  interview.diagnosisSnapshot.supports.length > 0 && (
-                    <div className="mt-3 space-y-1.5">
-                      <h3 className="text-xs font-medium text-foreground">الدعامات المحددة</h3>
-                      <OdooMany2ManyCheckboxes
-                        options={interview.diagnosisSnapshot.supports.map((s) => ({
-                          value: s.key,
-                          label: s.titleAr,
-                        }))}
-                        selectedValues={interview.tickedSupportKeys}
-                        onChange={() => undefined}
-                        disabled
-                      />
-                    </div>
-                  )}
+          <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 shrink-0">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">نوع المقابلة</div>
+              <div className="text-sm font-semibold text-foreground">
+                {interview.kind === 'INDIVIDUAL' ? 'فردية مع التلميذ' : 'جماعية مع الفوج'}
+              </div>
+            </div>
+          </div>
+        </div>
 
-                {/* Selected Student Resources */}
-                {interview.status === 'DONE' && (interview.selectedResourceIds?.supportStudentIds?.length ?? 0) > 0 && (
-                  <div className="mt-3 space-y-1.5">
-                    <h4 className="text-xs font-medium text-foreground">دعامات التلميذ المطبقة</h4>
-                    <div className="space-y-1">
-                      {interview.selectedResourceIds.supportStudentIds.map((id) => {
-                        const res = interview.diagnosisSnapshot?.supportStudents?.find((s) => s.id === id);
-                        return (
-                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
-                            {res ? res.nameAr : `مورد #${id}`}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+        {interview.parentId && (
+          <div className="rounded-lg border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground flex items-center gap-2">
+            <span>متابعة للمقابلة السابقة:</span>
+            <Link href={`/casework/interviews/${interview.parentId}`} className="font-semibold text-primary hover:underline">
+              المقابلة #{interview.parentId}
+            </Link>
+          </div>
+        )}
 
-                {/* Selected Counselor Resources */}
-                {interview.status === 'DONE' && (interview.selectedResourceIds?.supportCounselorIds?.length ?? 0) > 0 && (
-                  <div className="mt-3 space-y-1.5">
-                    <h4 className="text-xs font-medium text-foreground">دعامات المستشار المطبقة</h4>
-                    <div className="space-y-1">
-                      {interview.selectedResourceIds.supportCounselorIds.map((id) => {
-                        const res = interview.diagnosisSnapshot?.supportCounselors?.find((s) => s.id === id);
-                        return (
-                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
-                            {res ? res.nameAr : `مورد #${id}`}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Selected Required Procedures */}
-                {interview.status === 'DONE' && (interview.selectedResourceIds?.requiredProcedureIds?.length ?? 0) > 0 && (
-                  <div className="mt-3 space-y-1.5">
-                    <h4 className="text-xs font-medium text-foreground">الإجراءات المتخذة</h4>
-                    <div className="space-y-1">
-                      {interview.selectedResourceIds.requiredProcedureIds.map((id) => {
-                        const res = interview.diagnosisSnapshot?.requiredProcedures?.find((p) => p.id === id);
-                        return (
-                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
-                            {res ? res.nameAr : `إجراء #${id}`}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Selected Direction Sheds */}
-                {interview.status === 'DONE' && (interview.selectedResourceIds?.directionShedIds?.length ?? 0) > 0 && (
-                  <div className="mt-3 space-y-1.5">
-                    <h4 className="text-xs font-medium text-foreground">التوجيهات المعتمدة</h4>
-                    <div className="space-y-1">
-                      {interview.selectedResourceIds.directionShedIds.map((id) => {
-                        const res = interview.diagnosisSnapshot?.directionSheds?.find((d) => d.id === id);
-                        return (
-                          <div key={id} className="text-xs p-1.5 rounded bg-muted/40 border border-border">
-                            {res ? res.nameAr : `توجيه #${id}`}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </OdooGroup>
-              <OdooSeparator />
-            </>
-          )}
-
-          {/* Notes */}
-          {(interview.notes || interview.confidentialNotes) && (
-            <>
-              <OdooGroup title="الملاحظات">
-                {interview.notes && (
-                  <div>
-                    <p className="whitespace-pre-wrap text-sm text-foreground">{interview.notes}</p>
-                  </div>
-                )}
-                {interview.confidentialNotes && (
-                  <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-4">
-                    <h3 className="text-sm font-medium text-red-800">ملاحظات سرية</h3>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-red-700">
-                      {interview.confidentialNotes}
-                    </p>
-                  </div>
-                )}
-              </OdooGroup>
-              <OdooSeparator />
-            </>
-          )}
-
-          {/* Next Step */}
-          {interview.nextStep && (
-            <>
-              <OdooGroup title="الخطوة التالية">
-                <p className="text-sm text-foreground">{interview.nextStep}</p>
-              </OdooGroup>
-              <OdooSeparator />
-            </>
-          )}
-
-          {/* Attendance (group interviews) */}
-          {interview.attendance && interview.attendance.length > 0 && (
-            <>
-              <OdooGroup title="سجل الحضور">
-                <table className="min-w-full divide-y divide-border text-right text-sm">
-                  <thead className="bg-muted/40 text-xs font-semibold text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2">التلميذ</th>
-                      <th className="px-4 py-2">الحضور</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {interview.attendance.map((a) => (
-                      <tr key={a.studentId}>
-                        <td className="px-4 py-2 text-foreground">{a.fullName ?? `#${a.studentId}`}</td>
-                        <td className="px-4 py-2">
-                          <span
-                            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                              a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-                            }`}
-                          >
-                            {a.present ? 'حاضر' : 'غائب'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </OdooGroup>
-              <OdooSeparator />
-            </>
-          )}
-
-          {/* Signature Pad */}
+        {/* Signature Pad */}
+        <div className="pt-2">
           <OdooGroup title="توقيع المشرف / المستشار">
             <OdooSignature
               value={counselorSignature}
@@ -741,170 +1053,183 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
             <form onSubmit={handleConduct} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
                 <OdooGroup title="تقييم المقابلة والنتيجة" colSpan={1}>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-foreground">النتيجة</label>
-                  <div>
-                    <OdooBadgeSelect
-                      options={OUTCOME_OPTIONS}
-                      value={conductOutcome}
-                      onChange={(val) => setConductOutcome(val as InterviewOutcome)}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">النتيجة</label>
+                    <div>
+                      <OdooBadgeSelect
+                        options={OUTCOME_OPTIONS}
+                        value={conductOutcome}
+                        onChange={(val) => setConductOutcome(val as InterviewOutcome)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Origin parity: autoClone continuation checkbox */}
+                  <div className="pt-2">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={conductOpenNewInterview}
+                        onChange={(e) => setConductOpenNewInterview(e.target.checked)}
+                        className="rounded border-input text-primary focus:ring-ring"
+                      />
+                      <span>إنشاء مقابلة متابعة تلقائياً (تكرار / متابعة لاحقة)</span>
+                    </label>
+                  </div>
+                </OdooGroup>
+
+                {/* Resource & Support Sections if snapshot has any */}
+                {interview.diagnosisSnapshot && (
+                  ((interview.diagnosisSnapshot.supports?.length ?? 0) > 0 ||
+                    (interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 ||
+                    (interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 ||
+                    (interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 ||
+                    (interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0)
+                ) && (
+                  <>
+                    <OdooSeparator />
+                    <OdooGroup title="الدعامات والتدابير المعتمدة أثناء المقابلة" colSpan={2}>
+                      {interview.diagnosisSnapshot.supports.length > 0 && (
+                        <div className="space-y-1.5 col-span-full">
+                          <label className="block text-xs font-semibold text-foreground">
+                            الدعامات المنفذة
+                          </label>
+                          <OdooMany2ManyCheckboxes
+                            options={interview.diagnosisSnapshot.supports.map((s) => ({
+                              value: s.key,
+                              label: s.titleAr,
+                            }))}
+                            selectedValues={conductTickedKeys}
+                            onChange={setConductTickedKeys}
+                          />
+                        </div>
+                      )}
+
+                      {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
+                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                          <label className="block text-xs font-semibold text-foreground">
+                            دعامات التلميذ المنفذة
+                          </label>
+                          <OdooMany2ManyCheckboxes
+                            options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
+                              value: String(s.id),
+                              label: s.nameAr,
+                            }))}
+                            selectedValues={conductSupportStudentIds}
+                            onChange={setConductSupportStudentIds}
+                          />
+                        </div>
+                      )}
+
+                      {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
+                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                          <label className="block text-xs font-semibold text-foreground">
+                            دعامات المستشار المنفذة
+                          </label>
+                          <OdooMany2ManyCheckboxes
+                            options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
+                              value: String(s.id),
+                              label: s.nameAr,
+                            }))}
+                            selectedValues={conductSupportCounselorIds}
+                            onChange={setConductSupportCounselorIds}
+                          />
+                        </div>
+                      )}
+
+                      {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
+                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                          <label className="block text-xs font-semibold text-foreground">
+                            الإجراءات المطلوبة المتخذة
+                          </label>
+                          <OdooMany2ManyCheckboxes
+                            options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
+                              value: String(p.id),
+                              label: p.nameAr,
+                            }))}
+                            selectedValues={conductRequiredProcedureIds}
+                            onChange={setConductRequiredProcedureIds}
+                          />
+                        </div>
+                      )}
+
+                      {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
+                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
+                          <label className="block text-xs font-semibold text-foreground">
+                            التوجيهات المعتمدة
+                          </label>
+                          <OdooMany2ManyCheckboxes
+                            options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
+                              value: String(d.id),
+                              label: d.nameAr,
+                            }))}
+                            selectedValues={conductDirectionShedIds}
+                            onChange={setConductDirectionShedIds}
+                          />
+                        </div>
+                      )}
+                    </OdooGroup>
+                  </>
+                )}
+
+                <OdooSeparator />
+
+                <OdooGroup title="الملاحظات والتوصيات" colSpan={1}>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
+                    <OdooTextarea
+                      rows={3}
+                      value={conductNotes}
+                      onChange={(e) => setConductNotes(e.target.value)}
+                      onClear={() => setConductNotes('')}
+                      placeholder="ملاحظات حول سير المقابلة والتفاعل..."
                     />
                   </div>
-                </div>
-              </OdooGroup>
 
-              {/* Resource & Support Sections if snapshot has any */}
-              {interview.diagnosisSnapshot && (
-                ((interview.diagnosisSnapshot.supports?.length ?? 0) > 0 ||
-                 (interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 ||
-                 (interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 ||
-                 (interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 ||
-                 (interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0)
-              ) && (
-                <>
-                  <OdooSeparator />
-                  <OdooGroup title="الدعامات والتدابير المعتمدة أثناء المقابلة" colSpan={2}>
-                    {interview.diagnosisSnapshot.supports.length > 0 && (
-                      <div className="space-y-1.5 col-span-full">
-                        <label className="block text-xs font-semibold text-foreground">
-                          الدعامات المنفذة
-                        </label>
-                        <OdooMany2ManyCheckboxes
-                          options={interview.diagnosisSnapshot.supports.map((s) => ({
-                            value: s.key,
-                            label: s.titleAr,
-                          }))}
-                          selectedValues={conductTickedKeys}
-                          onChange={setConductTickedKeys}
-                        />
-                      </div>
-                    )}
+                  <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
+                    <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
+                    <OdooTextarea
+                      rows={2}
+                      value={conductConfidential}
+                      onChange={(e) => setConductConfidential(e.target.value)}
+                      onClear={() => setConductConfidential('')}
+                      placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة…"
+                    />
+                  </div>
 
-                    {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
-                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                        <label className="block text-xs font-semibold text-foreground">
-                          دعامات التلميذ المنفذة
-                        </label>
-                        <OdooMany2ManyCheckboxes
-                          options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
-                            value: String(s.id),
-                            label: s.nameAr,
-                          }))}
-                          selectedValues={conductSupportStudentIds}
-                          onChange={setConductSupportStudentIds}
-                        />
-                      </div>
-                    )}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
+                    <OdooTextarea
+                      rows={2}
+                      value={conductNextStep}
+                      onChange={(e) => setConductNextStep(e.target.value)}
+                      onClear={() => setConductNextStep('')}
+                      placeholder="الإجراء أو المتابعة القادمة..."
+                    />
+                  </div>
+                </OdooGroup>
+              </div>
 
-                    {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
-                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                        <label className="block text-xs font-semibold text-foreground">
-                          دعامات المستشار المنفذة
-                        </label>
-                        <OdooMany2ManyCheckboxes
-                          options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
-                            value: String(s.id),
-                            label: s.nameAr,
-                          }))}
-                          selectedValues={conductSupportCounselorIds}
-                          onChange={setConductSupportCounselorIds}
-                        />
-                      </div>
-                    )}
-
-                    {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
-                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                        <label className="block text-xs font-semibold text-foreground">
-                          الإجراءات المطلوبة المتخذة
-                        </label>
-                        <OdooMany2ManyCheckboxes
-                          options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
-                            value: String(p.id),
-                            label: p.nameAr,
-                          }))}
-                          selectedValues={conductRequiredProcedureIds}
-                          onChange={setConductRequiredProcedureIds}
-                        />
-                      </div>
-                    )}
-
-                    {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
-                      <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                        <label className="block text-xs font-semibold text-foreground">
-                          التوجيهات المعتمدة
-                        </label>
-                        <OdooMany2ManyCheckboxes
-                          options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
-                            value: String(d.id),
-                            label: d.nameAr,
-                          }))}
-                          selectedValues={conductDirectionShedIds}
-                          onChange={setConductDirectionShedIds}
-                        />
-                      </div>
-                    )}
-                  </OdooGroup>
-                </>
-              )}
-
-              <OdooSeparator />
-
-              <OdooGroup title="الملاحظات والتوصيات" colSpan={1}>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
-                  <OdooTextarea
-                    rows={3}
-                    value={conductNotes}
-                    onChange={(e) => setConductNotes(e.target.value)}
-                    onClear={() => setConductNotes('')}
-                    placeholder="ملاحظات حول سير المقابلة والتفاعل..."
-                  />
-                </div>
-
-                <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
-                  <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
-                  <OdooTextarea
-                    rows={2}
-                    value={conductConfidential}
-                    onChange={(e) => setConductConfidential(e.target.value)}
-                    onClear={() => setConductConfidential('')}
-                    placeholder="هذه الملاحظات لا تظهر في التقارير المطبوعة…"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
-                  <OdooTextarea
-                    rows={2}
-                    value={conductNextStep}
-                    onChange={(e) => setConductNextStep(e.target.value)}
-                    onClear={() => setConductNextStep('')}
-                    placeholder="الإجراء أو المتابعة القادمة..."
-                  />
-                </div>
-              </OdooGroup>
-            </div>
-
-            <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setConductOpen(false)}
-                className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-              >
-                إلغاء
-              </button>
-              <button
-                type="submit"
-                disabled={conducting}
-                className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
-              >
-                {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
-              </button>
-            </div>
-          </form>
+              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConductOpen(false)}
+                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={conducting}
+                  className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                >
+                  {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </div>
-    )}
+      )}
 
       {/* Edit Modal */}
       {editOpen && (

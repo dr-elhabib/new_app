@@ -39,6 +39,12 @@ import {
 } from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
 
@@ -119,7 +125,6 @@ export default function InterviewsListPage() {
   const [newFollowUpId, setNewFollowUpId] = useState<number | ''>('');
 
   const [cancelTarget, setCancelTarget] = useState<number | null>(null);
-  const [activeMenuId, setActiveMenuId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -300,7 +305,7 @@ export default function InterviewsListPage() {
   }, [interviews, quickFilter, search]);
 
   return (
-    <div className="space-y-5" onClick={() => setActiveMenuId(null)}>
+    <div className="space-y-5">
       {/* 1. Header Section */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -725,46 +730,39 @@ export default function InterviewsListPage() {
                               </Link>
                             )}
 
-                            {/* More Options Popover Menu */}
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveMenuId(activeMenuId === item.id ? null : item.id);
-                                }}
-                                className="size-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 shadow-xs transition-colors"
-                                title="خيارات إضافية"
-                              >
-                                <MoreHorizontal className="size-3.5" />
-                              </button>
-
-                              {activeMenuId === item.id && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="absolute left-0 top-8 z-30 w-36 rounded-xl border border-slate-200 bg-white p-1 shadow-lg text-start"
+                            {/* More Options Popover Menu via Portal to prevent clipping/scrollbars */}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  className="size-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 shadow-xs transition-colors"
+                                  title="خيارات إضافية"
                                 >
+                                  <MoreHorizontal className="size-3.5" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="w-36 rounded-xl border border-slate-200 bg-white p-1 shadow-lg text-start z-50"
+                              >
+                                <DropdownMenuItem asChild>
                                   <Link
                                     href={`/casework/interviews/${item.id}`}
-                                    className="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                                    className="w-full block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                                   >
                                     فتح المقابلة
                                   </Link>
-                                  {item.status !== 'CANCELLED' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setCancelTarget(item.id);
-                                        setActiveMenuId(null);
-                                      }}
-                                      className="w-full text-start rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
-                                    >
-                                      إلغاء المقابلة
-                                    </button>
-                                  )}
-                                </div>
-                              )}
-                            </div>
+                                </DropdownMenuItem>
+                                {item.status !== 'CANCELLED' && (
+                                  <DropdownMenuItem
+                                    onClick={() => setCancelTarget(item.id)}
+                                    className="w-full text-start rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
+                                  >
+                                    إلغاء المقابلة
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </td>
                       </tr>

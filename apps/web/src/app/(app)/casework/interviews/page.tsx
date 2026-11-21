@@ -6,8 +6,10 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowUpLeft,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Download,
   FileText,
   FolderClosed,
@@ -19,13 +21,19 @@ import {
   Radio,
   Search,
   Sparkles,
+  Stethoscope,
+  User,
+  Users,
+  X,
 } from 'lucide-react';
 import type {
+  ClassRow,
   DiagnosisView,
   FollowUpRow,
   GroupRow,
   GroupView,
   InterviewView,
+  StudentSearchResult,
 } from '@oriachad/shared';
 import { InterviewKanban } from '@/components/odoo/InterviewKanban';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
@@ -45,6 +53,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SearchSelection, type SearchSelectionOption } from '@/components/ui/form/search-selection';
 import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
 
@@ -112,13 +121,30 @@ export default function InterviewsListPage() {
   // Create modal state
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [newKind, setNewKind] = useState<'INDIVIDUAL' | 'GROUP'>('INDIVIDUAL');
-  const [newScheduledAt, setNewScheduledAt] = useState('');
+  const [withParent, setWithParent] = useState(false);
+  const [startImmediately, setStartImmediately] = useState(false);
+  const [newScheduledDate, setNewScheduledDate] = useState('');
+  const [newScheduledTime, setNewScheduledTime] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [creating, setCreating] = useState(false);
+
+  // Student selection
   const [newStudentId, setNewStudentId] = useState<number | null>(null);
-  const [newStudentLabel, setNewStudentLabel] = useState<string>('');
-  const [groups, setGroups] = useState<GroupRow[]>([]);
+  const [selectedStudent, setSelectedStudent] = useState<StudentSearchResult | null>(null);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentDropdownOpen, setStudentDropdownOpen] = useState(false);
+  const [studentsList, setStudentsList] = useState<StudentSearchResult[]>([]);
+
+  // Group / Class selection
   const [newGroupId, setNewGroupId] = useState<number | ''>('');
+  const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
+  const [selectedGroupTitle, setSelectedGroupTitle] = useState('');
+  const [groupSearch, setGroupSearch] = useState('');
+  const [groupDropdownOpen, setGroupDropdownOpen] = useState(false);
+  const [groups, setGroups] = useState<GroupRow[]>([]);
+  const [classesList, setClassesList] = useState<ClassRow[]>([]);
+
+  // Diagnosis & Followup
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
   const [newDiagnosisId, setNewDiagnosisId] = useState<number | ''>('');
   const [followUps, setFollowUps] = useState<FollowUpRow[]>([]);
@@ -126,6 +152,11 @@ export default function InterviewsListPage() {
 
   const [cancelTarget, setCancelTarget] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const nextFormattedNum = useMemo(() => {
+    const maxNumber = interviews.reduce((max, item) => Math.max(max, item.number), 0);
+    return `${String(maxNumber + 1).padStart(3, '0')}-2026/2027`;
+  }, [interviews]);
 
   useEffect(() => {
     setLoading(true);
@@ -157,10 +188,96 @@ export default function InterviewsListPage() {
     apiFetch<{ items: GroupRow[]; total: number }>('/groups?limit=100')
       .then((res) => setGroups(res.items))
       .catch(() => undefined);
+    apiFetch<ClassRow[]>('/classes')
+      .then(setClassesList)
+      .catch(() => undefined);
+    apiFetch<StudentSearchResult[]>('/students/search?q=')
+      .then((res) => setStudentsList(Array.isArray(res) ? res : []))
+      .catch(() => undefined);
     apiFetch<FollowUpRow[]>('/follow-ups?status=open&limit=100')
       .then((res) => setFollowUps(Array.isArray(res) ? res : []))
       .catch(() => undefined);
   }, [newModalOpen]);
+
+  useEffect(() => {
+    if (!newModalOpen) return;
+    const timer = setTimeout(() => {
+      apiFetch<StudentSearchResult[]>(`/students/search?q=${encodeURIComponent(studentSearch.trim())}`)
+        .then((res) => setStudentsList(Array.isArray(res) ? res : []))
+        .catch(() => undefined);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [studentSearch, newModalOpen]);
+
+  const availableGroupsAndClasses = useMemo(() => {
+    const items: Array<{
+      id: string;
+      type: 'GROUP' | 'CLASS';
+      rawId: number;
+      title: string;
+      subtitle: string;
+      badge: string;
+      initials: string;
+    }> = [];
+
+    classesList.forEach((c, idx) => {
+      items.push({
+        id: `class-${c.id}`,
+        type: 'CLASS',
+        rawId: c.id,
+        title: `فوج تلاميذ ${c.code} (${c.headcount} ${c.headcount > 10 ? 'تلميذ' : 'تلاميذ'})`,
+        subtitle: `${c.levelNameAr} ${c.specialtyNameAr || ''}`,
+        badge: c.code,
+        initials: `ف.${idx + 1}`,
+      });
+    });
+
+    groups.forEach((g, idx) => {
+      items.push({
+        id: `group-${g.id}`,
+        type: 'GROUP',
+        rawId: g.id,
+        title: g.nameAr,
+        subtitle: 'فوج إرشادي',
+        badge: 'فوج',
+        initials: `ب.${idx + 1}`,
+      });
+    });
+
+    if (!groupSearch.trim()) return items;
+    const q = groupSearch.trim().toLowerCase();
+    return items.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        item.badge.toLowerCase().includes(q),
+    );
+  }, [classesList, groups, groupSearch]);
+
+  const diagnosisOptions: SearchSelectionOption[] = useMemo(
+    () =>
+      diagnoses.map((d) => ({
+        value: d.id,
+        label: d.titleAr,
+        description: d.categoryAr,
+        badge: d.categoryAr,
+        badgeTone: 'purple' as const,
+        icon: <Stethoscope className="size-4 text-purple-600 shrink-0" />,
+        raw: d,
+      })),
+    [diagnoses],
+  );
+
+  const diagnosisCategories = useMemo(() => {
+    const cats = Array.from(new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean)));
+    if (cats.length <= 1) return undefined;
+    return cats.map((cat) => ({
+      key: cat,
+      label: cat,
+      filter: (opt: SearchSelectionOption) =>
+        (opt.raw as DiagnosisView)?.categoryAr === cat || opt.description === cat,
+    }));
+  }, [diagnoses]);
 
   const handleFollowUpChange = (fuId: number | '') => {
     setNewFollowUpId(fuId);
@@ -170,10 +287,17 @@ export default function InterviewsListPage() {
       if (fu.kind === 'INDIVIDUAL' && fu.studentId) {
         setNewKind('INDIVIDUAL');
         setNewStudentId(fu.studentId);
-        setNewStudentLabel(fu.studentName ?? '');
+        setSelectedStudent({
+          id: fu.studentId,
+          fullName: fu.studentName ?? '',
+          classId: null,
+          classCode: null,
+          status: 'ACTIVE',
+        });
       } else if (fu.kind === 'GROUP' && fu.groupId) {
         setNewKind('GROUP');
         setNewGroupId(fu.groupId);
+        setSelectedGroupTitle(fu.groupName ?? '');
       }
       if (fu.diagnosisId) {
         setNewDiagnosisId(fu.diagnosisId);
@@ -181,23 +305,26 @@ export default function InterviewsListPage() {
     }
   };
 
-  const searchStudents = useCallback(async (q: string): Promise<Many2OneOption[]> => {
-    const term = q.trim();
-    try {
-      const res = await apiFetch<Array<{ id: number; fullName: string; classCode?: string | null }>>(
-        `/students/search?q=${encodeURIComponent(term)}`,
-      );
-      if (Array.isArray(res) && res.length > 0) {
-        return res.map((s) => ({
-          id: String(s.id),
-          label: s.classCode ? `${s.fullName} (${s.classCode})` : s.fullName,
-        }));
-      }
-      return [];
-    } catch {
-      return [];
-    }
-  }, []);
+  const resetModal = () => {
+    setNewModalOpen(false);
+    setNewKind('INDIVIDUAL');
+    setWithParent(false);
+    setStartImmediately(false);
+    setNewScheduledDate('');
+    setNewScheduledTime('');
+    setNewNotes('');
+    setNewStudentId(null);
+    setSelectedStudent(null);
+    setStudentSearch('');
+    setStudentDropdownOpen(false);
+    setNewGroupId('');
+    setSelectedClassId(null);
+    setSelectedGroupTitle('');
+    setGroupSearch('');
+    setGroupDropdownOpen(false);
+    setNewDiagnosisId('');
+    setNewFollowUpId('');
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,39 +332,60 @@ export default function InterviewsListPage() {
       setMsg({ type: 'err', text: 'يرجى اختيار التلميذ أولاً.' });
       return;
     }
-    if (newKind === 'GROUP' && !newGroupId) {
-      setMsg({ type: 'err', text: 'يرجى اختيار الفوج أولاً.' });
+    if (newKind === 'GROUP' && !newGroupId && !selectedClassId) {
+      setMsg({ type: 'err', text: 'يرجى اختيار الفوج أو القسم أولاً.' });
       return;
     }
 
     setCreating(true);
     setMsg(null);
     try {
-      const members =
-        newKind === 'GROUP'
-          ? (await apiFetch<GroupView>(`/groups/${newGroupId}`)).members.map((m) => m.studentId)
-          : undefined;
+      let members: number[] | undefined;
+      let finalGroupId: number | null = null;
+
+      if (newKind === 'GROUP') {
+        if (newGroupId) {
+          finalGroupId = Number(newGroupId);
+          const gView = await apiFetch<GroupView>(`/groups/${newGroupId}`);
+          members = gView.members.map((m) => m.studentId);
+        } else if (selectedClassId) {
+          const classStudents = await apiFetch<{ items: Array<{ id: number }> }>(
+            `/students?classId=${selectedClassId}&limit=100`,
+          );
+          members = classStudents.items.map((s) => s.id);
+        }
+      }
+
+      const scheduledAtIso =
+        newScheduledDate
+          ? new Date(`${newScheduledDate}T${newScheduledTime || '09:00'}`).toISOString()
+          : null;
+
+      const notesToSave = withParent
+        ? (newNotes.trim() ? `[مقابلة مع ولي الأمر] ${newNotes.trim()}` : 'مقابلة مع ولي الأمر')
+        : newNotes.trim() || null;
+
       const created = await apiFetch<InterviewView>('/interviews', {
         method: 'POST',
         body: JSON.stringify({
           kind: newKind,
           studentId: newKind === 'INDIVIDUAL' ? newStudentId : null,
-          groupId: newKind === 'GROUP' ? newGroupId : null,
+          groupId: finalGroupId,
           studentIds: members,
           diagnosisId: newDiagnosisId === '' ? null : newDiagnosisId,
           followUpId: newFollowUpId === '' ? null : Number(newFollowUpId),
-          scheduledAt: newScheduledAt ? new Date(newScheduledAt).toISOString() : null,
-          notes: newNotes.trim() || null,
+          scheduledAt: scheduledAtIso,
+          notes: notesToSave,
         }),
       });
-      setNewModalOpen(false);
-      setNewStudentId(null);
-      setNewStudentLabel('');
-      setNewGroupId('');
-      setNewDiagnosisId('');
-      setNewFollowUpId('');
-      setNewNotes('');
-      setNewScheduledAt('');
+
+      if (startImmediately) {
+        await apiFetch(`/interviews/${created.id}/start`, { method: 'POST' });
+        router.push(`/casework/interviews/${created.id}`);
+        return;
+      }
+
+      resetModal();
       setMsg({ type: 'ok', text: `تم إنشاء المقابلة رقم ${created.number} بنجاح.` });
       setRefreshKey((k) => k + 1);
     } catch (err: unknown) {
@@ -791,167 +939,502 @@ export default function InterviewsListPage() {
 
       {/* New Interview Modal */}
       {newModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between shrink-0">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">برمجة مقابلة جديدة</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً.
-                </p>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs"
+          onClick={() => {
+            setStudentDropdownOpen(false);
+            setGroupDropdownOpen(false);
+          }}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-start"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <span className="rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-0.5 font-mono text-xs font-bold text-[#1D4ED8]">
+                  {nextFormattedNum}
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">برمجة مقابلة جديدة</h2>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً عند الإنشاء.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                onClick={() => setNewModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 text-lg px-2 py-1 rounded-md hover:bg-slate-100 transition-colors"
+                onClick={resetModal}
+                className="text-slate-400 hover:text-slate-700 size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 transition-colors"
                 title="إغلاق"
               >
-                ✕
+                <X className="size-4" />
               </button>
             </div>
 
             <form onSubmit={handleCreate} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
-                <OdooGroup title="نوع المقابلة" colSpan={1}>
-                  <OdooRadioGroup
-                    orientation="horizontal"
-                    options={[
-                      { value: 'INDIVIDUAL', label: 'فردية (تلميذ واحد)' },
-                      { value: 'GROUP', label: 'جماعية (فوج تلاميذ)' },
-                    ]}
-                    value={newKind}
-                    onChange={(val) => {
-                      setNewKind(val as 'INDIVIDUAL' | 'GROUP');
-                      setNewFollowUpId('');
-                    }}
-                  />
-                </OdooGroup>
-
-                {followUps.length > 0 && (
-                  <>
-                    <OdooSeparator />
-                    <OdooGroup title="المتابعة (اختياري)" colSpan={1}>
-                      <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-slate-800">ربط بمتابعة قائمة</label>
-                        <OdooSelection
-                          value={newFollowUpId === '' ? '' : String(newFollowUpId)}
-                          onChange={(val) => handleFollowUpChange(val === '' ? '' : Number(val))}
-                          placeholder="— اختر المتابعة (اختياري) —"
-                          options={[
-                            { value: '', label: '— بدون متابعة (مقابلة مستقلة) —' },
-                            ...followUps
-                              .filter((fu) => fu.kind === newKind)
-                              .map((fu) => ({
-                                value: String(fu.id),
-                                label: `المتابعة رقم ${fu.number}${fu.studentName ? ` — ${fu.studentName}` : fu.groupName ? ` — ${fu.groupName}` : ''}`,
-                              })),
-                          ]}
-                        />
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
+                {/* 1. نوع المقابلة */}
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-slate-800">
+                    نوع المقابلة <span className="text-red-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-3.5">
+                    {/* فردية */}
+                    <div
+                      onClick={() => {
+                        setNewKind('INDIVIDUAL');
+                        setNewFollowUpId('');
+                      }}
+                      className={`cursor-pointer rounded-2xl border p-3.5 transition-all flex items-center justify-between ${
+                        newKind === 'INDIVIDUAL'
+                          ? 'border-[#1E293B] bg-white ring-1 ring-[#1E293B] shadow-xs'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`size-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            newKind === 'INDIVIDUAL'
+                              ? 'border-[#1E293B]'
+                              : 'border-slate-300'
+                          }`}
+                        >
+                          {newKind === 'INDIVIDUAL' && (
+                            <div className="size-2 rounded-full bg-[#1E293B]" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-slate-900">فردية (تلميذ واحد)</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">جلسة استماع ومتابعة فردية</div>
+                        </div>
                       </div>
-                    </OdooGroup>
-                  </>
-                )}
+                      <span className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <User className="size-4.5" />
+                      </span>
+                    </div>
 
-                <OdooSeparator />
+                    {/* جماعية */}
+                    <div
+                      onClick={() => {
+                        setNewKind('GROUP');
+                        setNewFollowUpId('');
+                      }}
+                      className={`cursor-pointer rounded-2xl border p-3.5 transition-all flex items-center justify-between ${
+                        newKind === 'GROUP'
+                          ? 'border-[#1E293B] bg-white ring-1 ring-[#1E293B] shadow-xs'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`size-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            newKind === 'GROUP'
+                              ? 'border-[#1E293B]'
+                              : 'border-slate-300'
+                          }`}
+                        >
+                          {newKind === 'GROUP' && (
+                            <div className="size-2 rounded-full bg-[#1E293B]" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-slate-900">جماعية (فوج تلاميذ)</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">حصة توجيه أو مرافقة لفوج/قسم</div>
+                        </div>
+                      </div>
+                      <span className="size-9 rounded-xl bg-[#1E293B] text-white flex items-center justify-center shrink-0">
+                        <Users className="size-4.5" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
-                <OdooGroup title="الطرف المستفيد" colSpan={1}>
+                {/* 2. الطرف المستفيد */}
+                <div className="space-y-2 pt-1">
+                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <span className="text-blue-600 text-sm">•</span> الطرف المستفيد
+                  </div>
+
                   {newKind === 'INDIVIDUAL' ? (
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-slate-800">التلميذ المعني</label>
-                      <OdooMany2One
-                        value={newStudentId ? String(newStudentId) : null}
-                        onChange={(id) => {
-                          setNewStudentId(id ? Number(id) : null);
-                          if (!id) setNewStudentLabel('');
-                        }}
-                        search={searchStudents}
-                        placeholder="ابحث بالاسم أو القسم أو اختر من القائمة..."
-                        initialLabel={newStudentLabel}
-                      />
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-slate-700">
+                          التلميذ المعني <span className="text-red-500">*</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 hover:text-slate-900 select-none">
+                          <input
+                            type="checkbox"
+                            checked={withParent}
+                            onChange={(e) => setWithParent(e.target.checked)}
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          بحضور ولي الأمر
+                        </label>
+                      </div>
+
+                      {/* Custom Student Searchable Dropdown */}
+                      <div className="relative">
+                        <div
+                          onClick={() => {
+                            setStudentDropdownOpen(!studentDropdownOpen);
+                            setGroupDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between rounded-xl border bg-white px-3.5 py-2 text-xs transition-colors cursor-pointer shadow-xs ${
+                            studentDropdownOpen ? 'border-slate-800 ring-1 ring-slate-800' : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {selectedStudent ? (
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <span className="size-6 rounded-full bg-blue-50 border border-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                {getInitials(selectedStudent.fullName, false)}
+                              </span>
+                              <span className="font-bold text-slate-900 truncate">
+                                {selectedStudent.fullName}
+                              </span>
+                              {selectedStudent.classCode && (
+                                <span className="rounded bg-slate-100 text-slate-600 px-2 py-0.5 font-mono text-[10px]">
+                                  {selectedStudent.classCode}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 flex-1 text-slate-400">
+                              <Search className="size-3.5 text-slate-400 shrink-0" />
+                              <span>ابحث بالاسم أو القسم أو اختر من القائمة...</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center gap-1.5 shrink-0 mr-2">
+                            {selectedStudent && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedStudent(null);
+                                  setNewStudentId(null);
+                                  setStudentSearch('');
+                                }}
+                                className="text-slate-400 hover:text-slate-700 text-xs p-0.5 rounded"
+                              >
+                                ✕
+                              </button>
+                            )}
+                            <ChevronDown className="size-3.5 text-slate-400" />
+                          </div>
+                        </div>
+
+                        {/* Dropdown Menu */}
+                        {studentDropdownOpen && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute top-full right-0 left-0 mt-1 z-40 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-start"
+                          >
+                            <div className="p-2 border-b border-slate-100 bg-slate-50/50">
+                              <div className="relative">
+                                <Search className="absolute right-3 top-2.5 size-3.5 text-slate-400 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={studentSearch}
+                                  onChange={(e) => setStudentSearch(e.target.value)}
+                                  placeholder="ابحث بالاسم أو القسم..."
+                                  className="w-full rounded-lg border border-slate-200 bg-white pr-8 pl-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="max-h-56 overflow-y-auto p-1 divide-y divide-slate-50">
+                              {studentsList.length === 0 ? (
+                                <div className="py-6 text-center text-xs text-slate-400">
+                                  لا توجد نتائج مطابقة
+                                </div>
+                              ) : (
+                                studentsList.map((st) => (
+                                  <div
+                                    key={st.id}
+                                    onClick={() => {
+                                      setSelectedStudent(st);
+                                      setNewStudentId(st.id);
+                                      setStudentDropdownOpen(false);
+                                    }}
+                                    className={`p-2 rounded-lg flex items-center justify-between hover:bg-slate-50 cursor-pointer transition-colors ${
+                                      newStudentId === st.id ? 'bg-blue-50/40' : ''
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <span className="size-7 rounded-full bg-blue-50 border border-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                        {getInitials(st.fullName, false)}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-bold text-slate-800 truncate">
+                                          {st.fullName}
+                                        </div>
+                                        <div className="text-[10px] text-slate-400 mt-0.5 truncate">
+                                          {st.classCode ? `قسم ${st.classCode}` : 'متمدرس'}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {st.classCode && (
+                                      <span className="rounded bg-slate-100 text-slate-600 px-2 py-0.5 font-mono text-[10px] shrink-0">
+                                        {st.classCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-slate-800">الفوج</label>
-                      <OdooSelection
-                        value={newGroupId === '' ? '' : String(newGroupId)}
-                        onChange={(val) => setNewGroupId(val === '' ? '' : Number(val))}
-                        placeholder="— اختر الفوج —"
-                        options={groups.map((g) => ({
-                          value: String(g.id),
-                          label: `${g.nameAr} (${g.membersCount} تلاميذ)`,
-                        }))}
-                      />
-                      {groups.length === 0 && (
-                        <p className="mt-1 text-xs text-slate-400">
-                          لا توجد أفواج بعد: أنشئ فوجًا من{' '}
-                          <Link href="/casework/groups" className="underline text-blue-600">
-                            صفحة الأفواج
-                          </Link>
-                          .
-                        </p>
-                      )}
+                      <label className="block text-xs font-semibold text-slate-700">
+                        الفوج أو القسم المعني <span className="text-red-500">*</span>
+                      </label>
+
+                      {/* Custom Group / Class Searchable Dropdown */}
+                      <div className="relative">
+                        <div
+                          onClick={() => {
+                            setGroupDropdownOpen(!groupDropdownOpen);
+                            setStudentDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between rounded-xl border bg-white px-3.5 py-2 text-xs transition-colors cursor-pointer shadow-xs ${
+                            groupDropdownOpen ? 'border-slate-800 ring-1 ring-slate-800' : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {selectedGroupTitle ? (
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <span className="size-6 rounded-full bg-purple-50 border border-purple-100 text-purple-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                ف.ج
+                              </span>
+                              <span className="font-bold text-slate-900 truncate">
+                                {selectedGroupTitle}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 flex-1 text-slate-400">
+                              <Search className="size-3.5 text-slate-400 shrink-0" />
+                              <span>ابحث عن فوج أو قسم تربوي...</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center gap-1.5 shrink-0 mr-2">
+                            {selectedGroupTitle && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedGroupTitle('');
+                                  setNewGroupId('');
+                                  setSelectedClassId(null);
+                                  setGroupSearch('');
+                                }}
+                                className="text-slate-400 hover:text-slate-700 text-xs p-0.5 rounded"
+                              >
+                                ✕
+                              </button>
+                            )}
+                            <ChevronDown className="size-3.5 text-slate-400" />
+                          </div>
+                        </div>
+
+                        {/* Dropdown Menu */}
+                        {groupDropdownOpen && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute top-full right-0 left-0 mt-1 z-40 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-start"
+                          >
+                            <div className="p-2 border-b border-slate-100 bg-slate-50/50">
+                              <div className="relative">
+                                <Search className="absolute right-3 top-2.5 size-3.5 text-slate-400 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={groupSearch}
+                                  onChange={(e) => setGroupSearch(e.target.value)}
+                                  placeholder="ابحث باسم القسم أو الفوج..."
+                                  className="w-full rounded-lg border border-slate-200 bg-white pr-8 pl-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="max-h-56 overflow-y-auto p-1 divide-y divide-slate-50">
+                              {availableGroupsAndClasses.length === 0 ? (
+                                <div className="py-6 text-center text-xs text-slate-400">
+                                  لا توجد أقسام أو أفواج مطابقة
+                                </div>
+                              ) : (
+                                availableGroupsAndClasses.map((item) => (
+                                  <div
+                                    key={item.id}
+                                    onClick={() => {
+                                      setSelectedGroupTitle(item.title);
+                                      if (item.type === 'GROUP') {
+                                        setNewGroupId(item.rawId);
+                                        setSelectedClassId(null);
+                                      } else {
+                                        setSelectedClassId(item.rawId);
+                                        setNewGroupId('');
+                                      }
+                                      setGroupDropdownOpen(false);
+                                    }}
+                                    className="p-2 rounded-lg flex items-center justify-between hover:bg-slate-50 cursor-pointer transition-colors"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <span className="size-7 rounded-full bg-blue-50 border border-blue-100 text-blue-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                                        {item.initials}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-bold text-slate-800 truncate">
+                                          {item.title}
+                                        </div>
+                                        <div className="text-[10px] text-slate-400 mt-0.5 truncate">
+                                          {item.subtitle}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <span className="rounded bg-slate-100 text-slate-600 px-2 py-0.5 font-mono text-[10px] shrink-0">
+                                      {item.badge}
+                                    </span>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
-                </OdooGroup>
+                </div>
 
-                <OdooSeparator />
+                {/* 3. التفاصيل والبرمجة */}
+                <div className="space-y-3 pt-1">
+                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <span className="text-blue-600 text-sm">•</span> التفاصيل والبرمجة
+                  </div>
 
-                <OdooGroup title="التفاصيل والبرمجة" colSpan={1}>
+                  {/* التشخيص */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-slate-800">التشخيص (اختياري)</label>
-                    <OdooSelection
-                      value={newDiagnosisId === '' ? '' : String(newDiagnosisId)}
-                      onChange={(val) => setNewDiagnosisId(val === '' ? '' : Number(val))}
+                    <label className="block text-xs font-semibold text-slate-700">التشخيص (اختياري)</label>
+                    <SearchSelection
+                      mode="single"
+                      variant="dropdown"
+                      value={newDiagnosisId === '' ? undefined : newDiagnosisId}
+                      onChange={(val) => setNewDiagnosisId(val ? Number(val) : '')}
+                      options={diagnosisOptions}
+                      categories={diagnosisCategories}
                       placeholder="— بلا تشخيص —"
-                      options={diagnoses.map((d) => ({
-                        value: String(d.id),
-                        label: `${d.categoryAr} — ${d.titleAr}`,
-                      }))}
+                      searchPlaceholder="ابحث في دليل التشخيصات (بالعنوان أو الفئة)..."
+                      clearable={true}
+                      emptyText="لا توجد تشخيصات متاحة"
+                      noResultsText="لا توجد نتائج مطابقة للبحث"
                     />
                   </div>
 
+                  {/* تاريخ وتوقيت البرمجة */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-slate-800">
+                    <label className="block text-xs font-semibold text-slate-700">
                       تاريخ وتوقيت البرمجة (اختياري)
                     </label>
-                    <OdooInput
-                      type="datetime-local"
-                      value={newScheduledAt}
-                      onChange={(e) => setNewScheduledAt(e.target.value)}
-                      onClear={() => setNewScheduledAt('')}
-                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="relative">
+                        <input
+                          type="date"
+                          value={newScheduledDate}
+                          onChange={(e) => setNewScheduledDate(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400 shadow-xs"
+                        />
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="time"
+                          value={newScheduledTime}
+                          onChange={(e) => setNewScheduledTime(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400 shadow-xs"
+                        />
+                      </div>
+                    </div>
                   </div>
 
+                  {/* ملاحظات أو هدف الجلسة */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-slate-800">
-                      ملاحظات أو هدف الجلسة
-                    </label>
-                    <OdooTextarea
+                    <label className="block text-xs font-semibold text-slate-700">ملاحظات أو هدف الجلسة</label>
+                    <textarea
                       rows={3}
                       value={newNotes}
                       onChange={(e) => setNewNotes(e.target.value)}
-                      onClear={() => setNewNotes('')}
                       placeholder="موضوع أو سبب برمجة المقابلة..."
+                      className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 resize-none shadow-xs"
                     />
                   </div>
-                </OdooGroup>
+                </div>
+
+                {/* 4. بدء المقابلة فوراً بعد الإنشاء */}
+                <div className="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3.5 flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800">بدء المقابلة فوراً بعد الإنشاء</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      تفعيل حالة "جارية الآن" والانتقال المباشر لوضع العرض النشط
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={startImmediately}
+                    onClick={() => setStartImmediately(!startImmediately)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      startImmediately ? 'bg-blue-600' : 'bg-slate-200'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                        startImmediately ? '-translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
 
-              <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50/50 flex justify-end gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setNewModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#0F172A] px-4 text-xs font-semibold text-white disabled:opacity-50 transition-colors"
-                >
-                  {creating ? 'جاري الحفظ…' : 'إنشاء المقابلة'}
-                </button>
+              {/* Modal Footer */}
+              <div className="px-6 py-3.5 border-t border-slate-100 bg-white flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <span>الحالة عند الإنشاء:</span>
+                  {startImmediately ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                      <span className="size-1.5 rounded-full bg-sky-500" />
+                      جارية الآن
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                      <span className="size-1.5 rounded-full bg-amber-500" />
+                      مبرمجة
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={resetModal}
+                    className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={creating}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#1E293B] hover:bg-[#0F172A] px-4 text-xs font-semibold text-white shadow-xs disabled:opacity-50 transition-colors"
+                  >
+                    <Calendar className="size-3.5" />
+                    {creating ? 'جاري الحفظ…' : 'إنشاء المقابلة'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

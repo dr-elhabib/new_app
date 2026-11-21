@@ -754,23 +754,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 placeholder="ملاحظات حساسة أو شخصية..."
               />
             </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-medium text-foreground">الخطوة التالية</label>
-              <OdooTextarea
-                rows={2}
-                value={inlineNextStep}
-                onChange={(e) => setInlineNextStep(e.target.value)}
-                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                placeholder="الإجراء القادم أو موعد الجلسة التالية..."
-              />
-            </div>
-
-            <div className="pt-2">
-              <p className="text-xs text-muted-foreground">
-                يمكن للمستشار التوقيع إلكترونياً على محضر المقابلة في أسفل الصفحة.
-              </p>
-            </div>
           </div>
         </div>
       ),

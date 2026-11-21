@@ -133,11 +133,24 @@ export class StudentsService {
     };
   }
 
-  /** Quick search for the home page: 2+ characters, normalized name, 10 rows. */
+  /** Quick search for autocomplete and dropdown selectors. */
   async search(scope: OwnerScope, q: string): Promise<StudentSearchResult[]> {
     const term = q.trim();
-    if (term.length < 2) return [];
-    const normalized = normalizeName(term);
+    const whereConditions = [eq(students.adviserId, scope.adviserId)];
+
+    if (term.length > 0) {
+      const normalized = normalizeName(term);
+      const qConditions = [
+        ilike(students.normalizedName, `%${normalized}%`),
+        ilike(students.fullName, `%${term}%`),
+        ilike(classes.code, `%${term}%`),
+      ];
+      if (!isNaN(Number(term))) {
+        qConditions.push(eq(students.id, Number(term)));
+      }
+      whereConditions.push(or(...qConditions)!);
+    }
+
     const rows = await this.db
       .select({
         id: students.id,
@@ -155,17 +168,9 @@ export class StudentsService {
         ),
       )
       .leftJoin(classes, eq(classes.id, enrollments.classId))
-      .where(
-        and(
-          eq(students.adviserId, scope.adviserId),
-          or(
-            ilike(students.normalizedName, `%${normalized}%`),
-            ilike(students.fullName, `%${term}%`),
-          ),
-        ),
-      )
+      .where(and(...whereConditions))
       .orderBy(students.fullName)
-      .limit(10);
+      .limit(20);
     return rows;
   }
 

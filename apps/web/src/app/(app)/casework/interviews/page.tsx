@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type {
   DiagnosisView,
@@ -14,7 +14,15 @@ import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { InterviewKanban } from '@/components/odoo/InterviewKanban';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
-import { OdooEmptyState, OdooInput, OdooRadioGroup, OdooSelection, OdooTextarea } from '@/components/odoo/inputs';
+import {
+  OdooEmptyState,
+  OdooInput,
+  OdooMany2One,
+  type Many2OneOption,
+  OdooRadioGroup,
+  OdooSelection,
+  OdooTextarea,
+} from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { apiFetch } from '@/lib/api';
@@ -47,9 +55,8 @@ export default function InterviewsListPage() {
   const [newScheduledAt, setNewScheduledAt] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [creating, setCreating] = useState(false);
-  const [studentQuery, setStudentQuery] = useState('');
-  const [studentResults, setStudentResults] = useState<StudentSearchResult[]>([]);
-  const [newStudent, setNewStudent] = useState<StudentSearchResult | null>(null);
+  const [newStudentId, setNewStudentId] = useState<number | null>(null);
+  const [newStudentLabel, setNewStudentLabel] = useState<string>('');
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [newGroupId, setNewGroupId] = useState<number | ''>('');
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
@@ -93,24 +100,38 @@ export default function InterviewsListPage() {
       .catch(() => undefined);
   }, [newModalOpen]);
 
-  useEffect(() => {
-    if (studentQuery.trim().length < 2) {
-      setStudentResults([]);
-      return;
+  const searchStudents = useCallback(async (q: string): Promise<Many2OneOption[]> => {
+    const term = q.trim();
+    try {
+      const res = await apiFetch<Array<{ id: number; fullName: string; classCode?: string | null }>>(
+        `/students/search?q=${encodeURIComponent(term)}`,
+      );
+      if (Array.isArray(res) && res.length > 0) {
+        return res.map((s) => ({
+          id: String(s.id),
+          label: s.classCode ? `${s.fullName} · ${formatClassCodeAr(s.classCode)}` : s.fullName,
+        }));
+      }
+    } catch {
+      // fallback to list
     }
-    const timer = setTimeout(() => {
-      apiFetch<StudentSearchResult[]>(
-        `/students/search?q=${encodeURIComponent(studentQuery.trim())}`,
-      )
-        .then(setStudentResults)
-        .catch(() => setStudentResults([]));
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [studentQuery]);
+
+    try {
+      const listData = await apiFetch<{ items: Array<{ id: number; fullName: string; classCode?: string | null }> }>(
+        `/students?q=${encodeURIComponent(term)}&limit=25`,
+      );
+      return (listData.items ?? []).map((s) => ({
+        id: String(s.id),
+        label: s.classCode ? `${s.fullName} · ${formatClassCodeAr(s.classCode)}` : s.fullName,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newKind === 'INDIVIDUAL' && !newStudent) {
+    if (newKind === 'INDIVIDUAL' && !newStudentId) {
       setMsg({ type: 'err', text: 'اختر التلميذ أولًا.' });
       return;
     }
@@ -129,7 +150,7 @@ export default function InterviewsListPage() {
         method: 'POST',
         body: JSON.stringify({
           kind: newKind,
-          studentId: newKind === 'INDIVIDUAL' ? newStudent!.id : null,
+          studentId: newKind === 'INDIVIDUAL' ? newStudentId : null,
           groupId: newKind === 'GROUP' ? newGroupId : null,
           studentIds: members,
           diagnosisId: newDiagnosisId === '' ? null : newDiagnosisId,
@@ -138,8 +159,8 @@ export default function InterviewsListPage() {
         }),
       });
       setNewModalOpen(false);
-      setNewStudent(null);
-      setStudentQuery('');
+      setNewStudentId(null);
+      setNewStudentLabel('');
       setNewGroupId('');
       setNewDiagnosisId('');
       setNewNotes('');
@@ -493,52 +514,17 @@ export default function InterviewsListPage() {
               <OdooGroup title="الطرف المستفيد" colSpan={1}>
                 {newKind === 'INDIVIDUAL' ? (
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">التلميذ</label>
-                    {newStudent ? (
-                      <div className="flex items-center justify-between rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
-                        <span className="font-medium text-foreground">
-                          {newStudent.fullName}
-                          {newStudent.classCode && (
-                            <span className="text-muted-foreground"> · {formatClassCodeAr(newStudent.classCode)}</span>
-                          )}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setNewStudent(null)}
-                          className="text-xs text-primary font-medium underline"
-                        >
-                          تغيير
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <OdooInput
-                          type="search"
-                          value={studentQuery}
-                          onChange={(e) => setStudentQuery(e.target.value)}
-                          onClear={() => setStudentQuery('')}
-                          placeholder="ابحث بالاسم (حرفان على الأقل)..."
-                        />
-                        {studentResults.length > 0 && (
-                          <ul className="mt-1 max-h-40 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card text-sm">
-                            {studentResults.map((st) => (
-                              <li key={st.id}>
-                                <button
-                                  type="button"
-                                  onClick={() => setNewStudent(st)}
-                                  className="w-full px-3 py-2 text-start hover:bg-muted/40 transition-colors"
-                                >
-                                  {st.fullName}
-                                  {st.classCode && (
-                                    <span className="text-muted-foreground"> · {formatClassCodeAr(st.classCode)}</span>
-                                  )}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </>
-                    )}
+                    <label className="block text-xs font-semibold text-foreground">التلميذ المعني</label>
+                    <OdooMany2One
+                      value={newStudentId ? String(newStudentId) : null}
+                      onChange={(id) => {
+                        setNewStudentId(id ? Number(id) : null);
+                        if (!id) setNewStudentLabel('');
+                      }}
+                      search={searchStudents}
+                      placeholder="ابحث بالاسم أو القسم أو اختر من القائمة..."
+                      initialLabel={newStudentLabel}
+                    />
                   </div>
                 ) : (
                   <div className="space-y-1.5">

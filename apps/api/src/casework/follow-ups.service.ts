@@ -17,6 +17,7 @@ import {
   diagnoses,
   followUps,
   grades,
+  guidanceGroupMembers,
   guidanceGroups,
   interviews,
   students,
@@ -86,17 +87,20 @@ export class FollowUpsService {
       })
       .returning();
 
-    if (input.fromInterviewId && kind === 'INDIVIDUAL') {
+    if (input.fromInterviewId) {
+      const interviewConditions = [
+        eq(interviews.id, input.fromInterviewId),
+        ownedBy(interviews, scope),
+      ];
+      if (kind === 'INDIVIDUAL') {
+        interviewConditions.push(eq(interviews.studentId, input.studentId!));
+      } else {
+        interviewConditions.push(eq(interviews.groupId, input.groupId!));
+      }
       const [linked] = await this.db
         .update(interviews)
         .set({ followUpId: row!.id })
-        .where(
-          and(
-            eq(interviews.id, input.fromInterviewId),
-            ownedBy(interviews, scope),
-            eq(interviews.studentId, input.studentId!),
-          ),
-        )
+        .where(and(...interviewConditions))
         .returning();
       if (!linked) throw new AppError(ErrorCode.NOT_FOUND, { field: 'fromInterviewId' });
     }
@@ -234,9 +238,18 @@ export class FollowUpsService {
     if (fu.status !== 'OPEN') throw new AppError(ErrorCode.CONFLICT);
 
     if (fu.kind === 'GROUP') {
+      const members = await this.db
+        .select({ studentId: guidanceGroupMembers.studentId })
+        .from(guidanceGroupMembers)
+        .where(eq(guidanceGroupMembers.groupId, fu.groupId!));
       return this.interviewsService.create(
         scope,
-        { kind: 'GROUP', groupId: fu.groupId, diagnosisId: fu.diagnosisId },
+        {
+          kind: 'GROUP',
+          groupId: fu.groupId,
+          diagnosisId: fu.diagnosisId,
+          studentIds: members.map((m) => m.studentId),
+        },
         { followUpId: fu.id },
       );
     }

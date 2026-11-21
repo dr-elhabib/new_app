@@ -146,4 +146,82 @@ describe('Follow-ups (2.24)', () => {
     expect((await b.agent.get(`/api/follow-ups/${open.body.id}/timeline`)).status).toBe(404);
     expect((await b.agent.post('/api/follow-ups').send({ studentId, titleAr: 'x' })).status).toBe(404);
   });
+
+  describe('Group follow-ups', () => {
+    it('create a group follow-up and link group interviews', async () => {
+      const { agent, id } = await adviser();
+      const s1 = await student(id);
+      const s2 = await student(id);
+      const group = await agent.post('/api/groups').send({
+        source: 'LIST',
+        nameAr: 'فوج اختبار',
+        studentIds: [s1, s2],
+      });
+      const fu = await agent.post('/api/follow-ups').send({
+        kind: 'GROUP',
+        groupId: group.body.id,
+        titleAr: 'متابعة جماعية',
+      });
+      expect(fu.status).toBe(201);
+      expect(fu.body.groupId).toBe(group.body.id);
+
+      const interview = await agent.post(`/api/follow-ups/${fu.body.id}/interviews`);
+      expect(interview.status).toBe(201);
+      expect(interview.body.kind).toBe('GROUP');
+      expect(interview.body.groupId).toBe(group.body.id);
+      expect(interview.body.followUpId).toBe(fu.body.id);
+    });
+
+    it('group follow-up timeline includes group interviews', async () => {
+      const { agent, id } = await adviser();
+      const s1 = await student(id);
+      const s2 = await student(id);
+      const group = await agent.post('/api/groups').send({
+        source: 'LIST',
+        nameAr: 'فوج اختبار',
+        studentIds: [s1, s2],
+      });
+      const fu = await agent.post('/api/follow-ups').send({
+        kind: 'GROUP',
+        groupId: group.body.id,
+        titleAr: 'متابعة جماعية',
+      });
+      const fuId = fu.body.id;
+      const int1 = await agent.post(`/api/follow-ups/${fuId}/interviews`).send({});
+      await agent.post(`/api/interviews/${int1.body.id}/conduct`).send({
+        conductedAt: '2025-11-02T09:00:00.000Z',
+        outcome: 'CONTINUE',
+      });
+      const int2 = await agent.post(`/api/follow-ups/${fuId}/interviews`).send({});
+      await agent.post(`/api/interviews/${int2.body.id}/conduct`).send({
+        conductedAt: '2025-12-07T09:00:00.000Z',
+        outcome: 'CONTINUE',
+      });
+      const tl = await agent.get(`/api/follow-ups/${fuId}/timeline`);
+      expect(tl.body.filter((e: { kind: string }) => e.kind === 'INTERVIEW')).toHaveLength(2);
+    });
+
+    it('rejects follow-up with neither studentId nor groupId', async () => {
+      const { agent } = await adviser();
+      const res = await agent.post('/api/follow-ups').send({ titleAr: 'بدون هدف' });
+      expect(res.status).toBe(400);
+    });
+
+    it('rejects follow-up with both studentId and groupId', async () => {
+      const { agent, id } = await adviser();
+      const s = await student(id);
+      const group = await agent.post('/api/groups').send({
+        source: 'LIST',
+        nameAr: 'فوج',
+        studentIds: [s],
+      });
+      const res = await agent.post('/api/follow-ups').send({
+        kind: 'INDIVIDUAL',
+        studentId: s,
+        groupId: group.body.id,
+        titleAr: 'متابعة هجينة',
+      });
+      expect(res.status).toBe(400);
+    });
+  });
 });

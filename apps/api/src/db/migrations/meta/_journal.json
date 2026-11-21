@@ -309,6 +309,13 @@
       "when": 1795123294904,
       "tag": "0043_damp_wolverine",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795290952505,
+      "tag": "0044_left_bloodscream",
+      "breakpoints": true
     }
   ]
 }

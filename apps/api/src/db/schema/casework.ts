@@ -216,6 +216,9 @@ export const interviews = pgTable(
     followUpId: integer('follow_up_id').references((): AnyPgColumn => followUps.id, {
       onDelete: 'set null',
     }),
+    parentId: integer('parent_id').references((): AnyPgColumn => interviews.id, {
+      onDelete: 'set null',
+    }),
     clientSubmissionId: uuid('client_submission_id'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     ...timestamps,
@@ -268,8 +271,49 @@ export const interviewsRelations = relations(interviews, ({ one, many }) => ({
     fields: [interviews.studentId],
     references: [students.id],
   }),
+  parent: one(interviews, {
+    fields: [interviews.parentId],
+    references: [interviews.id],
+  }),
   attendance: many(interviewAttendance),
+  selectSupports: many(interviewSelectSupports),
 }));
+
+export const interviewSelectSupports = pgTable(
+  'interview_select_supports',
+  {
+    id: serial('id').primaryKey(),
+    interviewId: integer('interview_id')
+      .notNull()
+      .references(() => interviews.id, { onDelete: 'cascade' }),
+    diagnosisId: integer('diagnosis_id')
+      .notNull()
+      .references(() => diagnoses.id, { onDelete: 'cascade' }),
+    supportStudentIds: jsonb('support_student_ids').$type<number[]>().notNull().default([]),
+    supportCounselorIds: jsonb('support_counselor_ids').$type<number[]>().notNull().default([]),
+    requiredProcedureIds: jsonb('required_procedure_ids').$type<number[]>().notNull().default([]),
+    directionShedIds: jsonb('direction_shed_ids').$type<number[]>().notNull().default([]),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('interview_select_supports_unique').on(t.interviewId, t.diagnosisId),
+    index('interview_select_supports_interview_idx').on(t.interviewId),
+  ],
+);
+
+export const interviewSelectSupportsRelations = relations(
+  interviewSelectSupports,
+  ({ one }) => ({
+    interview: one(interviews, {
+      fields: [interviewSelectSupports.interviewId],
+      references: [interviews.id],
+    }),
+    diagnosis: one(diagnoses, {
+      fields: [interviewSelectSupports.diagnosisId],
+      references: [diagnoses.id],
+    }),
+  }),
+);
 
 export const interviewAttendanceRelations = relations(
   interviewAttendance,

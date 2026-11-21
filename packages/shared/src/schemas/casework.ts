@@ -96,7 +96,7 @@ export interface AdviserSupportDto {
 export const interviewKindEnum = z.enum(['INDIVIDUAL', 'GROUP']);
 export type InterviewKind = z.infer<typeof interviewKindEnum>;
 
-export const interviewStatusEnum = z.enum(['SCHEDULED', 'DONE', 'CANCELLED']);
+export const interviewStatusEnum = z.enum(['SCHEDULED', 'IN_PROGRESS', 'DONE', 'CANCELLED']);
 export type InterviewStatus = z.infer<typeof interviewStatusEnum>;
 
 export const interviewOutcomeEnum = z.enum(['RESOLVED', 'CONTINUE', 'REFERRED']);
@@ -158,6 +158,31 @@ export const interviewConductSchema = z.object({
 });
 export type InterviewConductInput = z.infer<typeof interviewConductSchema>;
 
+export const interviewStartSchema = z.object({});
+export type InterviewStartInput = z.infer<typeof interviewStartSchema>;
+
+export const interviewEndSchema = z.object({
+  openNewInterview: z.boolean().default(false),
+});
+export type InterviewEndInput = z.infer<typeof interviewEndSchema>;
+
+export const selectSupportsSchema = z.object({
+  diagnosisId: z.number().int().positive(),
+  supportStudentIds: z.array(z.number().int()).default([]),
+  supportCounselorIds: z.array(z.number().int()).default([]),
+  requiredProcedureIds: z.array(z.number().int()).default([]),
+  directionShedIds: z.array(z.number().int()).default([]),
+});
+export type SelectSupportsInput = z.infer<typeof selectSupportsSchema>;
+
+export interface SelectSupportsView {
+  diagnosisId: number;
+  supportStudentIds: number[];
+  supportCounselorIds: number[];
+  requiredProcedureIds: number[];
+  directionShedIds: number[];
+}
+
 export interface InterviewAttendanceView {
   studentId: number;
   present: boolean;
@@ -173,6 +198,7 @@ export interface InterviewView {
   kind: InterviewKind;
   studentId: number | null;
   groupId: number | null;
+  parentId?: number | null;
   scheduledAt: string | null;
   conductedAt: string | null;
   status: InterviewStatus;
@@ -215,8 +241,8 @@ export const followUpCreateSchema = z.object({
   /** Link an existing interview of the same student to the new follow-up. */
   fromInterviewId: z.number().int().positive().optional(),
 }).refine(
-  (v) => (v.kind === 'INDIVIDUAL' ? !!v.studentId : !!v.groupId),
-  { path: ['studentId'], message: 'studentId required for INDIVIDUAL, groupId for GROUP' },
+  (v) => (v.kind === 'INDIVIDUAL' ? (!!v.studentId && !v.groupId) : (!!v.groupId && !v.studentId)),
+  { path: ['studentId'], message: 'Provide studentId for INDIVIDUAL or groupId for GROUP, not both' },
 );
 export type FollowUpCreateInput = z.infer<typeof followUpCreateSchema>;
 

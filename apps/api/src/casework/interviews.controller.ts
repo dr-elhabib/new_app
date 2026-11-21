@@ -14,8 +14,10 @@ import {
 import {
   interviewConductSchema,
   interviewCreateSchema,
+  interviewEndSchema,
   type InterviewConductInput,
   type InterviewCreateInput,
+  type InterviewEndInput,
   type InterviewExport,
   type InterviewStatus,
   type InterviewSubmitInput,
@@ -23,6 +25,9 @@ import {
   type InterviewView,
   interviewSubmitSchema,
   interviewUpdateSchema,
+  selectSupportsSchema,
+  type SelectSupportsInput,
+  type SelectSupportsView,
 } from '@oriachad/shared';
 import type { Response } from 'express';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
@@ -111,6 +116,41 @@ export class InterviewsController {
     body: InterviewUpdateInput,
   ): Promise<InterviewView> {
     return this.interviewsService.update(scope, id, body);
+  }
+
+  @Post(':id/start')
+  @HttpCode(HttpStatus.OK)
+  async start(@Scope() scope: OwnerScope, @Param('id', ParseIntPipe) id: number): Promise<InterviewView> {
+    return this.interviewsService.start(scope, id);
+  }
+
+  @Post(':id/end')
+  @HttpCode(HttpStatus.OK)
+  async end(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(interviewEndSchema)) body: InterviewEndInput,
+  ): Promise<{ current: InterviewView; next?: InterviewView }> {
+    return this.interviewsService.end(scope, id, body);
+  }
+
+  @Post(':id/select-supports')
+  @HttpCode(HttpStatus.OK)
+  async selectSupports(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(selectSupportsSchema)) body: SelectSupportsInput,
+  ): Promise<SelectSupportsView> {
+    return this.interviewsService.selectSupports(scope, id, body);
+  }
+
+  @Get(':id/select-supports/:diagnosisId')
+  async getSelectSupports(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('diagnosisId', ParseIntPipe) diagnosisId: number,
+  ): Promise<SelectSupportsView> {
+    return this.interviewsService.getSelectSupports(scope, id, diagnosisId);
   }
 
   @Post(':id/conduct')

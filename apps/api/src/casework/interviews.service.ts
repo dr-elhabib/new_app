@@ -6,11 +6,14 @@ import {
   formatInterviewNumber,
   type InterviewConductInput,
   type InterviewCreateInput,
+  type InterviewEndInput,
   type InterviewExport,
   type InterviewStatus,
   type InterviewSubmitInput,
   type InterviewUpdateInput,
   type InterviewView,
+  type SelectSupportsInput,
+  type SelectSupportsView,
   todayInAlgiers,
 } from '@oriachad/shared';
 import { and, asc, desc, eq, gte, ilike, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
@@ -19,8 +22,10 @@ import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  diagnoses,
   followUps,
   interviewAttendance,
+  interviewSelectSupports,
   interviews,
   schoolYears,
   students,
@@ -336,7 +341,7 @@ export class InterviewsService {
       const view = await this.getById(scope, previous);
       // A first attempt that created the interview but stopped before conducting it: finish it now,
       // otherwise the client would treat the retry as done and the notes would be lost.
-      if (view.status === 'SCHEDULED') {
+      if (view.status === 'SCHEDULED' || view.status === 'IN_PROGRESS') {
         const { clientSubmissionId: _c, interviewId: _i, studentId: _s, diagnosisId: _d, ...rest } = input;
         return { view: await this.conduct(scope, previous, rest), created: true };
       }
@@ -395,6 +400,239 @@ export class InterviewsService {
         ),
       );
     return row?.id ?? null;
+  }
+
+  async start(scope: OwnerScope, id: number): Promise<InterviewView> {
+    const [existing] = await this.db
+      .select()
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.id, id),
+          ownedBy(interviews, scope),
+          isNull(interviews.archivedAt),
+        ),
+      );
+
+    if (!existing) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    if (existing.status !== 'SCHEDULED') {
+      throw new AppError(ErrorCode.CONFLICT, { message: 'Interview is not in SCHEDULED status' });
+    }
+
+    const conductedAt = new Date();
+    await this.db
+      .update(interviews)
+      .set({
+        status: 'IN_PROGRESS',
+        conductedAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(interviews.id, id));
+
+    return this.getById(scope, id);
+  }
+
+  async end(
+    scope: OwnerScope,
+    id: number,
+    input: InterviewEndInput,
+  ): Promise<{ current: InterviewView; next?: InterviewView }> {
+    const [existing] = await this.db
+      .select()
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.id, id),
+          ownedBy(interviews, scope),
+          isNull(interviews.archivedAt),
+        ),
+      );
+
+    if (!existing) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    if (existing.status !== 'IN_PROGRESS') {
+      throw new AppError(ErrorCode.CONFLICT, { message: 'Interview is not IN_PROGRESS' });
+    }
+
+    let next: InterviewView | undefined;
+
+    await this.withAdviserLock(scope.adviserId, async () => {
+      await this.db.transaction(async (tx) => {
+        await tx
+          .update(interviews)
+          .set({
+            status: 'DONE',
+            updatedAt: new Date(),
+          })
+          .where(eq(interviews.id, id));
+
+        if (input.openNewInterview) {
+          await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.id, scope.adviserId))
+            .for('update');
+
+          const [maxRow] = await tx
+            .select({ maxNumber: sql<number>`coalesce(max(${interviews.number}), 0)` })
+            .from(interviews)
+            .where(
+              and(
+                eq(interviews.adviserId, scope.adviserId),
+                eq(interviews.schoolYearId, scope.yearId),
+              ),
+            );
+          const nextNumber = Number(maxRow?.maxNumber ?? 0) + 1;
+
+          const [inserted] = await tx
+            .insert(interviews)
+            .values({
+              adviserId: existing.adviserId,
+              schoolYearId: existing.schoolYearId,
+              number: nextNumber,
+              kind: existing.kind,
+              studentId: existing.studentId,
+              groupId: existing.groupId,
+              status: 'SCHEDULED',
+              diagnosisSnapshot: existing.diagnosisSnapshot,
+              followUpId: existing.followUpId,
+              parentId: existing.id,
+            })
+            .returning();
+
+          const [year] = await tx
+            .select({ label: schoolYears.label })
+            .from(schoolYears)
+            .where(eq(schoolYears.id, scope.yearId));
+
+          next = this.toInterviewView(inserted!, year?.label ?? '', []);
+        }
+
+        if (existing.followUpId) {
+          await tx
+            .update(followUps)
+            .set({
+              lastActivityOn: todayInAlgiers(),
+              updatedAt: new Date(),
+            })
+            .where(eq(followUps.id, existing.followUpId));
+        }
+      });
+    });
+
+    await this.events.emitAsync('interview.done', {
+      interviewId: id,
+      adviserId: scope.adviserId,
+      schoolYearId: existing.schoolYearId,
+    });
+
+    const current = await this.getById(scope, id);
+    return { current, next };
+  }
+
+  async selectSupports(
+    scope: OwnerScope,
+    interviewId: number,
+    input: SelectSupportsInput,
+  ): Promise<SelectSupportsView> {
+    const [interview] = await this.db
+      .select({ id: interviews.id })
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.id, interviewId),
+          ownedBy(interviews, scope),
+          isNull(interviews.archivedAt),
+        ),
+      );
+    if (!interview) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    const [diag] = await this.db
+      .select({ id: diagnoses.id })
+      .from(diagnoses)
+      .where(eq(diagnoses.id, input.diagnosisId));
+    if (!diag) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    const [row] = await this.db
+      .insert(interviewSelectSupports)
+      .values({
+        interviewId,
+        diagnosisId: input.diagnosisId,
+        supportStudentIds: input.supportStudentIds ?? [],
+        supportCounselorIds: input.supportCounselorIds ?? [],
+        requiredProcedureIds: input.requiredProcedureIds ?? [],
+        directionShedIds: input.directionShedIds ?? [],
+      })
+      .onConflictDoUpdate({
+        target: [interviewSelectSupports.interviewId, interviewSelectSupports.diagnosisId],
+        set: {
+          supportStudentIds: input.supportStudentIds ?? [],
+          supportCounselorIds: input.supportCounselorIds ?? [],
+          requiredProcedureIds: input.requiredProcedureIds ?? [],
+          directionShedIds: input.directionShedIds ?? [],
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    return {
+      diagnosisId: row!.diagnosisId,
+      supportStudentIds: row!.supportStudentIds,
+      supportCounselorIds: row!.supportCounselorIds,
+      requiredProcedureIds: row!.requiredProcedureIds,
+      directionShedIds: row!.directionShedIds,
+    };
+  }
+
+  async getSelectSupports(
+    scope: OwnerScope,
+    interviewId: number,
+    diagnosisId: number,
+  ): Promise<SelectSupportsView> {
+    const [interview] = await this.db
+      .select({ id: interviews.id })
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.id, interviewId),
+          ownedBy(interviews, scope),
+          isNull(interviews.archivedAt),
+        ),
+      );
+    if (!interview) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    const [row] = await this.db
+      .select()
+      .from(interviewSelectSupports)
+      .where(
+        and(
+          eq(interviewSelectSupports.interviewId, interviewId),
+          eq(interviewSelectSupports.diagnosisId, diagnosisId),
+        ),
+      );
+
+    if (!row) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    return {
+      diagnosisId: row.diagnosisId,
+      supportStudentIds: row.supportStudentIds,
+      supportCounselorIds: row.supportCounselorIds,
+      requiredProcedureIds: row.requiredProcedureIds,
+      directionShedIds: row.directionShedIds,
+    };
   }
 
   async cancel(scope: OwnerScope, id: number): Promise<InterviewView> {
@@ -596,6 +834,7 @@ export class InterviewsService {
       kind: row.kind,
       studentId: row.studentId,
       groupId: row.groupId,
+      parentId: row.parentId ?? null,
       scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null,
       conductedAt: row.conductedAt ? row.conductedAt.toISOString() : null,
       status: row.status,

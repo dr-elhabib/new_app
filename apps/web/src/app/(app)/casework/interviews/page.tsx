@@ -291,10 +291,11 @@ export default function InterviewsListPage() {
       const q = search.trim().toLowerCase();
       const numMatch = String(item.number).includes(q) || (item.formattedNumber ?? '').toLowerCase().includes(q);
       const studentMatch = (item.student?.fullName ?? '').toLowerCase().includes(q);
+      const groupMatch = (item.group?.nameAr ?? '').toLowerCase().includes(q);
       const classMatch = (item.student?.classCode ?? '').toLowerCase().includes(q);
       const notesMatch = (item.notes ?? '').toLowerCase().includes(q);
       const diagMatch = (item.diagnosisSnapshot?.titleAr ?? '').toLowerCase().includes(q);
-      return numMatch || studentMatch || classMatch || notesMatch || diagMatch;
+      return numMatch || studentMatch || groupMatch || classMatch || notesMatch || diagMatch;
     });
   }, [interviews, quickFilter, search]);
 
@@ -559,10 +560,24 @@ export default function InterviewsListPage() {
                           : `مقابلة إرشادية رقم ${formattedNum}`);
 
                     const isGroup = item.kind === 'GROUP';
-                    const targetName = isGroup
-                      ? item.student?.fullName || 'فوج تلاميذ'
-                      : item.student?.fullName || '—';
-                    const targetClass = item.student?.classCode || '2AS-SE1';
+                    let targetName = '—';
+                    let targetClass = item.student?.classCode || '';
+
+                    if (isGroup) {
+                      if (item.group?.nameAr) {
+                        targetName = item.group.nameAr;
+                      } else if (item.attendance && item.attendance.length > 0) {
+                        const count = item.attendance.length;
+                        targetName = targetClass
+                          ? `فوج تلاميذ ${targetClass} (${count} ${count > 10 ? 'تلميذ' : 'تلاميذ'})`
+                          : `فوج تلاميذ (${count} ${count > 10 ? 'تلميذ' : 'تلاميذ'})`;
+                      } else {
+                        targetName = item.student?.fullName || 'فوج تلاميذ';
+                      }
+                    } else {
+                      targetName = item.student?.fullName || '—';
+                    }
+
                     const initials = getInitials(targetName, isGroup);
 
                     return (
@@ -593,9 +608,11 @@ export default function InterviewsListPage() {
                               <div className="font-bold text-slate-800 truncate max-w-[170px]" title={targetName}>
                                 {targetName}
                               </div>
-                              <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                                {targetClass}
-                              </div>
+                              {targetClass && (
+                                <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                                  {targetClass}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>

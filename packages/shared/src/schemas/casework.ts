@@ -219,6 +219,10 @@ export interface InterviewView {
     normalizedName: string;
     classCode?: string | null;
   } | null;
+  group?: {
+    id: number;
+    nameAr: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }

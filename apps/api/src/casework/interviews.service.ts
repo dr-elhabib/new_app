@@ -16,14 +16,17 @@ import {
   type SelectSupportsView,
   todayInAlgiers,
 } from '@oriachad/shared';
-import { and, asc, desc, eq, gte, ilike, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  classes,
   diagnoses,
+  enrollments,
   followUps,
+  guidanceGroups,
   interviewAttendance,
   interviewSelectSupports,
   interviews,
@@ -146,7 +149,45 @@ export class InterviewsService {
           .from(schoolYears)
           .where(eq(schoolYears.id, scope.yearId));
 
-        return this.toInterviewView(inserted!, year?.label ?? '', []);
+        let student = null;
+        if (inserted!.studentId) {
+          const [st] = await tx
+            .select({
+              id: students.id,
+              fullName: students.fullName,
+              normalizedName: students.normalizedName,
+              classCode: classes.code,
+            })
+            .from(students)
+            .leftJoin(
+              enrollments,
+              and(
+                eq(enrollments.studentId, students.id),
+                eq(enrollments.schoolYearId, inserted!.schoolYearId),
+              ),
+            )
+            .leftJoin(classes, eq(classes.id, enrollments.classId))
+            .where(eq(students.id, inserted!.studentId));
+          student = st
+            ? {
+                id: st.id,
+                fullName: st.fullName,
+                normalizedName: st.normalizedName,
+                classCode: st.classCode ?? null,
+              }
+            : null;
+        }
+
+        let group = null;
+        if (inserted!.groupId) {
+          const [grp] = await tx
+            .select({ id: guidanceGroups.id, nameAr: guidanceGroups.nameAr })
+            .from(guidanceGroups)
+            .where(eq(guidanceGroups.id, inserted!.groupId));
+          group = grp ?? null;
+        }
+
+        return this.toInterviewView(inserted!, year?.label ?? '', [], student, group);
       });
     });
   }
@@ -189,10 +230,35 @@ export class InterviewsService {
           id: students.id,
           fullName: students.fullName,
           normalizedName: students.normalizedName,
+          classCode: classes.code,
         })
         .from(students)
+        .leftJoin(
+          enrollments,
+          and(
+            eq(enrollments.studentId, students.id),
+            eq(enrollments.schoolYearId, row.schoolYearId),
+          ),
+        )
+        .leftJoin(classes, eq(classes.id, enrollments.classId))
         .where(eq(students.id, row.studentId));
-      student = st ?? null;
+      student = st
+        ? {
+            id: st.id,
+            fullName: st.fullName,
+            normalizedName: st.normalizedName,
+            classCode: st.classCode ?? null,
+          }
+        : null;
+    }
+
+    let group = null;
+    if (row.groupId) {
+      const [grp] = await this.db
+        .select({ id: guidanceGroups.id, nameAr: guidanceGroups.nameAr })
+        .from(guidanceGroups)
+        .where(eq(guidanceGroups.id, row.groupId));
+      group = grp ?? null;
     }
 
     return this.toInterviewView(
@@ -204,6 +270,7 @@ export class InterviewsService {
         fullName: a.fullName ?? undefined,
       })),
       student,
+      group,
     );
   }
 
@@ -717,15 +784,11 @@ export class InterviewsService {
       conditions.push(
         or(
           ilike(students.fullName, `%${q}%`),
+          ilike(guidanceGroups.nameAr, `%${q}%`),
           sql`${interviews.number}::text = ${q}`,
         )!,
       );
     }
-
-    const needsStudentJoin = !!filters?.q;
-    const baseFrom = needsStudentJoin
-      ? this.db.select().from(interviews).leftJoin(students, eq(students.id, interviews.studentId))
-      : this.db.select().from(interviews);
 
     const orderDirection = filters?.sortOrder === 'asc' ? asc : desc;
     let orderClause = orderDirection(interviews.number);
@@ -735,66 +798,123 @@ export class InterviewsService {
       orderClause = orderDirection(interviews.status);
     }
 
-    if (!filters?.page && !filters?.limit) {
-      const [allRows, [year]] = await Promise.all([
-        (needsStudentJoin
-          ? this.db
-              .select({ interview: interviews })
-              .from(interviews)
-              .leftJoin(students, eq(students.id, interviews.studentId))
-              .where(and(...conditions))
-          : this.db
-              .select({ interview: interviews })
-              .from(interviews)
-              .where(and(...conditions))
-        ).orderBy(orderClause),
-        this.db
-          .select({ label: schoolYears.label })
-          .from(schoolYears)
-          .where(eq(schoolYears.id, scope.yearId)),
-      ]);
+    const baseQuery = this.db
+      .select({
+        interview: interviews,
+        studentId: students.id,
+        studentFullName: students.fullName,
+        studentNormalizedName: students.normalizedName,
+        classCode: classes.code,
+        groupId: guidanceGroups.id,
+        groupNameAr: guidanceGroups.nameAr,
+      })
+      .from(interviews)
+      .leftJoin(students, eq(students.id, interviews.studentId))
+      .leftJoin(
+        enrollments,
+        and(
+          eq(enrollments.studentId, students.id),
+          eq(enrollments.schoolYearId, scope.yearId),
+        ),
+      )
+      .leftJoin(classes, eq(classes.id, enrollments.classId))
+      .leftJoin(guidanceGroups, eq(guidanceGroups.id, interviews.groupId))
+      .where(and(...conditions));
 
-      return allRows.map((r) =>
-        this.toInterviewView(r.interview, year?.label ?? '', undefined),
-      ) as any;
-    }
+    const countQuery = this.db
+      .select({ count: sql<number>`count(*)` })
+      .from(interviews)
+      .leftJoin(students, eq(students.id, interviews.studentId))
+      .leftJoin(guidanceGroups, eq(guidanceGroups.id, interviews.groupId))
+      .where(and(...conditions));
+
+    const hasPagination = Boolean(filters?.page || filters?.limit);
 
     const [rows, [countRow], [year]] = await Promise.all([
-      (needsStudentJoin
-        ? this.db
-            .select({ interview: interviews })
-            .from(interviews)
-            .leftJoin(students, eq(students.id, interviews.studentId))
-            .where(and(...conditions))
-        : this.db
-            .select({ interview: interviews })
-            .from(interviews)
-            .where(and(...conditions))
-      )
-        .orderBy(orderClause)
-        .limit(limit)
-        .offset(offset),
-      (needsStudentJoin
-        ? this.db
-            .select({ count: sql<number>`count(*)` })
-            .from(interviews)
-            .leftJoin(students, eq(students.id, interviews.studentId))
-            .where(and(...conditions))
-        : this.db
-            .select({ count: sql<number>`count(*)` })
-            .from(interviews)
-            .where(and(...conditions))
-      ),
+      hasPagination
+        ? baseQuery.orderBy(orderClause).limit(limit).offset(offset)
+        : baseQuery.orderBy(orderClause),
+      countQuery,
       this.db
         .select({ label: schoolYears.label })
         .from(schoolYears)
         .where(eq(schoolYears.id, scope.yearId)),
     ]);
 
+    // For group interviews, fetch attendance so we can display group student list/count
+    const groupInterviewIds = rows
+      .filter((r) => r.interview.kind === 'GROUP')
+      .map((r) => r.interview.id);
+
+    const attendanceMap = new Map<number, Array<{ studentId: number; present: boolean; fullName?: string; classCode?: string }>>();
+
+    if (groupInterviewIds.length > 0) {
+      const attRows = await this.db
+        .select({
+          interviewId: interviewAttendance.interviewId,
+          studentId: interviewAttendance.studentId,
+          present: interviewAttendance.present,
+          fullName: students.fullName,
+          classCode: classes.code,
+        })
+        .from(interviewAttendance)
+        .leftJoin(students, eq(students.id, interviewAttendance.studentId))
+        .leftJoin(
+          enrollments,
+          and(
+            eq(enrollments.studentId, students.id),
+            eq(enrollments.schoolYearId, scope.yearId),
+          ),
+        )
+        .leftJoin(classes, eq(classes.id, enrollments.classId))
+        .where(inArray(interviewAttendance.interviewId, groupInterviewIds));
+
+      for (const a of attRows) {
+        const list = attendanceMap.get(a.interviewId) ?? [];
+        list.push({
+          studentId: a.studentId,
+          present: a.present,
+          fullName: a.fullName ?? undefined,
+          classCode: a.classCode ?? undefined,
+        });
+        attendanceMap.set(a.interviewId, list);
+      }
+    }
+
+    const items = rows.map((r) => {
+      const att = attendanceMap.get(r.interview.id);
+      const student = r.studentId
+        ? {
+            id: r.studentId,
+            fullName: r.studentFullName ?? '',
+            normalizedName: r.studentNormalizedName ?? '',
+            classCode: r.classCode ?? null,
+          }
+        : att && att.length > 0
+          ? {
+              id: att[0]!.studentId,
+              fullName: att[0]!.fullName ?? '',
+              normalizedName: '',
+              classCode: att[0]!.classCode ?? null,
+            }
+          : null;
+
+      const group = r.groupId
+        ? {
+            id: r.groupId,
+            nameAr: r.groupNameAr ?? '',
+          }
+        : null;
+
+      return this.toInterviewView(r.interview, year?.label ?? '', att, student, group);
+    });
+
+    if (!hasPagination) {
+      return items as any;
+    }
+
     return {
-      items: rows.map((r) =>
-        this.toInterviewView(r.interview, year?.label ?? '', undefined),
-      ),
+      items,
       total: Number(countRow?.count ?? 0),
     };
   }
@@ -804,8 +924,26 @@ export class InterviewsService {
     const start = new Date(`${date}T00:00:00+01:00`);
     const end = new Date(start.getTime() + 86400000);
     const rows = await this.db
-      .select()
+      .select({
+        interview: interviews,
+        studentId: students.id,
+        studentFullName: students.fullName,
+        studentNormalizedName: students.normalizedName,
+        classCode: classes.code,
+        groupId: guidanceGroups.id,
+        groupNameAr: guidanceGroups.nameAr,
+      })
       .from(interviews)
+      .leftJoin(students, eq(students.id, interviews.studentId))
+      .leftJoin(
+        enrollments,
+        and(
+          eq(enrollments.studentId, students.id),
+          eq(enrollments.schoolYearId, scope.yearId),
+        ),
+      )
+      .leftJoin(classes, eq(classes.id, enrollments.classId))
+      .leftJoin(guidanceGroups, eq(guidanceGroups.id, interviews.groupId))
       .where(
         and(
           eq(interviews.adviserId, scope.adviserId),
@@ -825,7 +963,23 @@ export class InterviewsService {
       .from(schoolYears)
       .where(eq(schoolYears.id, scope.yearId));
 
-    return rows.map((r) => this.toInterviewView(r, year?.label ?? '', undefined));
+    return rows.map((r) => {
+      const student = r.studentId
+        ? {
+            id: r.studentId,
+            fullName: r.studentFullName ?? '',
+            normalizedName: r.studentNormalizedName ?? '',
+            classCode: r.classCode ?? null,
+          }
+        : null;
+      const group = r.groupId
+        ? {
+            id: r.groupId,
+            nameAr: r.groupNameAr ?? '',
+          }
+        : null;
+      return this.toInterviewView(r.interview, year?.label ?? '', undefined, student, group);
+    });
   }
 
   private toInterviewView(
@@ -836,6 +990,11 @@ export class InterviewsService {
       id: number;
       fullName: string;
       normalizedName: string;
+      classCode?: string | null;
+    } | null,
+    group?: {
+      id: number;
+      nameAr: string;
     } | null,
   ): InterviewView {
     return {
@@ -862,6 +1021,7 @@ export class InterviewsService {
       clientSubmissionId: row.clientSubmissionId,
       attendance,
       student,
+      group,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

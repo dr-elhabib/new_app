@@ -118,11 +118,16 @@ export function InterviewKanban({ items, onCancel, className }: InterviewKanbanP
                         </span>
                       </div>
 
-                      <div className="mt-1.5 text-[11px] text-muted-foreground">
+                      <div className="mt-1.5 text-[11px] font-medium text-foreground">
                         {item.kind === 'INDIVIDUAL'
                           ? item.student?.fullName || 'غير محدد'
-                          : 'مجموعة تلاميذ'}
+                          : item.group?.nameAr || 'فوج تلاميذ'}
                       </div>
+                      {item.student?.classCode && (
+                        <div className="text-[10px] text-muted-foreground font-mono">
+                          {item.student.classCode}
+                        </div>
+                      )}
 
                       {item.diagnosisSnapshot && (
                         <div className="mt-1 text-[10px] text-muted-foreground truncate">

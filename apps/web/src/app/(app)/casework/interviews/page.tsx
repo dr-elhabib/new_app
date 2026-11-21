@@ -131,7 +131,6 @@ export default function InterviewsListPage() {
     setLoading(true);
     const qs = new URLSearchParams();
     qs.set('limit', '100');
-    if (statusFilter !== 'ALL') qs.set('status', statusFilter);
     if (search.trim()) qs.set('q', search.trim());
     qs.set('sortBy', sortBy === 'number' ? 'number' : 'scheduledAt');
     qs.set('sortOrder', sortBy === 'oldest' ? 'asc' : 'desc');
@@ -148,7 +147,7 @@ export default function InterviewsListPage() {
         .finally(() => setLoading(false));
     }, search.trim() ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [statusFilter, search, sortBy, refreshKey]);
+  }, [search, sortBy, refreshKey]);
 
   useEffect(() => {
     if (!newModalOpen) return;
@@ -287,6 +286,8 @@ export default function InterviewsListPage() {
   // Filtered list
   const filteredInterviews = useMemo(() => {
     return interviews.filter((item) => {
+      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+
       const isParent = isParentInterview(item);
       if (quickFilter === 'INDIVIDUAL' && (item.kind !== 'INDIVIDUAL' || isParent)) return false;
       if (quickFilter === 'PARENT' && !isParent) return false;
@@ -302,7 +303,7 @@ export default function InterviewsListPage() {
       const diagMatch = (item.diagnosisSnapshot?.titleAr ?? '').toLowerCase().includes(q);
       return numMatch || studentMatch || groupMatch || classMatch || notesMatch || diagMatch;
     });
-  }, [interviews, quickFilter, search]);
+  }, [interviews, statusFilter, quickFilter, search]);
 
   return (
     <div className="space-y-5">

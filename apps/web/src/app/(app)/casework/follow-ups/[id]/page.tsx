@@ -188,7 +188,7 @@ export default function FollowUpDetailPage() {
       <ControlPanel
         breadcrumbs={[
           { label: 'المتابعات', href: '/casework/follow-ups' },
-          { label: row?.titleAr ?? 'متابعة' },
+          { label: row ? `المتابعة رقم ${row.number}` : 'متابعة' },
         ]}
         primaryAction={
           row?.status === 'OPEN'
@@ -236,7 +236,7 @@ export default function FollowUpDetailPage() {
               <div className="flex items-center gap-2">
                 {row && <span className="text-muted-foreground font-mono text-base font-semibold">#{row.number}</span>}
                 <h1 className="text-2xl font-bold text-foreground">
-                  {row?.titleAr ?? 'متابعة'}
+                  {row ? `المتابعة رقم ${row.number}` : 'متابعة'}
                 </h1>
               </div>
               {row && (

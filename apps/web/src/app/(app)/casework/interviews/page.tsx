@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type {
   DiagnosisView,
+  FollowUpRow,
   GroupRow,
   GroupView,
   InterviewView,
@@ -61,6 +62,8 @@ export default function InterviewsListPage() {
   const [newGroupId, setNewGroupId] = useState<number | ''>('');
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
   const [newDiagnosisId, setNewDiagnosisId] = useState<number | ''>('');
+  const [followUps, setFollowUps] = useState<FollowUpRow[]>([]);
+  const [newFollowUpId, setNewFollowUpId] = useState<number | ''>('');
 
   const [cancelTarget, setCancelTarget] = useState<number | null>(null);
 
@@ -98,7 +101,29 @@ export default function InterviewsListPage() {
     apiFetch<{ items: GroupRow[]; total: number }>('/groups?limit=100')
       .then((res) => setGroups(res.items))
       .catch(() => undefined);
+    apiFetch<FollowUpRow[]>('/follow-ups?status=open&limit=100')
+      .then((res) => setFollowUps(Array.isArray(res) ? res : []))
+      .catch(() => undefined);
   }, [newModalOpen]);
+
+  const handleFollowUpChange = (fuId: number | '') => {
+    setNewFollowUpId(fuId);
+    if (!fuId) return;
+    const fu = followUps.find((f) => f.id === fuId);
+    if (fu) {
+      if (fu.kind === 'INDIVIDUAL' && fu.studentId) {
+        setNewKind('INDIVIDUAL');
+        setNewStudentId(fu.studentId);
+        setNewStudentLabel(fu.studentName ?? '');
+      } else if (fu.kind === 'GROUP' && fu.groupId) {
+        setNewKind('GROUP');
+        setNewGroupId(fu.groupId);
+      }
+      if (fu.diagnosisId) {
+        setNewDiagnosisId(fu.diagnosisId);
+      }
+    }
+  };
 
   const searchStudents = useCallback(async (q: string): Promise<Many2OneOption[]> => {
     const term = q.trim();
@@ -154,6 +179,7 @@ export default function InterviewsListPage() {
           groupId: newKind === 'GROUP' ? newGroupId : null,
           studentIds: members,
           diagnosisId: newDiagnosisId === '' ? null : newDiagnosisId,
+          followUpId: newFollowUpId === '' ? null : Number(newFollowUpId),
           scheduledAt: newScheduledAt ? new Date(newScheduledAt).toISOString() : null,
           notes: newNotes.trim() || null,
         }),
@@ -163,6 +189,7 @@ export default function InterviewsListPage() {
       setNewStudentLabel('');
       setNewGroupId('');
       setNewDiagnosisId('');
+      setNewFollowUpId('');
       setNewNotes('');
       setNewScheduledAt('');
       setMsg({ type: 'ok', text: `تم إنشاء المقابلة رقم ${created.number} بنجاح.` });
@@ -505,9 +532,37 @@ export default function InterviewsListPage() {
                     { value: 'GROUP', label: 'جماعية (فوج تلاميذ)' },
                   ]}
                   value={newKind}
-                  onChange={(val) => setNewKind(val as 'INDIVIDUAL' | 'GROUP')}
+                  onChange={(val) => {
+                    setNewKind(val as 'INDIVIDUAL' | 'GROUP');
+                    setNewFollowUpId('');
+                  }}
                 />
               </OdooGroup>
+
+              {followUps.length > 0 && (
+                <>
+                  <OdooSeparator />
+                  <OdooGroup title="المتابعة (اختياري)" colSpan={1}>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-foreground">ربط بمتابعة قائمة</label>
+                      <OdooSelection
+                        value={newFollowUpId === '' ? '' : String(newFollowUpId)}
+                        onChange={(val) => handleFollowUpChange(val === '' ? '' : Number(val))}
+                        placeholder="— اختر المتابعة (اختياري) —"
+                        options={[
+                          { value: '', label: '— بدون متابعة (مقابلة مستقلة) —' },
+                          ...followUps
+                            .filter((fu) => fu.kind === newKind)
+                            .map((fu) => ({
+                              value: String(fu.id),
+                              label: `المتابعة رقم ${fu.number}${fu.studentName ? ` — ${fu.studentName}` : fu.groupName ? ` — ${fu.groupName}` : ''}`,
+                            })),
+                        ]}
+                      />
+                    </div>
+                  </OdooGroup>
+                </>
+              )}
 
               <OdooSeparator />
 

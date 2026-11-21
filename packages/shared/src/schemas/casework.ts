@@ -115,6 +115,7 @@ export const interviewCreateSchema = z.object({
   studentIds: z.array(z.number().int().positive()).optional(),
   scheduledAt: z.string().datetime().nullable().optional(),
   diagnosisId: z.number().int().positive().nullable().optional(),
+  followUpId: z.number().int().positive().nullable().optional(),
   notes: z.string().nullable().optional(),
   confidentialNotes: z.string().nullable().optional(),
   clientSubmissionId: z.string().uuid().nullable().optional(),
@@ -235,7 +236,7 @@ export const followUpCreateSchema = z.object({
   studentId: z.number().int().positive().nullable().optional(),
   groupId: z.number().int().positive().nullable().optional(),
   diagnosisId: z.number().int().positive().nullable().optional(),
-  titleAr: z.string().trim().min(1).max(255),
+  titleAr: z.string().trim().max(255).optional().default(''),
   description: z.string().trim().max(4000).nullable().optional(),
   resourceUrl: z.string().url().nullable().optional(),
   /** Link an existing interview of the same student to the new follow-up. */

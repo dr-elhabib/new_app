@@ -99,6 +99,8 @@ export class InterviewsService {
           );
         const nextNumber = Number(maxRow?.maxNumber ?? 0) + 1;
 
+        const targetFollowUpId = input.followUpId ?? opts.followUpId ?? null;
+
         const [inserted] = await tx
           .insert(interviews)
           .values({
@@ -114,9 +116,20 @@ export class InterviewsService {
             notes: input.notes ?? null,
             confidentialNotes: input.confidentialNotes ?? null,
             clientSubmissionId: input.clientSubmissionId ?? null,
-            followUpId: opts.followUpId ?? null,
+            followUpId: targetFollowUpId,
           })
           .returning();
+
+        if (targetFollowUpId) {
+          const day = todayInAlgiers();
+          await tx
+            .update(followUps)
+            .set({
+              lastActivityOn: sql`greatest(${followUps.lastActivityOn}, ${day}::date)`,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(followUps.id, targetFollowUpId), ownedBy(followUps, scope)));
+        }
 
         if (input.studentIds && input.studentIds.length > 0) {
           await tx.insert(interviewAttendance).values(

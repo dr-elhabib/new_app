@@ -18,9 +18,10 @@ vi.mock('@/lib/api', () => ({
 
 const mockFollowUp = {
   id: 1,
+  number: 1,
   studentId: 10,
   studentName: 'أمين بن يحيى',
-  titleAr: 'متابعة صعوبات في الرياضيات',
+  titleAr: 'المتابعة رقم 1',
   status: 'OPEN',
   openedOn: '2024-10-01',
   closedOn: null,
@@ -32,7 +33,7 @@ const mockTimeline = [
   {
     kind: 'OPENED',
     date: '2024-10-01',
-    titleAr: 'متابعة صعوبات في الرياضيات',
+    titleAr: 'المتابعة رقم 1',
   },
   {
     kind: 'INTERVIEW',
@@ -66,7 +67,7 @@ describe('Follow-up Detail Record Page', () => {
 
     // Title and student
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'متابعة صعوبات في الرياضيات' }),
+      await screen.findByRole('heading', { level: 1, name: 'المتابعة رقم 1' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/أمين بن يحيى/)).toBeInTheDocument();
 
@@ -85,7 +86,7 @@ describe('Follow-up Detail Record Page', () => {
     render(<FollowUpDetailPage />);
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'متابعة صعوبات في الرياضيات' }),
+      await screen.findByRole('heading', { level: 1, name: 'المتابعة رقم 1' }),
     ).toBeInTheDocument();
 
     const closeBtn = screen.getByRole('button', { name: 'إغلاق المتابعة' });

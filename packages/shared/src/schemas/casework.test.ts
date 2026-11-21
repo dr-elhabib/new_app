@@ -43,13 +43,13 @@ describe('selectSupportsSchema', () => {
 });
 
 describe('followUpCreateSchema group support', () => {
-  it('accepts groupId for GROUP kind', () => {
+  it('accepts groupId for GROUP kind and defaults titleAr to empty', () => {
     const result = followUpCreateSchema.parse({
       kind: 'GROUP',
       groupId: 5,
-      titleAr: 'متابعة جماعية',
     });
     expect(result.groupId).toBe(5);
+    expect(result.titleAr).toBe('');
   });
 
   it('rejects INDIVIDUAL without studentId', () => {

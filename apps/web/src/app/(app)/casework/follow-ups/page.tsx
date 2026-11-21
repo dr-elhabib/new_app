@@ -59,7 +59,6 @@ export default function FollowUpsPage() {
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newKind, setNewKind] = useState<'INDIVIDUAL' | 'GROUP'>('INDIVIDUAL');
-  const [newTitleAr, setNewTitleAr] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newResourceUrl, setNewResourceUrl] = useState('');
   const [newStudentId, setNewStudentId] = useState<string | null>(null);
@@ -128,7 +127,6 @@ export default function FollowUpsPage() {
     setNewGroupLabel('');
     setNewDiagnosisId(null);
     setNewDiagnosisLabel('');
-    setNewTitleAr('');
     setNewDescription('');
     setNewResourceUrl('');
   };
@@ -143,16 +141,11 @@ export default function FollowUpsPage() {
       setMsg({ type: 'err', text: 'اختر المجموعة أولاً.' });
       return;
     }
-    if (!newTitleAr.trim()) {
-      setMsg({ type: 'err', text: 'أدخل عنوان المتابعة.' });
-      return;
-    }
     setCreating(true);
     setMsg(null);
     try {
       const body: Record<string, unknown> = {
         kind: newKind,
-        titleAr: newTitleAr.trim(),
       };
       if (newKind === 'INDIVIDUAL') body.studentId = Number(newStudentId);
       else body.groupId = Number(newGroupId);
@@ -192,15 +185,7 @@ export default function FollowUpsPage() {
   const columns: OdooListColumn<FollowUpListItem>[] = [
     {
       key: 'number',
-      label: '#',
-      sortable: true,
-      render: (_val, r) => (
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">{r.number}</span>
-      ),
-    },
-    {
-      key: 'titleAr',
-      label: 'عنوان المتابعة',
+      label: 'المتابعة',
       sortable: true,
       render: (_val, r) => (
         <div>
@@ -208,7 +193,7 @@ export default function FollowUpsPage() {
             href={`/casework/follow-ups/${r.id}`}
             className="font-bold text-sm text-foreground hover:text-primary transition-colors block"
           >
-            {r.titleAr}
+            المتابعة رقم {r.number}
           </Link>
           <span className="text-xs text-muted-foreground">
             {r.kind === 'GROUP' ? r.groupName : r.studentName}
@@ -492,19 +477,9 @@ export default function FollowUpsPage() {
                   />
                 </OdooGroup>
 
-                {/* Title & details */}
+                {/* Details */}
                 <OdooGroup title="تفاصيل المتابعة" colSpan={1}>
                   <div className="space-y-3">
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground">عنوان المتابعة</label>
-                      <OdooInput
-                        type="text"
-                        value={newTitleAr}
-                        onChange={(e) => setNewTitleAr(e.target.value)}
-                        onClear={() => setNewTitleAr('')}
-                        placeholder="مثال: صعوبات دراسية، توجيه مدرسي..."
-                      />
-                    </div>
                     <div className="space-y-1.5">
                       <label className="block text-xs font-semibold text-foreground">الوصف (اختياري)</label>
                       <OdooTextarea

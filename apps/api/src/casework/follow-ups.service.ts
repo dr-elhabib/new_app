@@ -69,17 +69,20 @@ export class FollowUpsService {
       .from(followUps)
       .where(and(eq(followUps.adviserId, scope.adviserId), eq(followUps.schoolYearId, scope.yearId)));
 
+    const num = nextNumber[0]!.n;
+    const titleAr = input.titleAr?.trim() || `المتابعة رقم ${num}`;
+
     const [row] = await this.db
       .insert(followUps)
       .values({
         adviserId: scope.adviserId,
         schoolYearId: scope.yearId,
-        number: nextNumber[0]!.n,
+        number: num,
         kind,
         studentId: kind === 'INDIVIDUAL' ? input.studentId! : null,
         groupId: kind === 'GROUP' ? input.groupId! : null,
         diagnosisId: input.diagnosisId ?? null,
-        titleAr: input.titleAr,
+        titleAr,
         description: input.description ?? null,
         resourceUrl: input.resourceUrl ?? null,
         openedOn: today,
@@ -147,6 +150,7 @@ export class FollowUpsService {
           ilike(followUps.titleAr, `%${q}%`),
           ilike(students.fullName, `%${q}%`),
           ilike(guidanceGroups.nameAr, `%${q}%`),
+          sql`cast(${followUps.number} as text) ilike ${'%' + q + '%'}`,
         )!,
       );
     }
@@ -273,6 +277,17 @@ export class FollowUpsService {
       })
       .where(eq(followUps.id, id));
     return (await this.rows(scope, id))[0]!;
+  }
+
+  async delete(scope: OwnerScope, id: number): Promise<void> {
+    const fu = await this.findOwned(scope, id);
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(interviews)
+        .set({ followUpId: null })
+        .where(eq(interviews.followUpId, fu.id));
+      await tx.delete(followUps).where(eq(followUps.id, fu.id));
+    });
   }
 
   async timeline(scope: OwnerScope, id: number): Promise<TimelineEntry[]> {

@@ -136,9 +136,12 @@ export class StudentsService {
   /** Quick search for autocomplete and dropdown selectors. */
   async search(scope: OwnerScope, q: string): Promise<StudentSearchResult[]> {
     const term = q.trim();
+    if (term.length === 1) {
+      return [];
+    }
     const whereConditions = [eq(students.adviserId, scope.adviserId)];
 
-    if (term.length > 0) {
+    if (term.length >= 2) {
       const normalized = normalizeName(term);
       const qConditions = [
         ilike(students.normalizedName, `%${normalized}%`),

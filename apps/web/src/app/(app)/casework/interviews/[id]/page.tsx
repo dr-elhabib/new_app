@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Users,
   Play,
@@ -31,7 +32,6 @@ import { escapeHtml } from '@/lib/escape-html';
 import { useSession } from '@/lib/session';
 import { OfflineCasework } from '@/lib/offline-casework';
 import { SyncPill } from '@/components/casework/SyncPill';
-import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet, type SheetTab } from '@/components/odoo/OdooSheet';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
@@ -63,12 +63,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       ? use(params)
       : (params as unknown as { id: string });
   const interviewId = Number(resolvedParams.id);
+  const router = useRouter();
   const { session } = useSession();
 
   const [interview, setInterview] = useState<InterviewView | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [followUpPromptOpen, setFollowUpPromptOpen] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
   // Tab 2 interactive support selection state
@@ -842,42 +842,33 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 عرض المتابعة
               </Link>
             ) : (
-              interview.studentId && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setFollowUpPromptOpen(true)}
-                    className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    فتح متابعة
-                  </button>
-                  <PromptDialog
-                    open={followUpPromptOpen}
-                    onOpenChange={setFollowUpPromptOpen}
-                    title="فتح متابعة"
-                    fields={[{ name: 'titleAr', label: 'عنوان المتابعة', required: true }]}
-                    onSubmit={async (values) => {
-                      const titleAr = values.titleAr?.trim();
-                      if (!titleAr) return;
-                      try {
-                        const fu = await apiFetch<{ id: number }>('/follow-ups', {
-                          method: 'POST',
-                          body: JSON.stringify({
-                            studentId: interview.studentId,
-                            titleAr,
-                            fromInterviewId: interview.id,
-                          }),
-                        });
-                        window.location.href = `/casework/follow-ups/${fu.id}`;
-                      } catch (e: unknown) {
-                        setMsg({
-                          type: 'err',
-                          text: e instanceof Error ? e.message : 'تعذّر فتح المتابعة.',
-                        });
-                      }
-                    }}
-                  />
-                </>
+              (interview.studentId || interview.groupId) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const fu = await apiFetch<{ id: number }>('/follow-ups', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                          kind: interview.kind,
+                          studentId: interview.studentId ?? undefined,
+                          groupId: interview.groupId ?? undefined,
+                          diagnosisId: interview.diagnosisSnapshot?.id ?? undefined,
+                          fromInterviewId: interview.id,
+                        }),
+                      });
+                      router.push(`/casework/follow-ups/${fu.id}`);
+                    } catch (e: unknown) {
+                      setMsg({
+                        type: 'err',
+                        text: e instanceof Error ? e.message : 'تعذّر فتح المتابعة.',
+                      });
+                    }
+                  }}
+                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  فتح متابعة
+                </button>
               )
             )}
 

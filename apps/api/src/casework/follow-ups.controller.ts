@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import {
   type FollowUpCloseInput,
   followUpCloseSchema,
@@ -78,5 +78,15 @@ export class FollowUpsController {
     @Body(new ZodValidationPipe(followUpCloseSchema)) body: FollowUpCloseInput,
   ): Promise<FollowUpRow> {
     return this.followUps.close(scope, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.OK)
+  async remove(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<{ success: true }> {
+    await this.followUps.delete(scope, id);
+    return { success: true };
   }
 }

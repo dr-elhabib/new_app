@@ -19,9 +19,10 @@ vi.mock('@/lib/api', () => ({
 const mockRows = [
   {
     id: 1,
+    number: 1,
     studentId: 10,
     studentName: 'أمين بن يحيى',
-    titleAr: 'متابعة صعوبات في الرياضيات',
+    titleAr: 'المتابعة رقم 1',
     status: 'OPEN',
     openedOn: '2024-10-01',
     closedOn: null,
@@ -30,9 +31,10 @@ const mockRows = [
   },
   {
     id: 2,
+    number: 2,
     studentId: 20,
     studentName: 'سارة مرابط',
-    titleAr: 'تراجع المستوى والغياب المتكرر',
+    titleAr: 'المتابعة رقم 2',
     status: 'OPEN',
     openedOn: '2024-09-15',
     closedOn: null,
@@ -64,6 +66,6 @@ describe('FollowUpsPage', () => {
     fireEvent.click(listViewBtn);
 
     // List elements should be visible
-    expect(screen.getByText('متابعة صعوبات في الرياضيات')).toBeInTheDocument();
+    expect(screen.getByText('المتابعة رقم 1')).toBeInTheDocument();
   });
 });

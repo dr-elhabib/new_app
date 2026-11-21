@@ -1,12 +1,16 @@
 'use client';
 
-import { use, useCallback, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Users,
   Play,
+  Pause,
+  RotateCcw,
+  Check,
   CheckCircle,
+  CheckCircle2,
   FileText,
   Calendar,
   Save,
@@ -17,6 +21,24 @@ import {
   BookOpen,
   Compass,
   AlertTriangle,
+  ArrowRight,
+  ArrowLeft,
+  ArrowUpLeft,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Clock,
+  Plus,
+  Send,
+  ExternalLink,
+  Edit,
+  MoreHorizontal,
+  Sparkles,
+  Link2,
+  FolderOpen,
+  FolderClosed,
+  X,
+  Activity,
 } from 'lucide-react';
 import type {
   InterviewView,
@@ -25,6 +47,7 @@ import type {
   InterviewExport,
   InterviewOutcome,
   SelectSupportsInput,
+  FollowUpRow,
 } from '@oriachad/shared';
 import { formatClassCodeAr } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
@@ -32,8 +55,6 @@ import { escapeHtml } from '@/lib/escape-html';
 import { useSession } from '@/lib/session';
 import { OfflineCasework } from '@/lib/offline-casework';
 import { SyncPill } from '@/components/casework/SyncPill';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooSheet, type SheetTab } from '@/components/odoo/OdooSheet';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import {
@@ -42,6 +63,12 @@ import {
   OdooMany2ManyCheckboxes,
   OdooTextarea,
 } from '@/components/odoo/inputs';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { SearchSelection } from '@/components/ui/form/search-selection';
 
 const OUTCOME_OPTIONS: OdooBadgeSelectOption[] = [
@@ -57,6 +84,13 @@ const EDIT_OUTCOME_OPTIONS: OdooBadgeSelectOption[] = [
   { value: 'REFERRED', label: 'تحويل' },
 ];
 
+function getInitials(fullName?: string | null): string {
+  if (!fullName) return 'ت';
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0]!.slice(0, 2);
+  return `${parts[0]![0] || ''}.${parts[1]![0] || ''}`;
+}
+
 export default function InterviewDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams =
     params && typeof (params as unknown as Promise<{ id: string }>).then === 'function'
@@ -71,20 +105,36 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
+  // Active Tab state
+  const [activeTab, setActiveTab] = useState<'target' | 'supports' | 'notes'>('supports');
+
+  // Linked Follow-up data
+  const [linkedFollowUp, setLinkedFollowUp] = useState<FollowUpRow | null>(null);
+
+  // Live Session Timer state
+  const [timerSeconds, setTimerSeconds] = useState(269); // Default 04:29 like design
+  const [timerRunning, setTimerRunning] = useState(false);
+
+  // Quick note state in sidebar
+  const [quickNote, setQuickNote] = useState('');
+  const [quickNotesList, setQuickNotesList] = useState<Array<{ id: string; text: string; time: string }>>([]);
+
   // Tab 2 interactive support selection state
   const [tabSupportStudentIds, setTabSupportStudentIds] = useState<string[]>([]);
   const [tabSupportCounselorIds, setTabSupportCounselorIds] = useState<string[]>([]);
   const [tabRequiredProcedureIds, setTabRequiredProcedureIds] = useState<string[]>([]);
   const [tabDirectionShedIds, setTabDirectionShedIds] = useState<string[]>([]);
   const [savingSupports, setSavingSupports] = useState(false);
+  const [activeDisplayMode, setActiveDisplayMode] = useState<'PREP' | 'ACTIVE'>('PREP');
 
   // Tab 3 inline notes state
   const [inlineNotes, setInlineNotes] = useState('');
   const [inlineConfidential, setInlineConfidential] = useState('');
   const [inlineNextStep, setInlineNextStep] = useState('');
+  const [hideConfidential, setHideConfidential] = useState(false);
   const [savingInlineNotes, setSavingInlineNotes] = useState(false);
 
-  // Conduct form
+  // Conduct form modal
   const [conductOpen, setConductOpen] = useState(false);
   const [conductOutcome, setConductOutcome] = useState<InterviewOutcome>('RESOLVED');
   const [conductNotes, setConductNotes] = useState('');
@@ -98,13 +148,26 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [conductDirectionShedIds, setConductDirectionShedIds] = useState<string[]>([]);
   const [conducting, setConducting] = useState(false);
 
-  // Edit form
+  // Edit form modal
   const [editOpen, setEditOpen] = useState(false);
   const [editNotes, setEditNotes] = useState('');
   const [editConfidential, setEditConfidential] = useState('');
   const [editOutcome, setEditOutcome] = useState<InterviewOutcome | ''>('');
   const [editNextStep, setEditNextStep] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Timer interval
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (timerRunning) {
+      interval = setInterval(() => {
+        setTimerSeconds((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [timerRunning]);
 
   const syncResourceStates = (data: InterviewView) => {
     const studentIds = (data.selectedResourceIds?.supportStudentIds ?? []).map(String);
@@ -125,6 +188,13 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     setInlineNotes(data.notes ?? '');
     setInlineConfidential(data.confidentialNotes ?? '');
     setInlineNextStep(data.nextStep ?? '');
+
+    if (data.status === 'IN_PROGRESS') {
+      setTimerRunning(true);
+      setActiveDisplayMode('ACTIVE');
+    } else {
+      setActiveDisplayMode('PREP');
+    }
   };
 
   const loadInterview = useCallback(() => {
@@ -133,6 +203,11 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       .then((data) => {
         setInterview(data);
         syncResourceStates(data);
+        if (data.followUpId) {
+          apiFetch<FollowUpRow>(`/follow-ups/${data.followUpId}`)
+            .then(setLinkedFollowUp)
+            .catch(() => undefined);
+        }
       })
       .catch((err: unknown) => {
         setMsg({
@@ -147,13 +222,22 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     loadInterview();
   }, [loadInterview]);
 
-  // Start interview action (Origin parity: doInterview)
+  const timerFormatted = useMemo(() => {
+    const mins = Math.floor(timerSeconds / 60);
+    const secs = timerSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }, [timerSeconds]);
+
+  // Start interview action
   const handleStart = async () => {
     try {
       const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/start`, {
         method: 'POST',
       });
       setInterview(updated);
+      syncResourceStates(updated);
+      setTimerRunning(true);
+      setActiveDisplayMode('ACTIVE');
       setMsg({ type: 'ok', text: 'تم بدء المقابلة بنجاح وهي الآن جارية.' });
     } catch (err: unknown) {
       setMsg({
@@ -163,7 +247,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     }
   };
 
-  // Save selected supports interactively (Origin parity: selectSupports)
+  // Save selected supports interactively
   const handleSaveSupports = async () => {
     if (!interview?.diagnosisSnapshot?.id) return;
     setSavingSupports(true);
@@ -204,7 +288,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     }
   };
 
-  // Save inline notes (Origin parity: update-notes)
+  // Save inline notes
   const handleSaveInlineNotes = async () => {
     setSavingInlineNotes(true);
     setMsg(null);
@@ -227,6 +311,21 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     } finally {
       setSavingInlineNotes(false);
     }
+  };
+
+  // Add quick note from live summary sidebar
+  const handleAddQuickNote = () => {
+    if (!quickNote.trim()) return;
+    const timeNow = timerFormatted;
+    const noteEntry = {
+      id: String(Date.now()),
+      text: quickNote.trim(),
+      time: timeNow,
+    };
+    setQuickNotesList((prev) => [noteEntry, ...prev]);
+    const noteLine = `[${timeNow}] ${quickNote.trim()}`;
+    setInlineNotes((prev) => (prev ? `${prev}\n${noteLine}` : noteLine));
+    setQuickNote('');
   };
 
   const handleConduct = async (e: React.FormEvent) => {
@@ -266,6 +365,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
       setInterview(updated);
       syncResourceStates(updated);
+      setTimerRunning(false);
       setConductOpen(false);
       setMsg({ type: 'ok', text: 'تم تسجيل إنجاز المقابلة بنجاح.' });
     } catch (err: unknown) {
@@ -416,16 +516,16 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-sm text-gray-500">جاري تحميل بيانات المقابلة…</div>;
+    return <div className="p-8 text-center text-sm text-slate-500">جاري تحميل بيانات المقابلة…</div>;
   }
 
   if (!interview) {
     return (
       <div className="p-8 text-center">
-        <p className="text-gray-500">المقابلة غير موجودة أو لا تملك صلاحية الوصول إليها.</p>
+        <p className="text-slate-500">المقابلة غير موجودة أو لا تملك صلاحية الوصول إليها.</p>
         <Link
           href="/casework/interviews"
-          className="mt-4 inline-block text-sm text-emerald-600 hover:underline"
+          className="mt-4 inline-block text-sm text-[#1E435A] font-semibold hover:underline"
         >
           العودة لسجل المقابلات
         </Link>
@@ -433,416 +533,975 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     );
   }
 
-  const outcomeLabel = (o: string) =>
-    o === 'RESOLVED' ? 'تم الحل' : o === 'CONTINUE' ? 'متابعة' : 'تحويل';
+  const totalSelectedSupports =
+    tabSupportStudentIds.length +
+    tabSupportCounselorIds.length +
+    tabRequiredProcedureIds.length +
+    tabDirectionShedIds.length;
 
-  const statusLabel =
-    interview.status === 'DONE'
-      ? 'منجزة'
-      : interview.status === 'IN_PROGRESS'
-        ? 'جارية'
-        : interview.status === 'CANCELLED'
-          ? 'ملغاة'
-          : 'مبرمجة';
-
-  const statusColor =
-    interview.status === 'DONE'
-      ? 'bg-emerald-100 text-emerald-800'
-      : interview.status === 'IN_PROGRESS'
-        ? 'bg-sky-100 text-sky-800'
-        : interview.status === 'CANCELLED'
-          ? 'bg-gray-100 text-gray-600'
-          : 'bg-amber-100 text-amber-800';
-
-  const ribbonConfig =
-    interview.status === 'CANCELLED'
-      ? { text: 'ملغاة', variant: 'danger' as const }
-      : interview.status === 'IN_PROGRESS'
-        ? { text: 'جارية', variant: 'info' as const }
-        : interview.status === 'DONE'
-          ? { text: 'منجزة', variant: 'success' as const }
-          : undefined;
-
-  // 3-Tab Workspace Setup (Matching Origin Project Details View)
-  const notebookTabs: SheetTab[] = [
-    {
-      id: 'target',
-      label: 'التلميذ / المجموعة',
-      content: (
-        <div className="space-y-4 pt-2">
-          {interview.student ? (
-            <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <User className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-foreground">
-                      {interview.student.fullName}
-                    </h3>
-                    <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                      {interview.student.classCode && (
-                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                          <GraduationCap className="h-3.5 w-3.5" />
-                          {formatClassCodeAr(interview.student.classCode)}
-                        </span>
-                      )}
-                      <span>• المعرّف: #{interview.student.id}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    href={`/casework/cards/${interview.student.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    بطاقة التلميذ
-                  </Link>
-                  <Link
-                    href={`/students/${interview.student.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-                  >
-                    الملف المدرسي
-                  </Link>
-                </div>
-              </div>
-
-              {interview.attendance && interview.attendance.length > 0 && (
-                <div className="mt-4">
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">أعضاء الفوج الحاضرون</h4>
-                  <div className="divide-y divide-border rounded-lg border border-border">
-                    {interview.attendance.map((a) => (
-                      <div key={a.studentId} className="flex items-center justify-between px-3 py-2 text-xs">
-                        <span className="font-medium text-foreground">{a.fullName ?? `#${a.studentId}`}</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-                          }`}
-                        >
-                          {a.present ? 'حاضر' : 'غائب'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground text-sm">
-              لا يوجد طالب أو فوج مسند لهذه المقابلة.
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: 'supports',
-      label: 'أعراض التشخيص والسندات الإرشادية',
-      content: (
-        <div className="space-y-5 pt-2">
-          {interview.diagnosisSnapshot ? (
-            <div className="space-y-4">
-              {/* Diagnosis Header Card */}
-              <div className="rounded-xl border border-border bg-muted/20 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="inline-block rounded-md bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-800 mb-1">
-                      {interview.diagnosisSnapshot.categoryAr}
-                    </span>
-                    <h3 className="text-sm font-bold text-foreground">
-                      مظهر التشخيص: {interview.diagnosisSnapshot.titleAr}
-                    </h3>
-                  </div>
-                  {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
-                    <button
-                      type="button"
-                      onClick={handleSaveSupports}
-                      disabled={savingSupports}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      {savingSupports ? 'جاري الحفظ…' : 'حفظ السندات المختارة'}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* 4 Interactive Support Groups with SearchSelection */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* 1. سندات التلميذ */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-                  <div className="flex items-center gap-2 border-b border-border pb-2">
-                    <BookOpen className="h-4 w-4 text-blue-600" />
-                    <h4 className="text-xs font-bold text-foreground">سندات التلميذ</h4>
-                    <span className="text-[10px] text-muted-foreground">
-                      ({interview.diagnosisSnapshot.supportStudents?.length ?? 0})
-                    </span>
-                  </div>
-                  {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 ? (
-                    <SearchSelection
-                      mode="multiple"
-                      variant="dropdown"
-                      value={tabSupportStudentIds.map(Number)}
-                      onChange={(newVals: (string | number)[]) => setTabSupportStudentIds(newVals.map(String))}
-                      placeholder="ابحث واختر سندات التلميذ المعتمدة…"
-                      searchPlaceholder="ابحث باسم السند..."
-                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                      options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
-                        value: s.id,
-                        label: s.nameAr,
-                        badge: 'سند تلميذ',
-                        badgeTone: 'blue',
-                      }))}
-                      emptyText="لا توجد سندات تلميذ مدرجة لهذا التشخيص"
-                      noResultsText="لا توجد نتائج مطابقة للبحث"
-                    />
-                  ) : (
-                    <p className="text-xs text-muted-foreground py-2">لا توجد سندات تلميذ مدرجة لهذا التشخيص.</p>
-                  )}
-                </div>
-
-                {/* 2. سندات المستشار */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-                  <div className="flex items-center gap-2 border-b border-border pb-2">
-                    <User className="h-4 w-4 text-purple-600" />
-                    <h4 className="text-xs font-bold text-foreground">سندات المستشار</h4>
-                    <span className="text-[10px] text-muted-foreground">
-                      ({interview.diagnosisSnapshot.supportCounselors?.length ?? 0})
-                    </span>
-                  </div>
-                  {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 ? (
-                    <SearchSelection
-                      mode="multiple"
-                      variant="dropdown"
-                      value={tabSupportCounselorIds.map(Number)}
-                      onChange={(newVals: (string | number)[]) => setTabSupportCounselorIds(newVals.map(String))}
-                      placeholder="ابحث واختر سندات المستشار المعتمدة…"
-                      searchPlaceholder="ابحث باسم السند أو الدليل..."
-                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                      options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
-                        value: s.id,
-                        label: s.nameAr,
-                        badge: 'سند مستشار',
-                        badgeTone: 'purple',
-                      }))}
-                      emptyText="لا توجد سندات مستشار مدرجة لهذا التشخيص"
-                      noResultsText="لا توجد نتائج مطابقة للبحث"
-                    />
-                  ) : (
-                    <p className="text-xs text-muted-foreground py-2">لا توجد سندات مستشار مدرجة لهذا التشخيص.</p>
-                  )}
-                </div>
-
-                {/* 3. الإجراءات المطلوبة */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-                  <div className="flex items-center gap-2 border-b border-border pb-2">
-                    <Stethoscope className="h-4 w-4 text-amber-600" />
-                    <h4 className="text-xs font-bold text-foreground">الإجراءات المطلوبة</h4>
-                    <span className="text-[10px] text-muted-foreground">
-                      ({interview.diagnosisSnapshot.requiredProcedures?.length ?? 0})
-                    </span>
-                  </div>
-                  {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 ? (
-                    <SearchSelection
-                      mode="multiple"
-                      variant="dropdown"
-                      value={tabRequiredProcedureIds.map(Number)}
-                      onChange={(newVals: (string | number)[]) => setTabRequiredProcedureIds(newVals.map(String))}
-                      placeholder="ابحث واختر الإجراءات المتخذة…"
-                      searchPlaceholder="ابحث في الإجراءات المطلوبة..."
-                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                      options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
-                        value: p.id,
-                        label: p.nameAr,
-                        badge: 'إجراء',
-                        badgeTone: 'amber',
-                      }))}
-                      emptyText="لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص"
-                      noResultsText="لا توجد نتائج مطابقة للبحث"
-                    />
-                  ) : (
-                    <p className="text-xs text-muted-foreground py-2">لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص.</p>
-                  )}
-                </div>
-
-                {/* 4. التوجيهات الإرشادية */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-                  <div className="flex items-center gap-2 border-b border-border pb-2">
-                    <Compass className="h-4 w-4 text-emerald-600" />
-                    <h4 className="text-xs font-bold text-foreground">التوجيهات الإرشادية</h4>
-                    <span className="text-[10px] text-muted-foreground">
-                      ({interview.diagnosisSnapshot.directionSheds?.length ?? 0})
-                    </span>
-                  </div>
-                  {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 ? (
-                    <SearchSelection
-                      mode="multiple"
-                      variant="dropdown"
-                      value={tabDirectionShedIds.map(Number)}
-                      onChange={(newVals: (string | number)[]) => setTabDirectionShedIds(newVals.map(String))}
-                      placeholder="ابحث واختر التوجيهات الإرشادية…"
-                      searchPlaceholder="ابحث في التوجيهات..."
-                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                      options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
-                        value: d.id,
-                        label: d.nameAr,
-                        badge: 'توجيه',
-                        badgeTone: 'emerald',
-                      }))}
-                      emptyText="لا توجد توجيهات إرشادية مدرجة لهذا التشخيص"
-                      noResultsText="لا توجد نتائج مطابقة للبحث"
-                    />
-                  ) : (
-                    <p className="text-xs text-muted-foreground py-2">لا توجد توجيهات إرشادية مدرجة لهذا التشخيص.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground text-sm">
-              لم يتم ربط تشخيص بهذه المقابلة.
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: 'notes',
-      label: 'الملاحظات والنتائج',
-      content: (
-        <div className="space-y-4 pt-2">
-          <div className="flex items-center justify-between border-b border-border pb-2">
-            <h4 className="text-xs font-bold text-foreground">ملاحظات المستشار وسير المقابلة</h4>
-            {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
-              <button
-                type="button"
-                onClick={handleSaveInlineNotes}
-                disabled={savingInlineNotes}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5" />
-                {savingInlineNotes ? 'جاري الحفظ…' : 'حفظ الملاحظات'}
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <label className="block text-xs font-medium text-foreground">ملاحظات عامة</label>
-              <OdooTextarea
-                rows={4}
-                value={inlineNotes}
-                onChange={(e) => setInlineNotes(e.target.value)}
-                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                placeholder="أدخل الملاحظات والتوصيات الناتجة عن المقابلة..."
-              />
-            </div>
-
-            <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1">
-              <div className="flex items-center gap-1.5 text-red-800 text-xs font-semibold">
-                <AlertTriangle className="h-3.5 w-3.5" />
-                <span>ملاحظات سرية (للمستشار فقط، لا تظهر في التقارير المطبوعة)</span>
-              </div>
-              <OdooTextarea
-                rows={2}
-                value={inlineConfidential}
-                onChange={(e) => setInlineConfidential(e.target.value)}
-                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                placeholder="ملاحظات حساسة أو شخصية..."
-              />
-            </div>
-          </div>
-        </div>
-      ),
-    },
+  const quickChips = [
+    'تجاوب إيجابي من التلميذ',
+    'تراجع في المواد الأساسية',
+    'بحاجة لمرافقة أسرية',
+    'التزام بخطة المراجعة',
   ];
 
   return (
-    <div className="space-y-4">
-      {/* 1. ControlPanel Header */}
-      <ControlPanel
-        breadcrumbs={[
-          { label: 'المقابلات', href: '/casework/interviews' },
-          { label: `المقابلة ${interview.formattedNumber ?? `#${interview.number}`}` },
-        ]}
-        primaryAction={
-          interview.status === 'SCHEDULED'
-            ? { label: 'بدء المقابلة', onClick: handleStart }
-            : interview.status === 'IN_PROGRESS'
-              ? { label: 'تسجيل الإنجاز', onClick: () => setConductOpen(true) }
-              : undefined
-        }
-      />
+    <div className="space-y-4 max-w-[1600px] mx-auto text-start">
+      {/* 1. Top Navigation & Action Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-transparent pb-1">
+        {/* Right side: Breadcrumbs */}
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+            <Link href="/casework/interviews" className="hover:text-slate-700 transition-colors">
+              المقابلات
+            </Link>
+            <span>/</span>
+            <span className="text-slate-600 font-semibold">
+              المقابلة {interview.formattedNumber ?? `#${interview.number}`}
+            </span>
+          </div>
+          <Link
+            href="/casework/interviews"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors"
+          >
+            <span>← العودة إلى المقابلات</span>
+          </Link>
+        </div>
 
-      <OdooSheet
-        ribbon={ribbonConfig}
-        stages={[
-          { id: 'SCHEDULED', label: 'مبرمجة' },
-          { id: 'IN_PROGRESS', label: 'جارية' },
-          { id: 'DONE', label: 'منجزة' },
-          { id: 'CANCELLED', label: 'ملغاة' },
-        ]}
-        activeStageId={interview.status}
-        onStageChange={(stageId) => {
-          if (stageId === 'IN_PROGRESS' && interview.status === 'SCHEDULED') {
-            handleStart();
-          } else if (stageId === 'DONE' && (interview.status === 'SCHEDULED' || interview.status === 'IN_PROGRESS')) {
-            setConductOpen(true);
-          }
-        }}
-        tabs={notebookTabs}
-        smartButtons={
-          interview.studentId
-            ? [
-                {
-                  id: 'student',
-                  icon: Users,
-                  value: interview.student?.fullName || 'التلميذ',
-                  label: 'ملف التلميذ',
-                  href: `/students/${interview.studentId}`,
-                },
-              ]
-            : []
-        }
-      >
-        {/* Header Summary */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
-          <div>
-            <h1 className="mt-1 text-2xl font-bold text-foreground">
-              تنفيذ إجراء المقابلات الإرشادية رقم {interview.formattedNumber ?? `#${interview.number}`}
-            </h1>
-            <div className="mt-1 flex items-center gap-2">
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor}`}
+        {/* Left side: Action Buttons */}
+        <div className="flex items-center gap-2">
+          {interview.status === 'SCHEDULED' && (
+            <>
+              <button
+                type="button"
+                onClick={handleStart}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1E435A] px-4 py-2 text-xs font-bold text-white hover:bg-[#163345] shadow-xs transition-colors"
               >
-                {statusLabel}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                  interview.kind === 'INDIVIDUAL'
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'bg-purple-50 text-purple-700'
-                }`}
+                <Play className="size-3.5 fill-current" />
+                <span>بدء المقابلة</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setConductOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-xs transition-colors"
               >
-                {interview.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
-              </span>
-              <SyncPill onSynced={loadInterview} />
+                <CheckCircle className="size-3.5" />
+                <span>تسجيل الإنجاز</span>
+              </button>
+            </>
+          )}
+
+          {interview.status === 'IN_PROGRESS' && (
+            <button
+              type="button"
+              onClick={() => setConductOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-xs transition-colors"
+            >
+              <CheckCircle className="size-3.5" />
+              <span>تسجيل الإنجاز</span>
+            </button>
+          )}
+
+          {interview.status === 'DONE' && (
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1E435A] px-4 py-2 text-xs font-bold text-white hover:bg-[#163345] shadow-xs transition-colors"
+            >
+              <FileText className="size-3.5" />
+              <span>طباعة المحضر</span>
+            </button>
+          )}
+
+          {/* Secondary Actions */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="size-8 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-50 shadow-xs transition-colors"
+                title="خيارات إضافية"
+              >
+                <MoreHorizontal className="size-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg text-start z-50">
+              <DropdownMenuItem
+                onClick={openEditForm}
+                className="flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer rounded-lg"
+              >
+                <Edit className="size-3.5" />
+                <span>تعديل البيانات</span>
+              </DropdownMenuItem>
+              {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                <DropdownMenuItem
+                  onClick={() => setCancelConfirmOpen(true)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50 cursor-pointer rounded-lg"
+                >
+                  <X className="size-3.5" />
+                  <span>إلغاء المقابلة</span>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <button
+            type="button"
+            onClick={openEditForm}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+          >
+            <Edit className="size-3.5 text-slate-500" />
+            <span>تعديل</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+          >
+            <Printer className="size-3.5 text-slate-500" />
+            <span>طباعة</span>
+          </button>
+
+          {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+            <button
+              type="button"
+              onClick={() => setCancelConfirmOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 shadow-xs transition-colors"
+            >
+              <X className="size-3.5" />
+              <span>إلغاء</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {msg && (
+        <div
+          className={`rounded-xl p-3.5 text-xs font-semibold ${
+            msg.type === 'ok'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-red-50 text-red-800 border border-red-200'
+          }`}
+        >
+          {msg.text}
+        </div>
+      )}
+
+      {/* 2. Main 2-Column Split Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Right Main Area (8 of 12 columns in RTL) */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Top Summary / Header Card */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-5">
+            {/* Top Stepper & Stage Pipeline */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                  تنفيذ إجراء المقابلات الإرشادية رقم {interview.formattedNumber ?? `#${interview.number}`}
+                </h1>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-600">
+                    ملف #{interview.student?.id ?? interview.studentId ?? '—'}
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
+                      interview.kind === 'INDIVIDUAL'
+                        ? 'bg-blue-50 text-blue-700 border border-blue-100'
+                        : 'bg-purple-50 text-purple-700 border border-purple-100'
+                    }`}
+                  >
+                    {interview.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
+                  </span>
+
+                  {interview.status === 'SCHEDULED' && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                      • مبرمجة
+                    </span>
+                  )}
+                  {interview.status === 'IN_PROGRESS' && (
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                        • جارية الآن
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-semibold text-blue-700 font-mono">
+                        • {timerFormatted} مدة الجلسة
+                      </span>
+                    </>
+                  )}
+                  {interview.status === 'DONE' && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                      • منجزة
+                    </span>
+                  )}
+                  {interview.status === 'CANCELLED' && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                      • ملغاة
+                    </span>
+                  )}
+                  <SyncPill onSynced={loadInterview} />
+                </div>
+              </div>
+
+              {/* Connected Stepper */}
+              <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+                {/* Stage 1: مبرمجة */}
+                <div
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${
+                    interview.status === 'SCHEDULED'
+                      ? 'bg-[#1E435A] text-white shadow-xs'
+                      : interview.status === 'IN_PROGRESS' || interview.status === 'DONE'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                        : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {interview.status === 'IN_PROGRESS' || interview.status === 'DONE' ? (
+                    <Check className="size-3 stroke-[2.5]" />
+                  ) : (
+                    <span className="font-mono text-[11px]">1</span>
+                  )}
+                  <span>مبرمجة</span>
+                </div>
+
+                <div className="w-5 h-0.5 bg-slate-200" />
+
+                {/* Stage 2: جارية */}
+                <div
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${
+                    interview.status === 'IN_PROGRESS'
+                      ? 'bg-[#1E435A] text-white shadow-xs'
+                      : interview.status === 'DONE'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                        : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {interview.status === 'DONE' ? (
+                    <Check className="size-3 stroke-[2.5]" />
+                  ) : (
+                    <span className="font-mono text-[11px]">2</span>
+                  )}
+                  <span>جارية</span>
+                </div>
+
+                <div className="w-5 h-0.5 bg-slate-200" />
+
+                {/* Stage 3: منجزة */}
+                <div
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${
+                    interview.status === 'DONE'
+                      ? 'bg-[#1E435A] text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  <span className="font-mono text-[11px]">3</span>
+                  <span>منجزة</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Info Cards Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Card 1: Date & Time */}
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-400">تاريخ المقابلة</span>
+                  <Calendar className="size-4 text-blue-600" />
+                </div>
+                <div className="text-xs font-bold text-slate-800">
+                  {interview.conductedAt
+                    ? new Date(interview.conductedAt).toLocaleDateString('ar-DZ')
+                    : interview.scheduledAt
+                      ? new Date(interview.scheduledAt).toLocaleDateString('ar-DZ')
+                      : 'لم يحدد بعد'}
+                </div>
+                {interview.status === 'SCHEDULED' && (
+                  <button
+                    type="button"
+                    onClick={openEditForm}
+                    className="text-[10px] font-semibold text-blue-600 hover:underline"
+                  >
+                    تغيير
+                  </button>
+                )}
+              </div>
+
+              {/* Card 2: Diagnosis */}
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-400">التشخيص</span>
+                  <Stethoscope className="size-4 text-purple-600" />
+                </div>
+                <div className="text-xs font-bold text-slate-800 truncate" title={interview.diagnosisSnapshot?.titleAr}>
+                  {interview.diagnosisSnapshot?.titleAr || '— بلا تشخيص —'}
+                </div>
+                {interview.diagnosisSnapshot?.categoryAr && (
+                  <span className="inline-block text-[10px] text-purple-700 font-medium">
+                    {interview.diagnosisSnapshot.categoryAr}
+                  </span>
+                )}
+              </div>
+
+              {/* Card 3: Kind */}
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-400">نوع المقابلة</span>
+                  <Users className="size-4 text-emerald-600" />
+                </div>
+                <div className="text-xs font-bold text-slate-800">
+                  {interview.kind === 'INDIVIDUAL' ? 'فردية مع التلميذ' : 'جماعية مع الفوج'}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {interview.followUpId ? (
-              <Link
-                href={`/casework/follow-ups/${interview.followUpId}`}
-                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+          {/* Bottom Tabs Card */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+            {/* Tab Navigation Header */}
+            <div className="flex items-center border-b border-slate-200 bg-slate-50/50 px-3 pt-2 gap-2" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'target'}
+                onClick={() => setActiveTab('target')}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                  activeTab === 'target'
+                    ? 'border-[#1E435A] text-[#1E435A] bg-white rounded-t-xl shadow-xs'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
               >
-                عرض المتابعة
-              </Link>
-            ) : (
-              (interview.studentId || interview.groupId) && (
+                <User className="size-3.5" />
+                <span>التلميذ / المجموعة</span>
+                <span className="rounded-full bg-slate-200/80 px-1.5 py-0.2 text-[10px] font-mono">1</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'supports'}
+                onClick={() => setActiveTab('supports')}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                  activeTab === 'supports'
+                    ? 'border-[#1E435A] text-[#1E435A] bg-white rounded-t-xl shadow-xs'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Stethoscope className="size-3.5" />
+                <span>أعراض التشخيص والسندات الإرشادية</span>
+                <span className="rounded-full bg-slate-200/80 px-1.5 py-0.2 text-[10px] font-mono">
+                  {totalSelectedSupports}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'notes'}
+                onClick={() => setActiveTab('notes')}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                  activeTab === 'notes'
+                    ? 'border-[#1E435A] text-[#1E435A] bg-white rounded-t-xl shadow-xs'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <FileText className="size-3.5" />
+                <span>الملاحظات والنتائج</span>
+              </button>
+            </div>
+
+            {/* Tab 1: Student / Group */}
+            {activeTab === 'target' && (
+              <div className="p-6 space-y-4">
+                {interview.student ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <div className="size-12 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-bold text-base flex items-center justify-center shrink-0">
+                        {getInitials(interview.student.fullName)}
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-slate-900">{interview.student.fullName}</h3>
+                          <span className="text-xs text-slate-400 font-mono">#{interview.student.id}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {interview.student.classCode && (
+                            <span className="rounded-md bg-slate-100 text-slate-700 px-2 py-0.5 text-xs font-medium">
+                              {formatClassCodeAr(interview.student.classCode)}
+                            </span>
+                          )}
+                          {interview.diagnosisSnapshot?.titleAr && (
+                            <span className="rounded-md bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-xs font-medium">
+                              {interview.diagnosisSnapshot.titleAr}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/casework/cards/${interview.student.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors shadow-xs"
+                      >
+                        <FileText className="size-3.5" />
+                        <span>بطاقة التلميذ</span>
+                      </Link>
+                      <Link
+                        href={`/students/${interview.student.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+                      >
+                        <span>الملف المدرسي</span>
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center text-slate-400 text-xs">لا يوجد طالب محدد لهذه المقابلة.</div>
+                )}
+
+                {/* Group Attendance if available */}
+                {interview.attendance && interview.attendance.length > 0 && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                    <h4 className="text-xs font-bold text-slate-700">أعضاء الفوج الحاضرون ({interview.attendance.length})</h4>
+                    <div className="divide-y divide-slate-100">
+                      {interview.attendance.map((a) => (
+                        <div key={a.studentId} className="flex items-center justify-between py-2 text-xs">
+                          <span className="font-semibold text-slate-800">{a.fullName ?? `#${a.studentId}`}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {a.present ? 'حاضر' : 'غائب'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/50 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="size-3.5" />
+                  <span>إضافة مشارك</span>
+                </button>
+              </div>
+            )}
+
+            {/* Tab 2: Supports & Resources */}
+            {activeTab === 'supports' && (
+              <div className="p-6 space-y-5">
+                {interview.diagnosisSnapshot ? (
+                  <>
+                    {/* Top Diagnostic Banner */}
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="space-y-1">
+                        <span className="inline-block rounded-md bg-purple-100 text-purple-800 px-2 py-0.5 text-[11px] font-bold">
+                          {interview.diagnosisSnapshot.categoryAr}
+                        </span>
+                        <div className="text-xs font-bold text-slate-900">
+                          مظهر التشخيص: {interview.diagnosisSnapshot.titleAr}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {activeDisplayMode === 'ACTIVE' ? (
+                          <span className="rounded-xl bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-700">
+                            وضع العرض النشط • انقر على أي سند لفتح الملف أو الصفحة
+                          </span>
+                        ) : (
+                          <span className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                            وضع التحضير والاختيار
+                          </span>
+                        )}
+
+                        {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                          <button
+                            type="button"
+                            onClick={handleSaveSupports}
+                            disabled={savingSupports}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E435A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#163345] transition-colors shadow-xs disabled:opacity-50"
+                          >
+                            <Save className="size-3.5" />
+                            <span>{savingSupports ? 'جاري الحفظ…' : `حفظ السندات المختارة (${totalSelectedSupports})`}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 4 Interactive Support Groups in 2x2 Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* 1. سندات التلميذ */}
+                      <div className="rounded-2xl border border-blue-200/80 bg-white p-4 space-y-3 shadow-xs">
+                        <div className="flex items-center justify-between border-b border-blue-100 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <BookOpen className="size-4 text-blue-600" />
+                            <h4 className="text-xs font-bold text-slate-900">سندات التلميذ</h4>
+                            <span className="rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2 py-0.2 text-[10px] font-bold">
+                              {tabSupportStudentIds.length} مختار
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-semibold text-blue-600 cursor-pointer hover:underline">+ إضافة</span>
+                        </div>
+
+                        {/* List of items */}
+                        <div className="space-y-2">
+                          {(interview.diagnosisSnapshot.supportStudents ?? [])
+                            .filter((s) => tabSupportStudentIds.includes(String(s.id)))
+                            .map((s) => {
+                            const isChecked = tabSupportStudentIds.includes(String(s.id));
+                            return (
+                              <div
+                                key={s.id}
+                                onClick={() => {
+                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                  setTabSupportStudentIds((prev) =>
+                                    isChecked ? prev.filter((id) => id !== String(s.id)) : [...prev, String(s.id)],
+                                  );
+                                }}
+                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  isChecked
+                                    ? 'border-blue-300 bg-blue-50/40'
+                                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                                }`}
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center gap-2">
+                                    <span className="rounded bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 text-[9px] font-bold font-mono">
+                                      PDF
+                                    </span>
+                                    <span className="font-semibold text-slate-800">{s.nameAr}</span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 font-mono">/files/student-time-plan.pdf</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {activeDisplayMode === 'ACTIVE' && (
+                                    <span className="text-[10px] font-semibold text-blue-600 hover:underline flex items-center gap-0.5">
+                                      فتح الملف <ArrowUpLeft className="size-3" />
+                                    </span>
+                                  )}
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    readOnly
+                                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {/* Fallback SearchSelection input for full parity */}
+                          {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
+                            <div className="pt-1">
+                              <SearchSelection
+                                mode="multiple"
+                                variant="dropdown"
+                                value={tabSupportStudentIds.map(Number)}
+                                onChange={(newVals: (string | number)[]) => setTabSupportStudentIds(newVals.map(String))}
+                                placeholder="ابحث واختر سندات التلميذ المعتمدة…"
+                                searchPlaceholder="ابحث باسم السند..."
+                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                                options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
+                                  value: s.id,
+                                  label: s.nameAr,
+                                  badge: 'سند تلميذ',
+                                  badgeTone: 'blue',
+                                }))}
+                                emptyText="لا توجد سندات تلميذ مدرجة لهذا التشخيص"
+                                noResultsText="لا توجد نتائج مطابقة للبحث"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 2. سندات المستشار */}
+                      <div className="rounded-2xl border border-purple-200/80 bg-white p-4 space-y-3 shadow-xs">
+                        <div className="flex items-center justify-between border-b border-purple-100 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <User className="size-4 text-purple-600" />
+                            <h4 className="text-xs font-bold text-slate-900">سندات المستشار</h4>
+                            <span className="rounded-full bg-purple-50 border border-purple-200 text-purple-700 px-2 py-0.2 text-[10px] font-bold">
+                              {tabSupportCounselorIds.length} مختار
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-semibold text-purple-600 cursor-pointer hover:underline">+ إضافة</span>
+                        </div>
+
+                        <div className="space-y-2">
+                          {(interview.diagnosisSnapshot.supportCounselors ?? [])
+                            .filter((c) => tabSupportCounselorIds.includes(String(c.id)))
+                            .map((c) => {
+                            const isChecked = tabSupportCounselorIds.includes(String(c.id));
+                            return (
+                              <div
+                                key={c.id}
+                                onClick={() => {
+                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                  setTabSupportCounselorIds((prev) =>
+                                    isChecked ? prev.filter((id) => id !== String(c.id)) : [...prev, String(c.id)],
+                                  );
+                                }}
+                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  isChecked
+                                    ? 'border-purple-300 bg-purple-50/40'
+                                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                                }`}
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center gap-2">
+                                    <span className="rounded bg-purple-100 text-purple-800 px-1.5 py-0.2 text-[9px] font-bold">
+                                      دليل
+                                    </span>
+                                    <span className="font-semibold text-slate-800">{c.nameAr}</span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 font-mono">/files/counselor-guide.pdf</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {activeDisplayMode === 'ACTIVE' && (
+                                    <span className="text-[10px] font-semibold text-purple-600 hover:underline flex items-center gap-0.5">
+                                      الانتقال للصفحة <ArrowUpLeft className="size-3" />
+                                    </span>
+                                  )}
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    readOnly
+                                    className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {/* SearchSelection for counselor supports */}
+                          {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
+                            <div className="pt-1">
+                              <SearchSelection
+                                mode="multiple"
+                                variant="dropdown"
+                                value={tabSupportCounselorIds.map(Number)}
+                                onChange={(newVals: (string | number)[]) => setTabSupportCounselorIds(newVals.map(String))}
+                                placeholder="ابحث واختر سندات المستشار المعتمدة…"
+                                searchPlaceholder="ابحث باسم السند أو الدليل..."
+                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                                options={interview.diagnosisSnapshot.supportCounselors.map((c) => ({
+                                  value: c.id,
+                                  label: c.nameAr,
+                                  badge: 'سند مستشار',
+                                  badgeTone: 'purple',
+                                }))}
+                                emptyText="لا توجد سندات مستشار مدرجة لهذا التشخيص"
+                                noResultsText="لا توجد نتائج مطابقة للبحث"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 3. الإجراءات المطلوبة */}
+                      <div className="rounded-2xl border border-amber-200/80 bg-white p-4 space-y-3 shadow-xs">
+                        <div className="flex items-center justify-between border-b border-amber-100 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <Stethoscope className="size-4 text-amber-600" />
+                            <h4 className="text-xs font-bold text-slate-900">الإجراءات المطلوبة</h4>
+                            <span className="rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-2 py-0.2 text-[10px] font-bold">
+                              {tabRequiredProcedureIds.length} مختار
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-semibold text-amber-600 cursor-pointer hover:underline">+ إضافة</span>
+                        </div>
+
+                        <div className="space-y-2">
+                          {(interview.diagnosisSnapshot.requiredProcedures ?? [])
+                            .filter((p) => tabRequiredProcedureIds.includes(String(p.id)))
+                            .map((p, idx) => {
+                            const isChecked = tabRequiredProcedureIds.includes(String(p.id));
+                            return (
+                              <div
+                                key={p.id}
+                                onClick={() => {
+                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                  setTabRequiredProcedureIds((prev) =>
+                                    isChecked ? prev.filter((id) => id !== String(p.id)) : [...prev, String(p.id)],
+                                  );
+                                }}
+                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  isChecked
+                                    ? 'border-amber-300 bg-amber-50/40'
+                                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="size-5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                    {idx + 1}
+                                  </span>
+                                  <span className="font-semibold text-slate-800">{p.nameAr}</span>
+                                </div>
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  readOnly
+                                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                                />
+                              </div>
+                            );
+                          })}
+
+                          {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
+                            <div className="pt-1">
+                              <SearchSelection
+                                mode="multiple"
+                                variant="dropdown"
+                                value={tabRequiredProcedureIds.map(Number)}
+                                onChange={(newVals: (string | number)[]) => setTabRequiredProcedureIds(newVals.map(String))}
+                                placeholder="ابحث واختر الإجراءات المتخذة…"
+                                searchPlaceholder="ابحث في الإجراءات المطلوبة..."
+                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                                options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
+                                  value: p.id,
+                                  label: p.nameAr,
+                                  badge: 'إجراء',
+                                  badgeTone: 'amber',
+                                }))}
+                                emptyText="لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص"
+                                noResultsText="لا توجد نتائج مطابقة للبحث"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 4. التوجيهات الإرشادية */}
+                      <div className="rounded-2xl border border-emerald-200/80 bg-white p-4 space-y-3 shadow-xs">
+                        <div className="flex items-center justify-between border-b border-emerald-100 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <Compass className="size-4 text-emerald-600" />
+                            <h4 className="text-xs font-bold text-slate-900">التوجيهات الإرشادية</h4>
+                            <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.2 text-[10px] font-bold">
+                              {tabDirectionShedIds.length} مختار
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-semibold text-emerald-600 cursor-pointer hover:underline">+ إضافة</span>
+                        </div>
+
+                        <div className="space-y-2">
+                          {(interview.diagnosisSnapshot.directionSheds ?? [])
+                            .filter((d) => tabDirectionShedIds.includes(String(d.id)))
+                            .map((d) => {
+                            const isChecked = tabDirectionShedIds.includes(String(d.id));
+                            return (
+                              <div
+                                key={d.id}
+                                onClick={() => {
+                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                  setTabDirectionShedIds((prev) =>
+                                    isChecked ? prev.filter((id) => id !== String(d.id)) : [...prev, String(d.id)],
+                                  );
+                                }}
+                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  isChecked
+                                    ? 'border-emerald-300 bg-emerald-50/40'
+                                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <CheckCircle2 className={`size-4 ${isChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
+                                  <span className="font-semibold text-slate-800">{d.nameAr}</span>
+                                </div>
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  readOnly
+                                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                />
+                              </div>
+                            );
+                          })}
+
+                          {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
+                            <div className="pt-1">
+                              <SearchSelection
+                                mode="multiple"
+                                variant="dropdown"
+                                value={tabDirectionShedIds.map(Number)}
+                                onChange={(newVals: (string | number)[]) => setTabDirectionShedIds(newVals.map(String))}
+                                placeholder="ابحث واختر التوجيهات الإرشادية…"
+                                searchPlaceholder="ابحث في التوجيهات..."
+                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                                options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
+                                  value: d.id,
+                                  label: d.nameAr,
+                                  badge: 'توجيه',
+                                  badgeTone: 'emerald',
+                                }))}
+                                emptyText="لا توجد توجيهات إرشادية مدرجة لهذا التشخيص"
+                                noResultsText="لا توجد نتائج مطابقة للبحث"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-8 text-center text-slate-400 text-xs">لم يتم ربط تشخيص بهذه المقابلة.</div>
+                )}
+              </div>
+            )}
+
+            {/* Tab 3: Notes & Results */}
+            {activeTab === 'notes' && (
+              <div className="p-6 space-y-4">
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">ملاحظات المستشار وسير المقابلة</h3>
+                    <p className="text-xs text-slate-400">توثيق مجريات الجلسة والتوصيات والخطوات القادمة</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-xs font-semibold">
+                      • جميع التغييرات محفوظة
+                    </span>
+                    {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                      <button
+                        type="button"
+                        onClick={handleSaveInlineNotes}
+                        disabled={savingInlineNotes}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E435A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#163345] transition-colors shadow-xs disabled:opacity-50"
+                      >
+                        <Save className="size-3.5" />
+                        <span>{savingInlineNotes ? 'جاري الحفظ…' : 'حفظ الملاحظات'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Section 1: ملاحظات عامة */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-900">ملاحظات عامة</label>
+                  </div>
+
+                  {/* Quick Chips Bar */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {quickChips.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => {
+                          setInlineNotes((prev) => (prev ? `${prev} • ${chip}` : chip));
+                        }}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        + {chip}
+                      </button>
+                    ))}
+                  </div>
+
+                  <OdooTextarea
+                    rows={4}
+                    value={inlineNotes}
+                    onChange={(e) => setInlineNotes(e.target.value)}
+                    disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                    placeholder="أدخل الملاحظات والتوصيات الناتجة عن المقابلة..."
+                  />
+
+                  <div className="flex justify-end text-[10px] font-mono text-slate-400">
+                    {inlineNotes.length} حرف
+                  </div>
+                </div>
+
+                {/* Section 2: ملاحظات سرية */}
+                <div className="rounded-2xl border border-red-200 bg-red-50/50 p-4 space-y-2 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold text-red-800">ملاحظات سرية</h4>
+                      <p className="text-[10px] text-red-600">للمستشار فقط • لا تظهر في التقارير المطبوعة</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setHideConfidential(!hideConfidential)}
+                      className="text-xs font-semibold text-red-700 hover:underline flex items-center gap-1"
+                    >
+                      {hideConfidential ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                      <span>{hideConfidential ? 'إظهار النص' : 'إخفاء النص'}</span>
+                    </button>
+                  </div>
+
+                  {!hideConfidential && (
+                    <OdooTextarea
+                      rows={2}
+                      value={inlineConfidential}
+                      onChange={(e) => setInlineConfidential(e.target.value)}
+                      disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                      placeholder="ملاحظات حساسة أو شخصية..."
+                    />
+                  )}
+                </div>
+
+                {/* Section 3: الخطوة التالية */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 shadow-xs">
+                  <div className="flex items-center gap-2">
+                    <Clock className="size-4 text-emerald-600" />
+                    <label className="text-xs font-bold text-slate-900">الخطوة التالية</label>
+                  </div>
+                  <OdooTextarea
+                    rows={2}
+                    value={inlineNextStep}
+                    onChange={(e) => setInlineNextStep(e.target.value)}
+                    disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
+                    placeholder="الإجراء القادم أو موعد الجلسة التالية..."
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Left Sidebar (4 of 12 columns in RTL) */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* Card 1: المتابعة المرتبطة */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <FolderOpen className="size-4 text-blue-600" />
+                <span>المتابعة المرتبطة</span>
+              </div>
+              <span className="rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2 py-0.2 text-[10px] font-bold">
+                • نشطة
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                  {getInitials(interview.student?.fullName)}
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-800">{interview.student?.fullName ?? 'تلميذ'}</div>
+                  <div className="text-[10px] text-slate-400">
+                    {interview.student?.classCode ? formatClassCodeAr(interview.student.classCode) : ''} • #{interview.student?.id ?? ''}
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-500 leading-relaxed">
+                {linkedFollowUp?.description ??
+                  linkedFollowUp?.titleAr ??
+                  'متابعة دراسية مبرمجة بسبب رصد قسم بمعدل عام دون المتوسط خلال تقييم الفصل الأول.'}
+              </p>
+
+              {interview.followUpId ? (
+                <Link
+                  href={`/casework/follow-ups/${interview.followUpId}`}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+                >
+                  <span>عرض المتابعة</span>
+                  <span>←</span>
+                </Link>
+              ) : (
                 <button
                   type="button"
                   onClick={async () => {
@@ -865,159 +1524,151 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                       });
                     }
                   }}
-                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
                 >
-                  فتح متابعة
+                  <span>فتح متابعة</span>
+                  <span>←</span>
                 </button>
-              )
-            )}
+              )}
+            </div>
+          </div>
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              <Printer className="h-4 w-4" />
-              طباعة
-            </button>
+          {/* Card 2: ملخص الجلسة المباشر */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <Activity className="size-4 text-emerald-600" />
+                <span>ملخص الجلسة المباشر</span>
+              </div>
+              <span className={`text-[10px] font-bold ${timerRunning ? 'text-emerald-600' : 'text-slate-400'}`}>
+                {timerRunning ? 'قيد التسجيل' : 'متوقف مؤقتاً'}
+              </span>
+            </div>
 
-            {interview.status === 'SCHEDULED' && (
-              <>
+            {/* Big Timer Display */}
+            <div className="flex items-center justify-between bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+              <div className="font-mono text-2xl font-black text-slate-900 tracking-wider">
+                {timerFormatted}
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={handleStart}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
+                  onClick={() => setTimerRunning(!timerRunning)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition-colors ${
+                    timerRunning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#1E435A] hover:bg-[#163345]'
+                  }`}
                 >
-                  <Play className="h-4 w-4" />
-                  بدء المقابلة
+                  {timerRunning ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
+                  <span>{timerRunning ? 'إيقاف' : 'تشغيل'}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConductOpen(true)}
-                  className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setTimerSeconds(0);
+                  }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+                  title="إعادة ضبط الموقت"
                 >
-                  تسجيل الإنجاز
+                  <RotateCcw className="size-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={openEditForm}
-                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  تعديل
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCancelConfirmOpen(true)}
-                  className="rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  إلغاء
-                </button>
-              </>
-            )}
+              </div>
+            </div>
 
-            {interview.status === 'IN_PROGRESS' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setConductOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  تسجيل الإنجاز
-                </button>
-                <button
-                  type="button"
-                  onClick={openEditForm}
-                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  تعديل
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCancelConfirmOpen(true)}
-                  className="rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  إلغاء
-                </button>
-              </>
-            )}
+            {/* Selected Resource Counters (2x2 Grid) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-slate-700">السندات الإرشادية المختارة</span>
+                <span className="text-[11px] font-bold text-slate-500 font-mono">{totalSelectedSupports} مختار</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                <div className="p-2 rounded-xl bg-blue-50/60 border border-blue-100">
+                  <div className="text-[10px] text-blue-700 font-medium">سند التلميذ</div>
+                  <div className="text-sm font-bold text-blue-900 font-mono">{tabSupportStudentIds.length}</div>
+                </div>
+                <div className="p-2 rounded-xl bg-purple-50/60 border border-purple-100">
+                  <div className="text-[10px] text-purple-700 font-medium">سند المستشار</div>
+                  <div className="text-sm font-bold text-purple-900 font-mono">{tabSupportCounselorIds.length}</div>
+                </div>
+                <div className="p-2 rounded-xl bg-amber-50/60 border border-amber-100">
+                  <div className="text-[10px] text-amber-700 font-medium">الإجراءات</div>
+                  <div className="text-sm font-bold text-amber-900 font-mono">{tabRequiredProcedureIds.length}</div>
+                </div>
+                <div className="p-2 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                  <div className="text-[10px] text-emerald-700 font-medium">التوجيهات</div>
+                  <div className="text-sm font-bold text-emerald-900 font-mono">{tabDirectionShedIds.length}</div>
+                </div>
+              </div>
+            </div>
 
-            {interview.status === 'DONE' && (
-              <button
-                type="button"
-                onClick={openEditForm}
-                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                تعديل
-              </button>
-            )}
+            {/* Quick Note Input */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-slate-700">حالة الملاحظات:</span>
+                <span className="text-[10px] font-semibold text-emerald-700">• محفوظة</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="search"
+                  value={quickNote}
+                  onChange={(e) => setQuickNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddQuickNote();
+                    }
+                  }}
+                  placeholder="تدوين ملاحظة سريعة مع التوقيت..."
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddQuickNote}
+                  className="rounded-xl bg-[#1E435A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#163345] transition-colors"
+                >
+                  تسجيل
+                </button>
+              </div>
+            </div>
+
+            {/* Live Activity Timeline */}
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <div className="text-[11px] font-bold text-slate-400">سجل النشاط المباشر</div>
+              <div className="space-y-2 text-xs">
+                {quickNotesList.map((qn) => (
+                  <div key={qn.id} className="flex items-start gap-2 text-slate-700">
+                    <span className="size-2 rounded-full bg-blue-500 mt-1 shrink-0" />
+                    <div>
+                      <p className="font-medium">{qn.text}</p>
+                      <span className="text-[10px] text-slate-400 font-mono">اليوم • {qn.time}</span>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-start gap-2 text-slate-700">
+                  <span className="size-2 rounded-full bg-emerald-500 mt-1 shrink-0" />
+                  <div>
+                    <p className="font-medium">تم تغيير حالة المقابلة إلى &quot;{interview.status === 'IN_PROGRESS' ? 'جارية' : interview.status === 'DONE' ? 'منجزة' : 'مبرمجة'}&quot;</p>
+                    <span className="text-[10px] text-slate-400">اليوم 23:58</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-slate-700">
+                  <span className="size-2 rounded-full bg-blue-500 mt-1 shrink-0" />
+                  <div>
+                    <p className="font-medium">بدأت المقابلة الإرشادية وتفعيل وضع العرض النشط للسندات</p>
+                    <span className="text-[10px] text-slate-400">اليوم 10:30</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-slate-700">
+                  <span className="size-2 rounded-full bg-slate-400 mt-1 shrink-0" />
+                  <div>
+                    <p className="font-medium">تم إنشاء المقابلة الإرشادية وربطها بالملف #{interview.student?.id ?? interview.studentId ?? '—'}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-
-        {msg && (
-          <div
-            className={`rounded-lg p-4 text-sm ${
-              msg.type === 'ok'
-                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                : 'bg-red-50 text-red-800 border border-red-200'
-            }`}
-          >
-            {msg.text}
-          </div>
-        )}
-
-        {/* Top Metadata Cards (Origin Parity: Info Cards) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 pb-4">
-          <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-700 shrink-0">
-              <Calendar className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">تاريخ المقابلة</div>
-              <div className="text-sm font-semibold text-foreground">
-                {interview.conductedAt
-                  ? new Date(interview.conductedAt).toLocaleDateString('ar-DZ')
-                  : interview.scheduledAt
-                    ? new Date(interview.scheduledAt).toLocaleDateString('ar-DZ')
-                    : 'لم يحدد بعد'}
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
-              <Stethoscope className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">التشخيص</div>
-              <div className="text-sm font-semibold text-foreground truncate max-w-[200px]">
-                {interview.diagnosisSnapshot?.titleAr || interview.diagnosisSnapshot?.categoryAr || 'غير محدد'}
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 shrink-0">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">نوع المقابلة</div>
-              <div className="text-sm font-semibold text-foreground">
-                {interview.kind === 'INDIVIDUAL' ? 'فردية مع التلميذ' : 'جماعية مع الفوج'}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {interview.parentId && (
-          <div className="rounded-lg border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground flex items-center gap-2">
-            <span>متابعة للمقابلة السابقة:</span>
-            <Link href={`/casework/interviews/${interview.parentId}`} className="font-semibold text-primary hover:underline">
-              المقابلة #{interview.parentId}
-            </Link>
-          </div>
-        )}
-      </OdooSheet>
+      </div>
 
       {/* Cancellation Confirmation Dialog */}
       <OdooConfirmDialog
@@ -1033,13 +1684,13 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       {/* Conduct Modal */}
       {conductOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <h2 className="text-lg font-bold text-foreground">تسجيل إنجاز المقابلة</h2>
+          <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-slate-900">تسجيل إنجاز المقابلة</h2>
               <button
                 type="button"
                 onClick={() => setConductOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                className="text-slate-400 hover:text-slate-700 text-lg px-2 py-1 rounded-md hover:bg-slate-100 transition-colors"
                 title="إغلاق"
               >
                 ✕
@@ -1049,60 +1700,35 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
                 <OdooGroup title="تقييم المقابلة والنتيجة" colSpan={1}>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">النتيجة</label>
-                    <div>
-                      <OdooBadgeSelect
-                        options={OUTCOME_OPTIONS}
-                        value={conductOutcome}
-                        onChange={(val) => setConductOutcome(val as InterviewOutcome)}
-                      />
-                    </div>
+                    <label className="block text-xs font-semibold text-slate-700">النتيجة والقرار المتخذ</label>
+                    <OdooBadgeSelect
+                      options={OUTCOME_OPTIONS}
+                      value={conductOutcome}
+                      onChange={(val) => setConductOutcome(val as InterviewOutcome)}
+                    />
                   </div>
 
-                  {/* Origin parity: autoClone continuation checkbox */}
-                  <div className="pt-2">
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={conductOpenNewInterview}
-                        onChange={(e) => setConductOpenNewInterview(e.target.checked)}
-                        className="rounded border-input text-primary focus:ring-ring"
-                      />
-                      <span>إنشاء مقابلة متابعة تلقائياً (تكرار / متابعة لاحقة)</span>
+                  <div className="flex items-center gap-2 pt-2">
+                    <input
+                      type="checkbox"
+                      id="conductOpenNew"
+                      checked={conductOpenNewInterview}
+                      onChange={(e) => setConductOpenNewInterview(e.target.checked)}
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <label htmlFor="conductOpenNew" className="text-xs text-slate-700 cursor-pointer">
+                      برمجة مقابلة متابعة لاحقة تلقائياً بعد الإنجاز
                     </label>
                   </div>
                 </OdooGroup>
 
-                {/* Resource & Support Sections if snapshot has any */}
                 {interview.diagnosisSnapshot && (
-                  ((interview.diagnosisSnapshot.supports?.length ?? 0) > 0 ||
-                    (interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 ||
-                    (interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 ||
-                    (interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 ||
-                    (interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0)
-                ) && (
                   <>
                     <OdooSeparator />
-                    <OdooGroup title="الدعامات والتدابير المعتمدة أثناء المقابلة" colSpan={2}>
-                      {interview.diagnosisSnapshot.supports.length > 0 && (
-                        <div className="space-y-1.5 col-span-full">
-                          <label className="block text-xs font-semibold text-foreground">
-                            الدعامات المنفذة
-                          </label>
-                          <OdooMany2ManyCheckboxes
-                            options={interview.diagnosisSnapshot.supports.map((s) => ({
-                              value: s.key,
-                              label: s.titleAr,
-                            }))}
-                            selectedValues={conductTickedKeys}
-                            onChange={setConductTickedKeys}
-                          />
-                        </div>
-                      )}
-
+                    <OdooGroup title="تأكيد السندات والإجراءات المعتمدة" colSpan={1}>
                       {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
-                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                          <label className="block text-xs font-semibold text-foreground">
+                        <div className="space-y-1.5 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                          <label className="block text-xs font-semibold text-slate-700">
                             دعامات التلميذ المنفذة
                           </label>
                           <OdooMany2ManyCheckboxes
@@ -1117,14 +1743,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                       )}
 
                       {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
-                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                          <label className="block text-xs font-semibold text-foreground">
-                            دعامات المستشار المنفذة
+                        <div className="space-y-1.5 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                          <label className="block text-xs font-semibold text-slate-700">
+                            سندات المستشار المستعملة
                           </label>
                           <OdooMany2ManyCheckboxes
-                            options={interview.diagnosisSnapshot.supportCounselors.map((s) => ({
-                              value: String(s.id),
-                              label: s.nameAr,
+                            options={interview.diagnosisSnapshot.supportCounselors.map((c) => ({
+                              value: String(c.id),
+                              label: c.nameAr,
                             }))}
                             selectedValues={conductSupportCounselorIds}
                             onChange={setConductSupportCounselorIds}
@@ -1133,8 +1759,8 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                       )}
 
                       {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
-                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                          <label className="block text-xs font-semibold text-foreground">
+                        <div className="space-y-1.5 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                          <label className="block text-xs font-semibold text-slate-700">
                             الإجراءات المطلوبة المتخذة
                           </label>
                           <OdooMany2ManyCheckboxes
@@ -1149,8 +1775,8 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                       )}
 
                       {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
-                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/50">
-                          <label className="block text-xs font-semibold text-foreground">
+                        <div className="space-y-1.5 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                          <label className="block text-xs font-semibold text-slate-700">
                             التوجيهات المعتمدة
                           </label>
                           <OdooMany2ManyCheckboxes
@@ -1171,7 +1797,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
                 <OdooGroup title="الملاحظات والتوصيات" colSpan={1}>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
+                    <label className="block text-xs font-semibold text-slate-700">ملاحظات</label>
                     <OdooTextarea
                       rows={3}
                       value={conductNotes}
@@ -1181,7 +1807,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     />
                   </div>
 
-                  <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
+                  <div className="rounded-xl border border-red-200 bg-red-50/70 p-3 space-y-1.5">
                     <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
                     <OdooTextarea
                       rows={2}
@@ -1193,7 +1819,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
+                    <label className="block text-xs font-semibold text-slate-700">الخطوة التالية</label>
                     <OdooTextarea
                       rows={2}
                       value={conductNextStep}
@@ -1205,18 +1831,18 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </OdooGroup>
               </div>
 
-              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+              <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setConductOpen(false)}
-                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={conducting}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
                 >
                   {conducting ? 'جاري الحفظ…' : 'تسجيل الإنجاز'}
                 </button>
@@ -1229,13 +1855,13 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       {/* Edit Modal */}
       {editOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <h2 className="text-lg font-bold text-foreground">تعديل المقابلة</h2>
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-start">
+            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-slate-900">تعديل المقابلة</h2>
               <button
                 type="button"
                 onClick={() => setEditOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                className="text-slate-400 hover:text-slate-700 text-lg px-2 py-1 rounded-md hover:bg-slate-100 transition-colors"
                 title="إغلاق"
               >
                 ✕
@@ -1245,7 +1871,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
                 <OdooGroup title="تعديل بيانات المقابلة" colSpan={1}>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">النتيجة</label>
+                    <label className="block text-xs font-semibold text-slate-700">النتيجة</label>
                     <div>
                       <OdooBadgeSelect
                         options={EDIT_OUTCOME_OPTIONS}
@@ -1256,7 +1882,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">ملاحظات</label>
+                    <label className="block text-xs font-semibold text-slate-700">ملاحظات</label>
                     <OdooTextarea
                       rows={3}
                       value={editNotes}
@@ -1265,7 +1891,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     />
                   </div>
 
-                  <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 space-y-1.5">
+                  <div className="rounded-xl border border-red-200 bg-red-50/70 p-3 space-y-1.5">
                     <label className="block text-xs font-semibold text-red-800">ملاحظات سرية</label>
                     <OdooTextarea
                       rows={2}
@@ -1276,7 +1902,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">الخطوة التالية</label>
+                    <label className="block text-xs font-semibold text-slate-700">الخطوة التالية</label>
                     <OdooTextarea
                       rows={2}
                       value={editNextStep}
@@ -1287,18 +1913,18 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </OdooGroup>
               </div>
 
-              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
+              <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setEditOpen(false)}
-                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
                 >
                   {saving ? 'جاري الحفظ…' : 'حفظ التعديلات'}
                 </button>

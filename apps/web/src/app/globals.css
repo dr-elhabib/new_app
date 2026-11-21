@@ -19,6 +19,8 @@
   --foreground: 215 28% 17%;   /* #1F2937 */
   --card: 0 0% 100%;           /* #FFFFFF */
   --card-foreground: 215 28% 17%;
+  --popover: 0 0% 100%;        /* #FFFFFF */
+  --popover-foreground: 215 28% 17%;
   --muted: 48 33% 98%;         /* #FAF9F6 subtle surface (headers, hover) */
   --muted-foreground: 220 9% 46%;  /* #6B7280 */
   --primary: 203 50% 24%;      /* #1E435A */

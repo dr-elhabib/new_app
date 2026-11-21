@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, Layers, Loader2, School, Sparkles } from 'lucide-react';
-import { formatClassCodeAr, parseClassCode, type SchoolType } from '@oriachad/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { parseClassCode, type SchoolType } from '@oriachad/shared';
 import { Badge } from '@/components/ui/badge';
 import {
   FormField,
@@ -62,13 +62,9 @@ export function ClassFormDialog({
   const [level, setLevel] = useState<string>('');
   const [stream, setStream] = useState<string>('');
   const [division, setDivision] = useState(1);
-  const [inputMode, setInputMode] = useState<'wizard' | 'custom'>('wizard');
-  const [customCode, setCustomCode] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const customInputRef = useRef<HTMLInputElement>(null);
 
   // Sync phase with establishment levels once loaded
   useEffect(() => {
@@ -115,43 +111,44 @@ export function ClassFormDialog({
     }
   }, [phase, availableStreams, stream]);
 
-  // Computed class code
+  // Computed internal database class code (e.g. 2AS-SE1)
   const computedCode = useMemo(() => {
-    if (inputMode === 'custom') {
-      const parsed = parseClassCode(customCode.trim());
-      return parsed ? parsed.code : customCode.trim();
-    }
     const streamPart = stream ? `-${stream}` : '';
     return level ? `${level}${streamPart}${division}` : '';
-  }, [inputMode, customCode, level, stream, division]);
+  }, [level, stream, division]);
 
-  // Formatted Arabic title using DB names
+  // Selected level & stream records
+  const currentLevelRow = useMemo(() => {
+    return safeLevels.find((l) => l.code === level);
+  }, [safeLevels, level]);
+
+  const currentStreamRow = useMemo(() => {
+    return safeStreams.find((s) => s.code === stream);
+  }, [safeStreams, stream]);
+
+  // Clean formatted Arabic title (e.g. "ثانية ثانوي علوم تجريبية 1")
   const formattedArabicTitle = useMemo(() => {
-    if (!computedCode) return 'قسم جديد';
-    const lvlRow = safeLevels.find((l) => l.code === level);
-    const strmRow = safeStreams.find((s) => s.code === stream);
-    if (inputMode === 'wizard' && lvlRow) {
-      const strmPart = strmRow ? ` ${strmRow.nameAr}` : '';
-      return `${lvlRow.nameAr}${strmPart} ${division}`;
-    }
-    return formatClassCodeAr(computedCode);
-  }, [computedCode, inputMode, safeLevels, safeStreams, level, stream, division]);
+    if (!level) return 'قسم جديد';
+    const lvlName = currentLevelRow?.nameAr || level;
+    const strmName = currentStreamRow ? ` ${currentStreamRow.nameAr}` : '';
+    return `${lvlName}${strmName} ${division}`;
+  }, [currentLevelRow, currentStreamRow, level, division]);
 
-  // Dynamic preview initials
+  // Dynamic preview initials for avatar badge
   const previewInitials = useMemo(() => {
-    if (phase === 'SECONDARY' && stream) {
-      const strmRow = safeStreams.find((s) => s.code === stream);
-      const streamLabel = strmRow?.nameAr || stream;
-      const firstWord = streamLabel ? streamLabel.split(' ')[0] || '' : '';
-      return `${level.slice(0, 1)}.${firstWord.slice(0, 2)}.${division}`;
+    if (phase === 'SECONDARY' && currentStreamRow?.nameAr) {
+      const firstWord = currentStreamRow.nameAr.split(' ')[0] || '';
+      const lvlShort = currentLevelRow?.nameAr?.slice(0, 1) || 'ث';
+      return `${lvlShort}.${firstWord.slice(0, 2)}.${division}`;
     }
-    return computedCode || 'ق.ج';
-  }, [phase, stream, level, division, safeStreams, computedCode]);
+    const lvlShort = currentLevelRow?.nameAr?.slice(0, 1) || 'ق';
+    return `${lvlShort}.${division}`;
+  }, [phase, currentStreamRow, currentLevelRow, division]);
 
   const persist = async (codeToSave: string) => {
     const parsed = parseClassCode(codeToSave);
     if (!parsed) {
-      throw new Error('رمز القسم غير صالح، يرجى التحقق من الصيغة');
+      throw new Error('بيانات القسم غير صالحة، يرجى التحقق من المدخلات');
     }
     await apiFetch('/classes', {
       method: 'POST',
@@ -162,7 +159,7 @@ export function ClassFormDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!computedCode) {
-      setErrorMsg('يرجى تحديد بيانات القسم أو إدخال الرمز');
+      setErrorMsg('يرجى تحديد المستوى والفوج');
       return;
     }
     setSubmitting(true);
@@ -171,7 +168,7 @@ export function ClassFormDialog({
       await persist(computedCode);
       toast({
         title: 'تم إنشاء القسم بنجاح',
-        description: `${formattedArabicTitle} (${computedCode})`,
+        description: formattedArabicTitle,
         variant: 'success',
       });
       onSuccess();
@@ -185,7 +182,7 @@ export function ClassFormDialog({
 
   const handleSaveAndNew = async () => {
     if (!computedCode) {
-      setErrorMsg('يرجى تحديد بيانات القسم أو إدخال الرمز');
+      setErrorMsg('يرجى تحديد المستوى والفوج');
       return;
     }
     setSubmitting(true);
@@ -194,18 +191,13 @@ export function ClassFormDialog({
       await persist(computedCode);
       toast({
         title: 'تم إنشاء القسم',
-        description: `${formattedArabicTitle} (${computedCode})`,
+        description: formattedArabicTitle,
         variant: 'success',
       });
       onSuccess();
 
       // Automatically increment division number for next class
-      if (inputMode === 'wizard') {
-        setDivision((prev) => prev + 1);
-      } else {
-        setCustomCode('');
-        setTimeout(() => customInputRef.current?.focus(), 0);
-      }
+      setDivision((prev) => prev + 1);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'فشل إنشاء القسم');
     } finally {
@@ -228,17 +220,19 @@ export function ClassFormDialog({
             جديد
           </Badge>
         </div>
-        <p className="truncate text-xs font-mono text-muted-foreground mt-0.5">
-          {computedCode || 'لم يحدد بعد'}
+        <p className="truncate text-xs text-muted-foreground mt-0.5">
+          {PHASE_LABELS[phase] || phase}
+          {currentStreamRow?.nameAr ? ` • ${currentStreamRow.nameAr}` : ''}
+          {` • فوج ${division}`}
         </p>
       </div>
       <div className="hidden sm:flex items-center gap-1.5 flex-wrap justify-end">
         <Badge variant="secondary" className="text-xs font-semibold">
           {PHASE_LABELS[phase] || phase}
         </Badge>
-        {stream && (
+        {currentStreamRow?.nameAr && (
           <Badge variant="secondary" className="text-xs">
-            {safeStreams.find((s) => s.code === stream)?.nameAr?.split(' ')[0] || stream}
+            {currentStreamRow.nameAr.split(' ')[0]}
           </Badge>
         )}
         <Badge variant="secondary" className="text-xs tabular-nums">
@@ -265,29 +259,12 @@ export function ClassFormDialog({
       yearLabel={activeYearName}
     >
       <div className="space-y-5 pt-1 pb-2">
-        {/* Input Mode Selector */}
-        <div className="flex items-center justify-between pb-1 border-b border-border/70">
-          <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            طريقة إدخال القسم
-          </div>
-          <SegmentedControl
-            value={inputMode}
-            onChange={(val) => setInputMode(val as 'wizard' | 'custom')}
-            options={[
-              { value: 'wizard', label: 'محدد منظم (طور / شعبة / فوج)' },
-              { value: 'custom', label: 'إدخال رمز مباشر' },
-            ]}
-            aria-label="طريقة إدخال القسم"
-            className="h-8 text-xs"
-          />
-        </div>
-
         {curriculumLoading && dbLevels.length === 0 ? (
           <div className="flex items-center justify-center p-8 gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
             <span>جاري تحميل المستويات والشعب من قاعدة البيانات…</span>
           </div>
-        ) : inputMode === 'wizard' ? (
+        ) : (
           <>
             {/* Phase Selector only if user establishment has multiple phases */}
             {distinctPhases.length > 1 && (
@@ -316,7 +293,7 @@ export function ClassFormDialog({
                 >
                   {availableLevels.map((lvl) => (
                     <option key={lvl.code} value={lvl.code}>
-                      {lvl.nameAr} ({lvl.code})
+                      {lvl.nameAr}
                     </option>
                   ))}
                 </select>
@@ -332,7 +309,7 @@ export function ClassFormDialog({
                   >
                     {availableStreams.map((s) => (
                       <option key={s.code} value={s.code}>
-                        {s.nameAr} ({s.code})
+                        {s.nameAr}
                       </option>
                     ))}
                   </select>
@@ -351,7 +328,7 @@ export function ClassFormDialog({
               )}
             </div>
 
-            {/* Division Number & Computed preview */}
+            {/* Division Number & Preview of Class Name */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-end">
               <FormField label="رقم الفوج / القسم" htmlFor="class-division" required>
                 <div className="flex items-center gap-2">
@@ -385,55 +362,23 @@ export function ClassFormDialog({
                 </div>
               </FormField>
 
-              <FormField label="الرمز البرمجي المولد">
-                <div className="flex h-10 items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
-                  <span>{computedCode}</span>
-                  <Badge variant="outline" className="text-[10px] font-sans font-medium text-emerald-700 bg-emerald-50">
+              <FormField label="تسمية القسم">
+                <div className="flex h-10 items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+                  <span className="truncate">{formattedArabicTitle}</span>
+                  <Badge variant="outline" className="text-[10px] font-sans font-medium text-emerald-700 bg-emerald-50 shrink-0">
                     جاهز للحفظ
                   </Badge>
                 </div>
               </FormField>
             </div>
           </>
-        ) : (
-          /* Custom Code Direct Mode */
-          <div className="space-y-4">
-            <FormField
-              label="رمز القسم أو التسمية المباشرة"
-              htmlFor="class-custom-code"
-              required
-              helper="أمثلة: 2AS-SE1، أو 1AS-ST2، أو 4AM3، أو ثانية ثانوي علوم تجريبية 1"
-            >
-              <Input
-                id="class-custom-code"
-                ref={customInputRef}
-                value={customCode}
-                onChange={(e) => setCustomCode(e.target.value)}
-                placeholder="مثال: 2AS-SE1 أو ثانية ثانوي علوم 1"
-                className="rounded-xl h-10 font-mono text-base"
-                autoFocus
-              />
-            </FormField>
-
-            {customCode && (
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-xs text-indigo-900 flex items-center justify-between">
-                <div>
-                  <span className="font-semibold">التفسير الآلي للرمز: </span>
-                  <span>{formattedArabicTitle}</span>
-                </div>
-                <Badge variant="secondary" className="font-mono">
-                  {computedCode}
-                </Badge>
-              </div>
-            )}
-          </div>
         )}
 
         {/* Tip banner */}
         <div className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400 flex items-start gap-2.5">
           <Sparkles className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
           <p className="leading-relaxed">
-            يمكنك استخدام زر <strong className="text-slate-900 dark:text-slate-200 font-semibold">«حفظ وإضافة آخر»</strong> لإنشاء عدة أفواج متتابعة لنفس المستوى (مثل 1AM1 ثم 1AM2) بضغطة زر واحدة مع زيادة رقم الفوج آلياً.
+            يمكنك استخدام زر <strong className="text-slate-900 dark:text-slate-200 font-semibold">«حفظ وإضافة آخر»</strong> لإنشاء عدة أفواج متتابعة لنفس المستوى (مثل الفوج 1 ثم الفوج 2) بضغطة زر واحدة مع زيادة رقم الفوج آلياً.
           </p>
         </div>
       </div>

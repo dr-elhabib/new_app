@@ -234,7 +234,7 @@ export function ProfessorFormDialog({
           )}
         </div>
         <p className="truncate text-xs text-muted-foreground mt-0.5">
-          {subjectName} ({subjectCode})
+          {subjectName}
         </p>
       </div>
       <div className="hidden sm:flex items-center gap-1.5 flex-wrap justify-end">
@@ -288,7 +288,7 @@ export function ProfessorFormDialog({
             >
               {safeSubjects.map((s) => (
                 <option key={s.code} value={s.code}>
-                  {s.nameAr} ({s.code})
+                  {s.nameAr}
                 </option>
               ))}
             </select>
@@ -299,7 +299,7 @@ export function ProfessorFormDialog({
       {/* Row 2: Assigned Classes Search Selection (Multi-select Tags) */}
       <FormField
         label="إسناد الأقسام التربوية"
-        helper="ابحث بالرمز أو الشعبة أو المستوى لإسناد الأقسام للأستاذ كـ وسوم"
+        helper="ابحث بالشعبة أو المستوى لإسناد الأقسام للأستاذ كـ وسوم"
       >
         <SearchSelection<ClassRow>
           mode="multiple"
@@ -309,17 +309,15 @@ export function ProfessorFormDialog({
           searchEndpoint="/classes"
           searchParam="q"
           placeholder="ابحث واختر الأقسام التربوية المسندة للأستاذ…"
-          searchPlaceholder="ابحث برمز القسم، الشعبة أو المستوى (مثال: 2AS، علوم، تقني)…"
+          searchPlaceholder="ابحث باسم القسم، الشعبة أو المستوى (مثال: علوم، تقني، ثانية)…"
           options={classesList.map((cls) => ({
             value: cls.id,
             label: formatClassCodeAr(cls.code),
-            badge: cls.code,
             description: cls.headcount ? `${cls.headcount} تلميذ` : undefined,
           }))}
           mapItem={(cls) => ({
             value: cls.id,
             label: formatClassCodeAr(cls.code),
-            badge: cls.code,
             description: cls.headcount ? `${cls.headcount} تلميذ` : undefined,
           })}
           emptyText="لا توجد أقسام مسجلة لهذا الموسم حتى الآن"

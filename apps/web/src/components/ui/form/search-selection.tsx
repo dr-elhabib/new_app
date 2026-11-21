@@ -496,11 +496,11 @@ export function SearchSelection<T = unknown>({
         {isOpen && (
           <div
             className={cn(
-              'absolute z-50 mt-1.5 w-full rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden animate-in fade-in-50 zoom-in-95',
+              'absolute z-50 mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-foreground shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-95',
             )}
           >
             {/* Search Input in Dropdown Header */}
-            <div className="p-2.5 border-b border-border/80 bg-muted/20">
+            <div className="p-2.5 border-b border-border bg-slate-50 dark:bg-slate-900">
               <div className="relative flex items-center">
                 <Search className="absolute right-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                 <input
@@ -512,7 +512,7 @@ export function SearchSelection<T = unknown>({
                   onKeyDown={handleKeyDown}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full h-8.5 rounded-xl border border-input bg-background pr-8.5 pl-8 text-xs text-foreground placeholder:text-muted-foreground/70 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full h-8.5 rounded-xl border border-input bg-white dark:bg-slate-900 pr-8.5 pl-8 text-xs text-foreground placeholder:text-muted-foreground/70 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 {isLoading ? (
                   <Loader2 className="absolute left-2.5 h-3.5 w-3.5 text-muted-foreground animate-spin" />
@@ -663,7 +663,7 @@ export function SearchSelection<T = unknown>({
 
             {/* Dropdown Footer Actions for Multi-Mode */}
             {mode === 'multiple' && displayedOptions.length > 0 && (
-              <div className="p-2 border-t border-border/70 bg-muted/15 flex items-center justify-between text-[11px]">
+              <div className="p-2 border-t border-border bg-slate-50 dark:bg-slate-800 flex items-center justify-between text-[11px]">
                 <button
                   type="button"
                   onClick={handleSelectAllFiltered}

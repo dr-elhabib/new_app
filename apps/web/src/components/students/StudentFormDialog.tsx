@@ -343,7 +343,7 @@ export function StudentFormDialog({
             <option value="">-- اختر القسم --</option>
             {classes.map((cls) => (
               <option key={cls.id} value={cls.id}>
-                {formatClassCodeAr(cls.code)} ({cls.code})
+                {formatClassCodeAr(cls.code)}
               </option>
             ))}
           </select>

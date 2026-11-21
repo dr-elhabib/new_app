@@ -36,6 +36,7 @@ export default {
         background: token('--background'),
         foreground: token('--foreground'),
         card: { DEFAULT: token('--card'), foreground: token('--card-foreground') },
+        popover: { DEFAULT: token('--popover'), foreground: token('--popover-foreground') },
         muted: { DEFAULT: token('--muted'), foreground: token('--muted-foreground') },
         primary: {
           DEFAULT: token('--primary'),

@@ -952,16 +952,16 @@ export default function InterviewsListPage() {
           >
             {/* Header */}
             <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <span className="rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-0.5 font-mono text-xs font-bold text-[#1D4ED8]">
-                  {nextFormattedNum}
-                </span>
-                <div>
+              <div>
+                <div className="flex items-center gap-2.5">
                   <h2 className="text-base font-bold text-slate-900">برمجة مقابلة جديدة</h2>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً عند الإنشاء.
-                  </p>
+                  <span className="rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 font-mono text-xs font-bold text-[#1D4ED8]">
+                    {nextFormattedNum}
+                  </span>
                 </div>
+                <p className="mt-1 text-xs text-slate-400">
+                  سيتم توليد الرقم الترتيبي السنوي للمقابلة تلقائياً عند الإنشاء.
+                </p>
               </div>
               <button
                 type="button"

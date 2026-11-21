@@ -79,9 +79,11 @@ describe('ProfessorFormDialog', () => {
     const nameInput = screen.getByLabelText(/الاسم واللقب/);
     await userEvent.type(nameInput, 'أحمد مراد');
 
-    // Click on class pill to assign
-    const classPill = screen.getByText('ثانية ثانوي علوم تجريبية 1');
-    await userEvent.click(classPill);
+    // Open class assignment search selection dropdown and pick a class
+    const classSelector = screen.getByText('ابحث واختر الأقسام التربوية المسندة للأستاذ…');
+    await userEvent.click(classSelector);
+    const classOption = await screen.findByText('ثانية ثانوي علوم تجريبية 1');
+    await userEvent.click(classOption);
 
     const submitBtn = screen.getByRole('button', { name: 'حفظ الأستاذ' });
     await userEvent.click(submitBtn);

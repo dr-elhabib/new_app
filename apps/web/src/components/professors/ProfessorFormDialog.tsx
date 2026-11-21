@@ -296,18 +296,20 @@ export function ProfessorFormDialog({
         </FormField>
       </div>
 
-      {/* Row 2: Assigned Classes Search Selection */}
+      {/* Row 2: Assigned Classes Search Selection (Multi-select Tags) */}
       <FormField
         label="إسناد الأقسام التربوية"
-        helper="ابحث بالرمز أو الشعبة أو المستوى وانقر لإسناد أو إلغاء إسناد القسم"
+        helper="ابحث بالرمز أو الشعبة أو المستوى لإسناد الأقسام للأستاذ كـ وسوم"
       >
         <SearchSelection<ClassRow>
           mode="multiple"
-          variant="pills"
+          variant="dropdown"
           value={selectedClassIds}
           onChange={(newVals) => setSelectedClassIds(newVals)}
           searchEndpoint="/classes"
           searchParam="q"
+          placeholder="ابحث واختر الأقسام التربوية المسندة للأستاذ…"
+          searchPlaceholder="ابحث برمز القسم، الشعبة أو المستوى (مثال: 2AS، علوم، تقني)…"
           options={classesList.map((cls) => ({
             value: cls.id,
             label: formatClassCodeAr(cls.code),
@@ -320,7 +322,6 @@ export function ProfessorFormDialog({
             badge: cls.code,
             description: cls.headcount ? `${cls.headcount} تلميذ` : undefined,
           })}
-          searchPlaceholder="ابحث برمز القسم، الشعبة أو المستوى (مثال: 2AS، علوم، تقني)…"
           emptyText="لا توجد أقسام مسجلة لهذا الموسم حتى الآن"
           noResultsText="لا توجد نتائج مطابقة للبحث"
         />

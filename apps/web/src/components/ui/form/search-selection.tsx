@@ -333,6 +333,14 @@ export function SearchSelection<T = unknown>({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (disabled || readOnly) return;
 
+    if (e.key === 'Backspace' && searchQuery === '' && mode === 'multiple' && selectedValues.length > 0) {
+      const lastVal = selectedValues[selectedValues.length - 1];
+      if (lastVal !== undefined) {
+        handleRemoveValue(lastVal);
+      }
+      return;
+    }
+
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!isOpen && variant === 'dropdown') {
@@ -434,11 +442,11 @@ export function SearchSelection<T = unknown>({
                 ) : (
                   <span
                     key={opt.value}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-900 text-white text-[11px] font-semibold dark:bg-primary dark:text-primary-foreground shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold dark:bg-primary dark:text-primary-foreground shadow-xs"
                   >
                     <span>{opt.label}</span>
                     {opt.badge && (
-                      <span className="opacity-75 font-mono text-[9px]">({opt.badge})</span>
+                      <span className="opacity-75 font-mono text-[10px]">({opt.badge})</span>
                     )}
                     {!disabled && !readOnly && (
                       <button
@@ -447,7 +455,7 @@ export function SearchSelection<T = unknown>({
                         onClick={(e) => handleRemoveValue(opt.value, e)}
                         className="rounded-full p-0.5 hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       >
-                        <X className="h-3 w-3" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </span>
@@ -458,8 +466,13 @@ export function SearchSelection<T = unknown>({
             )}
           </div>
 
-          {/* Right Controls: Clear & Chevron */}
+          {/* Right Controls: Counter, Clear & Chevron */}
           <div className="flex items-center gap-1.5 shrink-0 text-muted-foreground">
+            {mode === 'multiple' && selectedValues.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground tabular-nums">
+                {selectedValues.length}
+              </span>
+            )}
             {clearable && selectedValues.length > 0 && !disabled && !readOnly && (
               <button
                 type="button"

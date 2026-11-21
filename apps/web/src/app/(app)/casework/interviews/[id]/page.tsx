@@ -35,7 +35,7 @@ import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet, type SheetTab } from '@/components/odoo/OdooSheet';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
-import { OdooConfirmDialog, OdooSignature } from '@/components/odoo/widgets';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import {
   OdooBadgeSelect,
   type OdooBadgeSelectOption,
@@ -69,7 +69,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [followUpPromptOpen, setFollowUpPromptOpen] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
-  const [counselorSignature, setCounselorSignature] = useState<string | null>(null);
 
   // Tab 2 interactive support selection state
   const [tabSupportStudentIds, setTabSupportStudentIds] = useState<string[]>([]);
@@ -1011,17 +1010,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
             </Link>
           </div>
         )}
-
-        {/* Signature Pad */}
-        <div className="pt-2">
-          <OdooGroup title="توقيع المشرف / المستشار">
-            <OdooSignature
-              value={counselorSignature}
-              onChange={setCounselorSignature}
-              readOnly={interview.status === 'DONE'}
-            />
-          </OdooGroup>
-        </div>
       </OdooSheet>
 
       {/* Cancellation Confirmation Dialog */}

@@ -120,7 +120,7 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
     );
   }, 15000);
 
-  it('opens OdooConfirmDialog when canceling and renders OdooSignature pad', async () => {
+  it('opens OdooConfirmDialog when canceling', async () => {
     const user = userEvent.setup();
     const { default: InterviewDetailPage } = await import('./page');
 
@@ -131,9 +131,6 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
     );
 
     await screen.findAllByText('أمين بن يحيى');
-
-    // Signature pad exists
-    expect(screen.getByLabelText('توقيع إلكتروني')).toBeInTheDocument();
 
     // Open cancel confirm dialog
     const cancelBtn = screen.getByRole('button', { name: 'إلغاء' });

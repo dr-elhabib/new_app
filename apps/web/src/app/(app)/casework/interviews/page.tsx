@@ -427,100 +427,103 @@ export default function InterviewsListPage() {
         </div>
       </div>
 
-      {/* 3. Toolbar Row (Search, Filters, Sort, View Switcher) */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pt-1">
-        {/* Right side: Search & Quick Filter Pills */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-2xl">
-          <div className="relative flex-1">
-            <Search className="absolute right-3.5 top-2.5 size-4 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="بحث برقم المقابلة، التلميذ أو التشخيص..."
-              className="w-full rounded-xl border border-slate-200 bg-white pr-9 pl-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 shadow-xs"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute left-2.5 top-2 text-xs text-slate-400 hover:text-slate-700"
-              >
-                ✕
-              </button>
-            )}
+      {/* 3. Main Content: Unified Card enclosing Toolbar and Table */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+        {/* Toolbar Header inside the card */}
+        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white">
+          {/* Right side: Search & Quick Filter Pills */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-2xl">
+            <div className="relative flex-1">
+              <Search className="absolute right-3.5 top-2.5 size-4 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="بحث برقم المقابلة، التلميذ أو التشخيص..."
+                className="w-full rounded-xl border border-slate-200 bg-white pr-9 pl-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 shadow-xs"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute left-2.5 top-2 text-xs text-slate-400 hover:text-slate-700"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {(
+                [
+                  { id: 'ALL', label: 'الكل' },
+                  { id: 'INDIVIDUAL', label: 'فردية مع التلميذ' },
+                  { id: 'PARENT', label: 'مع الولي' },
+                  { id: 'GROUP', label: 'جماعية' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setQuickFilter(tab.id)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    quickFilter === tab.id
+                      ? 'bg-[#1E293B] text-white shadow-xs'
+                      : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-xs shrink-0">
-            {(
-              [
-                { id: 'ALL', label: 'الكل' },
-                { id: 'INDIVIDUAL', label: 'فردية مع التلميذ' },
-                { id: 'PARENT', label: 'مع الولي' },
-                { id: 'GROUP', label: 'جماعية' },
-              ] as const
-            ).map((tab) => (
+          {/* Left side: Sort and View Mode */}
+          <div className="flex items-center justify-end gap-2 shrink-0">
+            <div className="relative">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'newest' | 'oldest' | 'number')}
+                className="appearance-none rounded-xl border border-slate-200 bg-white pl-8 pr-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-400"
+              >
+                <option value="newest">الأحدث أولاً</option>
+                <option value="oldest">الأقدم أولاً</option>
+                <option value="number">حسب الرقم</option>
+              </select>
+              <ChevronDown className="absolute left-2.5 top-2.5 size-3.5 text-slate-400 pointer-events-none" />
+            </div>
+
+            <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
               <button
-                key={tab.id}
                 type="button"
-                onClick={() => setQuickFilter(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                  quickFilter === tab.id
-                    ? 'bg-[#1E293B] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                onClick={() => handleViewChange('list')}
+                className={`rounded-lg p-1.5 transition-colors ${
+                  currentView === 'list' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700'
                 }`}
+                title="عرض الجدول"
               >
-                {tab.label}
+                <List className="size-4" />
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => handleViewChange('kanban')}
+                className={`rounded-lg p-1.5 transition-colors ${
+                  currentView === 'kanban' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700'
+                }`}
+                title="عرض كانبان"
+              >
+                <LayoutGrid className="size-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Left side: Sort and View Mode */}
-        <div className="flex items-center justify-end gap-2 shrink-0">
-          <div className="relative">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as 'newest' | 'oldest' | 'number')}
-              className="appearance-none rounded-xl border border-slate-200 bg-white pl-8 pr-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="newest">الأحدث أولاً</option>
-              <option value="oldest">الأقدم أولاً</option>
-              <option value="number">حسب الرقم</option>
-            </select>
-            <ChevronDown className="absolute left-2.5 top-2.5 size-3.5 text-slate-400 pointer-events-none" />
+        {/* Content: Table or Kanban */}
+        {currentView === 'kanban' ? (
+          <div className="p-4 bg-white">
+            <InterviewKanban items={filteredInterviews} onCancel={setCancelTarget} />
           </div>
-
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
-            <button
-              type="button"
-              onClick={() => handleViewChange('list')}
-              className={`rounded-lg p-1.5 transition-colors ${
-                currentView === 'list' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700'
-              }`}
-              title="عرض الجدول"
-            >
-              <List className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleViewChange('kanban')}
-              className={`rounded-lg p-1.5 transition-colors ${
-                currentView === 'kanban' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700'
-              }`}
-              title="عرض كانبان"
-            >
-              <LayoutGrid className="size-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Main Content: Table or Kanban */}
-      {currentView === 'kanban' ? (
-        <InterviewKanban items={filteredInterviews} onCancel={setCancelTarget} />
-      ) : (
-        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <thead>
@@ -754,8 +757,8 @@ export default function InterviewsListPage() {
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Cancel Confirm Dialog */}
       <OdooConfirmDialog

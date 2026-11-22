@@ -137,6 +137,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [supportSearchQuery, setSupportSearchQuery] = useState('');
   const [selectedInDialog, setSelectedInDialog] = useState<string[]>([]);
 
+  // Removed items state (to hide removed items from the card)
+  const [removedSupportStudentIds, setRemovedSupportStudentIds] = useState<number[]>([]);
+  const [removedSupportCounselorIds, setRemovedSupportCounselorIds] = useState<number[]>([]);
+  const [removedRequiredProcedureIds, setRemovedRequiredProcedureIds] = useState<number[]>([]);
+  const [removedDirectionShedIds, setRemovedDirectionShedIds] = useState<number[]>([]);
+
   // New Support Student inline creation form state
   const [showAddNewSupport, setShowAddNewSupport] = useState(false);
   const [newSupportNameAr, setNewSupportNameAr] = useState('');
@@ -309,15 +315,50 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       chosenFromAdmin.forEach((s) => map.set(s.id, s));
       return Array.from(map.values());
     });
+    const selectedNumIds = selectedInDialog.map(Number);
+    setRemovedSupportStudentIds((prev) => prev.filter((id) => !selectedNumIds.includes(id)));
     setStudentSupportsDialogOpen(false);
+  };
+
+  const handleRemoveSupportStudent = (id: number) => {
+    const idStr = String(id);
+    setTabSupportStudentIds((prev) => prev.filter((item) => item !== idStr));
+    setExtraSupportStudents((prev) => prev.filter((s) => s.id !== id));
+    setRemovedSupportStudentIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const handleRemoveSupportCounselor = (id: number) => {
+    const idStr = String(id);
+    setTabSupportCounselorIds((prev) => prev.filter((item) => item !== idStr));
+    setRemovedSupportCounselorIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const handleRemoveRequiredProcedure = (id: number) => {
+    const idStr = String(id);
+    setTabRequiredProcedureIds((prev) => prev.filter((item) => item !== idStr));
+    setRemovedRequiredProcedureIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const handleRemoveDirectionShed = (id: number) => {
+    const idStr = String(id);
+    setTabDirectionShedIds((prev) => prev.filter((item) => item !== idStr));
+    setRemovedDirectionShedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
 
   const allAvailableSupportStudents = useMemo(() => {
     const map = new Map<number, SupportStudentDto>();
-    (interview?.diagnosisSnapshot?.supportStudents ?? []).forEach((s) => map.set(s.id, s));
-    extraSupportStudents.forEach((s) => map.set(s.id, s));
+    (interview?.diagnosisSnapshot?.supportStudents ?? []).forEach((s) => {
+      if (!removedSupportStudentIds.includes(s.id)) {
+        map.set(s.id, s);
+      }
+    });
+    extraSupportStudents.forEach((s) => {
+      if (!removedSupportStudentIds.includes(s.id)) {
+        map.set(s.id, s);
+      }
+    });
     return Array.from(map.values());
-  }, [interview?.diagnosisSnapshot?.supportStudents, extraSupportStudents]);
+  }, [interview?.diagnosisSnapshot?.supportStudents, extraSupportStudents, removedSupportStudentIds]);
 
   const filteredAdminSupports = useMemo(() => {
     const all = new Map<number, SupportStudentDto>();
@@ -1215,6 +1256,19 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                         فتح الملف <ArrowUpLeft className="size-3" />
                                       </a>
                                     )}
+                                    {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                                      <button
+                                        type="button"
+                                        title="إزالة من القائمة"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRemoveSupportStudent(s.id);
+                                        }}
+                                        className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                                      >
+                                        <X className="size-3.5" />
+                                      </button>
+                                    )}
                                     <input
                                       type="checkbox"
                                       checked={isChecked}
@@ -1243,12 +1297,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                         </div>
 
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.supportCounselors ?? []).length === 0 ? (
+                          {(interview.diagnosisSnapshot.supportCounselors ?? []).filter((c) => !removedSupportCounselorIds.includes(c.id)).length === 0 ? (
                             <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
                               لا توجد سندات مستشار مدرجة لهذا التشخيص.
                             </div>
                           ) : (
-                            (interview.diagnosisSnapshot.supportCounselors ?? []).map((c) => {
+                            (interview.diagnosisSnapshot.supportCounselors ?? [])
+                              .filter((c) => !removedSupportCounselorIds.includes(c.id))
+                              .map((c) => {
                               const isChecked = tabSupportCounselorIds.includes(String(c.id));
                               return (
                                 <div
@@ -1290,6 +1346,19 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                         الانتقال للصفحة <ArrowUpLeft className="size-3" />
                                       </a>
                                     )}
+                                    {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                                      <button
+                                        type="button"
+                                        title="إزالة من القائمة"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRemoveSupportCounselor(c.id);
+                                        }}
+                                        className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                                      >
+                                        <X className="size-3.5" />
+                                      </button>
+                                    )}
                                     <input
                                       type="checkbox"
                                       checked={isChecked}
@@ -1318,12 +1387,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                         </div>
 
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.requiredProcedures ?? []).length === 0 ? (
+                          {(interview.diagnosisSnapshot.requiredProcedures ?? []).filter((p) => !removedRequiredProcedureIds.includes(p.id)).length === 0 ? (
                             <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
                               لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص.
                             </div>
                           ) : (
-                            (interview.diagnosisSnapshot.requiredProcedures ?? []).map((p, idx) => {
+                            (interview.diagnosisSnapshot.requiredProcedures ?? [])
+                              .filter((p) => !removedRequiredProcedureIds.includes(p.id))
+                              .map((p, idx) => {
                               const isChecked = tabRequiredProcedureIds.includes(String(p.id));
                               return (
                                 <div
@@ -1346,12 +1417,27 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                     </span>
                                     <span className="font-semibold text-slate-800">{p.nameAr}</span>
                                   </div>
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    readOnly
-                                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer pointer-events-none"
-                                  />
+                                  <div className="flex items-center gap-2">
+                                    {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                                      <button
+                                        type="button"
+                                        title="إزالة من القائمة"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRemoveRequiredProcedure(p.id);
+                                        }}
+                                        className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                                      >
+                                        <X className="size-3.5" />
+                                      </button>
+                                    )}
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      readOnly
+                                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer pointer-events-none"
+                                    />
+                                  </div>
                                 </div>
                               );
                             })
@@ -1373,12 +1459,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                         </div>
 
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.directionSheds ?? []).length === 0 ? (
+                          {(interview.diagnosisSnapshot.directionSheds ?? []).filter((d) => !removedDirectionShedIds.includes(d.id)).length === 0 ? (
                             <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
                               لا توجد توجيهات إرشادية مدرجة لهذا التشخيص.
                             </div>
                           ) : (
-                            (interview.diagnosisSnapshot.directionSheds ?? []).map((d) => {
+                            (interview.diagnosisSnapshot.directionSheds ?? [])
+                              .filter((d) => !removedDirectionShedIds.includes(d.id))
+                              .map((d) => {
                               const isChecked = tabDirectionShedIds.includes(String(d.id));
                               return (
                                 <div
@@ -1399,12 +1487,27 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                     <CheckCircle2 className={`size-4 ${isChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
                                     <span className="font-semibold text-slate-800">{d.nameAr}</span>
                                   </div>
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    readOnly
-                                    className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer pointer-events-none"
-                                  />
+                                  <div className="flex items-center gap-2">
+                                    {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
+                                      <button
+                                        type="button"
+                                        title="إزالة من القائمة"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRemoveDirectionShed(d.id);
+                                        }}
+                                        className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                                      >
+                                        <X className="size-3.5" />
+                                      </button>
+                                    )}
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      readOnly
+                                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer pointer-events-none"
+                                    />
+                                  </div>
                                 </div>
                               );
                             })

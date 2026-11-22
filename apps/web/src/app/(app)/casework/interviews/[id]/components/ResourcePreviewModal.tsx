@@ -6,6 +6,13 @@ import {
   ExternalLink,
   GraduationCap,
   AlertCircle,
+  ClipboardList,
+  Compass,
+  Check,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+  UserCheck,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { InterviewView } from '@oriachad/shared';
@@ -17,7 +24,8 @@ export interface PreviewResourceItem {
   url?: string | null;
   fileName?: string | null;
   fileType?: string | null;
-  category?: 'student' | 'counselor';
+  category?: 'student' | 'counselor' | 'procedure' | 'direction';
+  index?: number;
 }
 
 interface ResourcePreviewModalProps {
@@ -88,12 +96,24 @@ export function ResourcePreviewModal({
         <div className="flex items-start gap-3 pb-4">
           <div
             className={`size-10 rounded-2xl flex items-center justify-center shrink-0 border ${
-              isPdf
+              resource.category === 'procedure'
+                ? 'bg-amber-50 border-amber-200 text-amber-600'
+                : resource.category === 'direction'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                : isPdf
                 ? 'bg-rose-50 border-rose-100 text-rose-500'
                 : 'bg-blue-50 border-blue-100 text-blue-500'
             }`}
           >
-            {isPdf ? <FileText className="size-5" /> : <Globe className="size-5" />}
+            {resource.category === 'procedure' ? (
+              <ClipboardList className="size-5" />
+            ) : resource.category === 'direction' ? (
+              <Compass className="size-5" />
+            ) : isPdf ? (
+              <FileText className="size-5" />
+            ) : (
+              <Globe className="size-5" />
+            )}
           </div>
 
           <div className="space-y-1 min-w-0 flex-1 pe-6">
@@ -103,12 +123,20 @@ export function ResourcePreviewModal({
               </DialogTitle>
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                  isPdf
+                  resource.category === 'procedure'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : resource.category === 'direction'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : isPdf
                     ? 'bg-rose-50 text-rose-700 border-rose-200 font-mono'
                     : 'bg-blue-50 text-blue-700 border-blue-200'
                 }`}
               >
-                {isPdf
+                {resource.category === 'procedure'
+                  ? 'إجراء تنفيذي مطلوب'
+                  : resource.category === 'direction'
+                  ? 'توجيه إرشادي معتمد'
+                  : isPdf
                   ? resource.url?.includes('counselor')
                     ? 'PDF • 860 KB'
                     : 'PDF • 420 KB'
@@ -116,16 +144,200 @@ export function ResourcePreviewModal({
               </span>
             </div>
 
-            {resource.url && (
-              <p className="text-xs text-slate-400 font-mono block truncate" dir="ltr">
-                {resource.url}
-              </p>
-            )}
+            <p className="text-xs text-slate-400 font-mono block truncate" dir={resource.url ? 'ltr' : 'rtl'}>
+              {resource.url ||
+                (resource.category === 'procedure'
+                  ? 'بروتوكول التدخل والمتابعة الميدانية'
+                  : resource.category === 'direction'
+                  ? 'إرشادات بيداغوجية ونفسية موجهة للتلميذ'
+                  : '')}
+            </p>
           </div>
         </div>
 
-        {/* Modal Body: Interactive Mockup or PDF Document */}
-        {isPdf ? (
+        {/* Modal Body: Switch by Category */}
+        {resource.category === 'procedure' ? (
+          /* PROCEDURE DETAIL VIEW */
+          <div className="rounded-2xl border border-amber-200/90 bg-white p-5 space-y-4 shadow-2xs">
+            <div className="flex items-center justify-between pb-3 border-b border-amber-100">
+              <div className="flex items-center gap-2">
+                <div className="size-7 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 font-bold text-xs">
+                  {resource.index || 1}
+                </div>
+                <div>
+                  <h6 className="text-[11px] font-bold text-slate-800">
+                    إجراء تدخلي منسق
+                  </h6>
+                  <p className="text-[9px] text-slate-400">
+                    مرتبط بالحالة التشخيصية #{interview.diagnosisSnapshot?.id ?? '—'}
+                  </p>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                متابعة دورية
+              </span>
+            </div>
+
+            <div className="py-1 space-y-1">
+              <h4 className="text-sm font-bold text-slate-900">
+                {resource.nameAr}
+              </h4>
+              <p className="text-xs text-slate-500">
+                إجراء عملي منسق ومجدول يهدف لمعالجة المعوقات المرصودة وتأطير التلميذ ميدانياً.
+              </p>
+            </div>
+
+            {/* 3 Stats Badges in a Row */}
+            <div className="grid grid-cols-3 gap-3 pt-1">
+              <div className="bg-amber-50/70 border border-amber-100 rounded-xl p-3 text-center space-y-1">
+                <span className="text-[10px] text-slate-500 block">
+                  الأطراف المعنية
+                </span>
+                <span className="text-xs font-bold text-amber-900 block truncate">
+                  {resource.nameAr.includes('أستاذ')
+                    ? 'الأستاذ الرئيسي'
+                    : resource.nameAr.includes('ولي')
+                    ? 'ولي الأمر والأسرة'
+                    : 'مستشار التوجيه'}
+                </span>
+              </div>
+              <div className="bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-center space-y-1">
+                <span className="text-[10px] text-slate-500 block">
+                  التوقيت المقترح
+                </span>
+                <span className="text-xs font-bold text-blue-800 block">
+                  خلال هذا الأسبوع
+                </span>
+              </div>
+              <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center space-y-1">
+                <span className="text-[10px] text-slate-500 block">
+                  سجل التوثيق
+                </span>
+                <span className="text-xs font-bold text-slate-700 block">
+                  ملف المتابعة
+                </span>
+              </div>
+            </div>
+
+            {/* Implementation Steps Box */}
+            <div className="border border-slate-100 rounded-xl p-3.5 bg-slate-50/60 space-y-2">
+              <span className="text-[11px] font-bold text-slate-800 block">
+                خطوات ومراحل تنفيذ الإجراء:
+              </span>
+              <ul className="space-y-1.5 text-xs text-slate-600">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 text-amber-600 shrink-0" />
+                  <span>تحديد الموعد والأطراف المشاركة وتوثيقه في ملف المقابلة.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 text-amber-600 shrink-0" />
+                  <span>متابعة مدى استجابة التلميذ وتطبيق التوصيات الميدانية المتفق عليها.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 text-amber-600 shrink-0" />
+                  <span>تقييم الأثر المباشر في جلسة المتابعة الدورية القادمة.</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Notice Callout */}
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-[11px] font-medium text-amber-800">
+              <AlertCircle className="size-4 text-amber-600 shrink-0" />
+              <span>
+                يرتبط هذا الإجراء مباشرة بملف متابعة التلميذ لضمان استمرارية الأثر التربوي.
+              </span>
+            </div>
+          </div>
+        ) : resource.category === 'direction' ? (
+          /* GUIDANCE DIRECTION DETAIL VIEW */
+          <div className="rounded-2xl border border-emerald-200/90 bg-white p-5 space-y-4 shadow-2xs">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-100">
+              <div className="flex items-center gap-2">
+                <div className="size-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <Check className="size-4 stroke-[2.5]" />
+                </div>
+                <div>
+                  <h6 className="text-[11px] font-bold text-slate-800">
+                    توجيه منهجي وبيداغوجي
+                  </h6>
+                  <p className="text-[9px] text-slate-400">
+                    معتمد لتعديل عادات العمل والدافعية
+                  </p>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                توجيه نشط
+              </span>
+            </div>
+
+            <div className="py-1 space-y-1">
+              <h4 className="text-sm font-bold text-slate-900">
+                {resource.nameAr}
+              </h4>
+              <p className="text-xs text-slate-500">
+                إرشادات بيداغوجية موجهة لبناء عادات مراجعة سليمة وتفادي الإرهاق الذهني.
+              </p>
+            </div>
+
+            {/* 3 Stats Badges in a Row */}
+            <div className="grid grid-cols-3 gap-3 pt-1">
+              <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3 text-center space-y-1">
+                <span className="text-[10px] text-slate-500 block">
+                  الهدف البيداغوجي
+                </span>
+                <span className="text-xs font-bold text-emerald-900 block truncate">
+                  تحسين المنهجية
+                </span>
+              </div>
+              <div className="bg-purple-50/70 border border-purple-100 rounded-xl p-3 text-center space-y-1">
+                <span className="text-[10px] text-slate-500 block">
+                  أسلوب التقديم
+                </span>
+                <span className="text-xs font-bold text-purple-800 block">
+                  حوار تفاعلي
+                </span>
+              </div>
+              <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center space-y-1">
+                <span className="text-[10px] text-slate-500 block">
+                  أداة المتابعة
+                </span>
+                <span className="text-xs font-bold text-slate-700 block">
+                  شبكة الملاحظة
+                </span>
+              </div>
+            </div>
+
+            {/* Dialogue & Application Box */}
+            <div className="border border-slate-100 rounded-xl p-3.5 bg-slate-50/60 space-y-2">
+              <span className="text-[11px] font-bold text-slate-800 block">
+                محاور الحوار والتطبيق مع التلميذ:
+              </span>
+              <ul className="space-y-1.5 text-xs text-slate-600">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                  <span>توضيح الفائدة العملية المباشرة لهذا التوجيه ومناقشة الصعوبات المتوقعة.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                  <span>الاتفاق مع التلميذ على خطوات تدريجية يمكن تطبيقها يومياً ابتداءً من اليوم.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                  <span>تضمين هذا التوجيه في بطاقة تنظيم الوقت الأسبوعية للتلميذ.</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Notice Callout */}
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] font-medium text-emerald-800">
+              <Sparkles className="size-4 text-emerald-600 shrink-0" />
+              <span>
+                نصيحة إرشادية: تشجيع التلميذ ومكافأة التزامه يعزز ترسيخ هذه العادات على المدى الطويل.
+              </span>
+            </div>
+          </div>
+        ) : isPdf ? (
+          /* PDF DOCUMENT VIEW */
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-4 shadow-2xs">
             {/* Top document bar */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -187,6 +399,7 @@ export function ResourcePreviewModal({
             </div>
           </div>
         ) : (
+          /* INTERACTIVE WEB TOOL VIEW */
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-4 shadow-2xs">
             {/* Top Browser Bar */}
             <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl">
@@ -248,7 +461,11 @@ export function ResourcePreviewModal({
         {/* Footer */}
         <div className="flex items-center justify-between pt-2">
           <span className="text-[11px] font-medium text-slate-400">
-            {isPdf
+            {resource.category === 'procedure'
+              ? 'إجراء تنفيذي معتمد ضمن البروتوكول الإرشادي'
+              : resource.category === 'direction'
+              ? 'توجيه بيداغوجي ونفسي معتمد في منصة أورتاشاد'
+              : isPdf
               ? 'وثيقة PDF جاهزة للمعاينة والطباعة والتحميل'
               : 'صفحة داخلية تفاعلية مرتبطة بمنصة أورتاشاد'}
           </span>
@@ -261,14 +478,16 @@ export function ResourcePreviewModal({
             >
               إغلاق
             </button>
-            <button
-              type="button"
-              onClick={handleOpenUrl}
-              className="px-4 py-2 rounded-xl bg-[#1E435A] hover:bg-[#163345] text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <ExternalLink className="size-3.5" />
-              <span>{isPdf ? 'فتح / تحميل الملف' : 'الانتقال إلى الصفحة'}</span>
-            </button>
+            {resource.category !== 'procedure' && resource.category !== 'direction' && (
+              <button
+                type="button"
+                onClick={handleOpenUrl}
+                className="px-4 py-2 rounded-xl bg-[#1E435A] hover:bg-[#163345] text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <ExternalLink className="size-3.5" />
+                <span>{isPdf ? 'فتح / تحميل الملف' : 'الانتقال إلى الصفحة'}</span>
+              </button>
+            )}
           </div>
         </div>
       </DialogContent>

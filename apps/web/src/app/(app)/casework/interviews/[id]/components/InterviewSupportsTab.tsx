@@ -621,13 +621,28 @@ export function InterviewSupportsTab({
                     activeProcedures.map((p, idx) => (
                       <div
                         key={p.id}
-                        className="flex items-center gap-3 p-3 rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
+                        onClick={() => {
+                          if (onPreviewResource) {
+                            onPreviewResource({
+                              id: p.id,
+                              nameAr: p.nameAr,
+                              category: 'procedure',
+                              index: idx + 1,
+                            });
+                          }
+                        }}
+                        className="group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-amber-400 bg-white hover:bg-amber-50/20 cursor-pointer transition-all shadow-2xs"
                       >
-                        <div className="size-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold flex items-center justify-center shrink-0">
-                          {idx + 1}
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="size-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </div>
+                          <span className="text-xs font-semibold text-slate-800 group-hover:text-amber-950 transition-colors">
+                            {p.nameAr}
+                          </span>
                         </div>
-                        <span className="text-xs font-semibold text-slate-800">
-                          {p.nameAr}
+                        <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md shrink-0 ms-2">
+                          عرض الإجراء
                         </span>
                       </div>
                     ))
@@ -701,13 +716,27 @@ export function InterviewSupportsTab({
                     activeDirections.map((d) => (
                       <div
                         key={d.id}
-                        className="flex items-center gap-3 p-3 rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
+                        onClick={() => {
+                          if (onPreviewResource) {
+                            onPreviewResource({
+                              id: d.id,
+                              nameAr: d.nameAr,
+                              category: 'direction',
+                            });
+                          }
+                        }}
+                        className="group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-emerald-400 bg-white hover:bg-emerald-50/20 cursor-pointer transition-all shadow-2xs"
                       >
-                        <div className="size-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                          <Check className="size-3.5 stroke-[2.5]" />
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="size-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                            <Check className="size-3.5 stroke-[2.5]" />
+                          </div>
+                          <span className="text-xs font-semibold text-slate-800 group-hover:text-emerald-950 transition-colors">
+                            {d.nameAr}
+                          </span>
                         </div>
-                        <span className="text-xs font-semibold text-slate-800">
-                          {d.nameAr}
+                        <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md shrink-0 ms-2">
+                          عرض التوجيه
                         </span>
                       </div>
                     ))

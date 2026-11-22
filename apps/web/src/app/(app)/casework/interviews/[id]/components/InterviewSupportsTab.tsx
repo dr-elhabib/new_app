@@ -21,6 +21,7 @@ import type {
   SupportStudentDto,
   SupportCounselorDto,
 } from '@oriachad/shared';
+import type { PreviewResourceItem } from './ResourcePreviewModal';
 
 interface InterviewSupportsTabProps {
   interview: InterviewView;
@@ -44,6 +45,7 @@ interface InterviewSupportsTabProps {
   onSaveSupports: () => void;
   savingSupports: boolean;
   totalSelectedSupports: number;
+  onPreviewResource?: (item: PreviewResourceItem) => void;
 }
 
 const isPdfResource = (fileType?: string | null, url?: string | null) => {
@@ -95,6 +97,7 @@ export function InterviewSupportsTab({
   onSaveSupports,
   savingSupports,
   totalSelectedSupports,
+  onPreviewResource,
 }: InterviewSupportsTabProps) {
   // Filter selected resources for ACTIVE display mode
   const activeStudents = allAvailableSupportStudents.filter((s) =>
@@ -233,7 +236,16 @@ export function InterviewSupportsTab({
                         <div
                           key={s.id}
                           onClick={() => {
-                            if (s.url) {
+                            if (onPreviewResource) {
+                              onPreviewResource({
+                                id: s.id,
+                                nameAr: s.nameAr,
+                                url: s.url,
+                                fileName: s.fileName,
+                                fileType: s.fileType,
+                                category: 'student',
+                              });
+                            } else if (s.url) {
                               window.open(s.url, '_blank', 'noopener,noreferrer');
                             }
                           }}
@@ -425,7 +437,16 @@ export function InterviewSupportsTab({
                         <div
                           key={c.id}
                           onClick={() => {
-                            if (c.url) {
+                            if (onPreviewResource) {
+                              onPreviewResource({
+                                id: c.id,
+                                nameAr: c.nameAr,
+                                url: c.url,
+                                fileName: c.fileName,
+                                fileType: c.fileType,
+                                category: 'counselor',
+                              });
+                            } else if (c.url) {
                               window.open(c.url, '_blank', 'noopener,noreferrer');
                             }
                           }}

@@ -31,6 +31,10 @@ import { InterviewSidebar } from './components/InterviewSidebar';
 import { InterviewConductModal } from './components/InterviewConductModal';
 import { InterviewEditModal } from './components/InterviewEditModal';
 import { StudentSupportsDialog } from './components/StudentSupportsDialog';
+import {
+  ResourcePreviewModal,
+  type PreviewResourceItem,
+} from './components/ResourcePreviewModal';
 
 function getInitials(fullName?: string | null): string {
   if (!fullName) return 'ت';
@@ -95,6 +99,29 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [removedSupportCounselorIds, setRemovedSupportCounselorIds] = useState<number[]>([]);
   const [removedRequiredProcedureIds, setRemovedRequiredProcedureIds] = useState<number[]>([]);
   const [removedDirectionShedIds, setRemovedDirectionShedIds] = useState<number[]>([]);
+
+  // Resource preview modal state
+  const [previewResource, setPreviewResource] = useState<PreviewResourceItem | null>(null);
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+
+  const handlePreviewResource = (item: PreviewResourceItem) => {
+    setPreviewResource(item);
+    setPreviewModalOpen(true);
+
+    const now = new Date();
+    const time = now.toLocaleTimeString('ar-DZ', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setQuickNotesList((prev) => [
+      {
+        id: Math.random().toString(36).substring(2, 9),
+        text: `تم فتح المورد: "${item.nameAr}"`,
+        time,
+      },
+      ...prev,
+    ]);
+  };
 
   // New Support Student inline creation form state
   const [showAddNewSupport, setShowAddNewSupport] = useState(false);
@@ -858,6 +885,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 onSaveSupports={handleSaveSupports}
                 savingSupports={savingSupports}
                 totalSelectedSupports={totalSelectedSupports}
+                onPreviewResource={handlePreviewResource}
               />
             )}
 
@@ -987,6 +1015,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           );
         }}
         onConfirmSave={handleSaveSupportsFromDialog}
+      />
+
+      {/* Resource Interactive Preview Modal */}
+      <ResourcePreviewModal
+        open={previewModalOpen}
+        onOpenChange={setPreviewModalOpen}
+        resource={previewResource}
+        interview={interview}
       />
     </div>
   );

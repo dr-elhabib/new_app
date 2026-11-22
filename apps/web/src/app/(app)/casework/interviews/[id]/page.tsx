@@ -1191,6 +1191,11 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                         {s.fileType || 'PDF'}
                                       </span>
                                       <span className="font-semibold text-slate-800">{s.nameAr}</span>
+                                      {s.isPublished === false && (
+                                        <span className="rounded bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 text-[9px] font-semibold">
+                                          خاص بك
+                                        </span>
+                                      )}
                                     </div>
                                     {s.url && (
                                       <span className="text-[10px] text-slate-400 font-mono" dir="ltr">
@@ -2159,6 +2164,10 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                     </span>
                   </div>
 
+                  <p className="text-[11px] text-amber-800 bg-amber-50/80 p-2.5 rounded-xl border border-amber-200/90 leading-relaxed">
+                    💡 <strong>تنبيه:</strong> السند الجديد سيكون خاصاً بك فقط ولا يظهر لبقية المستشارين، وتستطيع الإدارة مراجعته وقبوله لنشره واعتماده للجميع.
+                  </p>
+
                   {newSupportError && (
                     <div className="rounded-lg bg-red-50 border border-red-200 p-2 text-[11px] text-red-700">
                       {newSupportError}
@@ -2280,6 +2289,11 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                 <span className="rounded bg-slate-100 text-slate-600 text-[10px] font-semibold px-1.5 py-0.5 border border-slate-200">
                                   {item.fileType || 'PDF'}
                                 </span>
+                                {item.isPublished === false && (
+                                  <span className="rounded bg-amber-50 text-amber-700 text-[10px] font-semibold px-1.5 py-0.5 border border-amber-200">
+                                    خاص بك (قيد موافقة الإدارة)
+                                  </span>
+                                )}
                               </div>
                               {item.url && (
                                 <p className="text-[10px] text-slate-400 font-mono mt-0.5" dir="ltr">

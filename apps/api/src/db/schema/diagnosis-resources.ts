@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
   pgTable,
@@ -11,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { timestamps } from './columns';
 import { diagnoses } from './casework';
+import { users } from './core';
 
 // ── Standalone resource tables ──────────────────────────────────────
 
@@ -20,6 +22,8 @@ export const supportStudents = pgTable('support_students', {
   url: text('url'),
   fileName: varchar('file_name', { length: 255 }),
   fileType: varchar('file_type', { length: 50 }),
+  adviserId: integer('adviser_id').references(() => users.id, { onDelete: 'cascade' }),
+  isPublished: boolean('is_published').notNull().default(true),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
   ...timestamps,
 });
@@ -30,6 +34,8 @@ export const supportCounselors = pgTable('support_counselors', {
   url: text('url'),
   fileName: varchar('file_name', { length: 255 }),
   fileType: varchar('file_type', { length: 50 }),
+  adviserId: integer('adviser_id').references(() => users.id, { onDelete: 'cascade' }),
+  isPublished: boolean('is_published').notNull().default(true),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
   ...timestamps,
 });

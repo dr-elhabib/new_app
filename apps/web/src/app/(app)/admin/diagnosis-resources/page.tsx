@@ -23,6 +23,8 @@ interface BaseResource {
   url?: string | null;
   fileName?: string | null;
   fileType?: string | null;
+  adviserId?: number | null;
+  isPublished?: boolean;
 }
 
 type ResourceListItem = Omit<BaseResource, 'id'> & { id: string };
@@ -218,12 +220,50 @@ export default function AdminDiagnosisResourcesPage() {
         ),
     },
     {
+      key: 'isPublished',
+      label: 'نطاق الاعتماد',
+      render: (_val, item) => {
+        const original = originalList.find((r) => r.id === Number(item.id));
+        const isPublished = original?.isPublished !== false;
+        return isPublished ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-xs font-semibold">
+            معتمد للجميع
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 text-xs font-semibold">
+            خاص بمستشار (قيد النشر)
+          </span>
+        );
+      },
+    },
+    {
       key: 'actions',
       label: 'إجراءات',
       render: (_val, item) => {
         const original = originalList.find((r) => r.id === Number(item.id));
         return (
           <div className="flex items-center justify-end gap-1.5">
+            {original?.isPublished === false && (
+              <button
+                type="button"
+                title="قبول ونشر لجميع المستشارين"
+                onClick={async () => {
+                  try {
+                    await apiFetch(`/admin/${type}/${item.id}/publish`, { method: 'POST' });
+                    toast({ title: 'تم قبول السند ونشره لجميع المستشارين بنجاح.' });
+                    loadAll();
+                  } catch (err: unknown) {
+                    toast({
+                      title: err instanceof Error ? err.message : 'فشل نشر السند.',
+                      variant: 'destructive',
+                    });
+                  }
+                }}
+                className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-700 transition-colors shadow-xs"
+              >
+                قبول ونشر للجميع
+              </button>
+            )}
             <button
               type="button"
               title="تعديل"
@@ -265,12 +305,50 @@ export default function AdminDiagnosisResourcesPage() {
       ),
     },
     {
+      key: 'isPublished',
+      label: 'نطاق الاعتماد',
+      render: (_val, item) => {
+        const original = originalList.find((r) => r.id === Number(item.id));
+        const isPublished = original?.isPublished !== false;
+        return isPublished ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-xs font-semibold">
+            معتمد للجميع
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 text-xs font-semibold">
+            خاص بمستشار (قيد النشر)
+          </span>
+        );
+      },
+    },
+    {
       key: 'actions',
       label: 'إجراءات',
       render: (_val, item) => {
         const original = originalList.find((r) => r.id === Number(item.id));
         return (
           <div className="flex items-center justify-end gap-1.5">
+            {original?.isPublished === false && (
+              <button
+                type="button"
+                title="قبول ونشر لجميع المستشارين"
+                onClick={async () => {
+                  try {
+                    await apiFetch(`/admin/${type}/${item.id}/publish`, { method: 'POST' });
+                    toast({ title: 'تم قبول السند ونشره لجميع المستشارين بنجاح.' });
+                    loadAll();
+                  } catch (err: unknown) {
+                    toast({
+                      title: err instanceof Error ? err.message : 'فشل نشر السند.',
+                      variant: 'destructive',
+                    });
+                  }
+                }}
+                className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-700 transition-colors shadow-xs"
+              >
+                قبول ونشر للجميع
+              </button>
+            )}
             <button
               type="button"
               title="تعديل"

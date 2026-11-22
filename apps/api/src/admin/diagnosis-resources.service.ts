@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AppError,
+  type AuthPrincipal,
   type CreateDirectionShedInput,
   type CreateRequiredProcedureInput,
   type CreateSupportCounselorInput,
@@ -14,6 +15,7 @@ import {
   type UpdateRequiredProcedureInput,
   type UpdateSupportCounselorInput,
   type UpdateSupportStudentInput,
+  UserRole,
 } from '@oriachad/shared';
 import { and, eq, ilike, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
@@ -36,8 +38,21 @@ export class DiagnosisResourcesService {
 
   // ── Support Students ──────────────────────────────────────────────
 
-  async listSupportStudents(q?: string): Promise<SupportStudentDto[]> {
+  async listSupportStudents(user?: AuthPrincipal, q?: string): Promise<SupportStudentDto[]> {
     const conditions = [isNull(supportStudents.archivedAt)];
+
+    // Role-based filtering:
+    // If user is ADVISER: only see approved/published supports OR their own created private supports
+    if (user?.role === UserRole.ADVISER) {
+      const myId = user.adviserId ?? user.userId;
+      conditions.push(
+        or(
+          eq(supportStudents.isPublished, true),
+          eq(supportStudents.adviserId, myId),
+        )!,
+      );
+    }
+
     if (q?.trim()) {
       const qTerm = `%${q.trim()}%`;
       conditions.push(
@@ -56,7 +71,11 @@ export class DiagnosisResourcesService {
     return rows.map((r) => this.toSupportStudentDto(r));
   }
 
-  async createSupportStudent(input: CreateSupportStudentInput): Promise<SupportStudentDto> {
+  async createSupportStudent(user: AuthPrincipal, input: CreateSupportStudentInput): Promise<SupportStudentDto> {
+    const isAdviser = user.role === UserRole.ADVISER;
+    const adviserId = isAdviser ? (user.adviserId ?? user.userId) : null;
+    const isPublished = !isAdviser; // Private for adviser pending admin publication; published immediately if admin
+
     const [created] = await this.db
       .insert(supportStudents)
       .values({
@@ -64,9 +83,47 @@ export class DiagnosisResourcesService {
         url: input.url ?? null,
         fileName: input.fileName ?? null,
         fileType: input.fileType ?? null,
+        adviserId,
+        isPublished,
       })
       .returning();
     return this.toSupportStudentDto(created!);
+  }
+
+  async publishSupportStudent(id: number): Promise<SupportStudentDto> {
+    const [existing] = await this.db
+      .select()
+      .from(supportStudents)
+      .where(and(eq(supportStudents.id, id), isNull(supportStudents.archivedAt)));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const [updated] = await this.db
+      .update(supportStudents)
+      .set({
+        isPublished: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(supportStudents.id, id))
+      .returning();
+    return this.toSupportStudentDto(updated!);
+  }
+
+  async unpublishSupportStudent(id: number): Promise<SupportStudentDto> {
+    const [existing] = await this.db
+      .select()
+      .from(supportStudents)
+      .where(and(eq(supportStudents.id, id), isNull(supportStudents.archivedAt)));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const [updated] = await this.db
+      .update(supportStudents)
+      .set({
+        isPublished: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(supportStudents.id, id))
+      .returning();
+    return this.toSupportStudentDto(updated!);
   }
 
   async updateSupportStudent(id: number, input: UpdateSupportStudentInput): Promise<SupportStudentDto> {
@@ -105,8 +162,19 @@ export class DiagnosisResourcesService {
 
   // ── Support Counselors ────────────────────────────────────────────
 
-  async listSupportCounselors(q?: string): Promise<SupportCounselorDto[]> {
+  async listSupportCounselors(user?: AuthPrincipal, q?: string): Promise<SupportCounselorDto[]> {
     const conditions = [isNull(supportCounselors.archivedAt)];
+
+    if (user?.role === UserRole.ADVISER) {
+      const myId = user.adviserId ?? user.userId;
+      conditions.push(
+        or(
+          eq(supportCounselors.isPublished, true),
+          eq(supportCounselors.adviserId, myId),
+        )!,
+      );
+    }
+
     if (q?.trim()) {
       const qTerm = `%${q.trim()}%`;
       conditions.push(
@@ -125,7 +193,11 @@ export class DiagnosisResourcesService {
     return rows.map((r) => this.toSupportCounselorDto(r));
   }
 
-  async createSupportCounselor(input: CreateSupportCounselorInput): Promise<SupportCounselorDto> {
+  async createSupportCounselor(user: AuthPrincipal, input: CreateSupportCounselorInput): Promise<SupportCounselorDto> {
+    const isAdviser = user.role === UserRole.ADVISER;
+    const adviserId = isAdviser ? (user.adviserId ?? user.userId) : null;
+    const isPublished = !isAdviser;
+
     const [created] = await this.db
       .insert(supportCounselors)
       .values({
@@ -133,9 +205,47 @@ export class DiagnosisResourcesService {
         url: input.url ?? null,
         fileName: input.fileName ?? null,
         fileType: input.fileType ?? null,
+        adviserId,
+        isPublished,
       })
       .returning();
     return this.toSupportCounselorDto(created!);
+  }
+
+  async publishSupportCounselor(id: number): Promise<SupportCounselorDto> {
+    const [existing] = await this.db
+      .select()
+      .from(supportCounselors)
+      .where(and(eq(supportCounselors.id, id), isNull(supportCounselors.archivedAt)));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const [updated] = await this.db
+      .update(supportCounselors)
+      .set({
+        isPublished: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(supportCounselors.id, id))
+      .returning();
+    return this.toSupportCounselorDto(updated!);
+  }
+
+  async unpublishSupportCounselor(id: number): Promise<SupportCounselorDto> {
+    const [existing] = await this.db
+      .select()
+      .from(supportCounselors)
+      .where(and(eq(supportCounselors.id, id), isNull(supportCounselors.archivedAt)));
+    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const [updated] = await this.db
+      .update(supportCounselors)
+      .set({
+        isPublished: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(supportCounselors.id, id))
+      .returning();
+    return this.toSupportCounselorDto(updated!);
   }
 
   async updateSupportCounselor(id: number, input: UpdateSupportCounselorInput): Promise<SupportCounselorDto> {
@@ -371,10 +481,26 @@ export class DiagnosisResourcesService {
   }
 
   private toSupportStudentDto(r: typeof supportStudents.$inferSelect): SupportStudentDto {
-    return { id: r.id, nameAr: r.nameAr, url: r.url, fileName: r.fileName, fileType: r.fileType };
+    return {
+      id: r.id,
+      nameAr: r.nameAr,
+      url: r.url,
+      fileName: r.fileName,
+      fileType: r.fileType,
+      adviserId: r.adviserId ?? null,
+      isPublished: r.isPublished ?? true,
+    };
   }
 
   private toSupportCounselorDto(r: typeof supportCounselors.$inferSelect): SupportCounselorDto {
-    return { id: r.id, nameAr: r.nameAr, url: r.url, fileName: r.fileName, fileType: r.fileType };
+    return {
+      id: r.id,
+      nameAr: r.nameAr,
+      url: r.url,
+      fileName: r.fileName,
+      fileType: r.fileType,
+      adviserId: r.adviserId ?? null,
+      isPublished: r.isPublished ?? true,
+    };
   }
 }

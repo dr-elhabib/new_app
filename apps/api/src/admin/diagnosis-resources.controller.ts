@@ -34,8 +34,9 @@ import {
   updateSupportStudentSchema,
   type UpdateSupportStudentInput,
   UserRole,
+  type AuthPrincipal,
 } from '@oriachad/shared';
-import { Roles } from '../access/decorators';
+import { CurrentUser, Roles } from '../access/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DiagnosisResourcesService } from './diagnosis-resources.service';
 
@@ -47,16 +48,32 @@ export class AdminDiagnosisResourcesController {
   // ── Support Students ──────────────────────────────────────────────
 
   @Get('support-students')
-  listSupportStudents(@Query('q') q?: string): Promise<SupportStudentDto[]> {
-    return this.svc.listSupportStudents(q);
+  listSupportStudents(
+    @CurrentUser() user: AuthPrincipal,
+    @Query('q') q?: string,
+  ): Promise<SupportStudentDto[]> {
+    return this.svc.listSupportStudents(user, q);
   }
 
   @Post('support-students')
   @HttpCode(HttpStatus.CREATED)
   createSupportStudent(
+    @CurrentUser() user: AuthPrincipal,
     @Body(new ZodValidationPipe(createSupportStudentSchema)) body: CreateSupportStudentInput,
   ): Promise<SupportStudentDto> {
-    return this.svc.createSupportStudent(body);
+    return this.svc.createSupportStudent(user, body);
+  }
+
+  @Post('support-students/:id/publish')
+  @Roles(UserRole.ADMIN)
+  publishSupportStudent(@Param('id', ParseIntPipe) id: number): Promise<SupportStudentDto> {
+    return this.svc.publishSupportStudent(id);
+  }
+
+  @Post('support-students/:id/unpublish')
+  @Roles(UserRole.ADMIN)
+  unpublishSupportStudent(@Param('id', ParseIntPipe) id: number): Promise<SupportStudentDto> {
+    return this.svc.unpublishSupportStudent(id);
   }
 
   @Put('support-students/:id')
@@ -76,16 +93,32 @@ export class AdminDiagnosisResourcesController {
   // ── Support Counselors ────────────────────────────────────────────
 
   @Get('support-counselors')
-  listSupportCounselors(@Query('q') q?: string): Promise<SupportCounselorDto[]> {
-    return this.svc.listSupportCounselors(q);
+  listSupportCounselors(
+    @CurrentUser() user: AuthPrincipal,
+    @Query('q') q?: string,
+  ): Promise<SupportCounselorDto[]> {
+    return this.svc.listSupportCounselors(user, q);
   }
 
   @Post('support-counselors')
   @HttpCode(HttpStatus.CREATED)
   createSupportCounselor(
+    @CurrentUser() user: AuthPrincipal,
     @Body(new ZodValidationPipe(createSupportCounselorSchema)) body: CreateSupportCounselorInput,
   ): Promise<SupportCounselorDto> {
-    return this.svc.createSupportCounselor(body);
+    return this.svc.createSupportCounselor(user, body);
+  }
+
+  @Post('support-counselors/:id/publish')
+  @Roles(UserRole.ADMIN)
+  publishSupportCounselor(@Param('id', ParseIntPipe) id: number): Promise<SupportCounselorDto> {
+    return this.svc.publishSupportCounselor(id);
+  }
+
+  @Post('support-counselors/:id/unpublish')
+  @Roles(UserRole.ADMIN)
+  unpublishSupportCounselor(@Param('id', ParseIntPipe) id: number): Promise<SupportCounselorDto> {
+    return this.svc.unpublishSupportCounselor(id);
   }
 
   @Put('support-counselors/:id')

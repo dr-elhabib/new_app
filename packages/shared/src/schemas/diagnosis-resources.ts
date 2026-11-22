@@ -69,6 +69,8 @@ export interface SupportStudentDto {
   url: string | null;
   fileName: string | null;
   fileType: string | null;
+  adviserId?: number | null;
+  isPublished?: boolean;
 }
 
 export interface SupportCounselorDto {
@@ -77,6 +79,8 @@ export interface SupportCounselorDto {
   url: string | null;
   fileName: string | null;
   fileType: string | null;
+  adviserId?: number | null;
+  isPublished?: boolean;
 }
 
 export interface RequiredProcedureDto {

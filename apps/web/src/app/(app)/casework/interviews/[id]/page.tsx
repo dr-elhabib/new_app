@@ -360,6 +360,20 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     return Array.from(map.values());
   }, [interview?.diagnosisSnapshot?.supportStudents, extraSupportStudents, removedSupportStudentIds]);
 
+  const availableSupportCounselors = useMemo(() => {
+    return (interview?.diagnosisSnapshot?.supportCounselors ?? []).filter(
+      (c) => !removedSupportCounselorIds.includes(c.id),
+    );
+  }, [interview?.diagnosisSnapshot?.supportCounselors, removedSupportCounselorIds]);
+
+  useEffect(() => {
+    setTabSupportStudentIds(allAvailableSupportStudents.map((s) => String(s.id)));
+  }, [allAvailableSupportStudents]);
+
+  useEffect(() => {
+    setTabSupportCounselorIds(availableSupportCounselors.map((c) => String(c.id)));
+  }, [availableSupportCounselors]);
+
   const filteredAdminSupports = useMemo(() => {
     const all = new Map<number, SupportStudentDto>();
     adminSupportStudents.forEach((s) => all.set(s.id, s));
@@ -1190,7 +1204,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                             <BookOpen className="size-4 text-blue-600" />
                             <h4 className="text-xs font-bold text-slate-900">سندات التلميذ</h4>
                             <span className="rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2 py-0.2 text-[10px] font-bold">
-                              {tabSupportStudentIds.length} مختار
+                              {allAvailableSupportStudents.length} سند
                             </span>
                           </button>
                           <button
@@ -1210,28 +1224,28 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                             </div>
                           ) : (
                             allAvailableSupportStudents.map((s) => {
-                              const isChecked = tabSupportStudentIds.includes(String(s.id));
                               return (
                                 <div
                                   key={s.id}
                                   onClick={() => {
-                                    if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
-                                    setTabSupportStudentIds((prev) =>
-                                      isChecked ? prev.filter((id) => id !== String(s.id)) : [...prev, String(s.id)],
-                                    );
+                                    if (s.url) {
+                                      window.open(s.url, '_blank', 'noopener,noreferrer');
+                                    }
                                   }}
-                                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                                    isChecked
-                                      ? 'border-blue-300 bg-blue-50/40'
-                                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                                  className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs transition-all ${
+                                    s.url
+                                      ? 'border-blue-200 hover:border-blue-400 bg-white hover:bg-blue-50/50 cursor-pointer shadow-2xs'
+                                      : 'border-slate-200 bg-white cursor-default'
                                   }`}
                                 >
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center gap-2">
+                                  <div className="space-y-0.5 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
                                       <span className="rounded bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 text-[9px] font-bold font-mono">
                                         {s.fileType || 'PDF'}
                                       </span>
-                                      <span className="font-semibold text-slate-800">{s.nameAr}</span>
+                                      <span className="font-semibold text-slate-800 group-hover:text-blue-900 transition-colors">
+                                        {s.nameAr}
+                                      </span>
                                       {s.isPublished === false && (
                                         <span className="rounded bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 text-[9px] font-semibold">
                                           خاص بك
@@ -1239,22 +1253,16 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                       )}
                                     </div>
                                     {s.url && (
-                                      <span className="text-[10px] text-slate-400 font-mono" dir="ltr">
+                                      <span className="text-[10px] text-slate-400 group-hover:text-blue-600/70 font-mono block truncate" dir="ltr">
                                         {s.url}
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-2">
-                                    {activeDisplayMode === 'ACTIVE' && s.url && (
-                                      <a
-                                        href={s.url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="text-[10px] font-semibold text-blue-600 hover:underline flex items-center gap-0.5"
-                                      >
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {s.url && (
+                                      <span className="text-[10px] font-semibold text-blue-600 group-hover:text-blue-700 flex items-center gap-0.5">
                                         فتح الملف <ArrowUpLeft className="size-3" />
-                                      </a>
+                                      </span>
                                     )}
                                     {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
                                       <button
@@ -1269,12 +1277,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                         <X className="size-3.5" />
                                       </button>
                                     )}
-                                    <input
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      readOnly
-                                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer pointer-events-none"
-                                    />
                                   </div>
                                 </div>
                               );
@@ -1290,61 +1292,52 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                             <User className="size-4 text-purple-600" />
                             <h4 className="text-xs font-bold text-slate-900">سندات المستشار</h4>
                             <span className="rounded-full bg-purple-50 border border-purple-200 text-purple-700 px-2 py-0.2 text-[10px] font-bold">
-                              {tabSupportCounselorIds.length} مختار
+                              {availableSupportCounselors.length} سند
                             </span>
                           </div>
-                          <span className="text-[11px] font-semibold text-purple-600 cursor-pointer hover:underline">+ إضافة</span>
                         </div>
 
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.supportCounselors ?? []).filter((c) => !removedSupportCounselorIds.includes(c.id)).length === 0 ? (
+                          {availableSupportCounselors.length === 0 ? (
                             <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
                               لا توجد سندات مستشار مدرجة لهذا التشخيص.
                             </div>
                           ) : (
-                            (interview.diagnosisSnapshot.supportCounselors ?? [])
-                              .filter((c) => !removedSupportCounselorIds.includes(c.id))
-                              .map((c) => {
-                              const isChecked = tabSupportCounselorIds.includes(String(c.id));
+                            availableSupportCounselors.map((c) => {
                               return (
                                 <div
                                   key={c.id}
                                   onClick={() => {
-                                    if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
-                                    setTabSupportCounselorIds((prev) =>
-                                      isChecked ? prev.filter((id) => id !== String(c.id)) : [...prev, String(c.id)],
-                                    );
+                                    if (c.url) {
+                                      window.open(c.url, '_blank', 'noopener,noreferrer');
+                                    }
                                   }}
-                                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                                    isChecked
-                                      ? 'border-purple-300 bg-purple-50/40'
-                                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                                  className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs transition-all ${
+                                    c.url
+                                      ? 'border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50/50 cursor-pointer shadow-2xs'
+                                      : 'border-slate-200 bg-white cursor-default'
                                   }`}
                                 >
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center gap-2">
+                                  <div className="space-y-0.5 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
                                       <span className="rounded bg-purple-100 text-purple-800 px-1.5 py-0.2 text-[9px] font-bold">
                                         {c.fileType || 'دليل'}
                                       </span>
-                                      <span className="font-semibold text-slate-800">{c.nameAr}</span>
+                                      <span className="font-semibold text-slate-800 group-hover:text-purple-900 transition-colors">
+                                        {c.nameAr}
+                                      </span>
                                     </div>
                                     {c.url && (
-                                      <span className="text-[10px] text-slate-400 font-mono" dir="ltr">
+                                      <span className="text-[10px] text-slate-400 group-hover:text-purple-600/70 font-mono block truncate" dir="ltr">
                                         {c.url}
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-2">
-                                    {activeDisplayMode === 'ACTIVE' && c.url && (
-                                      <a
-                                        href={c.url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="text-[10px] font-semibold text-purple-600 hover:underline flex items-center gap-0.5"
-                                      >
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {c.url && (
+                                      <span className="text-[10px] font-semibold text-purple-600 group-hover:text-purple-700 flex items-center gap-0.5">
                                         الانتقال للصفحة <ArrowUpLeft className="size-3" />
-                                      </a>
+                                      </span>
                                     )}
                                     {interview.status !== 'DONE' && interview.status !== 'CANCELLED' && (
                                       <button
@@ -1359,12 +1352,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                         <X className="size-3.5" />
                                       </button>
                                     )}
-                                    <input
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      readOnly
-                                      className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer pointer-events-none"
-                                    />
                                   </div>
                                 </div>
                               );

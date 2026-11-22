@@ -1226,29 +1226,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                               );
                             })
                           )}
-
-                          {/* Fallback SearchSelection input for full parity */}
-                          {allAvailableSupportStudents.length > 0 && (
-                            <div className="pt-1">
-                              <SearchSelection
-                                mode="multiple"
-                                variant="dropdown"
-                                value={tabSupportStudentIds.map(Number)}
-                                onChange={(newVals: (string | number)[]) => setTabSupportStudentIds(newVals.map(String))}
-                                placeholder="ابحث واختر سندات التلميذ المعتمدة…"
-                                searchPlaceholder="ابحث باسم السند..."
-                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                                options={allAvailableSupportStudents.map((s) => ({
-                                  value: s.id,
-                                  label: s.nameAr,
-                                  badge: 'سند تلميذ',
-                                  badgeTone: 'blue',
-                                }))}
-                                emptyText="لا توجد سندات تلميذ مدرجة لهذا التشخيص"
-                                noResultsText="لا توجد نتائج مطابقة للبحث"
-                              />
-                            </div>
-                          )}
                         </div>
                       </div>
 
@@ -1324,29 +1301,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                               );
                             })
                           )}
-
-                          {/* SearchSelection for counselor supports */}
-                          {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
-                            <div className="pt-1">
-                              <SearchSelection
-                                mode="multiple"
-                                variant="dropdown"
-                                value={tabSupportCounselorIds.map(Number)}
-                                onChange={(newVals: (string | number)[]) => setTabSupportCounselorIds(newVals.map(String))}
-                                placeholder="ابحث واختر سندات المستشار المعتمدة…"
-                                searchPlaceholder="ابحث باسم السند أو الدليل..."
-                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                                options={interview.diagnosisSnapshot.supportCounselors.map((c) => ({
-                                  value: c.id,
-                                  label: c.nameAr,
-                                  badge: 'سند مستشار',
-                                  badgeTone: 'purple',
-                                }))}
-                                emptyText="لا توجد سندات مستشار مدرجة لهذا التشخيص"
-                                noResultsText="لا توجد نتائج مطابقة للبحث"
-                              />
-                            </div>
-                          )}
                         </div>
                       </div>
 
@@ -1402,28 +1356,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                               );
                             })
                           )}
-
-                          {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
-                            <div className="pt-1">
-                              <SearchSelection
-                                mode="multiple"
-                                variant="dropdown"
-                                value={tabRequiredProcedureIds.map(Number)}
-                                onChange={(newVals: (string | number)[]) => setTabRequiredProcedureIds(newVals.map(String))}
-                                placeholder="ابحث واختر الإجراءات المتخذة…"
-                                searchPlaceholder="ابحث في الإجراءات المطلوبة..."
-                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                                options={interview.diagnosisSnapshot.requiredProcedures.map((p) => ({
-                                  value: p.id,
-                                  label: p.nameAr,
-                                  badge: 'إجراء',
-                                  badgeTone: 'amber',
-                                }))}
-                                emptyText="لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص"
-                                noResultsText="لا توجد نتائج مطابقة للبحث"
-                              />
-                            </div>
-                          )}
                         </div>
                       </div>
 
@@ -1476,28 +1408,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                 </div>
                               );
                             })
-                          )}
-
-                          {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
-                            <div className="pt-1">
-                              <SearchSelection
-                                mode="multiple"
-                                variant="dropdown"
-                                value={tabDirectionShedIds.map(Number)}
-                                onChange={(newVals: (string | number)[]) => setTabDirectionShedIds(newVals.map(String))}
-                                placeholder="ابحث واختر التوجيهات الإرشادية…"
-                                searchPlaceholder="ابحث في التوجيهات..."
-                                disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                                options={interview.diagnosisSnapshot.directionSheds.map((d) => ({
-                                  value: d.id,
-                                  label: d.nameAr,
-                                  badge: 'توجيه',
-                                  badgeTone: 'emerald',
-                                }))}
-                                emptyText="لا توجد توجيهات إرشادية مدرجة لهذا التشخيص"
-                                noResultsText="لا توجد نتائج مطابقة للبحث"
-                              />
-                            </div>
                           )}
                         </div>
                       </div>

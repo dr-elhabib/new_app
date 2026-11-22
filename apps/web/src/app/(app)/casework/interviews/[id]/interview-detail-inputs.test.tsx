@@ -274,9 +274,9 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
 
     // Verify sections in Tab 2
     expect(screen.getByText('سندات المستشار')).toBeInTheDocument();
-    const counselorTrigger = screen.getByText(/ابحث واختر سندات المستشار المعتمدة/i);
-    await user.click(counselorTrigger);
-    expect(screen.getAllByText('دليل المستشار').length).toBeGreaterThan(0);
+    const counselorItem = screen.getByText('دليل المستشار');
+    expect(counselorItem).toBeInTheDocument();
+    await user.click(counselorItem);
 
     // Click "حفظ السندات المختارة"
     const saveSupportsBtn = screen.getByRole('button', { name: /حفظ السندات المختارة/i });

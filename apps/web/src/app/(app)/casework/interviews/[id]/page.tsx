@@ -80,7 +80,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [tabRequiredProcedureIds, setTabRequiredProcedureIds] = useState<string[]>([]);
   const [tabDirectionShedIds, setTabDirectionShedIds] = useState<string[]>([]);
   const [savingSupports, setSavingSupports] = useState(false);
-  const [activeDisplayMode, setActiveDisplayMode] = useState<'PREP' | 'ACTIVE'>('PREP');
+  const [activeDisplayMode, setActiveDisplayMode] = useState<'PREP' | 'ACTIVE'>('ACTIVE');
 
   // Student Supports Dialog State (from admin catalog)
   const [studentSupportsDialogOpen, setStudentSupportsDialogOpen] = useState(false);

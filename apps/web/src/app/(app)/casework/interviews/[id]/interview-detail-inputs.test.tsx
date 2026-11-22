@@ -272,6 +272,12 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
     const supportsTab = screen.getByRole('tab', { name: /أعراض التشخيص والسندات الإرشادية/i });
     await user.click(supportsTab);
 
+    // Switch to prep mode if in active display mode
+    const editSupportsBtn = screen.queryByRole('button', { name: /تعديل السندات/i });
+    if (editSupportsBtn) {
+      await user.click(editSupportsBtn);
+    }
+
     // Verify sections in Tab 2
     expect(screen.getByText('سندات المستشار')).toBeInTheDocument();
     const counselorItem = screen.getByText('دليل المستشار');

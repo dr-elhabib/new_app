@@ -33,6 +33,10 @@ import {
   schoolYears,
   students,
   users,
+  supportStudents,
+  supportCounselors,
+  requiredProcedures,
+  directionSheds,
 } from '../db/schema/index';
 import { DiagnosesService } from './diagnoses.service';
 import { assertGroupOwned, assertStudentsOwned } from '../access/owned-ids';
@@ -621,7 +625,10 @@ export class InterviewsService {
     input: SelectSupportsInput,
   ): Promise<SelectSupportsView> {
     const [interview] = await this.db
-      .select({ id: interviews.id })
+      .select({
+        id: interviews.id,
+        diagnosisSnapshot: interviews.diagnosisSnapshot,
+      })
       .from(interviews)
       .where(
         and(
@@ -663,6 +670,105 @@ export class InterviewsService {
         },
       })
       .returning();
+
+    // Also persist directly to interview row
+    const newSelectedResourceIds = {
+      supportStudentIds: input.supportStudentIds ?? [],
+      supportCounselorIds: input.supportCounselorIds ?? [],
+      requiredProcedureIds: input.requiredProcedureIds ?? [],
+      directionShedIds: input.directionShedIds ?? [],
+    };
+
+    let updatedSnapshot = interview.diagnosisSnapshot;
+    if (updatedSnapshot) {
+      // Retain existing items and append any newly selected items that aren't in snapshot yet
+      const existingStudentIds = new Set((updatedSnapshot.supportStudents ?? []).map((s) => s.id));
+      const missingStudentIds = (input.supportStudentIds ?? []).filter((id) => !existingStudentIds.has(id));
+      const newStudentRows = missingStudentIds.length
+        ? await this.db
+            .select()
+            .from(supportStudents)
+            .where(inArray(supportStudents.id, missingStudentIds))
+        : [];
+
+      const existingCounselorIds = new Set((updatedSnapshot.supportCounselors ?? []).map((c) => c.id));
+      const missingCounselorIds = (input.supportCounselorIds ?? []).filter((id) => !existingCounselorIds.has(id));
+      const newCounselorRows = missingCounselorIds.length
+        ? await this.db
+            .select()
+            .from(supportCounselors)
+            .where(inArray(supportCounselors.id, missingCounselorIds))
+        : [];
+
+      const existingProcIds = new Set((updatedSnapshot.requiredProcedures ?? []).map((p) => p.id));
+      const missingProcIds = (input.requiredProcedureIds ?? []).filter((id) => !existingProcIds.has(id));
+      const newProcRows = missingProcIds.length
+        ? await this.db
+            .select()
+            .from(requiredProcedures)
+            .where(inArray(requiredProcedures.id, missingProcIds))
+        : [];
+
+      const existingDirIds = new Set((updatedSnapshot.directionSheds ?? []).map((d) => d.id));
+      const missingDirIds = (input.directionShedIds ?? []).filter((id) => !existingDirIds.has(id));
+      const newDirRows = missingDirIds.length
+        ? await this.db
+            .select()
+            .from(directionSheds)
+            .where(inArray(directionSheds.id, missingDirIds))
+        : [];
+
+      updatedSnapshot = {
+        ...updatedSnapshot,
+        supportStudents: [
+          ...(updatedSnapshot.supportStudents ?? []),
+          ...newStudentRows.map((s) => ({
+            id: s.id,
+            nameAr: s.nameAr,
+            url: s.url ?? null,
+            fileName: s.fileName ?? null,
+            fileType: s.fileType ?? null,
+            adviserId: s.adviserId ?? undefined,
+            isPublished: s.isPublished ?? undefined,
+          })),
+        ],
+        supportCounselors: [
+          ...(updatedSnapshot.supportCounselors ?? []),
+          ...newCounselorRows.map((c) => ({
+            id: c.id,
+            nameAr: c.nameAr,
+            url: c.url ?? null,
+            fileName: c.fileName ?? null,
+            fileType: c.fileType ?? null,
+            adviserId: c.adviserId ?? undefined,
+            isPublished: c.isPublished ?? undefined,
+          })),
+        ],
+        requiredProcedures: [
+          ...(updatedSnapshot.requiredProcedures ?? []),
+          ...newProcRows.map((p) => ({
+            id: p.id,
+            nameAr: p.nameAr,
+          })),
+        ],
+        directionSheds: [
+          ...(updatedSnapshot.directionSheds ?? []),
+          ...newDirRows.map((d) => ({
+            id: d.id,
+            nameAr: d.nameAr,
+          })),
+        ],
+      };
+    }
+
+    await this.db
+      .update(interviews)
+      .set({
+        selectedResourceIds: newSelectedResourceIds,
+        diagnosisSnapshot: updatedSnapshot,
+        updatedAt: new Date(),
+      })
+      .where(eq(interviews.id, interviewId));
 
     return {
       diagnosisId: row!.diagnosisId,

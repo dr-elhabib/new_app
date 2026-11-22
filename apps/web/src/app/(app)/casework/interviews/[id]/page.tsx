@@ -147,15 +147,32 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   }, [timerRunning]);
 
   const syncResourceStates = (data: InterviewView) => {
-    const studentIds = (data.selectedResourceIds?.supportStudentIds ?? []).map(String);
-    const counselorIds = (data.selectedResourceIds?.supportCounselorIds ?? []).map(String);
-    const procedureIds = (data.selectedResourceIds?.requiredProcedureIds ?? []).map(String);
-    const directionIds = (data.selectedResourceIds?.directionShedIds ?? []).map(String);
+    const conductStudentIds = (data.selectedResourceIds?.supportStudentIds ?? []).map(String);
+    const conductCounselorIds = (data.selectedResourceIds?.supportCounselorIds ?? []).map(String);
+    const conductProcedureIds = (data.selectedResourceIds?.requiredProcedureIds ?? []).map(String);
+    const conductDirectionIds = (data.selectedResourceIds?.directionShedIds ?? []).map(String);
 
-    setConductSupportStudentIds(studentIds);
-    setConductSupportCounselorIds(counselorIds);
-    setConductRequiredProcedureIds(procedureIds);
-    setConductDirectionShedIds(directionIds);
+    const studentIds =
+      data.selectedResourceIds?.supportStudentIds && data.selectedResourceIds.supportStudentIds.length > 0
+        ? data.selectedResourceIds.supportStudentIds.map(String)
+        : (data.diagnosisSnapshot?.supportStudents ?? []).map((s) => String(s.id));
+    const counselorIds =
+      data.selectedResourceIds?.supportCounselorIds && data.selectedResourceIds.supportCounselorIds.length > 0
+        ? data.selectedResourceIds.supportCounselorIds.map(String)
+        : (data.diagnosisSnapshot?.supportCounselors ?? []).map((c) => String(c.id));
+    const procedureIds =
+      data.selectedResourceIds?.requiredProcedureIds && data.selectedResourceIds.requiredProcedureIds.length > 0
+        ? data.selectedResourceIds.requiredProcedureIds.map(String)
+        : (data.diagnosisSnapshot?.requiredProcedures ?? []).map((p) => String(p.id));
+    const directionIds =
+      data.selectedResourceIds?.directionShedIds && data.selectedResourceIds.directionShedIds.length > 0
+        ? data.selectedResourceIds.directionShedIds.map(String)
+        : (data.diagnosisSnapshot?.directionSheds ?? []).map((d) => String(d.id));
+
+    setConductSupportStudentIds(conductStudentIds);
+    setConductSupportCounselorIds(conductCounselorIds);
+    setConductRequiredProcedureIds(conductProcedureIds);
+    setConductDirectionShedIds(conductDirectionIds);
 
     setTabSupportStudentIds(studentIds);
     setTabSupportCounselorIds(counselorIds);
@@ -168,9 +185,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
     if (data.status === 'IN_PROGRESS') {
       setTimerRunning(true);
-      setActiveDisplayMode('ACTIVE');
-    } else {
-      setActiveDisplayMode('PREP');
     }
   };
 
@@ -282,10 +296,26 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     setRemovedSupportStudentIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
 
+  const handleToggleSupportStudent = (id: number) => {
+    const idStr = String(id);
+    if (interview?.status === 'DONE' || interview?.status === 'CANCELLED') return;
+    setTabSupportStudentIds((prev) =>
+      prev.includes(idStr) ? prev.filter((item) => item !== idStr) : [...prev, idStr],
+    );
+  };
+
   const handleRemoveSupportCounselor = (id: number) => {
     const idStr = String(id);
     setTabSupportCounselorIds((prev) => prev.filter((item) => item !== idStr));
     setRemovedSupportCounselorIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const handleToggleSupportCounselor = (id: number) => {
+    const idStr = String(id);
+    if (interview?.status === 'DONE' || interview?.status === 'CANCELLED') return;
+    setTabSupportCounselorIds((prev) =>
+      prev.includes(idStr) ? prev.filter((item) => item !== idStr) : [...prev, idStr],
+    );
   };
 
   const handleToggleRequiredProcedure = (id: number) => {
@@ -337,14 +367,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     );
   }, [interview?.diagnosisSnapshot?.supportCounselors, removedSupportCounselorIds]);
 
-  useEffect(() => {
-    setTabSupportStudentIds(allAvailableSupportStudents.map((s) => String(s.id)));
-  }, [allAvailableSupportStudents]);
-
-  useEffect(() => {
-    setTabSupportCounselorIds(availableSupportCounselors.map((c) => String(c.id)));
-  }, [availableSupportCounselors]);
-
   const filteredAdminSupports = useMemo(() => {
     const all = new Map<number, SupportStudentDto>();
     adminSupportStudents.forEach((s) => all.set(s.id, s));
@@ -370,7 +392,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       setInterview(updated);
       syncResourceStates(updated);
       setTimerRunning(true);
-      setActiveDisplayMode('ACTIVE');
       setMsg({ type: 'ok', text: 'تم بدء المقابلة بنجاح وهي الآن جارية.' });
     } catch (err: unknown) {
       setMsg({
@@ -386,12 +407,17 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     setSavingSupports(true);
     setMsg(null);
     try {
+      const studentIds = tabSupportStudentIds.map(Number);
+      const counselorIds = tabSupportCounselorIds.map(Number);
+      const procedureIds = tabRequiredProcedureIds.map(Number);
+      const directionIds = tabDirectionShedIds.map(Number);
+
       const payload: SelectSupportsInput = {
         diagnosisId: interview.diagnosisSnapshot.id,
-        supportStudentIds: tabSupportStudentIds.map(Number),
-        supportCounselorIds: tabSupportCounselorIds.map(Number),
-        requiredProcedureIds: tabRequiredProcedureIds.map(Number),
-        directionShedIds: tabDirectionShedIds.map(Number),
+        supportStudentIds: studentIds,
+        supportCounselorIds: counselorIds,
+        requiredProcedureIds: procedureIds,
+        directionShedIds: directionIds,
       };
       await apiFetch(`/interviews/${interviewId}/select-supports`, {
         method: 'POST',
@@ -402,11 +428,18 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           ? {
               ...prev,
               selectedResourceIds: {
-                supportStudentIds: payload.supportStudentIds,
-                supportCounselorIds: payload.supportCounselorIds,
-                requiredProcedureIds: payload.requiredProcedureIds,
-                directionShedIds: payload.directionShedIds,
+                supportStudentIds: studentIds,
+                supportCounselorIds: counselorIds,
+                requiredProcedureIds: procedureIds,
+                directionShedIds: directionIds,
               },
+              diagnosisSnapshot: prev.diagnosisSnapshot
+                ? {
+                    ...prev.diagnosisSnapshot,
+                    supportStudents: allAvailableSupportStudents,
+                    supportCounselors: availableSupportCounselors,
+                  }
+                : prev.diagnosisSnapshot,
             }
           : prev,
       );
@@ -805,14 +838,18 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 interview={interview}
                 allAvailableSupportStudents={allAvailableSupportStudents}
                 availableSupportCounselors={availableSupportCounselors}
+                tabSupportStudentIds={tabSupportStudentIds}
+                tabSupportCounselorIds={tabSupportCounselorIds}
                 tabRequiredProcedureIds={tabRequiredProcedureIds}
                 tabDirectionShedIds={tabDirectionShedIds}
+                onToggleSupportStudent={handleToggleSupportStudent}
+                onToggleSupportCounselor={handleToggleSupportCounselor}
+                onToggleRequiredProcedure={handleToggleRequiredProcedure}
+                onToggleDirectionShed={handleToggleDirectionShed}
                 onOpenStudentSupportsDialog={openStudentSupportsDialog}
                 onRemoveSupportStudent={handleRemoveSupportStudent}
                 onRemoveSupportCounselor={handleRemoveSupportCounselor}
-                onToggleRequiredProcedure={handleToggleRequiredProcedure}
                 onRemoveRequiredProcedure={handleRemoveRequiredProcedure}
-                onToggleDirectionShed={handleToggleDirectionShed}
                 onRemoveDirectionShed={handleRemoveDirectionShed}
                 activeDisplayMode={activeDisplayMode}
                 onToggleDisplayMode={() =>

@@ -37,6 +37,7 @@ import {
   Link2,
   FolderOpen,
   FolderClosed,
+  Search,
   X,
   Activity,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ import type {
   InterviewOutcome,
   SelectSupportsInput,
   FollowUpRow,
+  SupportStudentDto,
 } from '@oriachad/shared';
 import { formatClassCodeAr } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
@@ -126,6 +128,21 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [tabDirectionShedIds, setTabDirectionShedIds] = useState<string[]>([]);
   const [savingSupports, setSavingSupports] = useState(false);
   const [activeDisplayMode, setActiveDisplayMode] = useState<'PREP' | 'ACTIVE'>('PREP');
+
+  // Student Supports Dialog State (from admin catalog)
+  const [studentSupportsDialogOpen, setStudentSupportsDialogOpen] = useState(false);
+  const [adminSupportStudents, setAdminSupportStudents] = useState<SupportStudentDto[]>([]);
+  const [loadingAdminSupports, setLoadingAdminSupports] = useState(false);
+  const [supportSearchQuery, setSupportSearchQuery] = useState('');
+  const [selectedInDialog, setSelectedInDialog] = useState<string[]>([]);
+
+  // New Support Student inline creation form state
+  const [showAddNewSupport, setShowAddNewSupport] = useState(false);
+  const [newSupportNameAr, setNewSupportNameAr] = useState('');
+  const [newSupportUrl, setNewSupportUrl] = useState('');
+  const [newSupportFileType, setNewSupportFileType] = useState('PDF');
+  const [creatingNewSupport, setCreatingNewSupport] = useState(false);
+  const [newSupportError, setNewSupportError] = useState<string | null>(null);
 
   // Tab 3 inline notes state
   const [inlineNotes, setInlineNotes] = useState('');
@@ -227,6 +244,82 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     const secs = timerSeconds % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }, [timerSeconds]);
+
+  const openStudentSupportsDialog = () => {
+    setSelectedInDialog([...tabSupportStudentIds]);
+    setSupportSearchQuery('');
+    setShowAddNewSupport(false);
+    setNewSupportNameAr('');
+    setNewSupportUrl('');
+    setNewSupportFileType('PDF');
+    setNewSupportError(null);
+    setStudentSupportsDialogOpen(true);
+
+    setLoadingAdminSupports(true);
+    apiFetch<SupportStudentDto[]>('/admin/support-students')
+      .then((data) => {
+        setAdminSupportStudents(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        setAdminSupportStudents(interview?.diagnosisSnapshot?.supportStudents ?? []);
+      })
+      .finally(() => setLoadingAdminSupports(false));
+  };
+
+  const handleCreateNewSupportStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSupportNameAr.trim()) {
+      setNewSupportError('يرجى إدخال اسم السند الإرشادي.');
+      return;
+    }
+    setCreatingNewSupport(true);
+    setNewSupportError(null);
+    try {
+      const created = await apiFetch<SupportStudentDto>('/admin/support-students', {
+        method: 'POST',
+        body: JSON.stringify({
+          nameAr: newSupportNameAr.trim(),
+          url: newSupportUrl.trim() || null,
+          fileType: newSupportFileType.trim() || 'PDF',
+          fileName: newSupportUrl.trim() ? newSupportUrl.trim().split('/').pop() : null,
+        }),
+      });
+
+      setAdminSupportStudents((prev) => [created, ...prev]);
+      setSelectedInDialog((prev) => [...prev, String(created.id)]);
+      setTabSupportStudentIds((prev) => (prev.includes(String(created.id)) ? prev : [...prev, String(created.id)]));
+      setNewSupportNameAr('');
+      setNewSupportUrl('');
+      setShowAddNewSupport(false);
+    } catch (err: unknown) {
+      setNewSupportError(err instanceof Error ? err.message : 'فشل إنشاء السند الجديد.');
+    } finally {
+      setCreatingNewSupport(false);
+    }
+  };
+
+  const handleConfirmStudentSupports = () => {
+    setTabSupportStudentIds(selectedInDialog);
+    setStudentSupportsDialogOpen(false);
+  };
+
+  const allAvailableSupportStudents = useMemo(() => {
+    const map = new Map<number, SupportStudentDto>();
+    (interview?.diagnosisSnapshot?.supportStudents ?? []).forEach((s) => map.set(s.id, s));
+    adminSupportStudents.forEach((s) => map.set(s.id, s));
+    return Array.from(map.values());
+  }, [interview?.diagnosisSnapshot?.supportStudents, adminSupportStudents]);
+
+  const filteredAdminSupports = useMemo(() => {
+    if (!supportSearchQuery.trim()) return allAvailableSupportStudents;
+    const q = supportSearchQuery.trim().toLowerCase();
+    return allAvailableSupportStudents.filter(
+      (s) =>
+        s.nameAr.toLowerCase().includes(q) ||
+        (s.url && s.url.toLowerCase().includes(q)) ||
+        (s.fileType && s.fileType.toLowerCase().includes(q)),
+    );
+  }, [allAvailableSupportStudents, supportSearchQuery]);
 
   // Start interview action
   const handleStart = async () => {
@@ -1034,19 +1127,29 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                       {/* 1. سندات التلميذ */}
                       <div className="rounded-2xl border border-blue-200/80 bg-white p-4 space-y-3 shadow-xs">
                         <div className="flex items-center justify-between border-b border-blue-100 pb-2.5">
-                          <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={openStudentSupportsDialog}
+                            className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity text-start"
+                          >
                             <BookOpen className="size-4 text-blue-600" />
                             <h4 className="text-xs font-bold text-slate-900">سندات التلميذ</h4>
                             <span className="rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2 py-0.2 text-[10px] font-bold">
                               {tabSupportStudentIds.length} مختار
                             </span>
-                          </div>
-                          <span className="text-[11px] font-semibold text-blue-600 cursor-pointer hover:underline">+ إضافة</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={openStudentSupportsDialog}
+                            className="text-[11px] font-semibold text-blue-600 cursor-pointer hover:underline"
+                          >
+                            + إضافة
+                          </button>
                         </div>
 
                         {/* List of items */}
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.supportStudents ?? [])
+                          {allAvailableSupportStudents
                             .filter((s) => tabSupportStudentIds.includes(String(s.id)))
                             .map((s) => {
                             const isChecked = tabSupportStudentIds.includes(String(s.id));
@@ -1930,6 +2033,254 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Student Supports Selection & Creation Dialog */}
+      {studentSupportsDialogOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
+        >
+          <div className="relative w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                  <BookOpen className="size-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">سندات التلميذ المعتمدة</h3>
+                  <p className="text-[11px] text-slate-500">
+                    اختر السندات المناسبة للتلميذ من الدليل أو أضف سنداً جديداً
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStudentSupportsDialogOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                aria-label="إغلاق"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {/* Search bar & Add Button */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute end-3 top-2.5 size-4 text-slate-400 pointer-events-none" />
+                  <input
+                    type="search"
+                    placeholder="بحث في سندات التلميذ..."
+                    value={supportSearchQuery}
+                    onChange={(e) => setSupportSearchQuery(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2 ps-3 pe-9 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddNewSupport((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
+                    showAddNewSupport
+                      ? 'bg-slate-100 text-slate-700 border-slate-200'
+                      : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                  }`}
+                >
+                  <Plus className="size-3.5" />
+                  <span>{showAddNewSupport ? 'إلغاء الإضافة' : 'إضافة سند جديد'}</span>
+                </button>
+              </div>
+
+              {/* Add New Support Student Form */}
+              {showAddNewSupport && (
+                <form
+                  onSubmit={handleCreateNewSupportStudent}
+                  className="rounded-xl border border-blue-200/90 bg-blue-50/40 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between pb-1 border-b border-blue-100">
+                    <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                      <Plus className="size-3.5 text-blue-600" />
+                      إضافة سند تلميذ جديد للدليل
+                    </span>
+                  </div>
+
+                  {newSupportError && (
+                    <div className="rounded-lg bg-red-50 border border-red-200 p-2 text-[11px] text-red-700">
+                      {newSupportError}
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-700">
+                      اسم السند الإرشادي <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="مثال: بطاقة تنظيم الوقت والمراجعة الأسبوعية"
+                      value={newSupportNameAr}
+                      onChange={(e) => setNewSupportNameAr(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-slate-700">
+                        نوع الملف / الأداة
+                      </label>
+                      <select
+                        value={newSupportFileType}
+                        onChange={(e) => setNewSupportFileType(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                      >
+                        <option value="PDF">PDF (ملف وثيقة)</option>
+                        <option value="صفحة تفاعلية">صفحة تفاعلية / أداة</option>
+                        <option value="رابط خارجي">رابط خارجي</option>
+                        <option value="مستند">مستند Word / نص</option>
+                        <option value="فيديو">فيديو إرشادي</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-slate-700">
+                        رابط السند أو الملف (اختياري)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="/files/study-plan.pdf أو https://..."
+                        value={newSupportUrl}
+                        onChange={(e) => setNewSupportUrl(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddNewSupport(false)}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={creatingNewSupport}
+                      className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      {creatingNewSupport ? 'جاري الحفظ...' : 'حفظ وإضافة للمقابلة'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Supports Catalog Checklist */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                  <span>قائمة السندات المتوفرة ({filteredAdminSupports.length})</span>
+                  <span>انقر لاختيار أو إلغاء تحديد السند</span>
+                </div>
+
+                {loadingAdminSupports ? (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    جاري تحميل سندات التلميذ المعتمدة من الدليل...
+                  </div>
+                ) : filteredAdminSupports.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    لا توجد سندات مطابقة للبحث
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-[320px] overflow-y-auto pe-1">
+                    {filteredAdminSupports.map((item) => {
+                      const isSelected = selectedInDialog.includes(String(item.id));
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => {
+                            const idStr = String(item.id);
+                            setSelectedInDialog((prev) =>
+                              prev.includes(idStr)
+                                ? prev.filter((id) => id !== idStr)
+                                : [...prev, idStr],
+                            );
+                          }}
+                          className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-blue-300 bg-blue-50/70 shadow-xs'
+                              : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {}} // Handled by container onClick
+                              className="size-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer pointer-events-none"
+                            />
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-slate-800">
+                                  {item.nameAr}
+                                </span>
+                                <span className="rounded bg-slate-100 text-slate-600 text-[10px] font-semibold px-1.5 py-0.5 border border-slate-200">
+                                  {item.fileType || 'PDF'}
+                                </span>
+                              </div>
+                              {item.url && (
+                                <p className="text-[10px] text-slate-400 font-mono mt-0.5" dir="ltr">
+                                  {item.url}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {item.url && (
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-slate-400 hover:text-blue-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+                              title="معاينة الرابط"
+                            >
+                              <ExternalLink className="size-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 bg-slate-50/80">
+              <span className="text-xs font-semibold text-slate-600">
+                تم تحديد <span className="font-bold text-blue-600">{selectedInDialog.length}</span> سند
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStudentSupportsDialogOpen(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmStudentSupports}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-colors shadow-xs"
+                >
+                  تأكيد الاختيار ({selectedInDialog.length})
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

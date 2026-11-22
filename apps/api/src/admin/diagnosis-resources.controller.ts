@@ -40,7 +40,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DiagnosisResourcesService } from './diagnosis-resources.service';
 
 @Controller('admin')
-@Roles(UserRole.ADMIN)
+@Roles(UserRole.ADMIN, UserRole.ADVISER)
 export class AdminDiagnosisResourcesController {
   constructor(private readonly svc: DiagnosisResourcesService) {}
 

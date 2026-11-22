@@ -197,10 +197,10 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
 
     // Verify resource checkboxes exist in modal
     expect(screen.getByText('دعامات التلميذ المنفذة')).toBeInTheDocument();
-    expect(screen.getByText('بطاقة الرياضيات للتلميذ')).toBeInTheDocument();
+    expect(screen.getAllByText('بطاقة الرياضيات للتلميذ').length).toBeGreaterThan(0);
 
-    const checkbox = screen.getByLabelText(/بطاقة الرياضيات للتلميذ/);
-    await user.click(checkbox);
+    const checkboxes = screen.getAllByLabelText(/بطاقة الرياضيات للتلميذ/);
+    await user.click(checkboxes[0]!);
 
     // Submit conduct
     const submitBtns = screen.getAllByRole('button', { name: 'تسجيل الإنجاز' });
@@ -276,7 +276,7 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
     expect(screen.getByText('سندات المستشار')).toBeInTheDocument();
     const counselorTrigger = screen.getByText(/ابحث واختر سندات المستشار المعتمدة/i);
     await user.click(counselorTrigger);
-    expect(screen.getByText('دليل المستشار')).toBeInTheDocument();
+    expect(screen.getAllByText('دليل المستشار').length).toBeGreaterThan(0);
 
     // Click "حفظ السندات المختارة"
     const saveSupportsBtn = screen.getByRole('button', { name: /حفظ السندات المختارة/i });

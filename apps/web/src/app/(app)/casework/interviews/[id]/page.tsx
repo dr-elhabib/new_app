@@ -132,6 +132,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   // Student Supports Dialog State (from admin catalog)
   const [studentSupportsDialogOpen, setStudentSupportsDialogOpen] = useState(false);
   const [adminSupportStudents, setAdminSupportStudents] = useState<SupportStudentDto[]>([]);
+  const [extraSupportStudents, setExtraSupportStudents] = useState<SupportStudentDto[]>([]);
   const [loadingAdminSupports, setLoadingAdminSupports] = useState(false);
   const [supportSearchQuery, setSupportSearchQuery] = useState('');
   const [selectedInDialog, setSelectedInDialog] = useState<string[]>([]);
@@ -286,6 +287,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       });
 
       setAdminSupportStudents((prev) => [created, ...prev]);
+      setExtraSupportStudents((prev) => [created, ...prev]);
       setSelectedInDialog((prev) => [...prev, String(created.id)]);
       setTabSupportStudentIds((prev) => (prev.includes(String(created.id)) ? prev : [...prev, String(created.id)]));
       setNewSupportNameAr('');
@@ -300,26 +302,38 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
   const handleConfirmStudentSupports = () => {
     setTabSupportStudentIds(selectedInDialog);
+    const chosenFromAdmin = adminSupportStudents.filter((s) => selectedInDialog.includes(String(s.id)));
+    setExtraSupportStudents((prev) => {
+      const map = new Map<number, SupportStudentDto>();
+      prev.forEach((s) => map.set(s.id, s));
+      chosenFromAdmin.forEach((s) => map.set(s.id, s));
+      return Array.from(map.values());
+    });
     setStudentSupportsDialogOpen(false);
   };
 
   const allAvailableSupportStudents = useMemo(() => {
     const map = new Map<number, SupportStudentDto>();
     (interview?.diagnosisSnapshot?.supportStudents ?? []).forEach((s) => map.set(s.id, s));
-    adminSupportStudents.forEach((s) => map.set(s.id, s));
+    extraSupportStudents.forEach((s) => map.set(s.id, s));
     return Array.from(map.values());
-  }, [interview?.diagnosisSnapshot?.supportStudents, adminSupportStudents]);
+  }, [interview?.diagnosisSnapshot?.supportStudents, extraSupportStudents]);
 
   const filteredAdminSupports = useMemo(() => {
-    if (!supportSearchQuery.trim()) return allAvailableSupportStudents;
+    const all = new Map<number, SupportStudentDto>();
+    adminSupportStudents.forEach((s) => all.set(s.id, s));
+    (interview?.diagnosisSnapshot?.supportStudents ?? []).forEach((s) => all.set(s.id, s));
+    extraSupportStudents.forEach((s) => all.set(s.id, s));
+    const list = Array.from(all.values());
+    if (!supportSearchQuery.trim()) return list;
     const q = supportSearchQuery.trim().toLowerCase();
-    return allAvailableSupportStudents.filter(
+    return list.filter(
       (s) =>
         s.nameAr.toLowerCase().includes(q) ||
         (s.url && s.url.toLowerCase().includes(q)) ||
         (s.fileType && s.fileType.toLowerCase().includes(q)),
     );
-  }, [allAvailableSupportStudents, supportSearchQuery]);
+  }, [adminSupportStudents, interview?.diagnosisSnapshot?.supportStudents, extraSupportStudents, supportSearchQuery]);
 
   // Start interview action
   const handleStart = async () => {
@@ -1149,53 +1163,67 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
                         {/* List of items */}
                         <div className="space-y-2">
-                          {allAvailableSupportStudents
-                            .filter((s) => tabSupportStudentIds.includes(String(s.id)))
-                            .map((s) => {
-                            const isChecked = tabSupportStudentIds.includes(String(s.id));
-                            return (
-                              <div
-                                key={s.id}
-                                onClick={() => {
-                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
-                                  setTabSupportStudentIds((prev) =>
-                                    isChecked ? prev.filter((id) => id !== String(s.id)) : [...prev, String(s.id)],
-                                  );
-                                }}
-                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                                  isChecked
-                                    ? 'border-blue-300 bg-blue-50/40'
-                                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                                }`}
-                              >
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className="rounded bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 text-[9px] font-bold font-mono">
-                                      PDF
-                                    </span>
-                                    <span className="font-semibold text-slate-800">{s.nameAr}</span>
+                          {allAvailableSupportStudents.length === 0 ? (
+                            <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                              لا توجد سندات تلميذ مدرجة. انقر على + إضافة لاختيار سندات من الدليل.
+                            </div>
+                          ) : (
+                            allAvailableSupportStudents.map((s) => {
+                              const isChecked = tabSupportStudentIds.includes(String(s.id));
+                              return (
+                                <div
+                                  key={s.id}
+                                  onClick={() => {
+                                    if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                    setTabSupportStudentIds((prev) =>
+                                      isChecked ? prev.filter((id) => id !== String(s.id)) : [...prev, String(s.id)],
+                                    );
+                                  }}
+                                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                    isChecked
+                                      ? 'border-blue-300 bg-blue-50/40'
+                                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                                  }`}
+                                >
+                                  <div className="space-y-0.5">
+                                    <div className="flex items-center gap-2">
+                                      <span className="rounded bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 text-[9px] font-bold font-mono">
+                                        {s.fileType || 'PDF'}
+                                      </span>
+                                      <span className="font-semibold text-slate-800">{s.nameAr}</span>
+                                    </div>
+                                    {s.url && (
+                                      <span className="text-[10px] text-slate-400 font-mono" dir="ltr">
+                                        {s.url}
+                                      </span>
+                                    )}
                                   </div>
-                                  <span className="text-[10px] text-slate-400 font-mono">/files/student-time-plan.pdf</span>
+                                  <div className="flex items-center gap-2">
+                                    {activeDisplayMode === 'ACTIVE' && s.url && (
+                                      <a
+                                        href={s.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="text-[10px] font-semibold text-blue-600 hover:underline flex items-center gap-0.5"
+                                      >
+                                        فتح الملف <ArrowUpLeft className="size-3" />
+                                      </a>
+                                    )}
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      readOnly
+                                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer pointer-events-none"
+                                    />
+                                  </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  {activeDisplayMode === 'ACTIVE' && (
-                                    <span className="text-[10px] font-semibold text-blue-600 hover:underline flex items-center gap-0.5">
-                                      فتح الملف <ArrowUpLeft className="size-3" />
-                                    </span>
-                                  )}
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    readOnly
-                                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })
+                          )}
 
                           {/* Fallback SearchSelection input for full parity */}
-                          {(interview.diagnosisSnapshot.supportStudents?.length ?? 0) > 0 && (
+                          {allAvailableSupportStudents.length > 0 && (
                             <div className="pt-1">
                               <SearchSelection
                                 mode="multiple"
@@ -1205,7 +1233,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                                 placeholder="ابحث واختر سندات التلميذ المعتمدة…"
                                 searchPlaceholder="ابحث باسم السند..."
                                 disabled={interview.status === 'DONE' || interview.status === 'CANCELLED'}
-                                options={interview.diagnosisSnapshot.supportStudents.map((s) => ({
+                                options={allAvailableSupportStudents.map((s) => ({
                                   value: s.id,
                                   label: s.nameAr,
                                   badge: 'سند تلميذ',
@@ -1233,50 +1261,64 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                         </div>
 
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.supportCounselors ?? [])
-                            .filter((c) => tabSupportCounselorIds.includes(String(c.id)))
-                            .map((c) => {
-                            const isChecked = tabSupportCounselorIds.includes(String(c.id));
-                            return (
-                              <div
-                                key={c.id}
-                                onClick={() => {
-                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
-                                  setTabSupportCounselorIds((prev) =>
-                                    isChecked ? prev.filter((id) => id !== String(c.id)) : [...prev, String(c.id)],
-                                  );
-                                }}
-                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                                  isChecked
-                                    ? 'border-purple-300 bg-purple-50/40'
-                                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                                }`}
-                              >
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className="rounded bg-purple-100 text-purple-800 px-1.5 py-0.2 text-[9px] font-bold">
-                                      دليل
-                                    </span>
-                                    <span className="font-semibold text-slate-800">{c.nameAr}</span>
+                          {(interview.diagnosisSnapshot.supportCounselors ?? []).length === 0 ? (
+                            <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                              لا توجد سندات مستشار مدرجة لهذا التشخيص.
+                            </div>
+                          ) : (
+                            (interview.diagnosisSnapshot.supportCounselors ?? []).map((c) => {
+                              const isChecked = tabSupportCounselorIds.includes(String(c.id));
+                              return (
+                                <div
+                                  key={c.id}
+                                  onClick={() => {
+                                    if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                    setTabSupportCounselorIds((prev) =>
+                                      isChecked ? prev.filter((id) => id !== String(c.id)) : [...prev, String(c.id)],
+                                    );
+                                  }}
+                                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                    isChecked
+                                      ? 'border-purple-300 bg-purple-50/40'
+                                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                                  }`}
+                                >
+                                  <div className="space-y-0.5">
+                                    <div className="flex items-center gap-2">
+                                      <span className="rounded bg-purple-100 text-purple-800 px-1.5 py-0.2 text-[9px] font-bold">
+                                        {c.fileType || 'دليل'}
+                                      </span>
+                                      <span className="font-semibold text-slate-800">{c.nameAr}</span>
+                                    </div>
+                                    {c.url && (
+                                      <span className="text-[10px] text-slate-400 font-mono" dir="ltr">
+                                        {c.url}
+                                      </span>
+                                    )}
                                   </div>
-                                  <span className="text-[10px] text-slate-400 font-mono">/files/counselor-guide.pdf</span>
+                                  <div className="flex items-center gap-2">
+                                    {activeDisplayMode === 'ACTIVE' && c.url && (
+                                      <a
+                                        href={c.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="text-[10px] font-semibold text-purple-600 hover:underline flex items-center gap-0.5"
+                                      >
+                                        الانتقال للصفحة <ArrowUpLeft className="size-3" />
+                                      </a>
+                                    )}
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      readOnly
+                                      className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer pointer-events-none"
+                                    />
+                                  </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  {activeDisplayMode === 'ACTIVE' && (
-                                    <span className="text-[10px] font-semibold text-purple-600 hover:underline flex items-center gap-0.5">
-                                      الانتقال للصفحة <ArrowUpLeft className="size-3" />
-                                    </span>
-                                  )}
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    readOnly
-                                    className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })
+                          )}
 
                           {/* SearchSelection for counselor supports */}
                           {(interview.diagnosisSnapshot.supportCounselors?.length ?? 0) > 0 && (
@@ -1317,40 +1359,44 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                         </div>
 
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.requiredProcedures ?? [])
-                            .filter((p) => tabRequiredProcedureIds.includes(String(p.id)))
-                            .map((p, idx) => {
-                            const isChecked = tabRequiredProcedureIds.includes(String(p.id));
-                            return (
-                              <div
-                                key={p.id}
-                                onClick={() => {
-                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
-                                  setTabRequiredProcedureIds((prev) =>
-                                    isChecked ? prev.filter((id) => id !== String(p.id)) : [...prev, String(p.id)],
-                                  );
-                                }}
-                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                                  isChecked
-                                    ? 'border-amber-300 bg-amber-50/40'
-                                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className="size-5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] flex items-center justify-center shrink-0">
-                                    {idx + 1}
-                                  </span>
-                                  <span className="font-semibold text-slate-800">{p.nameAr}</span>
+                          {(interview.diagnosisSnapshot.requiredProcedures ?? []).length === 0 ? (
+                            <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                              لا توجد إجراءات مطلوبة مدرجة لهذا التشخيص.
+                            </div>
+                          ) : (
+                            (interview.diagnosisSnapshot.requiredProcedures ?? []).map((p, idx) => {
+                              const isChecked = tabRequiredProcedureIds.includes(String(p.id));
+                              return (
+                                <div
+                                  key={p.id}
+                                  onClick={() => {
+                                    if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                    setTabRequiredProcedureIds((prev) =>
+                                      isChecked ? prev.filter((id) => id !== String(p.id)) : [...prev, String(p.id)],
+                                    );
+                                  }}
+                                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                    isChecked
+                                      ? 'border-amber-300 bg-amber-50/40'
+                                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className="size-5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                      {idx + 1}
+                                    </span>
+                                    <span className="font-semibold text-slate-800">{p.nameAr}</span>
+                                  </div>
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    readOnly
+                                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer pointer-events-none"
+                                  />
                                 </div>
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  readOnly
-                                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
-                                />
-                              </div>
-                            );
-                          })}
+                              );
+                            })
+                          )}
 
                           {(interview.diagnosisSnapshot.requiredProcedures?.length ?? 0) > 0 && (
                             <div className="pt-1">
@@ -1390,38 +1436,42 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
                         </div>
 
                         <div className="space-y-2">
-                          {(interview.diagnosisSnapshot.directionSheds ?? [])
-                            .filter((d) => tabDirectionShedIds.includes(String(d.id)))
-                            .map((d) => {
-                            const isChecked = tabDirectionShedIds.includes(String(d.id));
-                            return (
-                              <div
-                                key={d.id}
-                                onClick={() => {
-                                  if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
-                                  setTabDirectionShedIds((prev) =>
-                                    isChecked ? prev.filter((id) => id !== String(d.id)) : [...prev, String(d.id)],
-                                  );
-                                }}
-                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                                  isChecked
-                                    ? 'border-emerald-300 bg-emerald-50/40'
-                                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <CheckCircle2 className={`size-4 ${isChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
-                                  <span className="font-semibold text-slate-800">{d.nameAr}</span>
+                          {(interview.diagnosisSnapshot.directionSheds ?? []).length === 0 ? (
+                            <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                              لا توجد توجيهات إرشادية مدرجة لهذا التشخيص.
+                            </div>
+                          ) : (
+                            (interview.diagnosisSnapshot.directionSheds ?? []).map((d) => {
+                              const isChecked = tabDirectionShedIds.includes(String(d.id));
+                              return (
+                                <div
+                                  key={d.id}
+                                  onClick={() => {
+                                    if (interview.status === 'DONE' || interview.status === 'CANCELLED') return;
+                                    setTabDirectionShedIds((prev) =>
+                                      isChecked ? prev.filter((id) => id !== String(d.id)) : [...prev, String(d.id)],
+                                    );
+                                  }}
+                                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                    isChecked
+                                      ? 'border-emerald-300 bg-emerald-50/40'
+                                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <CheckCircle2 className={`size-4 ${isChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
+                                    <span className="font-semibold text-slate-800">{d.nameAr}</span>
+                                  </div>
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    readOnly
+                                    className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer pointer-events-none"
+                                  />
                                 </div>
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  readOnly
-                                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                                />
-                              </div>
-                            );
-                          })}
+                              );
+                            })
+                          )}
 
                           {(interview.diagnosisSnapshot.directionSheds?.length ?? 0) > 0 && (
                             <div className="pt-1">

@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PERIOD_TIMES, type Period, type PrintHeader, type WeekView } from '@oriachad/shared';
-import { PrintLayout } from '@/components/print/PrintLayout';
+import { DocumentBlock, EditableDocument } from '@/components/print/EditableDocument';
 import { apiFetch } from '@/lib/api';
 import { getSelectedYearId } from '@/lib/session';
 
@@ -26,7 +26,8 @@ function WeekPrint() {
   if (!data || !header) return <p className="p-12 text-center text-sm">جاري التحضير للطباعة...</p>;
 
   return (
-    <PrintLayout header={{ ...header, documentTitle: `البرنامج الأسبوعي — الأسبوع ${week} (${data.dates[0]} → ${data.dates[4]})` }}>
+    <EditableDocument header={{ ...header, documentTitle: `البرنامج الأسبوعي — الأسبوع ${week} (${data.dates[0]} → ${data.dates[4]})` }}>
+      <DocumentBlock label="الجدول الأسبوعي">
       <table className="w-full border-collapse border border-slate-300 text-sm">
         <thead>
           <tr className="bg-slate-100">
@@ -58,7 +59,8 @@ function WeekPrint() {
           ))}
         </tbody>
       </table>
-    </PrintLayout>
+      </DocumentBlock>
+    </EditableDocument>
   );
 }
 

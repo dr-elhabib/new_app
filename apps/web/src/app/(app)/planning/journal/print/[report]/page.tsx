@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { JOURNAL_ACTIVITY_AR, type JournalReport, type PrintHeader } from '@oriachad/shared';
-import { PrintLayout } from '@/components/print/PrintLayout';
+import { DocumentBlock, EditableDocument } from '@/components/print/EditableDocument';
 import { apiFetch } from '@/lib/api';
 import { getSelectedYearId } from '@/lib/session';
 
@@ -41,7 +41,8 @@ function Report() {
   const hours = (m: number) => (m / 60).toFixed(1);
 
   return (
-    <PrintLayout header={{ ...header, documentTitle: `${TITLES[report] ?? 'تقرير'} — ${data.period.label} (${data.period.from} → ${data.period.to})` }}>
+    <EditableDocument header={{ ...header, documentTitle: `${TITLES[report] ?? 'تقرير'} — ${data.period.label} (${data.period.from} → ${data.period.to})` }}>
+      <DocumentBlock label="الحصيلة">
       <table className="w-full border-collapse border border-slate-300 text-sm">
         <thead>
           <tr className="bg-slate-100">
@@ -68,8 +69,10 @@ function Report() {
           </tr>
         </tbody>
       </table>
+      </DocumentBlock>
 
       {data.entries && data.entries.length > 0 && (
+        <DocumentBlock label="تفصيل النشاطات">
         <table className="w-full border-collapse border border-slate-300 text-sm mt-6">
           <thead>
             <tr className="bg-slate-100">
@@ -92,8 +95,9 @@ function Report() {
             ))}
           </tbody>
         </table>
+        </DocumentBlock>
       )}
-    </PrintLayout>
+    </EditableDocument>
   );
 }
 

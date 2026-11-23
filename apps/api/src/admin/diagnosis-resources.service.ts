@@ -83,6 +83,12 @@ export class DiagnosisResourcesService {
         url: input.url ?? null,
         fileName: input.fileName ?? null,
         fileType: input.fileType ?? null,
+        description: input.description ?? null,
+        sec1Title: input.sec1Title ?? null,
+        sec1Desc: input.sec1Desc ?? null,
+        sec2Title: input.sec2Title ?? null,
+        sec2Desc: input.sec2Desc ?? null,
+        notice: input.notice ?? null,
         adviserId,
         isPublished,
       })
@@ -140,6 +146,12 @@ export class DiagnosisResourcesService {
         url: input.url !== undefined ? input.url : existing.url,
         fileName: input.fileName !== undefined ? input.fileName : existing.fileName,
         fileType: input.fileType !== undefined ? input.fileType : existing.fileType,
+        description: input.description !== undefined ? input.description : existing.description,
+        sec1Title: input.sec1Title !== undefined ? input.sec1Title : existing.sec1Title,
+        sec1Desc: input.sec1Desc !== undefined ? input.sec1Desc : existing.sec1Desc,
+        sec2Title: input.sec2Title !== undefined ? input.sec2Title : existing.sec2Title,
+        sec2Desc: input.sec2Desc !== undefined ? input.sec2Desc : existing.sec2Desc,
+        notice: input.notice !== undefined ? input.notice : existing.notice,
         updatedAt: new Date(),
       })
       .where(eq(supportStudents.id, id))
@@ -205,6 +217,12 @@ export class DiagnosisResourcesService {
         url: input.url ?? null,
         fileName: input.fileName ?? null,
         fileType: input.fileType ?? null,
+        description: input.description ?? null,
+        sec1Title: input.sec1Title ?? null,
+        sec1Desc: input.sec1Desc ?? null,
+        sec2Title: input.sec2Title ?? null,
+        sec2Desc: input.sec2Desc ?? null,
+        notice: input.notice ?? null,
         adviserId,
         isPublished,
       })
@@ -262,6 +280,12 @@ export class DiagnosisResourcesService {
         url: input.url !== undefined ? input.url : existing.url,
         fileName: input.fileName !== undefined ? input.fileName : existing.fileName,
         fileType: input.fileType !== undefined ? input.fileType : existing.fileType,
+        description: input.description !== undefined ? input.description : existing.description,
+        sec1Title: input.sec1Title !== undefined ? input.sec1Title : existing.sec1Title,
+        sec1Desc: input.sec1Desc !== undefined ? input.sec1Desc : existing.sec1Desc,
+        sec2Title: input.sec2Title !== undefined ? input.sec2Title : existing.sec2Title,
+        sec2Desc: input.sec2Desc !== undefined ? input.sec2Desc : existing.sec2Desc,
+        notice: input.notice !== undefined ? input.notice : existing.notice,
         updatedAt: new Date(),
       })
       .where(eq(supportCounselors.id, id))
@@ -294,15 +318,24 @@ export class DiagnosisResourcesService {
       .from(requiredProcedures)
       .where(and(...conditions))
       .orderBy(requiredProcedures.nameAr);
-    return rows.map((r) => ({ id: r.id, nameAr: r.nameAr }));
+    return rows.map((r) => this.toRequiredProcedureDto(r));
   }
 
   async createRequiredProcedure(input: CreateRequiredProcedureInput): Promise<RequiredProcedureDto> {
     const [created] = await this.db
       .insert(requiredProcedures)
-      .values({ nameAr: input.nameAr })
+      .values({
+        nameAr: input.nameAr,
+        badge: input.badge ?? null,
+        description: input.description ?? null,
+        party: input.party ?? null,
+        timing: input.timing ?? null,
+        registry: input.registry ?? null,
+        steps: input.steps ?? [],
+        notice: input.notice ?? null,
+      })
       .returning();
-    return { id: created!.id, nameAr: created!.nameAr };
+    return this.toRequiredProcedureDto(created!);
   }
 
   async updateRequiredProcedure(id: number, input: UpdateRequiredProcedureInput): Promise<RequiredProcedureDto> {
@@ -314,10 +347,20 @@ export class DiagnosisResourcesService {
 
     const [updated] = await this.db
       .update(requiredProcedures)
-      .set({ nameAr: input.nameAr ?? existing.nameAr, updatedAt: new Date() })
+      .set({
+        nameAr: input.nameAr ?? existing.nameAr,
+        badge: input.badge !== undefined ? input.badge : existing.badge,
+        description: input.description !== undefined ? input.description : existing.description,
+        party: input.party !== undefined ? input.party : existing.party,
+        timing: input.timing !== undefined ? input.timing : existing.timing,
+        registry: input.registry !== undefined ? input.registry : existing.registry,
+        steps: input.steps !== undefined ? input.steps : existing.steps,
+        notice: input.notice !== undefined ? input.notice : existing.notice,
+        updatedAt: new Date(),
+      })
       .where(eq(requiredProcedures.id, id))
       .returning();
-    return { id: updated!.id, nameAr: updated!.nameAr };
+    return this.toRequiredProcedureDto(updated!);
   }
 
   async archiveRequiredProcedure(id: number): Promise<void> {
@@ -345,15 +388,26 @@ export class DiagnosisResourcesService {
       .from(directionSheds)
       .where(and(...conditions))
       .orderBy(directionSheds.nameAr);
-    return rows.map((r) => ({ id: r.id, nameAr: r.nameAr }));
+    return rows.map((r) => this.toDirectionShedDto(r));
   }
 
   async createDirectionShed(input: CreateDirectionShedInput): Promise<DirectionShedDto> {
     const [created] = await this.db
       .insert(directionSheds)
-      .values({ nameAr: input.nameAr })
+      .values({
+        nameAr: input.nameAr,
+        badge: input.badge ?? null,
+        badgeSub: input.badgeSub ?? null,
+        description: input.description ?? null,
+        goal: input.goal ?? null,
+        method: input.method ?? null,
+        tool: input.tool ?? null,
+        axesTitle: input.axesTitle ?? null,
+        axes: input.axes ?? [],
+        tip: input.tip ?? null,
+      })
       .returning();
-    return { id: created!.id, nameAr: created!.nameAr };
+    return this.toDirectionShedDto(created!);
   }
 
   async updateDirectionShed(id: number, input: UpdateDirectionShedInput): Promise<DirectionShedDto> {
@@ -365,10 +419,22 @@ export class DiagnosisResourcesService {
 
     const [updated] = await this.db
       .update(directionSheds)
-      .set({ nameAr: input.nameAr ?? existing.nameAr, updatedAt: new Date() })
+      .set({
+        nameAr: input.nameAr ?? existing.nameAr,
+        badge: input.badge !== undefined ? input.badge : existing.badge,
+        badgeSub: input.badgeSub !== undefined ? input.badgeSub : existing.badgeSub,
+        description: input.description !== undefined ? input.description : existing.description,
+        goal: input.goal !== undefined ? input.goal : existing.goal,
+        method: input.method !== undefined ? input.method : existing.method,
+        tool: input.tool !== undefined ? input.tool : existing.tool,
+        axesTitle: input.axesTitle !== undefined ? input.axesTitle : existing.axesTitle,
+        axes: input.axes !== undefined ? input.axes : existing.axes,
+        tip: input.tip !== undefined ? input.tip : existing.tip,
+        updatedAt: new Date(),
+      })
       .where(eq(directionSheds.id, id))
       .returning();
-    return { id: updated!.id, nameAr: updated!.nameAr };
+    return this.toDirectionShedDto(updated!);
   }
 
   async archiveDirectionShed(id: number): Promise<void> {
@@ -431,32 +497,32 @@ export class DiagnosisResourcesService {
   async getResourcesForDiagnosis(diagnosisId: number) {
     const [stuRows, couRows, procRows, dirRows] = await Promise.all([
       this.db
-        .select({ id: supportStudents.id, nameAr: supportStudents.nameAr, url: supportStudents.url, fileName: supportStudents.fileName, fileType: supportStudents.fileType })
+        .select()
         .from(diagnosisSupportStudents)
         .innerJoin(supportStudents, eq(diagnosisSupportStudents.supportStudentId, supportStudents.id))
         .where(and(eq(diagnosisSupportStudents.diagnosisId, diagnosisId), isNull(supportStudents.archivedAt))),
       this.db
-        .select({ id: supportCounselors.id, nameAr: supportCounselors.nameAr, url: supportCounselors.url, fileName: supportCounselors.fileName, fileType: supportCounselors.fileType })
+        .select()
         .from(diagnosisSupportCounselors)
         .innerJoin(supportCounselors, eq(diagnosisSupportCounselors.supportCounselorId, supportCounselors.id))
         .where(and(eq(diagnosisSupportCounselors.diagnosisId, diagnosisId), isNull(supportCounselors.archivedAt))),
       this.db
-        .select({ id: requiredProcedures.id, nameAr: requiredProcedures.nameAr })
+        .select()
         .from(diagnosisRequiredProcedures)
         .innerJoin(requiredProcedures, eq(diagnosisRequiredProcedures.requiredProcedureId, requiredProcedures.id))
         .where(and(eq(diagnosisRequiredProcedures.diagnosisId, diagnosisId), isNull(requiredProcedures.archivedAt))),
       this.db
-        .select({ id: directionSheds.id, nameAr: directionSheds.nameAr })
+        .select()
         .from(diagnosisDirectionSheds)
         .innerJoin(directionSheds, eq(diagnosisDirectionSheds.directionShedId, directionSheds.id))
         .where(and(eq(diagnosisDirectionSheds.diagnosisId, diagnosisId), isNull(directionSheds.archivedAt))),
     ]);
 
     return {
-      supportStudents: stuRows as SupportStudentDto[],
-      supportCounselors: couRows as SupportCounselorDto[],
-      requiredProcedures: procRows as RequiredProcedureDto[],
-      directionSheds: dirRows as DirectionShedDto[],
+      supportStudents: stuRows.map((r) => this.toSupportStudentDto(r.support_students)),
+      supportCounselors: couRows.map((r) => this.toSupportCounselorDto(r.support_counselors)),
+      requiredProcedures: procRows.map((r) => this.toRequiredProcedureDto(r.required_procedures)),
+      directionSheds: dirRows.map((r) => this.toDirectionShedDto(r.direction_sheds)),
     };
   }
 
@@ -487,6 +553,12 @@ export class DiagnosisResourcesService {
       url: r.url,
       fileName: r.fileName,
       fileType: r.fileType,
+      description: r.description ?? null,
+      sec1Title: r.sec1Title ?? null,
+      sec1Desc: r.sec1Desc ?? null,
+      sec2Title: r.sec2Title ?? null,
+      sec2Desc: r.sec2Desc ?? null,
+      notice: r.notice ?? null,
       adviserId: r.adviserId ?? null,
       isPublished: r.isPublished ?? true,
     };
@@ -499,8 +571,44 @@ export class DiagnosisResourcesService {
       url: r.url,
       fileName: r.fileName,
       fileType: r.fileType,
+      description: r.description ?? null,
+      sec1Title: r.sec1Title ?? null,
+      sec1Desc: r.sec1Desc ?? null,
+      sec2Title: r.sec2Title ?? null,
+      sec2Desc: r.sec2Desc ?? null,
+      notice: r.notice ?? null,
       adviserId: r.adviserId ?? null,
       isPublished: r.isPublished ?? true,
+    };
+  }
+
+  private toRequiredProcedureDto(r: typeof requiredProcedures.$inferSelect): RequiredProcedureDto {
+    return {
+      id: r.id,
+      nameAr: r.nameAr,
+      badge: r.badge ?? null,
+      description: r.description ?? null,
+      party: r.party ?? null,
+      timing: r.timing ?? null,
+      registry: r.registry ?? null,
+      steps: (r.steps as string[]) ?? [],
+      notice: r.notice ?? null,
+    };
+  }
+
+  private toDirectionShedDto(r: typeof directionSheds.$inferSelect): DirectionShedDto {
+    return {
+      id: r.id,
+      nameAr: r.nameAr,
+      badge: r.badge ?? null,
+      badgeSub: r.badgeSub ?? null,
+      description: r.description ?? null,
+      goal: r.goal ?? null,
+      method: r.method ?? null,
+      tool: r.tool ?? null,
+      axesTitle: r.axesTitle ?? null,
+      axes: (r.axes as string[]) ?? [],
+      tip: r.tip ?? null,
     };
   }
 }

@@ -285,6 +285,56 @@ describe('Reference Cards Editor & Publishing (2.12)', () => {
     expect(linkRes.body.audiences).toHaveLength(2);
   });
 
+  it('backend automatically generates next code and supports creating card without code', async () => {
+    const { user: admin, password: adminPass } = await createUser(t.db, {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, admin.email, adminPass);
+
+    const cat = await agent.post('/api/admin/tc-categories').send({
+      nameAr: 'التقييم',
+      code: 'TCE',
+    });
+
+    // 1. Test next-code endpoint
+    const nextCodeRes = await agent.get('/api/admin/cards/next-code').query({
+      categoryId: cat.body.id,
+      audience: 'SECONDARY',
+    });
+    expect(nextCodeRes.status).toBe(200);
+    expect(nextCodeRes.body.code).toMatch(/^TCES-\d{3}$/);
+
+    // 2. Create card without specifying code in request body
+    const createRes = await agent.post('/api/admin/cards').send({
+      titleAr: 'بطاقة بدون كود مسبق',
+      categoryId: cat.body.id,
+      audience: 'SECONDARY',
+      steps: [
+        {
+          position: 1,
+          titleAr: 'خطوة أولى',
+          kind: 'MANUAL',
+          target: null,
+          dependsOnPositions: [],
+        },
+      ],
+    });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.code).toBe(nextCodeRes.body.code);
+
+    // 3. Subsequent next-code query increments
+    const nextCodeRes2 = await agent.get('/api/admin/cards/next-code').query({
+      categoryId: cat.body.id,
+      audience: 'SECONDARY',
+    });
+    expect(nextCodeRes2.status).toBe(200);
+    const prevNum = parseInt(nextCodeRes.body.code.split('-')[1], 10);
+    const newNum = parseInt(nextCodeRes2.body.code.split('-')[1], 10);
+    expect(newNum).toBe(prevNum + 1);
+  });
+
   it('adviser gets 403', async () => {
     const { user: adviser, password } = await createUser(t.db, {
       role: 'ADVISER',

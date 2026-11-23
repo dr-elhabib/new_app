@@ -8,12 +8,14 @@ interface InterviewStatusPipelineProps {
   interview: InterviewView;
   timerFormatted: string;
   onSynced: () => void;
+  onReopen?: () => void;
 }
 
 export function InterviewStatusPipeline({
   interview,
   timerFormatted,
   onSynced,
+  onReopen,
 }: InterviewStatusPipelineProps) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
@@ -68,7 +70,7 @@ export function InterviewStatusPipeline({
       <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
         {/* Stage 1: مبرمجة */}
         <div
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors ${
             interview.status === 'SCHEDULED'
               ? 'bg-[#1E435A] text-white shadow-xs'
               : interview.status === 'IN_PROGRESS' || interview.status === 'DONE'
@@ -88,11 +90,13 @@ export function InterviewStatusPipeline({
 
         {/* Stage 2: جارية */}
         <div
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${
+          onClick={interview.status === 'DONE' && onReopen ? onReopen : undefined}
+          title={interview.status === 'DONE' && onReopen ? 'تحويل المقابلة إلى جارية' : undefined}
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors ${
             interview.status === 'IN_PROGRESS'
               ? 'bg-[#1E435A] text-white shadow-xs'
               : interview.status === 'DONE'
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-sky-50 hover:text-sky-800 hover:border-sky-300 cursor-pointer'
                 : 'bg-slate-100 text-slate-500'
           }`}
         >
@@ -108,7 +112,7 @@ export function InterviewStatusPipeline({
 
         {/* Stage 3: منجزة */}
         <div
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors ${
             interview.status === 'DONE'
               ? 'bg-[#1E435A] text-white shadow-xs'
               : 'bg-slate-100 text-slate-500'

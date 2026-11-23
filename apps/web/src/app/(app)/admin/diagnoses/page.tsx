@@ -14,9 +14,10 @@ import type {
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+import { SearchSelection } from '@/components/ui/form';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooGroup, OdooNotebook, OdooSeparator } from '@/components/odoo/layout';
-import { OdooEmptyState, OdooInput, OdooMany2ManyCheckboxes, OdooTextarea } from '@/components/odoo/inputs';
+import { OdooEmptyState, OdooInput, OdooTextarea } from '@/components/odoo/inputs';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog, OdooTagColorEdit, type OdooTag } from '@/components/odoo/widgets';
 
@@ -862,17 +863,20 @@ export default function AdminDiagnosesPage() {
                           {selectedSupportStudentIds.length} محددة
                         </span>
                       </div>
-                      {availableSupportStudents.length === 0 ? (
-                        <p className="text-xs text-muted-foreground py-2">لا توجد دعامات تلميذ متاحة في النظام.</p>
-                      ) : (
-                        <div className="max-h-36 overflow-y-auto pt-1">
-                          <OdooMany2ManyCheckboxes
-                            options={availableSupportStudents.map((s) => ({ value: String(s.id), label: s.nameAr }))}
-                            selectedValues={selectedSupportStudentIds}
-                            onChange={setSelectedSupportStudentIds}
-                          />
-                        </div>
-                      )}
+                      <SearchSelection
+                        mode="multiple"
+                        variant="dropdown"
+                        value={selectedSupportStudentIds}
+                        onChange={(vals) => setSelectedSupportStudentIds((vals || []).map(String))}
+                        options={availableSupportStudents.map((s) => ({
+                          value: String(s.id),
+                          label: s.nameAr,
+                        }))}
+                        placeholder="ابحث واختر من دعامات التلميذ..."
+                        searchPlaceholder="بحث في دعامات التلميذ..."
+                        emptyText="لا توجد دعامات تلميذ متاحة في النظام"
+                        noResultsText="لا توجد نتائج مطابقة للبحث"
+                      />
                     </div>
 
                     {/* Counselor supports */}
@@ -883,17 +887,20 @@ export default function AdminDiagnosesPage() {
                           {selectedSupportCounselorIds.length} محددة
                         </span>
                       </div>
-                      {availableSupportCounselors.length === 0 ? (
-                        <p className="text-xs text-muted-foreground py-2">لا توجد دعامات مستشار متاحة في النظام.</p>
-                      ) : (
-                        <div className="max-h-36 overflow-y-auto pt-1">
-                          <OdooMany2ManyCheckboxes
-                            options={availableSupportCounselors.map((s) => ({ value: String(s.id), label: s.nameAr }))}
-                            selectedValues={selectedSupportCounselorIds}
-                            onChange={setSelectedSupportCounselorIds}
-                          />
-                        </div>
-                      )}
+                      <SearchSelection
+                        mode="multiple"
+                        variant="dropdown"
+                        value={selectedSupportCounselorIds}
+                        onChange={(vals) => setSelectedSupportCounselorIds((vals || []).map(String))}
+                        options={availableSupportCounselors.map((c) => ({
+                          value: String(c.id),
+                          label: c.nameAr,
+                        }))}
+                        placeholder="ابحث واختر من دعامات المستشار..."
+                        searchPlaceholder="بحث في دعامات المستشار..."
+                        emptyText="لا توجد دعامات مستشار متاحة في النظام"
+                        noResultsText="لا توجد نتائج مطابقة للبحث"
+                      />
                     </div>
 
                     {/* Required procedures */}
@@ -904,17 +911,20 @@ export default function AdminDiagnosesPage() {
                           {selectedRequiredProcedureIds.length} محددة
                         </span>
                       </div>
-                      {availableRequiredProcedures.length === 0 ? (
-                        <p className="text-xs text-muted-foreground py-2">لا توجد إجراءات متاحة في النظام.</p>
-                      ) : (
-                        <div className="max-h-36 overflow-y-auto pt-1">
-                          <OdooMany2ManyCheckboxes
-                            options={availableRequiredProcedures.map((p) => ({ value: String(p.id), label: p.nameAr }))}
-                            selectedValues={selectedRequiredProcedureIds}
-                            onChange={setSelectedRequiredProcedureIds}
-                          />
-                        </div>
-                      )}
+                      <SearchSelection
+                        mode="multiple"
+                        variant="dropdown"
+                        value={selectedRequiredProcedureIds}
+                        onChange={(vals) => setSelectedRequiredProcedureIds((vals || []).map(String))}
+                        options={availableRequiredProcedures.map((p) => ({
+                          value: String(p.id),
+                          label: p.nameAr,
+                        }))}
+                        placeholder="ابحث واختر من الإجراءات المطلوبة..."
+                        searchPlaceholder="بحث في الإجراءات المطلوبة..."
+                        emptyText="لا توجد إجراءات متاحة في النظام"
+                        noResultsText="لا توجد نتائج مطابقة للبحث"
+                      />
                     </div>
 
                     {/* Directions */}
@@ -925,17 +935,20 @@ export default function AdminDiagnosesPage() {
                           {selectedDirectionShedIds.length} محددة
                         </span>
                       </div>
-                      {availableDirectionSheds.length === 0 ? (
-                        <p className="text-xs text-muted-foreground py-2">لا توجد توجيهات متاحة في النظام.</p>
-                      ) : (
-                        <div className="max-h-36 overflow-y-auto pt-1">
-                          <OdooMany2ManyCheckboxes
-                            options={availableDirectionSheds.map((d) => ({ value: String(d.id), label: d.nameAr }))}
-                            selectedValues={selectedDirectionShedIds}
-                            onChange={setSelectedDirectionShedIds}
-                          />
-                        </div>
-                      )}
+                      <SearchSelection
+                        mode="multiple"
+                        variant="dropdown"
+                        value={selectedDirectionShedIds}
+                        onChange={(vals) => setSelectedDirectionShedIds((vals || []).map(String))}
+                        options={availableDirectionSheds.map((d) => ({
+                          value: String(d.id),
+                          label: d.nameAr,
+                        }))}
+                        placeholder="ابحث واختر من التوجيهات..."
+                        searchPlaceholder="بحث في التوجيهات..."
+                        emptyText="لا توجد توجيهات متاحة في النظام"
+                        noResultsText="لا توجد نتائج مطابقة للبحث"
+                      />
                     </div>
                   </div>
                 </OdooGroup>

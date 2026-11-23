@@ -70,6 +70,16 @@ export interface DiagnosisView {
   directionSheds: DirectionShedDto[];
 }
 
+export interface DiagnosisSnapshotItem {
+  id: number;
+  titleAr: string;
+  categoryAr: string;
+  supportStudents?: SupportStudentDto[];
+  supportCounselors?: SupportCounselorDto[];
+  requiredProcedures?: RequiredProcedureDto[];
+  directionSheds?: DirectionShedDto[];
+}
+
 export interface DiagnosisSnapshot {
   id: number;
   version: number;
@@ -80,6 +90,8 @@ export interface DiagnosisSnapshot {
   supportCounselors: SupportCounselorDto[];
   requiredProcedures: RequiredProcedureDto[];
   directionSheds: DirectionShedDto[];
+  diagnosisIds?: number[];
+  items?: DiagnosisSnapshotItem[];
 }
 
 export interface AdviserSupportDto {
@@ -108,30 +120,6 @@ export const interviewAttendanceItemSchema = z.object({
 });
 export type InterviewAttendanceItem = z.infer<typeof interviewAttendanceItemSchema>;
 
-export const interviewCreateSchema = z.object({
-  kind: interviewKindEnum.default('INDIVIDUAL'),
-  studentId: z.number().int().positive().nullable().optional(),
-  groupId: z.number().int().positive().nullable().optional(),
-  studentIds: z.array(z.number().int().positive()).optional(),
-  scheduledAt: z.string().datetime().nullable().optional(),
-  diagnosisId: z.number().int().positive().nullable().optional(),
-  followUpId: z.number().int().positive().nullable().optional(),
-  notes: z.string().nullable().optional(),
-  confidentialNotes: z.string().nullable().optional(),
-  clientSubmissionId: z.string().uuid().nullable().optional(),
-});
-export type InterviewCreateInput = z.infer<typeof interviewCreateSchema>;
-
-export const interviewUpdateSchema = z.object({
-  scheduledAt: z.string().datetime().nullable().optional(),
-  diagnosisId: z.number().int().positive().nullable().optional(),
-  notes: z.string().nullable().optional(),
-  confidentialNotes: z.string().nullable().optional(),
-  outcome: interviewOutcomeEnum.nullable().optional(),
-  nextStep: z.string().nullable().optional(),
-});
-export type InterviewUpdateInput = z.infer<typeof interviewUpdateSchema>;
-
 export const selectedResourceIdsSchema = z.object({
   supportStudentIds: z.array(z.number().int().positive()).default([]),
   supportCounselorIds: z.array(z.number().int().positive()).default([]),
@@ -147,6 +135,48 @@ export const EMPTY_SELECTED_RESOURCE_IDS: SelectedResourceIds = {
   directionShedIds: [],
 };
 
+export const interviewCreateSchema = z.object({
+  kind: interviewKindEnum.default('INDIVIDUAL'),
+  studentId: z.number().int().positive().nullable().optional(),
+  groupId: z.number().int().positive().nullable().optional(),
+  studentIds: z.array(z.number().int().positive()).optional(),
+  scheduledAt: z.string().datetime().nullable().optional(),
+  diagnosisId: z.number().int().positive().nullable().optional(),
+  diagnosisIds: z.array(z.number().int().positive()).optional(),
+  followUpId: z.number().int().positive().nullable().optional(),
+  selectedResourceIds: selectedResourceIdsSchema.optional(),
+  notes: z.string().nullable().optional(),
+  confidentialNotes: z.string().nullable().optional(),
+  clientSubmissionId: z.string().uuid().nullable().optional(),
+});
+export type InterviewCreateInput = z.infer<typeof interviewCreateSchema>;
+
+export const interviewActivityLogItemSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  time: z.string(),
+  createdAt: z.string().optional(),
+});
+export type InterviewActivityLogItem = z.infer<typeof interviewActivityLogItemSchema>;
+
+export const interviewUpdateSchema = z.object({
+  kind: interviewKindEnum.optional(),
+  studentId: z.number().int().positive().nullable().optional(),
+  groupId: z.number().int().positive().nullable().optional(),
+  studentIds: z.array(z.number().int().positive()).optional(),
+  scheduledAt: z.string().datetime().nullable().optional(),
+  diagnosisId: z.number().int().positive().nullable().optional(),
+  diagnosisIds: z.array(z.number().int().positive()).optional(),
+  notes: z.string().nullable().optional(),
+  confidentialNotes: z.string().nullable().optional(),
+  outcome: interviewOutcomeEnum.nullable().optional(),
+  nextStep: z.string().nullable().optional(),
+  selectedResourceIds: selectedResourceIdsSchema.optional(),
+  durationSeconds: z.number().int().min(0).optional(),
+  activityLogs: z.array(interviewActivityLogItemSchema).optional(),
+});
+export type InterviewUpdateInput = z.infer<typeof interviewUpdateSchema>;
+
 export const interviewConductSchema = z.object({
   conductedAt: z.string().datetime().optional(),
   tickedSupportKeys: z.array(z.string()).default([]),
@@ -156,6 +186,8 @@ export const interviewConductSchema = z.object({
   outcome: interviewOutcomeEnum,
   nextStep: z.string().nullable().optional(),
   attendance: z.array(interviewAttendanceItemSchema).optional(),
+  durationSeconds: z.number().int().min(0).optional(),
+  activityLogs: z.array(interviewActivityLogItemSchema).optional(),
 });
 export type InterviewConductInput = z.infer<typeof interviewConductSchema>;
 
@@ -204,12 +236,15 @@ export interface InterviewView {
   conductedAt: string | null;
   status: InterviewStatus;
   diagnosisSnapshot: DiagnosisSnapshot | null;
+  diagnosisIds?: number[];
   tickedSupportKeys: string[];
   selectedResourceIds: SelectedResourceIds;
   notes: string | null;
   confidentialNotes?: string | null;
   outcome: InterviewOutcome | null;
   nextStep: string | null;
+  durationSeconds?: number;
+  activityLogs?: InterviewActivityLogItem[];
   followUpId: number | null;
   clientSubmissionId: string | null;
   attendance?: InterviewAttendanceView[];

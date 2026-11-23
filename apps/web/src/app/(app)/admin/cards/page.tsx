@@ -1,19 +1,53 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   type PublicationTarget,
   type PublishReport,
   type ReferenceCardDto,
   SchoolType,
+  TimeType,
 } from '@oriachad/shared';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
-import { OdooEmptyState } from '@/components/odoo/inputs';
+import {
+  Archive,
+  ArrowUpDown,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Compass,
+  Download,
+  Edit3,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  Filter,
+  Infinity as InfinityIcon,
+  Layers,
+  LayoutGrid,
+  List,
+  ListTree,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  Search,
+  Send,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { OdooEmptyState } from '@/components/odoo/inputs';
 import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+import { cn } from '@/lib/utils';
 
 const AUDIENCE_NAMES: Record<string, string> = {
   ALL: 'جميع الأطوار',
@@ -22,21 +56,51 @@ const AUDIENCE_NAMES: Record<string, string> = {
   SECONDARY: 'ثانوي',
 };
 
-type CardListItem = Omit<ReferenceCardDto, 'id'> & { id: string };
+const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
+  TCE: { bg: 'bg-purple-50 dark:bg-purple-950/40', text: 'text-purple-700 dark:text-purple-300', border: 'border-purple-200 dark:border-purple-800' },
+  TCG: { bg: 'bg-blue-50 dark:bg-blue-950/40', text: 'text-blue-700 dark:text-blue-300', border: 'border-blue-200 dark:border-blue-800' },
+  TCI: { bg: 'bg-sky-50 dark:bg-sky-950/40', text: 'text-sky-700 dark:text-sky-300', border: 'border-sky-200 dark:border-sky-800' },
+  TCP: { bg: 'bg-indigo-50 dark:bg-indigo-950/40', text: 'text-indigo-700 dark:text-indigo-300', border: 'border-indigo-200 dark:border-indigo-800' },
+  TC0: { bg: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-700 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800' },
+  TCT: { bg: 'bg-amber-50 dark:bg-amber-950/40', text: 'text-amber-700 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800' },
+  TCD: { bg: 'bg-rose-50 dark:bg-rose-950/40', text: 'text-rose-700 dark:text-rose-300', border: 'border-rose-200 dark:border-rose-800' },
+};
+
+function getCategoryCode(card: ReferenceCardDto): string {
+  const code = (card.code || '').trim().toUpperCase();
+  if (code.startsWith('TC') && code.length >= 3) {
+    return code.slice(0, 3);
+  }
+  const cat = (card.category || '').toLowerCase();
+  if (cat.includes('تقويم') || cat.includes('فحص')) return 'TCE';
+  if (cat.includes('إعلام') || cat.includes('اعلام')) return 'TCI';
+  if (cat.includes('إرشاد') || cat.includes('متابعة')) return 'TCG';
+  if (cat.includes('توثيق')) return 'TCP';
+  if (cat.includes('توجيه')) return 'TC0';
+  if (cat.includes('دراسات')) return 'TCT';
+  if (cat.includes('نشاطات')) return 'TCD';
+  return card.category?.slice(0, 3).toUpperCase() || 'TCE';
+}
 
 export default function AdminReferenceCardsPage() {
   const [cards, setCards] = useState<ReferenceCardDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const [audienceFilter, setAudienceFilter] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('');
+  // Filters & Search
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<string>('id');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [groupByAudience, setGroupByAudience] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [audienceFilter, setAudienceFilter] = useState<string>('ALL');
+  const [timeTypeFilter, setTimeTypeFilter] = useState<string>('ALL');
+  const [kpiFilter, setKpiFilter] = useState<'ALL' | 'PUBLISHED' | 'NO_STEPS' | 'DRAFTS'>('ALL');
+  const [groupByCategory, setGroupByCategory] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
-  // Archive confirm
+  // Sorting
+  const [sortBy, setSortBy] = useState<'code' | 'titleAr' | 'category' | 'version' | 'id'>('code');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  // Archive Confirm Dialog
   const [archiveCardId, setArchiveCardId] = useState<number | null>(null);
   const [archiving, setArchiving] = useState(false);
 
@@ -48,26 +112,12 @@ export default function AdminReferenceCardsPage() {
   const [targetUserIds, setTargetUserIds] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [publishReport, setPublishReport] = useState<PublishReport | null>(null);
-  const [allCategories, setAllCategories] = useState<string[]>([]);
 
   const loadCards = useCallback(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (audienceFilter) params.set('audience', audienceFilter);
-    if (categoryFilter) params.set('category', categoryFilter);
-    if (search.trim()) params.set('q', search.trim());
-    if (sortBy) params.set('sortBy', sortBy);
-    if (sortOrder) params.set('sortOrder', sortOrder);
-
-    apiFetch<ReferenceCardDto[]>(`/admin/cards?${params.toString()}`)
+    apiFetch<ReferenceCardDto[]>('/admin/cards')
       .then((data) => {
-        const list = Array.isArray(data) ? data : [];
-        setCards(list);
-        setAllCategories((prev) =>
-          prev.length === 0 && !audienceFilter && !categoryFilter && !search.trim()
-            ? (Array.from(new Set(list.map((c) => c.category).filter(Boolean))) as string[])
-            : prev,
-        );
+        setCards(Array.isArray(data) ? data : []);
       })
       .catch((err: unknown) => {
         setMsg({
@@ -76,30 +126,32 @@ export default function AdminReferenceCardsPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, [audienceFilter, categoryFilter, search, sortBy, sortOrder]);
+  }, []);
 
   useEffect(() => {
     loadCards();
   }, [loadCards]);
 
+  // Handle Archive
   const handleArchive = async () => {
     if (!archiveCardId) return;
     setArchiving(true);
     try {
       await apiFetch(`/admin/cards/${archiveCardId}/archive`, { method: 'POST' });
-      setMsg({ type: 'ok', text: 'تمت أرشفة البطاقة بنجاح.' });
+      toast({ title: 'تمت أرشفة البطاقة بنجاح' });
       setArchiveCardId(null);
       loadCards();
     } catch (err: unknown) {
-      setMsg({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'فشل أرشفة البطاقة.',
+      toast({
+        title: err instanceof Error ? err.message : 'فشل أرشفة البطاقة.',
+        variant: 'destructive',
       });
     } finally {
       setArchiving(false);
     }
   };
 
+  // Handle Publish
   const handlePublishSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!publishCard) return;
@@ -124,6 +176,7 @@ export default function AdminReferenceCardsPage() {
         body: JSON.stringify({ noteAr: publishNote, target }),
       });
       setPublishReport(rep);
+      toast({ title: `تم نشر البطاقة ${publishCard.titleAr} بنجاح!` });
       loadCards();
     } catch (err: unknown) {
       toast({
@@ -135,248 +188,800 @@ export default function AdminReferenceCardsPage() {
     }
   };
 
-  const distinctCategories = (
-    allCategories.length > 0
-      ? allCategories
-      : Array.from(new Set(cards.map((c) => c.category).filter(Boolean)))
-  ) as string[];
+  // Export Guide (CSV)
+  const handleExport = () => {
+    const headers = ['الرمز', 'العنوان', 'الفئة', 'الطور', 'التوقيت', 'عدد الخطوات', 'الإصدار', 'حالة النشر'];
+    const rows = cards.map((c) => [
+      c.code || '',
+      `"${(c.titleAr || '').replace(/"/g, '""')}"`,
+      c.category || '',
+      AUDIENCE_NAMES[c.audience] || c.audience,
+      c.timeType || '',
+      c.steps?.length || 0,
+      `v${c.version}`,
+      c.publishedVersion !== null ? `منشور (v${c.publishedVersion})` : 'مسودة',
+    ]);
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dalil-reference-cards-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: 'تم تصدير دليل البطاقات المرجعية بنجاح' });
+  };
 
-  const filterOptions = [
-    { id: 'aud-ALL', label: 'جميع الأطوار', active: audienceFilter === 'ALL' },
-    { id: 'aud-PRIMARY', label: 'الابتدائي', active: audienceFilter === 'PRIMARY' },
-    { id: 'aud-MIDDLE', label: 'المتوسط', active: audienceFilter === 'MIDDLE' },
-    { id: 'aud-SECONDARY', label: 'الثانوي', active: audienceFilter === 'SECONDARY' },
-    ...distinctCategories.map((cat) => ({
-      id: `cat-${cat}`,
-      label: cat,
-      active: categoryFilter === cat,
-    })),
-  ];
+  // Distinct categories available in current cards
+  const distinctCategoryCodes = useMemo(() => {
+    const set = new Set<string>();
+    cards.forEach((c) => {
+      const catCode = getCategoryCode(c);
+      if (catCode) set.add(catCode);
+    });
+    return Array.from(set).sort();
+  }, [cards]);
 
-  const activeFilters = [
-    ...(audienceFilter
-      ? [
-          {
-            id: `aud-${audienceFilter}`,
-            label: AUDIENCE_NAMES[audienceFilter] || audienceFilter,
-          },
-        ]
-      : []),
-    ...(categoryFilter ? [{ id: `cat-${categoryFilter}`, label: categoryFilter }] : []),
-  ];
+  // KPI Metrics Calculation
+  const totalCount = cards.length;
+  const publishedCount = cards.filter((c) => c.publishedVersion !== null).length;
+  const noStepsCount = cards.filter((c) => !c.steps || c.steps.length === 0).length;
+  const draftsCount = cards.filter((c) => c.publishedVersion === null).length;
 
-  const columns: OdooListColumn<CardListItem>[] = [
-    {
-      key: 'code',
-      label: 'الرمز',
-      sortable: true,
-      render: (_val, c) => <span className="font-mono font-semibold text-foreground">{c.code}</span>,
-    },
-    {
-      key: 'titleAr',
-      label: 'العنوان',
-      sortable: true,
-      render: (_val, c) => <span className="font-medium text-foreground">{c.titleAr}</span>,
-    },
-    {
-      key: 'category',
-      label: 'الفئة',
-      sortable: true,
-      render: (_val, c) => <span className="text-muted-foreground">{c.category}</span>,
-    },
-    {
-      key: 'audience',
-      label: 'الطور',
-      render: (_val, c) => (
-        <span className="px-2 py-0.5 rounded text-xs bg-muted border border-border text-muted-foreground">
-          {AUDIENCE_NAMES[c.audience] ?? c.audience}
-        </span>
-      ),
-    },
-    {
-      key: 'timeType',
-      label: 'التوقيت',
-      render: (_val, c) => {
-        const timeLabels: Record<string, { label: string; cls: string }> = {
-          PERMANENT: { label: 'دائم', cls: 'bg-blue-500/10 text-blue-800 border-blue-500/20' },
-          TEMPORARY: { label: 'مؤقت', cls: 'bg-amber-500/10 text-amber-800 border-amber-500/20' },
-          ON_ORDER: { label: 'حسب الطلب', cls: 'bg-purple-500/10 text-purple-800 border-purple-500/20' },
-        };
-        const conf = timeLabels[c.timeType] ?? {
-          label: c.timeType,
-          cls: 'bg-muted text-muted-foreground border-border',
-        };
-        return (
-          <span className={`text-xs px-2 py-0.5 rounded border ${conf.cls} font-medium`}>
-            {conf.label}
-          </span>
-        );
-      },
-    },
-    {
-      key: 'steps',
-      label: 'الخطوات',
-      render: (_val, c) => <span className="text-muted-foreground">{c.steps.length} خطوات</span>,
-    },
-    {
-      key: 'version',
-      label: 'الإصدار',
-      sortable: true,
-      render: (_val, c) => <span className="font-mono text-muted-foreground">v{c.version}</span>,
-    },
-    {
-      key: 'publishedVersion',
-      label: 'حالة النشر',
-      render: (_val, c) => {
-        const hasUnpublished = c.publishedVersion !== null && c.version > c.publishedVersion;
-        return (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {c.publishedVersion === null ? (
-              <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border">
-                مسودة (لم تُنشر)
-              </span>
-            ) : (
-              <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 border border-emerald-500/20">
-                منشور (v{c.publishedVersion})
-              </span>
-            )}
-            {hasUnpublished && (
-              <span className="text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-800 border border-amber-500/20 font-medium">
-                تعديلات غير منشورة
-              </span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'actions',
-      label: 'الإجراءات',
-      render: (_val, c) => (
-        <div className="flex items-center justify-end gap-2">
-          <Link
-            href={`/admin/cards/${c.id}`}
-            className="px-2.5 py-1 border border-input rounded text-xs hover:bg-muted transition-colors"
-          >
-            تعديل
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              const original = cards.find((card) => String(card.id) === c.id);
-              if (original) {
-                setPublishCard(original);
-                setPublishNote('');
-                setPublishReport(null);
-              }
-            }}
-            className="px-2.5 py-1 bg-primary text-primary-foreground rounded text-xs hover:bg-primary/90 transition-colors"
-          >
-            نشر
-          </button>
-          <button
-            type="button"
-            onClick={() => setArchiveCardId(Number(c.id))}
-            className="px-2.5 py-1 text-destructive hover:bg-destructive/10 rounded text-xs transition-colors"
-          >
-            أرشفة
-          </button>
-        </div>
-      ),
-    },
-  ];
+  // Filter & Sort Logic
+  const filteredCards = useMemo(() => {
+    let result = [...cards];
+
+    // KPI quick filter
+    if (kpiFilter === 'PUBLISHED') {
+      result = result.filter((c) => c.publishedVersion !== null);
+    } else if (kpiFilter === 'NO_STEPS') {
+      result = result.filter((c) => !c.steps || c.steps.length === 0);
+    } else if (kpiFilter === 'DRAFTS') {
+      result = result.filter((c) => c.publishedVersion === null);
+    }
+
+    // Category filter
+    if (selectedCategory !== 'ALL') {
+      result = result.filter((c) => getCategoryCode(c) === selectedCategory);
+    }
+
+    // Audience filter
+    if (audienceFilter !== 'ALL') {
+      result = result.filter((c) => c.audience === audienceFilter);
+    }
+
+    // Time Type filter
+    if (timeTypeFilter !== 'ALL') {
+      result = result.filter((c) => c.timeType === timeTypeFilter);
+    }
+
+    // Search query
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      result = result.filter(
+        (c) =>
+          (c.code && c.code.toLowerCase().includes(q)) ||
+          (c.titleAr && c.titleAr.toLowerCase().includes(q)) ||
+          (c.category && c.category.toLowerCase().includes(q)),
+      );
+    }
+
+    // Sorting
+    result.sort((a, b) => {
+      let valA: string | number = '';
+      let valB: string | number = '';
+
+      if (sortBy === 'code') {
+        valA = a.code || '';
+        valB = b.code || '';
+      } else if (sortBy === 'titleAr') {
+        valA = a.titleAr || '';
+        valB = b.titleAr || '';
+      } else if (sortBy === 'category') {
+        valA = a.category || '';
+        valB = b.category || '';
+      } else if (sortBy === 'version') {
+        valA = a.version;
+        valB = b.version;
+      } else {
+        valA = a.id;
+        valB = b.id;
+      }
+
+      if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+      if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    return result;
+  }, [cards, kpiFilter, selectedCategory, audienceFilter, timeTypeFilter, search, sortBy, sortOrder]);
+
+  // Grouped cards when groupByCategory is true
+  const groupedCards = useMemo(() => {
+    if (!groupByCategory) return null;
+    const map = new Map<string, ReferenceCardDto[]>();
+    filteredCards.forEach((c) => {
+      const catCode = getCategoryCode(c);
+      const list = map.get(catCode) || [];
+      list.push(c);
+      map.set(catCode, list);
+    });
+    return map;
+  }, [groupByCategory, filteredCards]);
+
+  const toggleSort = (col: 'code' | 'titleAr' | 'category' | 'version') => {
+    if (sortBy === col) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortOrder('asc');
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      <ControlPanel
-        title="البطاقات المرجعية"
-        subtitle="إدارة ونشر البطاقات المرجعية الرسمية لمستشاري التوجيه."
-        breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'البطاقات المرجعية' }]}
-        primaryAction={{ label: '+ بطاقة مرجعية جديدة', href: '/admin/cards/new' }}
-        searchPlaceholder="بحث في البطاقات المرجعية أو الرمز أو الفئة..."
-        searchQuery={search}
-        onSearchChange={setSearch}
-        filterOptions={filterOptions}
-        onFilterToggle={(id) => {
-          if (id.startsWith('aud-')) {
-            const aud = id.replace('aud-', '');
-            setAudienceFilter((prev) => (prev === aud ? '' : aud));
-          } else if (id.startsWith('cat-')) {
-            const cat = id.replace('cat-', '');
-            setCategoryFilter((prev) => (prev === cat ? '' : cat));
-          }
-        }}
-        groupByOptions={[
-          { id: 'audience', label: 'الطور المستهدف', active: groupByAudience },
-        ]}
-        onGroupByToggle={(id) => {
-          if (id === 'audience') setGroupByAudience((prev) => !prev);
-        }}
-        activeFilters={activeFilters}
-        onFilterRemove={(id) => {
-          if (id.startsWith('aud-')) setAudienceFilter('');
-          else if (id.startsWith('cat-')) setCategoryFilter('');
-        }}
-      />
-
-      {msg && (
-        <div
-          role="alert"
-          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
-            msg.type === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)} className="font-bold">
-            ×
-          </button>
+    <div className="space-y-6 text-right pb-16" dir="rtl">
+      {/* 1. Header (Matching Design) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+            <Link href="/admin" className="hover:text-foreground transition-colors">
+              الإدارة
+            </Link>
+            <span>/</span>
+            <span className="text-foreground font-medium">البطاقات المرجعية</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            البطاقات المرجعية
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            إدارة ونشر البطاقات المرجعية الرسمية لمستشاري التوجيه وضبط خطواتها الإجرائية
+          </p>
         </div>
-      )}
 
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Download className="size-3.5 text-muted-foreground" />
+            <span>تصدير الدليل</span>
+          </button>
+
+          <Link
+            href="/admin/cards/new"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="size-4" />
+            <span>بطاقة مرجعية جديدة</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* 2. KPI Metrics Cards (4 in a row) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Total Cards */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setKpiFilter('ALL')}
+          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter('ALL')}
+          className={cn(
+            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
+            kpiFilter === 'ALL'
+              ? 'border-primary ring-2 ring-primary/10 bg-primary/5'
+              : 'border-border/80 hover:border-border',
+          )}
+        >
+          <div>
+            <span className="text-xs font-semibold text-muted-foreground block mb-1">
+              إجمالي البطاقات
+            </span>
+            <span className="text-3xl font-extrabold text-foreground tabular-nums">
+              {totalCount}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground bg-muted/40 px-2 py-1 rounded-lg border border-border/50">
+            <span className="size-2 rounded-full bg-primary" />
+            <span>الكل</span>
+          </div>
+        </div>
+
+        {/* Card 2: Published Cards */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setKpiFilter(kpiFilter === 'PUBLISHED' ? 'ALL' : 'PUBLISHED')}
+          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter(kpiFilter === 'PUBLISHED' ? 'ALL' : 'PUBLISHED')}
+          className={cn(
+            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
+            kpiFilter === 'PUBLISHED'
+              ? 'border-emerald-500 ring-2 ring-emerald-500/10 bg-emerald-500/5'
+              : 'border-border/80 hover:border-border',
+          )}
+        >
+          <div>
+            <span className="text-xs font-semibold text-muted-foreground block mb-1">
+              بطاقات منشورة
+            </span>
+            <span className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              {publishedCount}
+            </span>
+          </div>
+          <div className="size-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <CheckCircle2 className="size-5" />
+          </div>
+        </div>
+
+        {/* Card 3: Without Steps */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setKpiFilter(kpiFilter === 'NO_STEPS' ? 'ALL' : 'NO_STEPS')}
+          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter(kpiFilter === 'NO_STEPS' ? 'ALL' : 'NO_STEPS')}
+          className={cn(
+            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
+            kpiFilter === 'NO_STEPS'
+              ? 'border-amber-500 ring-2 ring-amber-500/10 bg-amber-500/5'
+              : 'border-border/80 hover:border-border',
+          )}
+        >
+          <div>
+            <span className="text-xs font-semibold text-muted-foreground block mb-1">
+              بدون خطوات إجرائية
+            </span>
+            <span className="text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+              {noStepsCount}
+            </span>
+          </div>
+          <div className="size-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <ListTree className="size-5" />
+          </div>
+        </div>
+
+        {/* Card 4: Drafts & Archived */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setKpiFilter(kpiFilter === 'DRAFTS' ? 'ALL' : 'DRAFTS')}
+          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter(kpiFilter === 'DRAFTS' ? 'ALL' : 'DRAFTS')}
+          className={cn(
+            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
+            kpiFilter === 'DRAFTS'
+              ? 'border-slate-500 ring-2 ring-slate-500/10 bg-muted/40'
+              : 'border-border/80 hover:border-border',
+          )}
+        >
+          <div>
+            <span className="text-xs font-semibold text-muted-foreground block mb-1">
+              مسودات ومؤرشفة
+            </span>
+            <span className="text-3xl font-extrabold text-foreground tabular-nums">
+              {draftsCount}
+            </span>
+          </div>
+          <div className="size-9 rounded-xl bg-muted text-muted-foreground flex items-center justify-center">
+            <Archive className="size-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Filter & Control Toolbar */}
+      <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        {/* Right side: Search & Category Pills */}
+        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+          {/* Search Box */}
+          <div className="flex items-center h-9 rounded-xl border border-input bg-background px-3 shadow-2xs focus-within:ring-2 focus-within:ring-ring w-full sm:w-64 md:w-72 transition">
+            <Search className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0 me-2.5 pointer-events-none" />
+            <input
+              type="text"
+              role="searchbox"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="بحث في البطاقات المرجعية أو الرمز أو الفئة..."
+              className="w-full h-full bg-transparent border-0 p-0 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="h-4 w-4 rounded flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 ms-1"
+              >
+                <X className="size-3" />
+              </button>
+            )}
+          </div>
+
+          {/* Category Quick Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('ALL')}
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-2xs',
+                selectedCategory === 'ALL'
+                  ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground'
+                  : 'bg-muted/40 hover:bg-muted text-muted-foreground',
+              )}
+            >
+              الكل
+            </button>
+            {distinctCategoryCodes.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(selectedCategory === cat ? 'ALL' : cat)}
+                className={cn(
+                  'px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition shadow-2xs',
+                  selectedCategory === cat
+                    ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground'
+                    : 'bg-muted/40 hover:bg-muted text-muted-foreground',
+                )}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Left side: Dropdown Selects & View Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Audience Filter */}
+          <select
+            value={audienceFilter}
+            onChange={(e) => setAudienceFilter(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-input bg-card text-xs font-semibold text-foreground hover:bg-muted/40 transition shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+          >
+            <option value="ALL">كل الأطوار</option>
+            <option value="SECONDARY">ثانوي</option>
+            <option value="MIDDLE">متوسط</option>
+            <option value="PRIMARY">ابتدائي</option>
+          </select>
+
+          {/* TimeType Filter */}
+          <select
+            value={timeTypeFilter}
+            onChange={(e) => setTimeTypeFilter(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-input bg-card text-xs font-semibold text-foreground hover:bg-muted/40 transition shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+          >
+            <option value="ALL">كل التوقيتات</option>
+            <option value={TimeType.PERMANENT}>دائم (طوال السنة)</option>
+            <option value={TimeType.TEMPORARY}>مؤقت (محدد بزمن)</option>
+            <option value={TimeType.ON_ORDER}>حسب الطلب</option>
+          </select>
+
+          {/* Group by category toggle */}
+          <button
+            type="button"
+            onClick={() => setGroupByCategory((prev) => !prev)}
+            className={cn(
+              'inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-input text-xs font-semibold transition shadow-2xs',
+              groupByCategory
+                ? 'bg-primary/10 text-primary border-primary/30 font-bold'
+                : 'bg-card text-foreground hover:bg-muted/40',
+            )}
+          >
+            <Layers className="size-3.5 text-muted-foreground" />
+            <span className="hidden sm:inline">تجميع حسب الفئة</span>
+          </button>
+
+          {/* View mode switcher */}
+          <div className="flex items-center rounded-xl border border-input bg-muted/30 p-0.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-label="عرض جدولي"
+              className={cn(
+                'p-1.5 rounded-lg transition',
+                viewMode === 'list'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <List className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-label="عرض شبكي"
+              className={cn(
+                'p-1.5 rounded-lg transition',
+                viewMode === 'grid'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <LayoutGrid className="size-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Table / Content Section */}
       {loading ? (
-        <div className="p-12 text-center text-muted-foreground text-sm">
+        <div className="p-16 text-center text-muted-foreground text-sm bg-card rounded-2xl border border-border/80">
           جاري تحميل البطاقات المرجعية…
         </div>
-      ) : cards.length === 0 ? (
+      ) : filteredCards.length === 0 ? (
         <OdooEmptyState
           title="لا توجد بطاقات مرجعية مطابقة."
           description="قم بتعديل شروط البحث أو الفلاتر، أو أنشئ بطاقة مرجعية جديدة."
           actionLabel="+ بطاقة مرجعية جديدة"
           onAction={() => window.location.assign('/admin/cards/new')}
         />
+      ) : viewMode === 'list' ? (
+        <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-right border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground text-[11px] font-bold">
+                  <th
+                    scope="col"
+                    onClick={() => toggleSort('code')}
+                    className="py-3 px-4 cursor-pointer hover:text-foreground transition select-none w-32"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>الرمز</span>
+                      <ArrowUpDown className="size-3 opacity-60" />
+                    </div>
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => toggleSort('titleAr')}
+                    className="py-3 px-4 cursor-pointer hover:text-foreground transition select-none min-w-[240px]"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>العنوان</span>
+                      <ArrowUpDown className="size-3 opacity-60" />
+                    </div>
+                  </th>
+                  <th
+                    scope="col"
+                    onClick={() => toggleSort('category')}
+                    className="py-3 px-4 cursor-pointer hover:text-foreground transition select-none w-24 text-center"
+                  >
+                    <div className="flex items-center justify-center gap-1.5">
+                      <span>الفئة</span>
+                      <ArrowUpDown className="size-3 opacity-60" />
+                    </div>
+                  </th>
+                  <th scope="col" className="py-3 px-4 text-center w-28">
+                    الطور
+                  </th>
+                  <th scope="col" className="py-3 px-4 text-center w-28">
+                    التوقيت
+                  </th>
+                  <th scope="col" className="py-3 px-4 text-center w-28">
+                    الخطوات
+                  </th>
+                  <th scope="col" className="py-3 px-4 text-center w-36">
+                    حالة النشر والإصدار
+                  </th>
+                  <th scope="col" className="py-3 px-4 text-center w-36">
+                    الإجراءات
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {filteredCards.map((card) => {
+                  const catCode = getCategoryCode(card);
+                  const catColors = CATEGORY_COLORS[catCode] || {
+                    bg: 'bg-muted/40',
+                    text: 'text-foreground',
+                    border: 'border-border',
+                  };
+                  const isPublished = card.publishedVersion !== null;
+                  const stepsCount = card.steps?.length || 0;
+
+                  return (
+                    <tr
+                      key={card.id}
+                      className="hover:bg-muted/30 transition-colors group/row"
+                    >
+                      {/* 1. Code */}
+                      <td className="py-3.5 px-4 font-mono font-bold text-foreground whitespace-nowrap">
+                        <span className="px-2.5 py-1 rounded-lg border border-border/70 font-mono text-xs font-bold text-foreground bg-muted/20">
+                          {card.code || '—'}
+                        </span>
+                      </td>
+
+                      {/* 2. Title */}
+                      <td className="py-3.5 px-4">
+                        <Link
+                          href={`/admin/cards/${card.id}`}
+                          className="font-bold text-xs text-foreground hover:text-primary transition-colors line-clamp-2 leading-relaxed"
+                        >
+                          {card.titleAr}
+                        </Link>
+                      </td>
+
+                      {/* 3. Category Code */}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <span
+                          className={cn(
+                            'px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold border inline-block',
+                            catColors.bg,
+                            catColors.text,
+                            catColors.border,
+                          )}
+                        >
+                          {catCode}
+                        </span>
+                      </td>
+
+                      {/* 4. Audience */}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <span className="text-xs text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-md border border-border/50">
+                          {AUDIENCE_NAMES[card.audience] || card.audience}
+                        </span>
+                      </td>
+
+                      {/* 5. Time Type */}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        {card.timeType === TimeType.TEMPORARY ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80">
+                            <Clock className="size-3" />
+                            <span>مؤقت</span>
+                          </span>
+                        ) : card.timeType === TimeType.PERMANENT ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80">
+                            <InfinityIcon className="size-3" />
+                            <span>دائم</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80">
+                            <span>حسب الطلب</span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 6. Steps Count */}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        {stepsCount === 0 ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border border-dashed border-amber-300 bg-amber-50/50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                            <span className="size-1.5 rounded-full bg-amber-500" />
+                            <span>0 خطوات</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <ListTree className="size-3" />
+                            <span>
+                              {stepsCount} {stepsCount === 1 ? 'خطوة' : 'خطوات'}
+                            </span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 7. Publication Status & Version */}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        {isPublished ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
+                            <span className="size-1.5 rounded-full bg-emerald-500" />
+                            <span>منشور</span>
+                            <span className="font-mono text-[10px] opacity-75">
+                              v{card.publishedVersion || card.version}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold">
+                            <span className="size-1.5 rounded-full bg-amber-500" />
+                            <span>مسودة</span>
+                            <span className="font-mono text-[10px] opacity-75">
+                              v{card.version}
+                            </span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 8. Actions */}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1.5">
+                          {/* Main Action Button */}
+                          {!isPublished ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPublishCard(card);
+                                setPublishNote('');
+                                setPublishReport(null);
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition shadow-2xs"
+                            >
+                              <Send className="size-3" />
+                              <span>نشر</span>
+                            </button>
+                          ) : (
+                            <Link
+                              href={`/admin/cards/${card.id}`}
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-input bg-card hover:bg-muted text-foreground text-xs font-semibold transition shadow-2xs"
+                            >
+                              <Edit3 className="size-3 text-muted-foreground" />
+                              <span>تعديل</span>
+                            </Link>
+                          )}
+
+                          {/* More Options Dropdown */}
+                          <DropdownMenu dir="rtl">
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label="خيارات إضافية"
+                                className="h-7 w-7 rounded-lg border border-input bg-card hover:bg-muted flex items-center justify-center text-muted-foreground transition shadow-2xs"
+                              >
+                                <MoreHorizontal className="size-3.5" />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 text-right">
+                              {!isPublished ? (
+                                <DropdownMenuItem asChild>
+                                  <Link
+                                    href={`/admin/cards/${card.id}`}
+                                    className="flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Edit3 className="size-3.5 text-muted-foreground" />
+                                    <span>تعديل البطاقة</span>
+                                  </Link>
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setPublishCard(card);
+                                    setPublishNote('');
+                                    setPublishReport(null);
+                                  }}
+                                  className="flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Send className="size-3.5 text-muted-foreground" />
+                                  <span>إعادة النشر / تحديث</span>
+                                </DropdownMenuItem>
+                              )}
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem
+                                onClick={() => setArchiveCardId(card.id)}
+                                className="flex items-center gap-2 text-destructive focus:text-destructive cursor-pointer"
+                              >
+                                <Trash2 className="size-3.5" />
+                                <span>أرشفة البطاقة</span>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
-        <OdooListView<CardListItem>
-          columns={columns}
-          data={cards.map((c) => ({ ...c, id: String(c.id) }))}
-          sortBy={sortBy}
-          sortOrder={sortOrder}
-          onSort={(col, dir) => {
-            setSortBy(col);
-            setSortOrder(dir);
-          }}
-          emptyMessage="لا توجد بطاقات مرجعية مسجلة."
-        />
+        /* Grid / Cards View */
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredCards.map((card) => {
+            const catCode = getCategoryCode(card);
+            const catColors = CATEGORY_COLORS[catCode] || {
+              bg: 'bg-muted/40',
+              text: 'text-foreground',
+              border: 'border-border',
+            };
+            const isPublished = card.publishedVersion !== null;
+            const stepsCount = card.steps?.length || 0;
+
+            return (
+              <div
+                key={card.id}
+                className="p-5 rounded-2xl border border-border/80 bg-card hover:border-primary/40 transition shadow-2xs flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-3">
+                  {/* Top Bar: Code & Status */}
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-0.5 rounded-lg border border-border/70 font-mono text-xs font-bold text-foreground bg-muted/20">
+                      {card.code || '—'}
+                    </span>
+                    {isPublished ? (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 text-xs font-semibold">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        <span>منشور</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 text-xs font-semibold">
+                        <span className="size-1.5 rounded-full bg-amber-500" />
+                        <span>مسودة</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Title */}
+                  <Link
+                    href={`/admin/cards/${card.id}`}
+                    className="font-bold text-sm text-foreground hover:text-primary transition-colors line-clamp-2 block leading-snug"
+                  >
+                    {card.titleAr}
+                  </Link>
+
+                  {/* Badges: Category & Audience */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span
+                      className={cn(
+                        'px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border',
+                        catColors.bg,
+                        catColors.text,
+                        catColors.border,
+                      )}
+                    >
+                      {catCode}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-md border border-border/50">
+                      {AUDIENCE_NAMES[card.audience] || card.audience}
+                    </span>
+                    {card.timeType === TimeType.TEMPORARY ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80">
+                        <Clock className="size-3" />
+                        <span>مؤقت</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80">
+                        <InfinityIcon className="size-3" />
+                        <span>دائم</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Footer: Steps & Action */}
+                <div className="pt-3 border-t border-border/60 flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">
+                    {stepsCount} {stepsCount === 1 ? 'خطوة' : 'خطوات'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      href={`/admin/cards/${card.id}`}
+                      className="px-3 py-1 rounded-lg border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground transition"
+                    >
+                      تعديل
+                    </Link>
+                    {!isPublished && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPublishCard(card);
+                          setPublishNote('');
+                          setPublishReport(null);
+                        }}
+                        className="px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition"
+                      >
+                        نشر
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      {/* Archive Confirm Dialog */}
+      {/* 5. Archive Confirm Dialog */}
       <OdooConfirmDialog
         open={archiveCardId !== null}
         onOpenChange={(open) => {
           if (!open) setArchiveCardId(null);
         }}
         variant="danger"
-        title="تأكيد أرشفة البطاقة"
-        description="هل أنت متأكد من أرشفة هذه البطاقة؟ لن تظهر بعد الآن في القائمة النشطة."
+        title="تأكيد أرشفة البطاقة المرجعية"
+        description="هل أنت متأكد من رغبتك في أرشفة هذه البطاقة؟ ستتم إزالتها من الدليل النشط ويمكن استرجاعها لاحقاً."
         confirmLabel={archiving ? 'جاري الأرشفة…' : 'تأكيد الأرشفة'}
         onConfirm={handleArchive}
       />
 
-      {/* Publish Modal */}
+      {/* 6. Publish Modal */}
       {publishCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-right" dir="rtl">
             {/* Header */}
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">

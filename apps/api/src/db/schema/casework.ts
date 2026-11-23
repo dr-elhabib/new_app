@@ -18,6 +18,7 @@ import {
 import type {
   DiagnosisSnapshot,
   DiagnosisSupport,
+  InterviewActivityLogItem,
   InterviewKind,
   InterviewOutcome,
   InterviewStatus,
@@ -213,6 +214,8 @@ export const interviews = pgTable(
     confidentialNotes: text('confidential_notes'),
     outcome: varchar('outcome', { length: 20 }).$type<InterviewOutcome>(),
     nextStep: text('next_step'),
+    durationSeconds: integer('duration_seconds').notNull().default(0),
+    activityLogs: jsonb('activity_logs').$type<InterviewActivityLogItem[]>().default([]),
     followUpId: integer('follow_up_id').references((): AnyPgColumn => followUps.id, {
       onDelete: 'set null',
     }),

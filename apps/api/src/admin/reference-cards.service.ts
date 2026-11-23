@@ -12,6 +12,8 @@ import {
   type PublicationTarget,
   type PublishReport,
   type ReferenceCardDto,
+  SchoolType,
+  type SchoolTypeOrAll,
   type SubObjectiveDto,
   type TcCategoryDto,
   type UpdateCardInput,
@@ -148,13 +150,29 @@ export class ReferenceCardsService {
       );
     }
 
+    const code =
+      input.code?.trim() ||
+      (await this.generateNextCode({
+        categoryId: input.categoryId,
+        category: input.category,
+        audience: input.audience,
+      }));
+
     const result = await this.db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(referenceCards)
+        .where(and(eq(referenceCards.code, code), isNull(referenceCards.archivedAt)));
+      if (existing) {
+        throw new AppError(ErrorCode.CONFLICT, { details: { code } });
+      }
+
       const timeType = input.timeType ?? (input.isPermanent ? 'PERMANENT' : 'TEMPORARY');
       const isPermanent = timeType === 'PERMANENT' || !!input.isPermanent;
       const [card] = await tx
         .insert(referenceCards)
         .values({
-          code: input.code,
+          code,
           titleAr: input.titleAr,
           category: input.category ?? '',
           categoryId: input.categoryId ?? null,
@@ -266,6 +284,16 @@ export class ReferenceCardsService {
         throw new AppError(ErrorCode.NOT_FOUND);
       }
 
+      if (input.code && input.code !== card.code) {
+        const [existing] = await tx
+          .select()
+          .from(referenceCards)
+          .where(and(eq(referenceCards.code, input.code), isNull(referenceCards.archivedAt)));
+        if (existing) {
+          throw new AppError(ErrorCode.CONFLICT, { details: { code: input.code } });
+        }
+      }
+
       // Any edit after a publish bumps version to publishedVersion + 1 once
       let newVersion = card.version;
       if (card.publishedVersion !== null) {
@@ -278,6 +306,7 @@ export class ReferenceCardsService {
       const [updated] = await tx
         .update(referenceCards)
         .set({
+          ...(input.code !== undefined ? { code: input.code } : {}),
           titleAr: input.titleAr,
           ...(input.category !== undefined ? { category: input.category } : {}),
           ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
@@ -708,5 +737,73 @@ export class ReferenceCardsService {
         archivedAt: ot.archivedAt ? ot.archivedAt.toISOString() : null,
       })),
     };
+  }
+
+  async generateNextCode(options?: {
+    categoryId?: number;
+    category?: string;
+    audience?: SchoolTypeOrAll;
+  }): Promise<string> {
+    let catCode = 'TCE';
+    if (options?.categoryId) {
+      const [cat] = await this.db
+        .select()
+        .from(tcCategories)
+        .where(eq(tcCategories.id, options.categoryId));
+      if (cat?.code) {
+        catCode = cat.code;
+      } else if (cat?.nameAr) {
+        catCode = this.resolveCategoryCodeFromName(cat.nameAr);
+      }
+    } else if (options?.category) {
+      catCode = this.resolveCategoryCodeFromName(options.category);
+    }
+
+    const catUpper = catCode.trim().toUpperCase();
+    const catPrefix = catUpper.startsWith('TC') ? catUpper : `TC${catUpper}`;
+
+    let audLetter = 'S';
+    if (options?.audience === SchoolType.PRIMARY) audLetter = 'P';
+    else if (options?.audience === SchoolType.MIDDLE) audLetter = 'M';
+    else if (options?.audience === SchoolType.SECONDARY) audLetter = 'S';
+    else if (options?.audience === 'ALL') audLetter = 'A';
+
+    const prefix = `${catPrefix}${audLetter}`;
+
+    const matching = await this.db
+      .select({ code: referenceCards.code })
+      .from(referenceCards)
+      .where(
+        and(
+          isNull(referenceCards.archivedAt),
+          ilike(referenceCards.code, `${prefix}-%`),
+        ),
+      );
+
+    let maxNum = 0;
+    const re = new RegExp(`^${prefix}-(\\d+)$`, 'i');
+    for (const row of matching) {
+      const match = row.code.match(re);
+      if (match && match[1]) {
+        const num = parseInt(match[1], 10);
+        if (num > maxNum) maxNum = num;
+      }
+    }
+
+    const nextNum = maxNum + 1;
+    return `${prefix}-${String(nextNum).padStart(3, '0')}`;
+  }
+
+  private resolveCategoryCodeFromName(name: string): string {
+    const trimmed = (name || '').trim();
+    if (trimmed.includes('تقييم') || trimmed.toUpperCase().includes('EVAL')) return 'TCE';
+    if (trimmed.includes('توجيه') || trimmed.toUpperCase().includes('ORIENT')) return 'TC0';
+    if (trimmed.includes('إعلام') || trimmed.includes('اعلام') || trimmed.toUpperCase().includes('INFO')) return 'TCI';
+    if (trimmed.includes('إرشاد') || trimmed.includes('ارشاد') || trimmed.includes('متابعة') || trimmed.toUpperCase().includes('GUID')) return 'TCG';
+    if (trimmed.includes('توثيق') || trimmed.toUpperCase().includes('REPORT') || trimmed.toUpperCase().includes('PRINT')) return 'TCP';
+    if (trimmed.includes('دراسات') || trimmed.toUpperCase().includes('ETUDE')) return 'TCT';
+    if (trimmed.includes('تسجيل') || trimmed.toUpperCase().includes('RECORD')) return 'TCR';
+    if (trimmed.includes('نشاطات') || trimmed.toUpperCase().includes('DIVERS')) return 'TCD';
+    return 'TCE';
   }
 }

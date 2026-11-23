@@ -18,7 +18,7 @@ import {
   type SupportStudentDto,
   type UpdateDiagnosisInput,
 } from '@oriachad/shared';
-import { and, asc, desc, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
 import { DiagnosisResourcesService } from '../admin/diagnosis-resources.service';
 import type { OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
@@ -149,6 +149,90 @@ export class DiagnosesService {
       categoryAr: row.categoryAr,
       supports: row.supports ?? [],
       ...resources,
+      diagnosisIds: [row.id],
+      items: [
+        {
+          id: row.id,
+          titleAr: row.titleAr,
+          categoryAr: row.categoryAr,
+          supportStudents: resources.supportStudents,
+          supportCounselors: resources.supportCounselors,
+          requiredProcedures: resources.requiredProcedures,
+          directionSheds: resources.directionSheds,
+        },
+      ],
+    };
+  }
+
+  async snapshotMultiple(diagnosisIds: number[]): Promise<DiagnosisSnapshot | null> {
+    if (!diagnosisIds || diagnosisIds.length === 0) return null;
+    if (diagnosisIds.length === 1) return this.snapshot(diagnosisIds[0]!);
+
+    const rows = await this.db
+      .select()
+      .from(diagnoses)
+      .where(and(inArray(diagnoses.id, diagnosisIds), isNull(diagnoses.archivedAt)));
+
+    if (rows.length === 0) return null;
+
+    const first = rows[0]!;
+    const allSupports: DiagnosisSupport[] = [];
+    const supportStudents: SupportStudentDto[] = [];
+    const supportCounselors: SupportCounselorDto[] = [];
+    const requiredProcedures: RequiredProcedureDto[] = [];
+    const directionSheds: DirectionShedDto[] = [];
+    const items: Array<{
+      id: number;
+      titleAr: string;
+      categoryAr: string;
+      supportStudents: SupportStudentDto[];
+      supportCounselors: SupportCounselorDto[];
+      requiredProcedures: RequiredProcedureDto[];
+      directionSheds: DirectionShedDto[];
+    }> = [];
+
+    for (const r of rows) {
+      (r.supports ?? []).forEach((s) => {
+        if (!allSupports.some((existing) => existing.key === s.key)) {
+          allSupports.push(s);
+        }
+      });
+      const resources = await this.resourcesService.getResourcesForDiagnosis(r.id);
+      items.push({
+        id: r.id,
+        titleAr: r.titleAr,
+        categoryAr: r.categoryAr,
+        supportStudents: resources.supportStudents,
+        supportCounselors: resources.supportCounselors,
+        requiredProcedures: resources.requiredProcedures,
+        directionSheds: resources.directionSheds,
+      });
+      resources.supportStudents.forEach((res) => {
+        if (!supportStudents.some((e) => e.id === res.id)) supportStudents.push(res);
+      });
+      resources.supportCounselors.forEach((res) => {
+        if (!supportCounselors.some((e) => e.id === res.id)) supportCounselors.push(res);
+      });
+      resources.requiredProcedures.forEach((res) => {
+        if (!requiredProcedures.some((e) => e.id === res.id)) requiredProcedures.push(res);
+      });
+      resources.directionSheds.forEach((res) => {
+        if (!directionSheds.some((e) => e.id === res.id)) directionSheds.push(res);
+      });
+    }
+
+    return {
+      id: first.id,
+      version: first.version,
+      titleAr: rows.map((r) => r.titleAr).join(' • '),
+      categoryAr: first.categoryAr,
+      supports: allSupports,
+      supportStudents,
+      supportCounselors,
+      requiredProcedures,
+      directionSheds,
+      diagnosisIds: rows.map((r) => r.id),
+      items,
     };
   }
 

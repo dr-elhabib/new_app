@@ -146,7 +146,9 @@ export default function InterviewsListPage() {
 
   // Diagnosis & Followup
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
+  const [newDiagnosisCategory, setNewDiagnosisCategory] = useState<string>('');
   const [newDiagnosisId, setNewDiagnosisId] = useState<number | ''>('');
+  const [newDiagnosisIds, setNewDiagnosisIds] = useState<number[]>([]);
   const [followUps, setFollowUps] = useState<FollowUpRow[]>([]);
   const [newFollowUpId, setNewFollowUpId] = useState<number | ''>('');
 
@@ -254,30 +256,33 @@ export default function InterviewsListPage() {
     );
   }, [classesList, groups, groupSearch]);
 
-  const diagnosisOptions: SearchSelectionOption[] = useMemo(
-    () =>
-      diagnoses.map((d) => ({
-        value: d.id,
-        label: d.titleAr,
-        description: d.categoryAr,
-        badge: d.categoryAr,
-        badgeTone: 'purple' as const,
-        icon: <Stethoscope className="size-4 text-purple-600 shrink-0" />,
-        raw: d,
-      })),
-    [diagnoses],
-  );
-
   const diagnosisCategories = useMemo(() => {
-    const cats = Array.from(new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean)));
-    if (cats.length <= 1) return undefined;
-    return cats.map((cat) => ({
-      key: cat,
-      label: cat,
-      filter: (opt: SearchSelectionOption) =>
-        (opt.raw as DiagnosisView)?.categoryAr === cat || opt.description === cat,
-    }));
+    return Array.from(new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean)));
   }, [diagnoses]);
+
+  const diagnosisCategoryOptions: SearchSelectionOption[] = useMemo(() => {
+    return diagnosisCategories.map((cat) => ({
+      value: cat,
+      label: cat,
+      icon: <Stethoscope className="size-4 text-blue-600 shrink-0" />,
+    }));
+  }, [diagnosisCategories]);
+
+  const filteredManifestationOptions: SearchSelectionOption[] = useMemo(() => {
+    const list = newDiagnosisCategory
+      ? diagnoses.filter((d) => d.categoryAr === newDiagnosisCategory)
+      : diagnoses;
+
+    return list.map((d) => ({
+      value: d.id,
+      label: d.titleAr,
+      description: d.descriptionAr ?? d.categoryAr,
+      badge: d.categoryAr,
+      badgeTone: 'purple' as const,
+      icon: <Stethoscope className="size-4 text-purple-600 shrink-0" />,
+      raw: d,
+    }));
+  }, [diagnoses, newDiagnosisCategory]);
 
   const handleFollowUpChange = (fuId: number | '') => {
     setNewFollowUpId(fuId);
@@ -301,6 +306,9 @@ export default function InterviewsListPage() {
       }
       if (fu.diagnosisId) {
         setNewDiagnosisId(fu.diagnosisId);
+        setNewDiagnosisIds([fu.diagnosisId]);
+        const matchedDiag = diagnoses.find((d) => d.id === fu.diagnosisId);
+        if (matchedDiag) setNewDiagnosisCategory(matchedDiag.categoryAr);
       }
     }
   };
@@ -322,7 +330,9 @@ export default function InterviewsListPage() {
     setSelectedGroupTitle('');
     setGroupSearch('');
     setGroupDropdownOpen(false);
+    setNewDiagnosisCategory('');
     setNewDiagnosisId('');
+    setNewDiagnosisIds([]);
     setNewFollowUpId('');
   };
 
@@ -372,7 +382,13 @@ export default function InterviewsListPage() {
           studentId: newKind === 'INDIVIDUAL' ? newStudentId : null,
           groupId: finalGroupId,
           studentIds: members,
-          diagnosisId: newDiagnosisId === '' ? null : newDiagnosisId,
+          diagnosisId:
+            newDiagnosisIds.length > 0
+              ? newDiagnosisIds[0]!
+              : newDiagnosisId === ''
+                ? null
+                : newDiagnosisId,
+          diagnosisIds: newDiagnosisIds,
           followUpId: newFollowUpId === '' ? null : Number(newFollowUpId),
           scheduledAt: scheduledAtIso,
           notes: notesToSave,
@@ -508,7 +524,7 @@ export default function InterviewsListPage() {
         {/* Card 1: إجمالي المقابلات (Far Right in RTL) */}
         <div
           onClick={() => setStatusFilter('ALL')}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-slate-300 ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-colors hover:border-slate-300 ${
             statusFilter === 'ALL' ? 'border-slate-800 ring-1 ring-slate-800/10' : 'border-slate-200/80'
           }`}
         >
@@ -530,7 +546,7 @@ export default function InterviewsListPage() {
         {/* Card 2: جارية الآن */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS')}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-sky-300 ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-colors hover:border-sky-300 ${
             statusFilter === 'IN_PROGRESS' ? 'border-sky-500 ring-1 ring-sky-200 bg-sky-50/20' : 'border-slate-200/80'
           }`}
         >
@@ -548,7 +564,7 @@ export default function InterviewsListPage() {
         {/* Card 3: مبرمجة */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'SCHEDULED' ? 'ALL' : 'SCHEDULED')}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-amber-300 ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-colors hover:border-amber-300 ${
             statusFilter === 'SCHEDULED' ? 'border-amber-500 ring-1 ring-amber-200 bg-amber-50/20' : 'border-slate-200/80'
           }`}
         >
@@ -566,7 +582,7 @@ export default function InterviewsListPage() {
         {/* Card 4: منجزة وموثقة */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'DONE' ? 'ALL' : 'DONE')}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-all hover:border-emerald-300 ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition-colors hover:border-emerald-300 ${
             statusFilter === 'DONE' ? 'border-emerald-500 ring-1 ring-emerald-200 bg-emerald-50/20' : 'border-slate-200/80'
           }`}
         >
@@ -621,7 +637,7 @@ export default function InterviewsListPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setQuickFilter(tab.id)}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     quickFilter === tab.id
                       ? 'bg-[#1E293B] text-white shadow-xs'
                       : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0] hover:text-[#0F172A]'
@@ -987,7 +1003,7 @@ export default function InterviewsListPage() {
                         setNewKind('INDIVIDUAL');
                         setNewFollowUpId('');
                       }}
-                      className={`cursor-pointer rounded-2xl border p-3.5 transition-all flex items-center justify-between ${
+                      className={`cursor-pointer rounded-2xl border p-3.5 transition-colors flex items-center justify-between ${
                         newKind === 'INDIVIDUAL'
                           ? 'border-[#1E293B] bg-white ring-1 ring-[#1E293B] shadow-xs'
                           : 'border-slate-200 bg-white hover:border-slate-300'
@@ -1021,7 +1037,7 @@ export default function InterviewsListPage() {
                         setNewKind('GROUP');
                         setNewFollowUpId('');
                       }}
-                      className={`cursor-pointer rounded-2xl border p-3.5 transition-all flex items-center justify-between ${
+                      className={`cursor-pointer rounded-2xl border p-3.5 transition-colors flex items-center justify-between ${
                         newKind === 'GROUP'
                           ? 'border-[#1E293B] bg-white ring-1 ring-[#1E293B] shadow-xs'
                           : 'border-slate-200 bg-white hover:border-slate-300'
@@ -1319,20 +1335,67 @@ export default function InterviewsListPage() {
                     <span className="text-blue-600 text-sm">•</span> التفاصيل والبرمجة
                   </div>
 
-                  {/* التشخيص */}
+                  {/* 1. اختيار التشخيص (المجال) */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-slate-700">التشخيص (اختياري)</label>
+                    <label className="block text-xs font-semibold text-slate-700">التشخيص (المجال)</label>
                     <SearchSelection
                       mode="single"
                       variant="dropdown"
-                      value={newDiagnosisId === '' ? undefined : newDiagnosisId}
-                      onChange={(val) => setNewDiagnosisId(val ? Number(val) : '')}
-                      options={diagnosisOptions}
-                      categories={diagnosisCategories}
-                      placeholder="— بلا تشخيص —"
-                      searchPlaceholder="ابحث في دليل التشخيصات (بالعنوان أو الفئة)..."
+                      value={newDiagnosisCategory}
+                      onChange={(val) => {
+                        const cat = val ? String(val) : '';
+                        setNewDiagnosisCategory(cat);
+                        const validIds = newDiagnosisIds.filter((id) => {
+                          const d = diagnoses.find((item) => item.id === id);
+                          return d && d.categoryAr === cat;
+                        });
+                        setNewDiagnosisIds(validIds);
+                        setNewDiagnosisId(validIds.length > 0 ? validIds[0]! : '');
+                      }}
+                      options={diagnosisCategoryOptions}
+                      placeholder="ابحث واختر التشخيص..."
+                      searchPlaceholder="ابحث في قائمة التشخيصات..."
                       clearable={true}
                       emptyText="لا توجد تشخيصات متاحة"
+                      noResultsText="لا توجد نتائج مطابقة للبحث"
+                    />
+                  </div>
+
+                  {/* 2. مظاهر التشخيص المتفرعة منه */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      مظاهر التشخيص المتفرعة منه (اختياري)
+                    </label>
+                    <SearchSelection
+                      mode="multiple"
+                      variant="dropdown"
+                      value={newDiagnosisIds}
+                      onChange={(vals: (string | number)[]) => {
+                        const ids = Array.isArray(vals) ? vals.map(Number) : [];
+                        setNewDiagnosisIds(ids);
+                        setNewDiagnosisId(ids.length > 0 ? ids[0]! : '');
+                        if (!newDiagnosisCategory && ids.length > 0) {
+                          const firstDiag = diagnoses.find((d) => d.id === ids[0]);
+                          if (firstDiag) setNewDiagnosisCategory(firstDiag.categoryAr);
+                        }
+                      }}
+                      options={filteredManifestationOptions}
+                      placeholder={
+                        newDiagnosisCategory
+                          ? `اختر مظاهر التشخيص الخاصة بـ (${newDiagnosisCategory})...`
+                          : 'اختر التشخيص أولاً أو ابحث مباشرة...'
+                      }
+                      searchPlaceholder={
+                        newDiagnosisCategory
+                          ? `ابحث في مظاهر ${newDiagnosisCategory}...`
+                          : 'ابحث في مظاهر التشخيص...'
+                      }
+                      clearable={true}
+                      emptyText={
+                        newDiagnosisCategory
+                          ? `لا توجد مظاهر مسجلة لـ ${newDiagnosisCategory}`
+                          : 'لا توجد مظاهر تشخيص متاحة'
+                      }
                       noResultsText="لا توجد نتائج مطابقة للبحث"
                     />
                   </div>
@@ -1388,7 +1451,7 @@ export default function InterviewsListPage() {
                     role="switch"
                     aria-checked={startImmediately}
                     onClick={() => setStartImmediately(!startImmediately)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-slate-400 ${
                       startImmediately ? 'bg-blue-600' : 'bg-slate-200'
                     }`}
                   >

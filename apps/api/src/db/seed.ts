@@ -10,6 +10,7 @@ import { seedDiagnosisResources } from './seeds/diagnosis-resources';
 import { seedDiagnoses } from './seeds/diagnoses';
 import { seedCurriculum } from './seeds/curriculum';
 import { seedHelp } from './seeds/help';
+import { seedReferenceCards } from './seeds/reference-cards';
 
 /**
  * Minimal seed: one admin and one demo establishment, so a fresh database is
@@ -121,11 +122,12 @@ async function main() {
 
   await seedSchoolYears(db);
   await db.insert(subjects).values(DEFAULT_SUBJECTS).onConflictDoNothing();
+  await seedCardLookups(db);
   await seedDiagnoses(db);
   await seedDiagnosisResources(db);
+  await seedReferenceCards(db);
   await seedAnalysisRules(db);
   await seedHelp(db);
-  await seedCardLookups(db);
   await seedCurriculum(db);
 
   console.log(`Seeded school years (previous 2025/2026 & current 2026/2027), reference & catalog data.`);

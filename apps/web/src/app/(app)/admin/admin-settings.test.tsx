@@ -42,6 +42,10 @@ describe('Admin Diagnoses & Settings Page', () => {
       if (url.startsWith('/admin/diagnoses')) return mockDiagnoses;
       if (url.startsWith('/admin/supports/suggestions')) return [];
       if (url.includes('/archive')) return { success: true };
+      if (url === '/admin/support-students') return [{ id: 101, nameAr: 'سند التلميذ في طور الإنجاز' }];
+      if (url === '/admin/support-counselors') return [{ id: 201, nameAr: 'سند المستشار في طور الإنجاز' }];
+      if (url === '/admin/required-procedures') return [{ id: 301, nameAr: 'إجراء توعوي' }];
+      if (url === '/admin/direction-sheds') return [{ id: 401, nameAr: 'توجيه إرشادي' }];
       return {};
     });
   });
@@ -80,5 +84,37 @@ describe('Admin Diagnoses & Settings Page', () => {
         expect.objectContaining({ method: 'POST' }),
       );
     });
+  });
+
+  it('renders SearchSelection inputs for the 4 resource linking sections in diagnosis modal', async () => {
+    const user = userEvent.setup();
+    render(<AdminDiagnosesPage />);
+
+    await screen.findByText('صعوبة استيعاب الرياضيات');
+
+    // Click to create/add new diagnosis
+    const newBtn = screen.getByRole('button', { name: /تشخيص رسمي جديد/ });
+    await user.click(newBtn);
+
+    // Verify modal headers for the 4 resource sections
+    expect(await screen.findByText('دعامات التلميذ')).toBeInTheDocument();
+    expect(screen.getByText('دعامات المستشار')).toBeInTheDocument();
+    expect(screen.getByText('الإجراءات المطلوبة')).toBeInTheDocument();
+    expect(screen.getAllByText('التوجيهات')[0]).toBeInTheDocument();
+
+    // Verify SearchSelection placeholders
+    expect(screen.getByText('ابحث واختر من دعامات التلميذ...')).toBeInTheDocument();
+    expect(screen.getByText('ابحث واختر من دعامات المستشار...')).toBeInTheDocument();
+    expect(screen.getByText('ابحث واختر من الإجراءات المطلوبة...')).toBeInTheDocument();
+    expect(screen.getByText('ابحث واختر من التوجيهات...')).toBeInTheDocument();
+
+    // Open student supports combobox and select an option
+    const studentCombobox = screen.getByText('ابحث واختر من دعامات التلميذ...').closest('[role="combobox"]')!;
+    await user.click(studentCombobox);
+    const option = await screen.findByRole('option', { name: /سند التلميذ في طور الإنجاز/ });
+    await user.click(option);
+
+    // Selected item appears as tag
+    expect(screen.getAllByText('سند التلميذ في طور الإنجاز').length).toBeGreaterThanOrEqual(1);
   });
 });

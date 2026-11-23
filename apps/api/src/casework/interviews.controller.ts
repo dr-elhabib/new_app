@@ -124,6 +124,12 @@ export class InterviewsController {
     return this.interviewsService.start(scope, id);
   }
 
+  @Post(':id/reopen')
+  @HttpCode(HttpStatus.OK)
+  async reopen(@Scope() scope: OwnerScope, @Param('id', ParseIntPipe) id: number): Promise<InterviewView> {
+    return this.interviewsService.reopen(scope, id);
+  }
+
   @Post(':id/end')
   @HttpCode(HttpStatus.OK)
   async end(

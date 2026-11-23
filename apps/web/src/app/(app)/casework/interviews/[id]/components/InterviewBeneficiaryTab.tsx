@@ -33,11 +33,28 @@ export function InterviewBeneficiaryTab({
                     {formatClassCodeAr(interview.student.classCode)}
                   </span>
                 )}
-                {interview.diagnosisSnapshot?.titleAr && (
-                  <span className="rounded-md bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-xs font-medium">
-                    {interview.diagnosisSnapshot.titleAr}
-                  </span>
-                )}
+                {(() => {
+                  const manifestationItems =
+                    interview.diagnosisSnapshot?.items &&
+                    interview.diagnosisSnapshot.items.length > 0
+                      ? interview.diagnosisSnapshot.items.map((i) => i.titleAr)
+                      : interview.diagnosisSnapshot?.titleAr
+                        ? interview.diagnosisSnapshot.titleAr
+                            .split(' • ')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                        : [];
+
+                  return manifestationItems.map((title, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-md bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-xs font-medium inline-flex items-center gap-1"
+                    >
+                      <span className="size-1 rounded-full bg-purple-600" />
+                      <span>{title}</span>
+                    </span>
+                  ));
+                })()}
               </div>
             </div>
           </div>

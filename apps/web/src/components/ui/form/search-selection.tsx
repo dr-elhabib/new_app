@@ -52,6 +52,7 @@ export interface SearchSelectionProps<T = unknown> {
   clearable?: boolean;
   debounceMs?: number;
   maxDropdownHeight?: string;
+  maxVisibleTags?: number;
   className?: string;
 
   // Filter Categories / Grouping (especially useful in variant="pills")
@@ -94,6 +95,7 @@ export function SearchSelection<T = unknown>({
   clearable = true,
   debounceMs = 280,
   maxDropdownHeight = 'max-h-60',
+  maxVisibleTags = 3,
   className,
   categories,
   renderOption,
@@ -375,6 +377,18 @@ export function SearchSelection<T = unknown>({
     );
   }, [selectedValues, cachedOptionsMap]);
 
+  const visibleOptions = useMemo(() => {
+    if (typeof maxVisibleTags === 'number' && maxVisibleTags > 0) {
+      return selectedOptionsList.slice(0, maxVisibleTags);
+    }
+    return selectedOptionsList;
+  }, [selectedOptionsList, maxVisibleTags]);
+
+  const hiddenCount = selectedOptionsList.length - visibleOptions.length;
+  const hiddenOptions = useMemo(() => {
+    return hiddenCount > 0 ? selectedOptionsList.slice(visibleOptions.length) : [];
+  }, [selectedOptionsList, visibleOptions.length, hiddenCount]);
+
   // ==========================================
   // VARIANT: DROPDOWN (Combobox / Select Mode)
   // ==========================================
@@ -390,7 +404,7 @@ export function SearchSelection<T = unknown>({
     return (
       <div
         ref={containerRef}
-        className={cn('relative w-full text-right', className)}
+        className={cn('relative w-full text-right', isOpen ? 'z-[1000]' : 'z-auto', className)}
         dir="rtl"
       >
         {/* Trigger Button / Input Bar */}
@@ -436,31 +450,57 @@ export function SearchSelection<T = unknown>({
                 <span className="text-muted-foreground/75 truncate">{placeholder}</span>
               )
             ) : selectedOptionsList.length > 0 ? (
-              selectedOptionsList.map((opt) =>
-                renderTag ? (
-                  renderTag(opt, () => handleRemoveValue(opt.value))
-                ) : (
-                  <span
-                    key={opt.value}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold dark:bg-primary dark:text-primary-foreground shadow-xs"
-                  >
-                    <span>{opt.label}</span>
-                    {opt.badge && (
-                      <span className="opacity-75 font-mono text-[10px]">({opt.badge})</span>
-                    )}
-                    {!disabled && !readOnly && (
-                      <button
-                        type="button"
-                        aria-label={`إزالة ${opt.label}`}
-                        onClick={(e) => handleRemoveValue(opt.value, e)}
-                        className="rounded-full p-0.5 hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </span>
-                ),
-              )
+              <>
+                {visibleOptions.map((opt) =>
+                  renderTag ? (
+                    renderTag(opt, () => handleRemoveValue(opt.value))
+                  ) : (
+                    <span
+                      key={opt.value}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 text-xs font-medium shadow-2xs max-w-full"
+                    >
+                      <span className="truncate max-w-[170px] sm:max-w-[210px] px-0.5">{opt.label}</span>
+                      {opt.badge && (
+                        <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                          ({opt.badge})
+                        </span>
+                      )}
+                      {!disabled && !readOnly && (
+                        <button
+                          type="button"
+                          aria-label={`إزالة ${opt.label}`}
+                          onClick={(e) => handleRemoveValue(opt.value, e)}
+                          className="rounded-full p-0.5 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </span>
+                  ),
+                )}
+                {hiddenCount > 0 && (
+                  <div className="relative group/more inline-flex items-center shrink-0">
+                    <span
+                      className="inline-flex items-center px-2 py-0.5 rounded-lg bg-muted text-muted-foreground text-xs font-semibold border border-border/70 hover:bg-muted/80 transition-colors cursor-help"
+                      title={hiddenOptions.map((o) => o.label).join('\n')}
+                    >
+                      +{hiddenCount} أخرى
+                    </span>
+                    <div className="absolute bottom-full mb-2 start-0 hidden group-hover/more:block w-72 max-h-56 overflow-y-auto p-3 bg-popover text-popover-foreground border border-border rounded-xl shadow-xl z-50 text-right pointer-events-none animate-in fade-in-50 zoom-in-95">
+                      <div className="font-bold text-[11px] text-muted-foreground pb-1.5 mb-1.5 border-b border-border/60">
+                        عناصر إضافية محددة ({hiddenCount}):
+                      </div>
+                      <ul className="space-y-1">
+                        {hiddenOptions.map((opt) => (
+                          <li key={opt.value} className="truncate text-xs text-foreground">
+                            • {opt.label}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
               <span className="text-muted-foreground/75 truncate">{placeholder}</span>
             )}
@@ -496,13 +536,13 @@ export function SearchSelection<T = unknown>({
         {isOpen && (
           <div
             className={cn(
-              'absolute z-50 mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-foreground shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-95',
+              'absolute z-[1000] mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-foreground shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-95',
             )}
           >
             {/* Search Input in Dropdown Header */}
-            <div className="p-2.5 border-b border-border bg-slate-50 dark:bg-slate-900">
-              <div className="relative flex items-center">
-                <Search className="absolute right-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <div className="p-2 border-b border-border bg-slate-50 dark:bg-slate-900/60">
+              <div className="flex items-center w-full h-8.5 rounded-xl border border-input bg-white dark:bg-slate-900 px-3 shadow-2xs focus-within:ring-2 focus-within:ring-ring transition">
+                <Search className="h-4 w-4 text-muted-foreground/70 shrink-0 me-3 pointer-events-none" />
                 <input
                   ref={inputRef}
                   type="text"
@@ -512,17 +552,17 @@ export function SearchSelection<T = unknown>({
                   onKeyDown={handleKeyDown}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full h-8.5 rounded-xl border border-input bg-white dark:bg-slate-900 pr-8.5 pl-8 text-xs text-foreground placeholder:text-muted-foreground/70 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex-1 min-w-0 h-full bg-transparent border-0 p-0 ps-1.5 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0"
                 />
                 {isLoading ? (
-                  <Loader2 className="absolute left-2.5 h-3.5 w-3.5 text-muted-foreground animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 text-muted-foreground animate-spin shrink-0 ms-1.5" />
                 ) : (
                   searchQuery && (
                     <button
                       type="button"
                       aria-label="مسح البحث"
                       onClick={() => setSearchQuery('')}
-                      className="absolute left-2.5 h-4 w-4 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="h-5 w-5 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 ms-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -701,9 +741,9 @@ export function SearchSelection<T = unknown>({
       dir="rtl"
     >
       {/* 1. Header with Search Input & Clear */}
-      <div className="p-3 border-b border-border/80 bg-muted/20 space-y-2.5">
-        <div className="relative flex items-center">
-          <Search className="absolute right-3 h-4 w-4 text-muted-foreground pointer-events-none" />
+      <div className="p-2.5 border-b border-border/80 bg-muted/20 space-y-2">
+        <div className="flex items-center w-full h-9 rounded-xl border border-input bg-background px-3 shadow-2xs focus-within:ring-2 focus-within:ring-ring transition">
+          <Search className="h-4 w-4 text-muted-foreground/70 shrink-0 me-3 pointer-events-none" />
           <input
             type="text"
             role="searchbox"
@@ -712,17 +752,17 @@ export function SearchSelection<T = unknown>({
             onKeyDown={handleKeyDown}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="w-full h-9.5 rounded-xl border border-input bg-background pr-9 pl-9 text-xs text-foreground placeholder:text-muted-foreground/70 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex-1 min-w-0 h-full bg-transparent border-0 p-0 ps-1.5 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0"
           />
           {isLoading ? (
-            <Loader2 className="absolute left-3 h-3.5 w-3.5 text-muted-foreground animate-spin" />
+            <Loader2 className="h-3.5 w-3.5 text-muted-foreground animate-spin shrink-0 ms-2" />
           ) : (
             searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="مسح البحث"
-                className="absolute left-2.5 h-5 w-5 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-5 w-5 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 ms-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

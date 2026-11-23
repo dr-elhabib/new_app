@@ -80,10 +80,14 @@ export class InterviewsService {
     await assertStudentsOwned(this.db, scope.adviserId, [input.studentId, ...(input.studentIds ?? [])]);
     await assertGroupOwned(this.db, scope.adviserId, input.groupId);
     let diagnosisSnapshot = null;
-    if (input.diagnosisId) {
-      diagnosisSnapshot = await this.diagnosesService.snapshot(
-        input.diagnosisId,
-      );
+    const targetIds =
+      input.diagnosisIds && input.diagnosisIds.length > 0
+        ? input.diagnosisIds
+        : input.diagnosisId
+          ? [input.diagnosisId]
+          : [];
+    if (targetIds.length > 0) {
+      diagnosisSnapshot = await this.diagnosesService.snapshotMultiple(targetIds);
     }
 
     return this.withAdviserLock(scope.adviserId, async () => {
@@ -108,6 +112,17 @@ export class InterviewsService {
 
         const targetFollowUpId = input.followUpId ?? opts.followUpId ?? null;
 
+        const initialSelectedResourceIds =
+          input.selectedResourceIds ??
+          (diagnosisSnapshot
+            ? {
+                supportStudentIds: (diagnosisSnapshot.supportStudents ?? []).map((s) => s.id),
+                supportCounselorIds: (diagnosisSnapshot.supportCounselors ?? []).map((c) => c.id),
+                requiredProcedureIds: (diagnosisSnapshot.requiredProcedures ?? []).map((p) => p.id),
+                directionShedIds: (diagnosisSnapshot.directionSheds ?? []).map((d) => d.id),
+              }
+            : EMPTY_SELECTED_RESOURCE_IDS);
+
         const [inserted] = await tx
           .insert(interviews)
           .values({
@@ -120,6 +135,7 @@ export class InterviewsService {
             scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
             status: 'SCHEDULED',
             diagnosisSnapshot,
+            selectedResourceIds: initialSelectedResourceIds,
             notes: input.notes ?? null,
             confidentialNotes: input.confidentialNotes ?? null,
             clientSubmissionId: input.clientSubmissionId ?? null,
@@ -127,8 +143,8 @@ export class InterviewsService {
           })
           .returning();
 
-        if (targetFollowUpId) {
-          const day = todayInAlgiers();
+        if (targetFollowUpId && input.scheduledAt) {
+          const day = todayInAlgiers(new Date(input.scheduledAt));
           await tx
             .update(followUps)
             .set({
@@ -304,16 +320,40 @@ export class InterviewsService {
       throw new AppError(ErrorCode.NOT_FOUND);
     }
 
+    if (existing.status === 'DONE') {
+      throw new AppError(ErrorCode.CONFLICT, {
+        message: 'لا يمكن تعديل المقابلة بعد إنجازها. يرجى تحويلها إلى جارية أولاً.',
+      });
+    }
+
+    if (input.studentId) {
+      await assertStudentsOwned(this.db, scope.adviserId, [input.studentId]);
+    } else if (input.studentIds && input.studentIds.length > 0) {
+      await assertStudentsOwned(this.db, scope.adviserId, input.studentIds);
+    }
+
     let snapshot = existing.diagnosisSnapshot;
-    if (input.diagnosisId !== undefined) {
-      snapshot = input.diagnosisId
-        ? await this.diagnosesService.snapshot(input.diagnosisId)
-        : null;
+    if (input.diagnosisIds !== undefined || input.diagnosisId !== undefined) {
+      const targetIds =
+        input.diagnosisIds !== undefined
+          ? input.diagnosisIds
+          : input.diagnosisId
+            ? [input.diagnosisId]
+            : [];
+      snapshot =
+        targetIds.length > 0
+          ? await this.diagnosesService.snapshotMultiple(targetIds)
+          : null;
     }
 
     await this.db
       .update(interviews)
       .set({
+        kind: input.kind !== undefined ? input.kind : existing.kind,
+        studentId:
+          input.studentId !== undefined ? input.studentId : existing.studentId,
+        groupId:
+          input.groupId !== undefined ? input.groupId : existing.groupId,
         scheduledAt:
           input.scheduledAt !== undefined
             ? input.scheduledAt
@@ -321,6 +361,17 @@ export class InterviewsService {
               : null
             : existing.scheduledAt,
         diagnosisSnapshot: snapshot,
+        selectedResourceIds:
+          input.selectedResourceIds !== undefined
+            ? input.selectedResourceIds
+            : (input.diagnosisIds !== undefined || input.diagnosisId !== undefined) && snapshot
+              ? {
+                  supportStudentIds: (snapshot.supportStudents ?? []).map((s) => s.id),
+                  supportCounselorIds: (snapshot.supportCounselors ?? []).map((c) => c.id),
+                  requiredProcedureIds: (snapshot.requiredProcedures ?? []).map((p) => p.id),
+                  directionShedIds: (snapshot.directionSheds ?? []).map((d) => d.id),
+                }
+              : existing.selectedResourceIds,
         notes: input.notes !== undefined ? input.notes : existing.notes,
         confidentialNotes:
           input.confidentialNotes !== undefined
@@ -512,6 +563,37 @@ export class InterviewsService {
       .set({
         status: 'IN_PROGRESS',
         conductedAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(interviews.id, id));
+
+    return this.getById(scope, id);
+  }
+
+  async reopen(scope: OwnerScope, id: number): Promise<InterviewView> {
+    const [existing] = await this.db
+      .select()
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.id, id),
+          ownedBy(interviews, scope),
+          isNull(interviews.archivedAt),
+        ),
+      );
+
+    if (!existing) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    if (existing.status !== 'DONE') {
+      throw new AppError(ErrorCode.CONFLICT, { message: 'Interview is not in DONE status' });
+    }
+
+    await this.db
+      .update(interviews)
+      .set({
+        status: 'IN_PROGRESS',
         updatedAt: new Date(),
       })
       .where(eq(interviews.id, id));
@@ -1117,6 +1199,14 @@ export class InterviewsService {
       conductedAt: row.conductedAt ? row.conductedAt.toISOString() : null,
       status: row.status,
       diagnosisSnapshot: row.diagnosisSnapshot,
+      diagnosisIds:
+        row.diagnosisSnapshot?.diagnosisIds && row.diagnosisSnapshot.diagnosisIds.length > 0
+          ? row.diagnosisSnapshot.diagnosisIds
+          : row.diagnosisSnapshot?.items && row.diagnosisSnapshot.items.length > 0
+            ? row.diagnosisSnapshot.items.map((it) => it.id)
+            : row.diagnosisSnapshot?.id
+              ? [row.diagnosisSnapshot.id]
+              : [],
       tickedSupportKeys: row.tickedSupportKeys ?? [],
       selectedResourceIds: row.selectedResourceIds ?? EMPTY_SELECTED_RESOURCE_IDS,
       notes: row.notes,

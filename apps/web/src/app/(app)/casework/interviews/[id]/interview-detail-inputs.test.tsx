@@ -133,8 +133,15 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
     await screen.findAllByText('أمين بن يحيى');
 
     // Open cancel confirm dialog
-    const cancelBtn = screen.getByRole('button', { name: 'إلغاء' });
-    await user.click(cancelBtn);
+    const moreBtn = screen.queryByTitle('خيارات إضافية');
+    if (moreBtn) {
+      await user.click(moreBtn);
+      const cancelItem = await screen.findByText('إلغاء المقابلة');
+      await user.click(cancelItem);
+    } else {
+      const cancelBtn = screen.getByRole('button', { name: 'إلغاء' });
+      await user.click(cancelBtn);
+    }
 
     expect(
       screen.getByText('هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟ لن تتمكن من التراجع عن هذه الخطوة.'),

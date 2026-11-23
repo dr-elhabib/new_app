@@ -102,7 +102,7 @@ export function KanbanPipeline({ items, className }: KanbanPipelineProps) {
                           href={`/casework/follow-ups/${item.id}`}
                           className="font-bold text-xs text-foreground hover:text-primary transition-colors line-clamp-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
                         >
-                          المتابعة رقم {item.number}
+                          {item.titleAr || `المتابعة رقم ${item.number}`}
                         </Link>
                         <div className="flex items-center gap-1 shrink-0">
                           {item.kind === 'GROUP' && (

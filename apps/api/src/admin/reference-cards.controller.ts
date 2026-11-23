@@ -44,6 +44,20 @@ export class ReferenceCardsController {
     return this.cardsService.list({ audience, category, q, sortBy, sortOrder });
   }
 
+  @Get('next-code')
+  async getNextCode(
+    @Query('categoryId') categoryId?: string,
+    @Query('category') category?: string,
+    @Query('audience') audience?: string,
+  ): Promise<{ code: string }> {
+    const code = await this.cardsService.generateNextCode({
+      categoryId: categoryId ? parseInt(categoryId, 10) : undefined,
+      category,
+      audience: audience as any,
+    });
+    return { code };
+  }
+
   @Get(':id')
   async getById(@Param('id', ParseIntPipe) id: number): Promise<ReferenceCardDto> {
     return this.cardsService.getById(id);

@@ -26,6 +26,7 @@ interface InterviewSidebarProps {
   quickNote: string;
   setQuickNote: (val: string) => void;
   onAddQuickNote: () => void;
+  notesSavingStatus?: 'saved' | 'saving' | 'error';
   quickNotesList: Array<{ id: string; time: string; text: string }>;
   onCreateFollowUp: () => void;
   getInitials: (name?: string | null) => string;
@@ -46,6 +47,7 @@ export function InterviewSidebar({
   quickNote,
   setQuickNote,
   onAddQuickNote,
+  notesSavingStatus = 'saved',
   quickNotesList,
   onCreateFollowUp,
   getInitials,
@@ -147,7 +149,9 @@ export function InterviewSidebar({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-700">السندات الإرشادية المختارة</span>
-            <span className="text-[11px] font-bold text-slate-500 font-mono">{totalSelectedSupports} مختار</span>
+            <span className="text-[11px] font-bold text-slate-500">
+              <span className="font-mono">{totalSelectedSupports}</span> مختار
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-2 text-center text-xs">
             <div className="p-2 rounded-xl bg-blue-50/60 border border-blue-100">
@@ -173,7 +177,21 @@ export function InterviewSidebar({
         <div className="space-y-1.5 pt-1">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-700">حالة الملاحظات:</span>
-            <span className="text-[10px] font-semibold text-emerald-700">• محفوظة</span>
+            <span
+              className={`text-[10px] font-semibold ${
+                notesSavingStatus === 'saving'
+                  ? 'text-amber-600'
+                  : notesSavingStatus === 'error'
+                  ? 'text-rose-600'
+                  : 'text-emerald-700'
+              }`}
+            >
+              {notesSavingStatus === 'saving'
+                ? '• جاري الحفظ في القاعدة…'
+                : notesSavingStatus === 'error'
+                ? '• تعذر الحفظ'
+                : '• محفوظة في القاعدة'}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
             <input
@@ -187,14 +205,16 @@ export function InterviewSidebar({
                 }
               }}
               placeholder="تدوين ملاحظة سريعة مع التوقيت..."
-              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400"
+              disabled={notesSavingStatus === 'saving'}
+              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 disabled:bg-slate-50 disabled:text-slate-400"
             />
             <button
               type="button"
+              disabled={notesSavingStatus === 'saving' || !quickNote.trim()}
               onClick={onAddQuickNote}
-              className="rounded-xl bg-[#1E435A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#163345] transition-colors cursor-pointer"
+              className="rounded-xl bg-[#1E435A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#163345] transition-colors cursor-pointer disabled:opacity-50"
             >
-              تسجيل
+              {notesSavingStatus === 'saving' ? 'جاري الحفظ…' : 'تسجيل'}
             </button>
           </div>
         </div>

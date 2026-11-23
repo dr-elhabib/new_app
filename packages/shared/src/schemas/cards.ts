@@ -148,7 +148,8 @@ export const createCardSchema = z.object({
     .string()
     .min(1)
     .max(30)
-    .regex(/^[A-Z0-9_]+$/, 'يجب أن يتكون الرمز من أحرف لاتينية كبيرة وأرقام و _ فقط'),
+    .regex(/^[A-Z0-9_-]+$/, 'يجب أن يتكون الرمز من أحرف لاتينية كبيرة وأرقام و _ أو - فقط')
+    .optional(),
   titleAr: z.string().min(1).max(255),
   category: z.string().min(1).max(40).optional(),
   categoryId: z.number().int().positive().optional(),
@@ -171,6 +172,12 @@ export const createCardSchema = z.object({
 export type CreateCardInput = z.infer<typeof createCardSchema>;
 
 export const updateCardSchema = z.object({
+  code: z
+    .string()
+    .min(1)
+    .max(30)
+    .regex(/^[A-Z0-9_-]+$/, 'يجب أن يتكون الرمز من أحرف لاتينية كبيرة وأرقام و _ أو - فقط')
+    .optional(),
   titleAr: z.string().min(1).max(255),
   category: z.string().min(1).max(40).optional(),
   categoryId: z.number().int().positive().optional(),

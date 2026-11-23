@@ -217,15 +217,15 @@ describe('Admin Card Lookups', () => {
   it('seedCardLookups seeds default categories, audiences, and official text categories idempotently', async () => {
     await seedCardLookups(t.db);
     const cats = await adminAgent.get('/api/admin/tc-categories');
-    expect(cats.body).toHaveLength(5);
+    expect(cats.body).toHaveLength(8);
     const auds = await adminAgent.get('/api/admin/audiences');
     expect(auds.body).toHaveLength(5);
     const offCats = await adminAgent.get('/api/admin/official-text-categories');
-    expect(offCats.body).toHaveLength(3);
+    expect(offCats.body).toHaveLength(6);
 
     // Idempotent: running again does not duplicate or throw
     await seedCardLookups(t.db);
     const cats2 = await adminAgent.get('/api/admin/tc-categories');
-    expect(cats2.body).toHaveLength(5);
+    expect(cats2.body).toHaveLength(8);
   });
 });

@@ -41,6 +41,18 @@
     line-height: 1.4;
   }
 
+  /* The app canvas (warm cream) must not tint the printed page, and the
+     shell's content padding/width constraints are dropped so the document
+     prints on a clean, full-width white page. */
+  .bg-canvas {
+    background: #fff !important;
+  }
+
+  #main-content {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
   thead {
     display: table-header-group;
   }

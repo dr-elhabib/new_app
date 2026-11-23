@@ -62,31 +62,35 @@ export function EditableDocument({ header, children }: EditableDocumentProps) {
         </button>
       </div>
 
-      {/* Official Ministry Header Block */}
-      <header className="mb-6 text-center font-arabic">
-        <p className="text-base font-bold leading-tight">الجمهورية الجزائرية الديمقراطية الشعبية</p>
-        <p className="text-sm font-semibold leading-tight">وزارة التربية الوطنية</p>
-        <p className="text-sm leading-tight">مديرية التربية لولاية {header.wilaya}</p>
+      {/* The whole document — header and body — is the editable region, so
+          every piece of text can be corrected before printing. The body host
+          stays mounted (it holds the ref + contentEditable); the inner key
+          bump on reset remounts everything, discarding edits. */}
+      <main ref={bodyRef} data-testid="doc-body" className="font-arabic">
+        <div key={version}>
+          {/* Official Ministry Header Block */}
+          <header className="mb-6 text-center">
+            <p className="text-base font-bold leading-tight">الجمهورية الجزائرية الديمقراطية الشعبية</p>
+            <p className="text-sm font-semibold leading-tight">وزارة التربية الوطنية</p>
+            <p className="text-sm leading-tight">مديرية التربية لولاية {header.wilaya}</p>
 
-        <div className="mt-4 flex items-center justify-between text-sm font-medium">
-          <div className="flex items-center gap-3">
-            {header.logoUrl && (
-              <img src={header.logoUrl} alt="شعار المؤسسة" className="h-12 w-12 object-contain" />
-            )}
-            <span className="text-start">{header.establishmentName}</span>
-          </div>
-          <span className="text-end">السنة الدراسية: {header.schoolYearLabel}</span>
+            <div className="mt-4 flex items-center justify-between text-sm font-medium">
+              <div className="flex items-center gap-3">
+                {header.logoUrl && (
+                  <img src={header.logoUrl} alt="شعار المؤسسة" className="h-12 w-12 object-contain" />
+                )}
+                <span className="text-start">{header.establishmentName}</span>
+              </div>
+              <span className="text-end">السنة الدراسية: {header.schoolYearLabel}</span>
+            </div>
+
+            <h1 className="mt-6 text-center text-lg font-bold underline underline-offset-4">
+              {header.documentTitle}
+            </h1>
+          </header>
+
+          <div className="w-full">{children}</div>
         </div>
-
-        <h1 className="mt-6 text-center text-lg font-bold underline underline-offset-4">
-          {header.documentTitle}
-        </h1>
-      </header>
-
-      {/* Document body stays mounted (it hosts the ref + contentEditable);
-          the inner key bump on reset remounts the children, discarding edits. */}
-      <main ref={bodyRef} data-testid="doc-body" className="w-full font-arabic">
-        <div key={version}>{children}</div>
       </main>
     </div>
   );

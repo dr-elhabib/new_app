@@ -23,6 +23,18 @@ describe('EditableDocument', () => {
     expect(screen.getByText('محتوى')).toBeInTheDocument();
   });
 
+  it('puts the header text inside the editable body so all text is editable', () => {
+    render(
+      <EditableDocument header={header}>
+        <p>محتوى</p>
+      </EditableDocument>,
+    );
+    const body = screen.getByTestId('doc-body');
+    // The document title and the establishment name are part of the editable region.
+    expect(within(body).getByText('تقرير تجريبي')).toBeInTheDocument();
+    expect(within(body).getByText('ثانوية تجريبية')).toBeInTheDocument();
+  });
+
   it('keeps the toolbar out of print', () => {
     render(
       <EditableDocument header={header}>

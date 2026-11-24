@@ -1,15 +1,22 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BookOpen, Eye, FolderClosed, Layers, Sparkles } from 'lucide-react';
 import type { DiagnosisView, MergedSupportItem } from '@oriachad/shared';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooEmptyState, OdooInput, OdooTextarea } from '@/components/odoo/inputs';
+import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
 import { OdooGroup } from '@/components/odoo/layout';
-import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
-import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+import { diagnosesService } from '@/services/diagnoses.service';
+import { supportsService } from '@/services/supports.service';
+import { SupportCreateModal } from './components/SupportCreateModal';
 
-type DiagnosisListItem = Omit<DiagnosisView, 'id'> & { id: string };
+const PAGE_SIZE = 24;
+
+const SORT_OPTIONS = [
+  { value: 'categoryAr:asc', label: 'الفئة (أ-ي)' },
+  { value: 'titleAr:asc', label: 'العنوان (أ-ي)' },
+  { value: 'version:desc', label: 'الأحدث إصداراً' },
+] as const;
 
 export default function CaseworkCataloguePage() {
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
@@ -18,26 +25,18 @@ export default function CaseworkCataloguePage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [sortBy, setSortBy] = useState<string>('categoryAr');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [groupByCat, setGroupByCat] = useState(false);
+  const [groupByCategory, setGroupByCategory] = useState(false);
   const [currentView, setCurrentView] = useState<'kanban' | 'list'>('kanban');
+  const [page, setPage] = useState(1);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [selectedDiag, setSelectedDiag] = useState<DiagnosisView | null>(null);
-
   const [supportModalOpen, setSupportModalOpen] = useState(false);
-  const [supportTitle, setSupportTitle] = useState('');
-  const [supportBody, setSupportBody] = useState('');
-  const [savingSupport, setSavingSupport] = useState(false);
 
   const loadCatalogue = useCallback(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (search) params.set('q', search);
-    if (categoryFilter) params.set('category', categoryFilter);
-    if (sortBy) params.set('sortBy', sortBy);
-    if (sortOrder) params.set('sortOrder', sortOrder);
-
-    apiFetch<DiagnosisView[]>(`/diagnoses?${params.toString()}`)
+    diagnosesService
+      .list({ q: search, category: categoryFilter, sortBy, sortOrder })
       .then((data) => {
         setDiagnoses(data);
         if (selectedDiag) {
@@ -58,39 +57,53 @@ export default function CaseworkCataloguePage() {
     loadCatalogue();
   }, [loadCatalogue]);
 
-  const categories = Array.from(new Set(diagnoses.map((d) => d.categoryAr)));
+  useEffect(() => {
+    setPage(1);
+  }, [search, categoryFilter, sortBy, sortOrder]);
 
-  const handleCreateSupport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedDiag) return;
-    setSavingSupport(true);
-    try {
-      await apiFetch('/supports', {
-        method: 'POST',
-        body: JSON.stringify({
-          diagnosisId: selectedDiag.id,
-          titleAr: supportTitle,
-          bodyAr: supportBody,
-        }),
-      });
-      setSupportModalOpen(false);
-      setSupportTitle('');
-      setSupportBody('');
-      setMsg({ type: 'ok', text: 'تمت إضافة إجراء الدعم الخاص بك بنجاح.' });
-      loadCatalogue();
-    } catch (err: unknown) {
-      toast({
-        title: err instanceof Error ? err.message : 'فشل حفظ إجراء الدعم.',
-        variant: 'destructive',
-      });
-    } finally {
-      setSavingSupport(false);
+  const categories = useMemo(
+    () => Array.from(new Set(diagnoses.map((d) => d.categoryAr))),
+    [diagnoses],
+  );
+
+  const quickFilters = useMemo(
+    () => [
+      { id: '', label: 'جميع الفئات' },
+      ...categories.slice(0, 4).map((c) => ({ id: c, label: c })),
+    ],
+    [categories],
+  );
+
+  const paginatedDiagnoses = useMemo(() => {
+    if (groupByCategory) return diagnoses;
+    const start = (page - 1) * PAGE_SIZE;
+    return diagnoses.slice(start, start + PAGE_SIZE);
+  }, [diagnoses, page, groupByCategory]);
+
+  const groupedByCategory = useMemo<ListPageGroup<DiagnosisView>[] | undefined>(() => {
+    if (!groupByCategory) return undefined;
+    const map = new Map<string, DiagnosisView[]>();
+    for (const d of diagnoses) {
+      const cat = d.categoryAr || 'أخرى';
+      const list = map.get(cat) ?? [];
+      list.push(d);
+      map.set(cat, list);
     }
-  };
+    return Array.from(map.entries()).map(([cat, items]) => ({
+      key: cat,
+      label: cat,
+      items,
+    }));
+  }, [groupByCategory, diagnoses]);
+
+  const totalSupports = useMemo(
+    () => diagnoses.reduce((sum, d) => sum + d.supports.length, 0),
+    [diagnoses],
+  );
 
   const handleSuggest = async (supportId: number) => {
     try {
-      await apiFetch(`/supports/${supportId}/suggest`, { method: 'POST' });
+      await supportsService.suggest(supportId);
       setMsg({ type: 'ok', text: 'تم إرسال المقترح إلى الإدارة للمراجعة.' });
       loadCatalogue();
     } catch (err: unknown) {
@@ -101,18 +114,13 @@ export default function CaseworkCataloguePage() {
     }
   };
 
-  const filterOptions = [
-    { id: '', label: 'جميع الفئات', active: categoryFilter === '' },
-    ...categories.map((c) => ({ id: c, label: c, active: categoryFilter === c })),
-  ];
-
-  const diagColumns: OdooListColumn<DiagnosisListItem>[] = [
+  const diagColumns: ListPageColumn<DiagnosisView>[] = [
     {
       key: 'categoryAr',
       label: 'الفئة',
       sortable: true,
-      render: (_val, d) => (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary">
+      render: (d) => (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
           {d.categoryAr}
         </span>
       ),
@@ -121,14 +129,11 @@ export default function CaseworkCataloguePage() {
       key: 'titleAr',
       label: 'عنوان التشخيص',
       sortable: true,
-      render: (_val, d) => (
+      render: (d) => (
         <button
           type="button"
-          onClick={() => {
-            const original = diagnoses.find((diag) => diag.id === Number(d.id));
-            if (original) setSelectedDiag(original);
-          }}
-          className="font-semibold text-foreground text-start hover:text-primary hover:underline transition-colors block"
+          onClick={() => setSelectedDiag(d)}
+          className="font-semibold text-slate-900 text-start hover:text-blue-600 hover:underline transition-colors block"
         >
           {d.titleAr}
         </button>
@@ -137,11 +142,11 @@ export default function CaseworkCataloguePage() {
     {
       key: 'supports',
       label: 'أساليب الدعم',
-      render: (_val, d) => {
+      render: (d) => {
         const official = d.supports.filter((s) => s.origin === 'OFFICIAL').length;
         const mine = d.supports.filter((s) => s.origin === 'MINE').length;
         return (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-slate-500">
             {official} رسمي{mine > 0 ? ` + ${mine} خاص` : ''}
           </span>
         );
@@ -150,14 +155,14 @@ export default function CaseworkCataloguePage() {
     {
       key: 'resources',
       label: 'الموارد والدعامات الملحقة',
-      render: (_val, d) => {
+      render: (d) => {
         const total =
           (d.supportStudents?.length ?? 0) +
           (d.supportCounselors?.length ?? 0) +
           (d.requiredProcedures?.length ?? 0) +
           (d.directionSheds?.length ?? 0);
         return (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-slate-500">
             {total > 0 ? `${total} مورد ملحق` : '—'}
           </span>
         );
@@ -167,131 +172,161 @@ export default function CaseworkCataloguePage() {
       key: 'version',
       label: 'الإصدار',
       sortable: true,
-      render: (_val, d) => (
-        <span className="font-mono text-xs tabular-nums text-muted-foreground">v{d.version}</span>
+      render: (d) => (
+        <span className="font-mono text-xs tabular-nums text-slate-500">v{d.version}</span>
       ),
     },
     {
       key: 'actions',
-      label: 'إجراءات',
-      render: (_val, d) => (
-        <button
-          type="button"
-          onClick={() => {
-            const original = diagnoses.find((diag) => diag.id === Number(d.id));
-            if (original) setSelectedDiag(original);
+      label: 'الإجراءات',
+      render: (d) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'معاينة',
+            onClick: () => setSelectedDiag(d),
+            icon: <Eye className="size-3 text-slate-400" />,
           }}
-          className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-        >
-          معاينة وتفاصيل ←
-        </button>
+        />
       ),
     },
   ];
 
   return (
-    <div className="space-y-4">
-      <ControlPanel
-        breadcrumbs={[
-          { label: 'المتابعة والإرشاد', href: '/casework/catalogue' },
-          { label: 'دليل التشخيصات' },
-        ]}
+    <ListPage>
+      <ListPage.Header
+        breadcrumbs={[{ label: 'المتابعة والإرشاد' }, { label: 'دليل التشخيصات' }]}
         title="دليل التشخيصات"
         subtitle="دليل وموارد التشخيص والدعم النفسي والتربوي"
-        searchPlaceholder="بحث في التشخيصات أو الإجراءات…"
-        searchQuery={search}
-        onSearchChange={setSearch}
-        filterOptions={filterOptions}
-        onFilterToggle={(id) => setCategoryFilter((prev) => (prev === id ? '' : id))}
-        groupByOptions={[
-          { id: 'category', label: 'الفئة الرئيسية', active: groupByCat },
-        ]}
-        onGroupByToggle={(id) => {
-          if (id === 'category') setGroupByCat((prev) => !prev);
-        }}
-        activeFilters={categoryFilter ? [{ id: categoryFilter, label: categoryFilter }] : []}
-        onFilterRemove={() => setCategoryFilter('')}
-        currentView={currentView}
-        onViewChange={(v) => setCurrentView(v as 'kanban' | 'list')}
-        availableViews={['kanban', 'list']}
       />
 
-      {msg && (
-        <div
-          role="alert"
-          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
-            msg.type === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)} className="font-bold">
-            ×
-          </button>
-        </div>
-      )}
+      <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
 
-      {loading ? (
-        <div className="p-12 text-center text-muted-foreground text-sm">
-          جاري تحميل دليل التشخيصات…
-        </div>
-      ) : diagnoses.length === 0 ? (
-        <OdooEmptyState
-          title="لا توجد نتائج تطابق معايير البحث."
-          description="حاول تعديل عبارة البحث أو تغيير الفئة المحددة."
+      <ListPage.KpiRow columns={3}>
+        <ListPage.KpiCard
+          label="إجمالي التشخيصات"
+          value={diagnoses.length}
+          loading={loading}
+          tone="slate"
+          active={categoryFilter === ''}
+          onClick={() => setCategoryFilter('')}
+          icon={<FolderClosed className="size-4" />}
         />
-      ) : currentView === 'list' ? (
-        <OdooListView<DiagnosisListItem>
-          columns={diagColumns}
-          data={diagnoses.map((d) => ({ ...d, id: String(d.id) }))}
-          emptyMessage="لا توجد تشخيصات مسجلة حالياً."
-          sortBy={sortBy}
-          sortOrder={sortOrder}
-          onSort={(col, dir) => {
-            setSortBy(col);
+        <ListPage.KpiCard
+          label="الفئات"
+          value={categories.length}
+          loading={loading}
+          tone="sky"
+          icon={<Layers className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="أساليب الدعم المتاحة"
+          value={totalSupports}
+          loading={loading}
+          tone="emerald"
+          icon={<Sparkles className="size-4" />}
+        />
+      </ListPage.KpiRow>
+
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="بحث في التشخيصات أو الإجراءات…"
+          quickFilters={quickFilters}
+          activeQuickFilter={categoryFilter}
+          onQuickFilterChange={setCategoryFilter}
+          groupByToggle={{
+            label: 'تجميع حسب الفئة',
+            active: groupByCategory,
+            onToggle: () => setGroupByCategory((prev) => !prev),
+          }}
+          sortOptions={SORT_OPTIONS}
+          sortValue={`${sortBy}:${sortOrder}`}
+          onSortChange={(val) => {
+            const [field, dir] = val.split(':') as [string, 'asc' | 'desc'];
+            setSortBy(field);
             setSortOrder(dir);
           }}
+          viewMode={currentView}
+          onViewModeChange={(v) => setCurrentView(v as 'kanban' | 'list')}
+          availableViews={['kanban', 'list']}
         />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {diagnoses.map((diag) => {
-            const officialCount = diag.supports.filter((s) => s.origin === 'OFFICIAL').length;
-            const mineCount = diag.supports.filter((s) => s.origin === 'MINE').length;
-            return (
-              <div
-                key={diag.id}
-                onClick={() => setSelectedDiag(diag)}
-                className="border border-border rounded-xl p-5 bg-card space-y-3 cursor-pointer hover:border-primary/50 transition-colors shadow-2xs flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
-                      {diag.categoryAr}
-                    </span>
-                    <span className="text-xs font-mono text-muted-foreground">v{diag.version}</span>
+
+        {currentView === 'list' ? (
+          <ListPage.Table
+            columns={diagColumns}
+            items={paginatedDiagnoses}
+            groups={groupedByCategory}
+            getRowKey={(d) => d.id}
+            loading={loading}
+            loadingMessage="جاري تحميل دليل التشخيصات…"
+            emptyMessage="لا توجد نتائج تطابق معايير البحث."
+            emptyDescription="حاول تعديل عبارة البحث أو تغيير الفئة المحددة."
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onSort={(col, dir) => {
+              setSortBy(col);
+              setSortOrder(dir);
+            }}
+          />
+        ) : (
+          <ListPage.Kanban
+            items={paginatedDiagnoses}
+            groups={groupedByCategory}
+            getItemKey={(d) => d.id}
+            loading={loading}
+            loadingMessage="جاري تحميل دليل التشخيصات…"
+            emptyMessage="لا توجد نتائج تطابق معايير البحث."
+            emptyDescription="حاول تعديل عبارة البحث أو تغيير الفئة المحددة."
+            renderCard={(diag) => {
+              const officialCount = diag.supports.filter((s) => s.origin === 'OFFICIAL').length;
+              const mineCount = diag.supports.filter((s) => s.origin === 'MINE').length;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDiag(diag)}
+                  className="text-start w-full border border-slate-200/80 rounded-xl p-5 bg-white space-y-3 cursor-pointer hover:border-slate-400 transition-colors shadow-2xs flex flex-col justify-between h-full"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                        {diag.categoryAr}
+                      </span>
+                      <span className="text-xs font-mono text-slate-400">v{diag.version}</span>
+                    </div>
+                    <h3 className="text-base font-bold mt-2 text-slate-900">{diag.titleAr}</h3>
+                    {diag.descriptionAr && (
+                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                        {diag.descriptionAr}
+                      </p>
+                    )}
                   </div>
-                  <h3 className="text-base font-bold mt-2 text-foreground">{diag.titleAr}</h3>
-                  {diag.descriptionAr && (
-                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                      {diag.descriptionAr}
-                    </p>
-                  )}
-                </div>
 
-                <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                  <span>{officialCount} إجراء رسمي</span>
-                  {mineCount > 0 && (
-                    <span className="text-primary font-medium">+{mineCount} إجراء خاص بي</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 w-full">
+                    <span className="inline-flex items-center gap-1">
+                      <BookOpen className="size-3" />
+                      {officialCount} إجراء رسمي
+                    </span>
+                    {mineCount > 0 && (
+                      <span className="text-blue-600 font-medium">+{mineCount} إجراء خاص بي</span>
+                    )}
+                  </div>
+                </button>
+              );
+            }}
+          />
+        )}
 
-      {/* Diagnosis Drawer / Preview Modal */}
+        {!groupByCategory && (
+          <ListPage.Pagination
+            page={page}
+            limit={PAGE_SIZE}
+            total={diagnoses.length}
+            onPageChange={setPage}
+          />
+        )}
+      </ListPage.Card>
+
       {selectedDiag && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
           <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
@@ -307,6 +342,7 @@ export default function CaseworkCataloguePage() {
                 onClick={() => setSelectedDiag(null)}
                 className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
                 title="إغلاق"
+                aria-label="إغلاق"
               >
                 ✕
               </button>
@@ -388,7 +424,6 @@ export default function CaseworkCataloguePage() {
                 </div>
               </div>
 
-              {/* Support Students */}
               {(selectedDiag.supportStudents?.length ?? 0) > 0 && (
                 <OdooGroup title={`دعامات التلميذ (${selectedDiag.supportStudents.length})`}>
                   <div className="space-y-1.5 col-span-2">
@@ -414,7 +449,6 @@ export default function CaseworkCataloguePage() {
                 </OdooGroup>
               )}
 
-              {/* Support Counselors */}
               {(selectedDiag.supportCounselors?.length ?? 0) > 0 && (
                 <OdooGroup title={`دعامات المستشار (${selectedDiag.supportCounselors.length})`}>
                   <div className="space-y-1.5 col-span-2">
@@ -440,7 +474,6 @@ export default function CaseworkCataloguePage() {
                 </OdooGroup>
               )}
 
-              {/* Required Procedures */}
               {(selectedDiag.requiredProcedures?.length ?? 0) > 0 && (
                 <OdooGroup title={`الإجراءات المطلوبة (${selectedDiag.requiredProcedures.length})`}>
                   <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground col-span-2">
@@ -451,7 +484,6 @@ export default function CaseworkCataloguePage() {
                 </OdooGroup>
               )}
 
-              {/* Direction Sheds */}
               {(selectedDiag.directionSheds?.length ?? 0) > 0 && (
                 <OdooGroup title={`التوجيهات (${selectedDiag.directionSheds.length})`}>
                   <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground col-span-2">
@@ -503,76 +535,16 @@ export default function CaseworkCataloguePage() {
         </div>
       )}
 
-      {/* Add Private Support Modal */}
-      {supportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <div>
-                <h3 className="text-lg font-bold text-foreground">إضافة إجراء دعم خاص بك</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  هذا الإجراء سيكون متاحاً لك فقط أثناء المقابلات الفردية والجماعية لهذا التشخيص.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSupportModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
-                title="إغلاق"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSupport} className="flex flex-col flex-1 overflow-hidden min-h-0">
-              <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1 min-h-0">
-                <OdooGroup title="بيانات إجراء الدعم المقترح" colSpan={1}>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>
-                    <OdooInput
-                      type="text"
-                      required
-                      placeholder="مثال: تقنية البطاقات الملونة للتنظيم الذاتي"
-                      value={supportTitle}
-                      onChange={(e) => setSupportTitle(e.target.value)}
-                      onClear={() => setSupportTitle('')}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-foreground">تفاصيل الإجراء وكيفية تطبيقه:</label>
-                    <OdooTextarea
-                      required
-                      rows={4}
-                      placeholder="شرح الإجراء والخطوات العملية..."
-                      value={supportBody}
-                      onChange={(e) => setSupportBody(e.target.value)}
-                      onClear={() => setSupportBody('')}
-                    />
-                  </div>
-                </OdooGroup>
-              </div>
-
-              <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSupportModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingSupport}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                >
-                  {savingSupport ? 'جاري الحفظ…' : 'حفظ الدعم'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+      <SupportCreateModal
+        open={supportModalOpen}
+        onClose={() => setSupportModalOpen(false)}
+        diagnosisId={selectedDiag?.id ?? null}
+        onSuccess={() => {
+          setMsg({ type: 'ok', text: 'تمت إضافة إجراء الدعم الخاص بك بنجاح.' });
+          loadCatalogue();
+        }}
+        onError={(message) => toast({ title: message, variant: 'destructive' })}
+      />
+    </ListPage>
   );
 }

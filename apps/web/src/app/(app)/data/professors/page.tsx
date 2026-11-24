@@ -1,29 +1,50 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { type ClassRow, type ImportReport, type ProfessorRow, type SchoolSlot, formatClassCodeAr } from '@oriachad/shared';
+import { Award, Edit3, Plus, Upload, UserCheck, Users, UserX } from 'lucide-react';
+import {
+  type ClassRow,
+  FileKind,
+  type ImportReport,
+  type ProfessorRow,
+  type SchoolSlot,
+  formatClassCodeAr,
+} from '@oriachad/shared';
+import { ListPage, type ListPageColumn } from '@/components/list-page';
 import { SlotGrid } from '@/components/SlotGrid';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooAvatar } from '@/components/odoo/widgets';
 import {
   OdooBinaryFile,
-  OdooEmptyState,
   OdooMany2ManyCheckboxes,
   OdooMany2ManyTags,
 } from '@/components/odoo/inputs';
 import { ProfessorFormDialog } from '@/components/professors/ProfessorFormDialog';
 import { useSubjects } from '@/lib/curriculum-data';
 import { useSession } from '@/lib/session';
-import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
+import { classesService } from '@/services/classes.service';
+import { filesService } from '@/services/files.service';
+import { importsService } from '@/services/imports.service';
+import { professorsService } from '@/services/professors.service';
 
-type ProfessorListItem = Omit<ProfessorRow, 'id'> & { id: string };
+const PROF_PAGE_SIZE = 25;
+
+const PROF_QUICK_FILTERS = [
+  { id: 'ALL', label: 'الكل' },
+  { id: 'ACTIVE', label: 'النشطون فقط' },
+  { id: 'INACTIVE', label: 'غير النشطين' },
+] as const;
+
+const PROF_SORT_OPTIONS = [
+  { value: 'fullName:asc', label: 'الاسم (أ-ي)' },
+  { value: 'fullName:desc', label: 'الاسم (ي-أ)' },
+  { value: 'subjectCode:asc', label: 'المادة (أ-ي)' },
+] as const;
 
 function ProfessorsContent() {
   const [professors, setProfessors] = useState<ProfessorRow[]>([]);
@@ -81,21 +102,19 @@ function ProfessorsContent() {
 
   useEffect(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    params.set('limit', '50');
-    if (selectedSubject) params.set('subject', selectedSubject);
-    if (activeFilter === 'ACTIVE') params.set('active', 'true');
-    if (activeFilter === 'INACTIVE') params.set('active', 'false');
-    if (q.trim()) params.set('q', q.trim());
-    if (sortBy) params.set('sortBy', sortBy);
-    if (sortOrder) params.set('sortOrder', sortOrder);
+    const listParams = {
+      limit: 50,
+      subject: selectedSubject || undefined,
+      active: activeFilter === 'ACTIVE' ? true : activeFilter === 'INACTIVE' ? false : undefined,
+      q,
+      sortBy,
+      sortOrder,
+    };
 
     const timer = setTimeout(() => {
       Promise.all([
-        apiFetch<any>(`/professors?${params}`).then((res) =>
-          Array.isArray(res) ? res : res?.items ?? [],
-        ),
-        apiFetch<ClassRow[]>('/classes').catch(() => [] as ClassRow[]),
+        professorsService.list(listParams).then((res) => res.items),
+        classesService.list().catch((): ClassRow[] => []),
       ])
         .then(([profs, cls]) => {
           setProfessors(profs);
@@ -115,10 +134,7 @@ function ProfessorsContent() {
   // Toggle coordinator
   const toggleCoordinator = async (prof: ProfessorRow) => {
     try {
-      await apiFetch<ProfessorRow>(`/professors/${prof.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isCoordinator: !prof.isCoordinator }),
-      });
+      await professorsService.patch(prof.id, { isCoordinator: !prof.isCoordinator });
       loadData();
     } catch (err: unknown) {
       setMsg({
@@ -131,10 +147,7 @@ function ProfessorsContent() {
   // Toggle active status
   const toggleActive = async (prof: ProfessorRow) => {
     try {
-      await apiFetch<ProfessorRow>(`/professors/${prof.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isActive: !prof.isActive }),
-      });
+      await professorsService.patch(prof.id, { isActive: !prof.isActive });
       loadData();
     } catch (err: unknown) {
       setMsg({
@@ -154,10 +167,7 @@ function ProfessorsContent() {
     if (!slotModalProf) return;
     setSavingSlots(true);
     try {
-      await apiFetch<ProfessorRow>(`/professors/${slotModalProf.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ freeSlots: currentSlots }),
-      });
+      await professorsService.patch(slotModalProf.id, { freeSlots: currentSlots });
       setSlotModalProf(null);
       setMsg({ type: 'ok', text: 'تم حفظ الساعات الشاغرة بنجاح.' });
       loadData();
@@ -186,10 +196,7 @@ function ProfessorsContent() {
     setSavingAssignments(true);
     setAssignError(null);
     try {
-      await apiFetch<ProfessorRow>(`/professors/${assignModalProf.id}/assignments`, {
-        method: 'PUT',
-        body: JSON.stringify({ classIds: selectedClassIds }),
-      });
+      await professorsService.assignClasses(assignModalProf.id, { classIds: selectedClassIds });
       setAssignModalProf(null);
       setMsg({ type: 'ok', text: 'تم تحديث الإسناد التربوي بنجاح.' });
       loadData();
@@ -216,19 +223,9 @@ function ProfessorsContent() {
     setImportError(null);
     setCheckReport(null);
 
-    const formData = new FormData();
-    formData.append('file', selectedFile);
-
     try {
-      const uploadRes = await apiFetch<{ id: string }>('/files?kind=SPREADSHEET', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const report = await apiFetch<ImportReport>('/imports/PROFESSORS/check', {
-        method: 'POST',
-        body: JSON.stringify({ fileId: uploadRes.id }),
-      });
+      const uploaded = await filesService.upload(selectedFile, FileKind.SPREADSHEET);
+      const report = await importsService.check('PROFESSORS', { fileId: uploaded.id });
 
       setCheckReport(report);
     } catch (err: unknown) {
@@ -244,10 +241,7 @@ function ProfessorsContent() {
     setImportError(null);
 
     try {
-      await apiFetch('/imports/PROFESSORS/commit', {
-        method: 'POST',
-        body: JSON.stringify({ fileId: checkReport.fileId }),
-      });
+      await importsService.commit('PROFESSORS', { fileId: checkReport.fileId });
 
       setImportModalOpen(false);
       setSelectedFile(null);
@@ -270,16 +264,27 @@ function ProfessorsContent() {
   }
   const uniqueSubjects = Array.from(subjectsMap.keys()).sort();
 
-  const columns: OdooListColumn<ProfessorListItem>[] = [
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, selectedSubject, activeFilter, sortBy, sortOrder]);
+
+  const paginatedProfessors = useMemo(() => {
+    const start = (page - 1) * PROF_PAGE_SIZE;
+    return professors.slice(start, start + PROF_PAGE_SIZE);
+  }, [professors, page]);
+
+  const columns: ListPageColumn<ProfessorRow>[] = [
     {
       key: 'fullName',
       label: 'الاسم واللقب',
       sortable: true,
-      render: (_val, prof) => (
+      render: (prof) => (
         <div className="flex items-center gap-3">
           <OdooAvatar name={prof.fullName} size="sm" />
           <div>
-            <span className="font-medium text-foreground block">{prof.fullName}</span>
+            <span className="font-medium text-slate-900 block">{prof.fullName}</span>
             {prof.isCoordinator && (
               <span className="text-xs text-amber-700 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 font-medium inline-block mt-0.5">
                 منسق المادة ★
@@ -293,8 +298,8 @@ function ProfessorsContent() {
       key: 'subjectCode',
       label: 'المادة',
       sortable: true,
-      render: (_val, prof) => (
-        <span className="inline-block rounded-md bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">
+      render: (prof) => (
+        <span className="inline-block rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800">
           {prof.subjectNameAr || prof.subjectCode}
         </span>
       ),
@@ -302,10 +307,10 @@ function ProfessorsContent() {
     {
       key: 'classCodes',
       label: 'الأقسام المسندة',
-      render: (_val, prof) => (
+      render: (prof) => (
         <div className="max-w-xs">
           {prof.classCodes.length === 0 ? (
-            <span className="text-xs text-muted-foreground">غير مسند</span>
+            <span className="text-xs text-slate-400">غير مسند</span>
           ) : (
             <OdooMany2ManyTags
               tags={prof.classCodes.map((code) => ({
@@ -322,41 +327,38 @@ function ProfessorsContent() {
     {
       key: 'freeSlots',
       label: 'الساعات الشاغرة',
-      render: (_val, prof) => {
-        const original = professors.find((p) => p.id === Number(prof.id)) ?? (prof as unknown as ProfessorRow);
-        return (
-          <button
-            type="button"
-            onClick={() => openSlotModal(original)}
-            className="text-xs text-primary hover:underline font-medium"
-          >
-            {prof.freeSlots && prof.freeSlots.length > 0 ? (
-              <span className="tabular-nums">{prof.freeSlots.length} فترات شاغرة</span>
-            ) : (
-              'تحديد الساعات الشاغرة'
-            )}
-          </button>
-        );
-      },
+      render: (prof) => (
+        <button
+          type="button"
+          onClick={() => openSlotModal(prof)}
+          className="text-xs text-blue-600 hover:underline font-medium"
+        >
+          {prof.freeSlots && prof.freeSlots.length > 0 ? (
+            <span className="tabular-nums">{prof.freeSlots.length} فترات شاغرة</span>
+          ) : (
+            'تحديد الساعات الشاغرة'
+          )}
+        </button>
+      ),
     },
     {
       key: 'contact',
       label: 'الاتصال',
-      render: (_val, prof) =>
+      render: (prof) =>
         prof.phone || prof.email ? (
-          <div className="text-xs text-muted-foreground space-y-0.5">
+          <div className="text-xs text-slate-500 space-y-0.5">
             {prof.phone && <div>{prof.phone}</div>}
             {prof.email && <div>{prof.email}</div>}
           </div>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <span className="text-slate-400">—</span>
         ),
     },
     {
       key: 'isActive',
       label: 'الحالة',
       sortable: true,
-      render: (_val, prof) => (
+      render: (prof) => (
         <StatusBadge status={prof.isActive ? 'success' : 'muted'}>
           {prof.isActive ? 'نشط' : 'غير نشط'}
         </StatusBadge>
@@ -364,62 +366,34 @@ function ProfessorsContent() {
     },
     {
       key: 'actions',
-      label: 'إجراءات',
-      render: (_val, prof) => {
-        const original = professors.find((p) => p.id === Number(prof.id)) ?? (prof as unknown as ProfessorRow);
-        return (
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setEditingProf(original);
-                setFormModalOpen(true);
-              }}
-              className="text-xs font-semibold text-slate-900 hover:text-slate-700 dark:text-slate-200"
-            >
-              تعديل
-            </Button>
-            <span className="text-border">|</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => openAssignModal(original)}
-              className="text-xs text-primary hover:text-primary"
-            >
-              تعديل الإسناد
-            </Button>
-            <span className="text-border">|</span>
-            <button
-              type="button"
-              onClick={() => toggleCoordinator(original)}
-              className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
-                prof.isCoordinator
-                  ? 'bg-amber-500/10 text-amber-800 border border-amber-500/20'
-                  : 'text-muted-foreground hover:bg-muted'
-              }`}
-            >
-              {prof.isCoordinator ? 'إلغاء التنسيق' : 'تعيين كمنسق'}
-            </button>
-            <span className="text-border">|</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => toggleActive(original)}
-              className={`text-xs ${
-                prof.isActive
-                  ? 'text-destructive hover:text-destructive'
-                  : 'text-emerald-700 hover:text-emerald-800'
-              }`}
-            >
-              {prof.isActive ? 'تعطيل' : 'تفعيل'}
-            </Button>
-          </div>
-        );
-      },
+      label: 'الإجراءات',
+      render: (prof) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'تعديل',
+            icon: <Edit3 className="size-3 text-slate-400" />,
+            onClick: () => {
+              setEditingProf(prof);
+              setFormModalOpen(true);
+            },
+          }}
+          menuItems={[
+            {
+              label: 'تعديل الإسناد',
+              onClick: () => openAssignModal(prof),
+            },
+            {
+              label: prof.isCoordinator ? 'إلغاء التنسيق' : 'تعيين كمنسق',
+              onClick: () => toggleCoordinator(prof),
+            },
+            {
+              label: prof.isActive ? 'تعطيل' : 'تفعيل',
+              variant: prof.isActive ? 'danger' : 'default',
+              onClick: () => toggleActive(prof),
+            },
+          ]}
+        />
+      ),
     },
   ];
 
@@ -428,153 +402,195 @@ function ProfessorsContent() {
     setViewParam(v);
   };
 
-  const filterOptions = [
-    { id: 'ACTIVE', label: 'النشطون فقط', active: activeFilter === 'ACTIVE' },
-    { id: 'INACTIVE', label: 'غير النشطين', active: activeFilter === 'INACTIVE' },
-  ];
+  const subjectFilterItems =
+    dbSubjects.length > 0
+      ? dbSubjects.map((s) => ({ id: s.code, label: s.nameAr }))
+      : uniqueSubjects.map((s) => ({ id: s, label: s }));
 
-  const subjectFilterItems = dbSubjects.length > 0
-    ? dbSubjects.map((s) => ({ id: s.code, label: s.nameAr }))
-    : uniqueSubjects.map((s) => ({ id: s, label: s }));
-
-  const groupByOptions = subjectFilterItems.map((s) => ({
-    id: s.id,
-    label: s.label,
-    active: selectedSubject === s.id,
-  }));
-
-  const activeFilters = [
-    ...(activeFilter !== 'ALL'
-      ? [{ id: activeFilter, label: activeFilter === 'ACTIVE' ? 'النشطون فقط' : 'غير النشطين' }]
-      : []),
-    ...(selectedSubject
-      ? [
-          {
-            id: `subject:${selectedSubject}`,
-            label: `المادة: ${subjectFilterItems.find((s) => s.id === selectedSubject)?.label || selectedSubject}`,
-          },
-        ]
-      : []),
-  ];
-
-  const handleFilterToggle = (id: string) => {
-    setActiveFilter(activeFilter === id ? 'ALL' : id);
-  };
-
-  const handleGroupByToggle = (id: string) => {
-    setSelectedSubject(selectedSubject === id ? '' : id);
-  };
-
-  const handleFilterRemove = (id: string) => {
-    if (id === 'ACTIVE' || id === 'INACTIVE') {
-      setActiveFilter('ALL');
-    } else if (id.startsWith('subject:')) {
-      setSelectedSubject('');
-    }
-  };
-
+  const activeCount = professors.filter((p) => p.isActive).length;
+  const inactiveCount = professors.filter((p) => !p.isActive).length;
+  const coordinatorsCount = professors.filter((p) => p.isCoordinator).length;
 
   return (
-    <div className="space-y-6">
-      <ControlPanel
-        breadcrumbs={[
-          { label: 'تسجيل بيانات', href: '/data/professors' },
-          { label: 'الأساتذة والمواد' },
-        ]}
+    <ListPage>
+      <ListPage.Header
+        breadcrumbs={[{ label: 'تسجيل بيانات' }, { label: 'الأساتذة والمواد' }]}
         title="الأساتذة والمواد"
         subtitle="إدارة أساتذة المؤسسة، الساعات الشاغرة وإسناد المواد"
-        searchQuery={q}
-        onSearchChange={(val) => setQ(val)}
-        searchPlaceholder="بحث بالاسم أو المادة…"
-        currentView={view}
-        onViewChange={handleViewChange}
-        availableViews={['list']}
-        primaryAction={{
-          label: 'إضافة أستاذ',
-          onClick: () => {
-            setEditingProf(null);
-            setFormModalOpen(true);
-          },
-        }}
-        secondaryActions={
-          <div className="flex items-center gap-2">
-            <Button
+        actions={
+          <>
+            <Link
+              href="/data/classes"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            >
+              الأقسام التربوية
+            </Link>
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={() => {
                 setImportModalOpen(true);
                 setSelectedFile(null);
                 setCheckReport(null);
                 setImportError(null);
               }}
-              className="text-xs"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
             >
+              <Upload className="size-3.5 text-slate-500" />
               استيراد قائمة الأساتذة
-            </Button>
-            <Link
-              href="/data/classes"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProf(null);
+                setFormModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
             >
-              الأقسام التربوية
-            </Link>
-          </div>
+              <Plus className="size-3.5" />
+              إضافة أستاذ
+            </button>
+          </>
         }
-        filterOptions={filterOptions}
-        onFilterToggle={handleFilterToggle}
-        groupByOptions={groupByOptions}
-        onGroupByToggle={handleGroupByToggle}
-        activeFilters={activeFilters}
-        onFilterRemove={handleFilterRemove}
       />
 
-      {msg && (
-        <div
-          role="alert"
-          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
-            msg.type === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)} className="font-bold">
-            ×
-          </button>
-        </div>
-      )}
+      <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
 
-      <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
-        {loading ? (
-          <div className="space-y-4 rounded-xl border border-border bg-card p-6">
-            <Skeleton className="h-6 w-48" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        ) : professors.length === 0 ? (
-          <OdooEmptyState
-            title="لا يوجد أساتذة مسجلين في هذا الموسم."
-            description="يمكنك استيراد الأساتذة عبر ملف إكسل من منصة الرقمنة."
-            actionLabel="استيراد الأساتذة"
-            onAction={() => {
-              setImportModalOpen(true);
-              setSelectedFile(null);
-              setCheckReport(null);
-              setImportError(null);
-            }}
+      <ListPage.KpiRow>
+        <ListPage.KpiCard
+          label="إجمالي الأساتذة"
+          value={professors.length}
+          loading={loading}
+          tone="slate"
+          active={activeFilter === 'ALL'}
+          onClick={() => setActiveFilter('ALL')}
+          icon={<Users className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="النشطون"
+          value={activeCount}
+          loading={loading}
+          tone="emerald"
+          active={activeFilter === 'ACTIVE'}
+          onClick={() => setActiveFilter(activeFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE')}
+          icon={<UserCheck className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="منسقو المواد"
+          value={coordinatorsCount}
+          loading={loading}
+          tone="amber"
+          icon={<Award className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="غير النشطين"
+          value={inactiveCount}
+          loading={loading}
+          tone="rose"
+          active={activeFilter === 'INACTIVE'}
+          onClick={() => setActiveFilter(activeFilter === 'INACTIVE' ? 'ALL' : 'INACTIVE')}
+          icon={<UserX className="size-4" />}
+        />
+      </ListPage.KpiRow>
+
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={q}
+          onSearchChange={(val) => setQ(val)}
+          searchPlaceholder="بحث بالاسم أو المادة…"
+          quickFilters={PROF_QUICK_FILTERS}
+          activeQuickFilter={activeFilter}
+          onQuickFilterChange={(id) => setActiveFilter(id)}
+          filtersSlot={
+            subjectFilterItems.length > 0 ? (
+              <select
+                value={selectedSubject}
+                onChange={(e) => setSelectedSubject(e.target.value)}
+                aria-label="تصفية حسب المادة"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-400"
+              >
+                <option value="">كل المواد</option>
+                {subjectFilterItems.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            ) : null
+          }
+          sortOptions={PROF_SORT_OPTIONS}
+          sortValue={`${sortBy}:${sortOrder}`}
+          onSortChange={(val) => {
+            const [field, dir] = val.split(':') as [string, 'asc' | 'desc'];
+            setSortBy(field);
+            setSortOrder(dir);
+          }}
+          viewMode={view}
+          onViewModeChange={handleViewChange}
+          availableViews={['list', 'kanban']}
+        />
+
+        {view === 'kanban' ? (
+          <ListPage.Kanban
+            items={paginatedProfessors}
+            getItemKey={(p) => p.id}
+            loading={loading}
+            loadingMessage="جاري تحميل قائمة الأساتذة…"
+            emptyMessage="لا يوجد أساتذة مسجلين في هذا الموسم."
+            renderCard={(prof) => (
+              <div className="p-4 border border-slate-200/80 rounded-xl bg-white space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <OdooAvatar name={prof.fullName} size="sm" />
+                    <div>
+                      <div className="font-bold text-slate-900 text-sm">{prof.fullName}</div>
+                      <div className="text-xs text-slate-500">
+                        {prof.subjectNameAr || prof.subjectCode}
+                      </div>
+                    </div>
+                  </div>
+                  <StatusBadge status={prof.isActive ? 'success' : 'muted'}>
+                    {prof.isActive ? 'نشط' : 'غير نشط'}
+                  </StatusBadge>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                  <span className="text-slate-500">
+                    {prof.classCodes.length} أقسام مسندة
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openAssignModal(prof)}
+                    className="font-semibold text-blue-600 hover:underline"
+                  >
+                    تعديل الإسناد
+                  </button>
+                </div>
+              </div>
+            )}
           />
         ) : (
-          <OdooListView<ProfessorListItem>
+          <ListPage.Table
             columns={columns}
-            data={professors.map((p) => ({ ...p, id: String(p.id) }))}
+            items={paginatedProfessors}
+            getRowKey={(p) => p.id}
+            loading={loading}
+            loadingMessage="جاري تحميل قائمة الأساتذة…"
+            emptyMessage="لا يوجد أساتذة مسجلين في هذا الموسم."
+            sortBy={sortBy}
+            sortOrder={sortOrder}
             onSort={(key, direction) => {
               setSortBy(key);
               setSortOrder(direction);
             }}
-            emptyMessage="لا يوجد أساتذة مسجلين في هذا الموسم."
           />
         )}
-      </div>
+
+        <ListPage.Pagination
+          page={page}
+          limit={PROF_PAGE_SIZE}
+          total={professors.length}
+          onPageChange={setPage}
+        />
+      </ListPage.Card>
 
       {/* Free Slots Modal */}
       {slotModalProf && (
@@ -832,7 +848,7 @@ function ProfessorsContent() {
         establishmentType={session?.user?.schoolType}
         onSuccess={loadData}
       />
-    </div>
+    </ListPage>
   );
 }
 

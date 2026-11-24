@@ -3,31 +3,41 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, Filter, Layers, Plus, Search, Upload, X } from 'lucide-react';
-import { type ClassRow, type ImportReport, type StudentRow, formatClassCodeAr } from '@oriachad/shared';
-import { Button } from '@/components/ui/button';
+import { Eye, Plus, Upload, Users, UserCheck, UserMinus, RotateCcw } from 'lucide-react';
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { type OdooViewType, ViewSwitcher } from '@/components/odoo/ViewSwitcher';
-import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+  type ClassRow,
+  FileKind,
+  type ImportReport,
+  type StudentRow,
+  formatClassCodeAr,
+} from '@oriachad/shared';
+import { ListPage, type ListPageColumn } from '@/components/list-page';
+import { Button } from '@/components/ui/button';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooAvatar, OdooConfirmDialog } from '@/components/odoo/widgets';
-import { OdooBinaryFile, OdooEmptyState } from '@/components/odoo/inputs';
+import { OdooBinaryFile } from '@/components/odoo/inputs';
 import { StudentKanbanCard } from '@/components/students/StudentKanbanCard';
 import { StudentFormDialog } from '@/components/students/StudentFormDialog';
 import { StudentBulkBar } from '@/components/students/StudentBulkBar';
-import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
-import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { classesService } from '@/services/classes.service';
+import { filesService } from '@/services/files.service';
+import { importsService } from '@/services/imports.service';
+import { studentsService, type StudentsStats } from '@/services/students.service';
 
-type StudentListItem = Omit<StudentRow, 'id'> & { id: string };
+const STUDENT_STATUS_FILTERS = [
+  { id: 'ALL', label: 'الكل' },
+  { id: 'ACTIVE', label: 'نشط' },
+  { id: 'TRANSFERRED', label: 'محول' },
+  { id: 'REMOVED', label: 'مشطوب' },
+] as const;
+
+const STUDENT_SORT_OPTIONS = [
+  { value: 'fullName:asc', label: 'الاسم (أ-ي)' },
+  { value: 'fullName:desc', label: 'الاسم (ي-أ)' },
+  { value: 'classCode:asc', label: 'القسم (تصاعدي)' },
+] as const;
 
 function StudentsContent() {
   const searchParams = useSearchParams();
@@ -36,6 +46,7 @@ function StudentsContent() {
 
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState<StudentsStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   // URL-driven filters
@@ -97,7 +108,7 @@ function StudentsContent() {
 
   // Load classes
   useEffect(() => {
-    apiFetch<ClassRow[]>('/classes')
+    classesService.list()
       .then(setClassesList)
       .catch(() => {});
   }, []);
@@ -105,19 +116,12 @@ function StudentsContent() {
   // Load students
   const loadStudents = useCallback(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (selectedClassId) params.set('classId', selectedClassId);
-    if (statusFilter && statusFilter !== 'ALL') params.set('status', statusFilter);
-    if (sortBy) params.set('sortBy', sortBy);
-    if (sortOrder) params.set('sortOrder', sortOrder);
-    params.set('page', String(page));
-    params.set('limit', String(limit));
-
-    apiFetch<{ items: StudentRow[]; total: number }>(`/students?${params.toString()}`)
+    studentsService
+      .list({ q, classId: selectedClassId, status: statusFilter, sortBy, sortOrder, page, limit })
       .then((res) => {
         setStudents(res.items);
         setTotal(res.total);
+        if (res.stats) setStats(res.stats);
       })
       .catch(() => {
         setStudents([]);
@@ -171,18 +175,8 @@ function StudentsContent() {
     setCheckReport(null);
 
     try {
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-
-      const uploaded = await apiFetch<{ id: number }>('/files?kind=SPREADSHEET', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const report = await apiFetch<ImportReport>('/imports/STUDENTS/check', {
-        method: 'POST',
-        body: JSON.stringify({ fileId: uploaded.id }),
-      });
+      const uploaded = await filesService.upload(selectedFile, FileKind.SPREADSHEET);
+      const report = await importsService.check('STUDENTS', { fileId: uploaded.id });
 
       setCheckReport(report);
     } catch (err: unknown) {
@@ -199,16 +193,13 @@ function StudentsContent() {
     setImportError(null);
 
     try {
-      const res = await apiFetch<{ committed: number }>('/imports/STUDENTS/commit', {
-        method: 'POST',
-        body: JSON.stringify({ fileId: checkReport.fileId }),
-      });
+      const res = await importsService.commit('STUDENTS', { fileId: checkReport.fileId });
 
       setImportSuccessMsg(`تم استيراد ${res.committed} تلميذ بنجاح.`);
       setCheckReport(null);
       setSelectedFile(null);
       loadStudents();
-      apiFetch<ClassRow[]>('/classes')
+      classesService.list()
         .then(setClassesList)
         .catch(() => {});
     } catch (err: unknown) {
@@ -218,12 +209,12 @@ function StudentsContent() {
     }
   };
 
-  const columns: OdooListColumn<StudentListItem>[] = [
+  const columns: ListPageColumn<StudentRow>[] = [
     {
       key: 'fullName',
       label: 'اللقب والاسم',
       sortable: true,
-      render: (_val, std) => (
+      render: (std) => (
         <div className="flex items-center gap-2.5">
           <OdooAvatar name={std.fullName} size="sm" />
           <Link
@@ -238,7 +229,7 @@ function StudentsContent() {
     {
       key: 'birthDate',
       label: 'تاريخ الميلاد',
-      render: (_val, std) => {
+      render: (std) => {
         if (!std.birthDate) return <span className="text-slate-400 text-xs">—</span>;
         const parts = std.birthDate.split('-');
         const formatted =
@@ -249,7 +240,7 @@ function StudentsContent() {
     {
       key: 'sex',
       label: 'الجنس',
-      render: (_val, std) => (
+      render: (std) => (
         <span className="inline-block px-2.5 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
           {std.sex === 'M' ? 'ذكر' : 'أنثى'}
         </span>
@@ -259,7 +250,7 @@ function StudentsContent() {
       key: 'classCode',
       label: 'القسم',
       sortable: true,
-      render: (_val, std) => (
+      render: (std) => (
         <span className="font-semibold text-xs text-slate-800">
           {std.classCode ? formatClassCodeAr(std.classCode) : '—'}
         </span>
@@ -268,7 +259,7 @@ function StudentsContent() {
     {
       key: 'repeating',
       label: 'الصفة',
-      render: (_val, std) =>
+      render: (std) =>
         std.repeating ? (
           <span className="inline-block px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-semibold">
             معيد
@@ -280,7 +271,7 @@ function StudentsContent() {
     {
       key: 'status',
       label: 'الحالة',
-      render: (_val, std) => (
+      render: (std) => (
         <span
           className={cn(
             'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border',
@@ -309,312 +300,187 @@ function StudentsContent() {
     {
       key: 'actions',
       label: 'الإجراءات',
-      render: (_val, std) => (
-        <Link
-          href={`/students/${std.id}`}
-          className="text-xs font-semibold text-slate-700 hover:text-primary transition-colors inline-flex items-center gap-1"
-        >
-          <span>عرض الملف</span>
-          <span aria-hidden="true">←</span>
-        </Link>
+      render: (std) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'عرض الملف',
+            href: `/data/students/${std.id}`,
+            icon: <Eye className="size-3 text-slate-400" />,
+          }}
+        />
       ),
     },
   ];
 
+  const totalStudentsCount = stats?.total ?? total;
+  const activeCount = stats?.active ?? students.filter((s) => s.status === 'ACTIVE').length;
+  const repeatersCount = stats?.repeating ?? students.filter((s) => s.repeating).length;
+  const nonActiveCount = stats?.nonActive ?? students.filter((s) => s.status !== 'ACTIVE').length;
+
   return (
-    <div
+    <ListPage
       className={
         selectedIds.length > 0
-          ? 'space-y-4 pb-20 sm:pb-24 transition-[padding] duration-200'
-          : 'space-y-4 transition-[padding] duration-200'
+          ? 'pb-20 sm:pb-24 transition-[padding] duration-200'
+          : 'transition-[padding] duration-200'
       }
     >
-      {/* Canvas Page Header matching prototype */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <nav
-            aria-label="مسار التنقل"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"
-          >
-            <span className="font-medium text-slate-500">تسجيل بيانات</span>
-            <ChevronLeft aria-hidden="true" className="size-3 text-slate-400" />
-            <span className="font-semibold text-slate-700">التلاميذ</span>
-          </nav>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">قائمة التلاميذ</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            ابحث عن التلاميذ، صفّ القائمة، أو نفّذ إجراءات جماعية.
-          </p>
-        </div>
+      <ListPage.Header
+        breadcrumbs={[{ label: 'تسجيل بيانات' }, { label: 'التلاميذ' }]}
+        title="قائمة التلاميذ"
+        subtitle="ابحث عن التلاميذ، صفّ القائمة، أو نفّذ إجراءات جماعية."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setImportModalOpen(true);
+                setImportSuccessMsg(null);
+                setImportError(null);
+                setCheckReport(null);
+                setSelectedFile(null);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            >
+              <Upload className="size-3.5 text-slate-500" aria-hidden="true" />
+              استيراد التلاميذ
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateDialogOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              إضافة تلميذ
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            onClick={() => {
-              setImportModalOpen(true);
-              setImportSuccessMsg(null);
-              setImportError(null);
-              setCheckReport(null);
-              setSelectedFile(null);
-            }}
-            className="h-9 px-3.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold flex items-center gap-2 shadow-2xs transition-colors"
-          >
-            <span>استيراد التلاميذ</span>
-            <Upload className="size-4 text-slate-500" aria-hidden="true" />
-          </Button>
-          <Button
-            onClick={() => setCreateDialogOpen(true)}
-            className="h-9 px-3.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg text-xs font-semibold flex items-center gap-2 shadow-xs transition-colors"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span>إضافة تلميذ</span>
-          </Button>
-        </div>
-      </div>
+      <ListPage.Alert
+        message={importSuccessMsg ? { type: 'ok', text: importSuccessMsg } : null}
+        onDismiss={() => setImportSuccessMsg(null)}
+      />
 
-      {importSuccessMsg && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center justify-between">
-          <span>{importSuccessMsg}</span>
-          <button
-            onClick={() => setImportSuccessMsg(null)}
-            className="text-emerald-600 hover:text-emerald-800 font-bold px-1"
-          >
-            ×
-          </button>
-        </div>
-      )}
+      <ListPage.KpiRow>
+        <ListPage.KpiCard
+          label="إجمالي التلاميذ"
+          value={totalStudentsCount}
+          loading={loading}
+          tone="slate"
+          active={statusFilter === 'ALL'}
+          onClick={() => updateFilters({ status: 'ALL', page: '1' })}
+          icon={<Users className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="التلاميذ النشطون"
+          value={activeCount}
+          loading={loading}
+          tone="emerald"
+          active={statusFilter === 'ACTIVE'}
+          onClick={() => updateFilters({ status: 'ACTIVE', page: '1' })}
+          icon={<UserCheck className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="المعيدون"
+          value={repeatersCount}
+          loading={loading}
+          tone="amber"
+          icon={<RotateCcw className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="محول / مشطوب"
+          value={nonActiveCount}
+          loading={loading}
+          tone="rose"
+          icon={<UserMinus className="size-4" />}
+        />
+      </ListPage.KpiRow>
 
-      {/* Contextual bulk-actions bar */}
       <StudentBulkBar
         count={selectedIds.length}
         onExport={handleExportSelected}
         onClear={() => setSelectedIds([])}
       />
 
-      {/* Unified Table Card */}
-      <div className="rounded-xl border border-border bg-card shadow-soft overflow-hidden">
-        {/* Table Toolbar matching prototype */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white border-b border-border">
-          {/* Right (start in RTL): Search Input + Active Filter Chips */}
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 max-w-xl">
-            <div className="relative w-64 sm:w-72">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
-              />
-              <Input
-                type="search"
-                autoComplete="off"
-                spellCheck={false}
-                value={q}
-                onChange={(e) => {
-                  updateFilters({ q: e.target.value, page: '1' });
-                }}
-                placeholder="بحث بالاسم أو رقم التعريف…"
-                aria-label="بحث بالاسم أو رقم التعريف"
-                className="h-9 ps-9 pe-3 text-xs bg-slate-50 border-slate-200 rounded-lg placeholder:text-slate-400 focus:bg-white focus:border-brand focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/15 focus-visible:ring-offset-0 focus-visible:outline-none transition-colors"
-              />
-            </div>
-
-            {/* Inline active filter chips */}
-            {statusFilter && statusFilter !== 'ALL' && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200/70 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                <span>
-                  {statusFilter === 'ACTIVE'
-                    ? 'نشط'
-                    : statusFilter === 'TRANSFERRED'
-                      ? 'محول'
-                      : 'مشطوب'}
-                </span>
-                <button
-                  type="button"
-                  aria-label="إزالة التصفية"
-                  onClick={() => {
-                    updateFilters({ status: 'ALL', page: '1' });
-                  }}
-                  className="rounded p-0.5 hover:bg-blue-100 transition-colors"
-                >
-                  <X className="size-3" aria-hidden="true" />
-                </button>
-              </span>
-            )}
-
-            {selectedClassId && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                <span>
-                  {(() => {
-                    const c = classesList.find((c) => String(c.id) === selectedClassId);
-                    return c ? formatClassCodeAr(c.code) : 'قسم';
-                  })()}
-                </span>
-                <button
-                  type="button"
-                  aria-label="إزالة تصفية القسم"
-                  onClick={() => {
-                    updateFilters({ classId: '', page: '1' });
-                  }}
-                  className="rounded p-0.5 hover:bg-slate-200 transition-colors"
-                >
-                  <X className="size-3" aria-hidden="true" />
-                </button>
-              </span>
-            )}
-          </div>
-
-          {/* Left (end in RTL): Filters, Group By, ViewSwitcher */}
-          <div className="flex items-center gap-2">
-            {/* Filter Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 gap-1.5 text-xs font-medium bg-white border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
-                >
-                  <Filter aria-hidden="true" className="size-3.5 text-slate-500" />
-                  <span>فلاتر</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel>تصفية النتائج</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem
-                  checked={statusFilter === 'ACTIVE'}
-                  onCheckedChange={() => {
-                    updateFilters({
-                      status: statusFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE',
-                      page: '1',
-                    });
-                  }}
-                >
-                  نشط فقط
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={statusFilter === 'TRANSFERRED'}
-                  onCheckedChange={() => {
-                    updateFilters({
-                      status: statusFilter === 'TRANSFERRED' ? 'ALL' : 'TRANSFERRED',
-                      page: '1',
-                    });
-                  }}
-                >
-                  محول
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={statusFilter === 'REMOVED'}
-                  onCheckedChange={() => {
-                    updateFilters({
-                      status: statusFilter === 'REMOVED' ? 'ALL' : 'REMOVED',
-                      page: '1',
-                    });
-                  }}
-                >
-                  مشطوب
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Group By Dropdown */}
-            {classesList.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-9 gap-1.5 text-xs font-medium bg-white border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
-                  >
-                    <Layers aria-hidden="true" className="size-3.5 text-slate-500" />
-                    <span>تجميع حسب</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 max-h-60 overflow-y-auto">
-                  <DropdownMenuLabel>تجميع حسب القسم</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {classesList.map((c) => (
-                    <DropdownMenuCheckboxItem
-                      key={c.id}
-                      checked={selectedClassId === String(c.id)}
-                      onCheckedChange={() => {
-                        updateFilters({
-                          classId: selectedClassId === String(c.id) ? '' : String(c.id),
-                          page: '1',
-                        });
-                      }}
-                    >
-                      قسم {formatClassCodeAr(c.code)}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-
-            {/* View Switcher */}
-            <ViewSwitcher
-              currentView={view}
-              onViewChange={(v) => {
-                setView(v);
-                updateFilters({ view: v });
-              }}
-              availableViews={['list', 'kanban']}
-            />
-          </div>
-        </div>
-
-        {/* Dual View Rendering: List or Kanban */}
-        <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
-          {loading ? (
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-6 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : students.length === 0 ? (
-            <div className="p-6">
-              <OdooEmptyState
-                title="لا يوجد تلاميذ مطابقين لمعايير البحث."
-                description="يمكنك تعديل معايير البحث أو استيراد تلاميذ جدد."
-                actionLabel="استيراد التلاميذ"
-                onAction={() => {
-                  setImportModalOpen(true);
-                  setImportSuccessMsg(null);
-                  setImportError(null);
-                  setCheckReport(null);
-                  setSelectedFile(null);
-                }}
-              />
-            </div>
-          ) : view === 'kanban' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
-              {students.map((std) => (
-                <StudentKanbanCard key={std.id} student={std} />
-              ))}
-            </div>
-          ) : (
-            <OdooListView<StudentListItem>
-              columns={columns}
-              data={students.map((std) => ({ ...std, id: String(std.id) }))}
-              selectedIds={selectedIds}
-              onSelectChange={setSelectedIds}
-              onSort={(key, direction) => {
-                setSortBy(key);
-                setSortOrder(direction);
-                updateFilters({ page: '1' });
-              }}
-              emptyMessage="لا يوجد تلاميذ مطابقين لمعايير البحث."
-              className="border-0 rounded-none shadow-none"
-            />
-          )}
-        </div>
-      </div>
-
-      {total > limit && (
-        <Pagination
-          page={page}
-          pageCount={Math.ceil(total / limit)}
-          onPageChange={(p) => updateFilters({ page: String(p) })}
-          totalItems={total}
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={q}
+          onSearchChange={(val) => updateFilters({ q: val, page: '1' })}
+          searchPlaceholder="بحث بالاسم أو رقم التعريف…"
+          quickFilters={STUDENT_STATUS_FILTERS}
+          activeQuickFilter={statusFilter}
+          onQuickFilterChange={(id) => updateFilters({ status: id, page: '1' })}
+          filtersSlot={
+            classesList.length > 0 ? (
+              <select
+                value={selectedClassId}
+                onChange={(e) => updateFilters({ classId: e.target.value, page: '1' })}
+                aria-label="تصفية حسب القسم"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-400"
+              >
+                <option value="">كل الأقسام</option>
+                {classesList.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {formatClassCodeAr(c.code)}
+                  </option>
+                ))}
+              </select>
+            ) : null
+          }
+          sortOptions={STUDENT_SORT_OPTIONS}
+          sortValue={`${sortBy}:${sortOrder}`}
+          onSortChange={(val) => {
+            const [field, dir] = val.split(':') as [string, 'asc' | 'desc'];
+            setSortBy(field);
+            setSortOrder(dir);
+            updateFilters({ page: '1' });
+          }}
+          viewMode={view}
+          onViewModeChange={(v) => {
+            setView(v);
+            updateFilters({ view: v });
+          }}
+          availableViews={['list', 'kanban']}
         />
-      )}
+
+        {view === 'kanban' ? (
+          <ListPage.Kanban
+            items={students}
+            getItemKey={(std) => std.id}
+            loading={loading}
+            loadingMessage="جاري تحميل قائمة التلاميذ…"
+            emptyMessage="لا يوجد تلاميذ مطابقين لمعايير البحث."
+            gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+            renderCard={(std) => <StudentKanbanCard student={std} />}
+          />
+        ) : (
+          <ListPage.Table
+            columns={columns}
+            items={students}
+            getRowKey={(std) => std.id}
+            loading={loading}
+            loadingMessage="جاري تحميل قائمة التلاميذ…"
+            emptyMessage="لا يوجد تلاميذ مطابقين لمعايير البحث."
+            selectedIds={selectedIds}
+            onSelectChange={(ids) => setSelectedIds(ids.map(String))}
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onSort={(key, direction) => {
+              setSortBy(key);
+              setSortOrder(direction);
+              updateFilters({ page: '1' });
+            }}
+          />
+        )}
+
+        <ListPage.Pagination
+          page={page}
+          limit={limit}
+          total={total}
+          onPageChange={(p) => updateFilters({ page: String(p) })}
+        />
+      </ListPage.Card>
 
       {/* Import Modal */}
       {importModalOpen && (
@@ -786,7 +652,7 @@ function StudentsContent() {
         classes={classesList}
         onSuccess={loadStudents}
       />
-    </div>
+    </ListPage>
   );
 }
 

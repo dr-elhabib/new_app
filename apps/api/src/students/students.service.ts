@@ -114,6 +114,23 @@ export class StudentsService {
       .innerJoin(classes, eq(classes.id, enrollments.classId))
       .where(and(...conditions));
 
+    const [statsRow] = await this.db
+      .select({
+        total: sql<number>`count(*)`,
+        active: sql<number>`count(*) filter (where ${students.status} = 'ACTIVE')`,
+        repeating: sql<number>`count(*) filter (where ${enrollments.repeating} = true)`,
+        nonActive: sql<number>`count(*) filter (where ${students.status} <> 'ACTIVE')`,
+      })
+      .from(students)
+      .innerJoin(
+        enrollments,
+        and(
+          eq(enrollments.studentId, students.id),
+          eq(enrollments.schoolYearId, scope.yearId),
+        ),
+      )
+      .where(eq(students.adviserId, scope.adviserId));
+
     return {
       items: rows.map((r) => ({
         id: r.id,
@@ -130,6 +147,12 @@ export class StudentsService {
         isClassLeader: r.isClassLeader,
       })),
       total: Number(countRow?.count ?? 0),
+      stats: {
+        total: Number(statsRow?.total ?? 0),
+        active: Number(statsRow?.active ?? 0),
+        repeating: Number(statsRow?.repeating ?? 0),
+        nonActive: Number(statsRow?.nonActive ?? 0),
+      },
     };
   }
 

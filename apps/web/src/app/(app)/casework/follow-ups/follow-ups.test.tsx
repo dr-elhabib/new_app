@@ -47,15 +47,20 @@ describe('FollowUpsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     searchParamsString = '';
-    apiFetchMock.mockResolvedValue(mockRows);
+    // Shaped like the real `GET /follow-ups` response: `{ items, total, stats }`.
+    apiFetchMock.mockResolvedValue({
+      items: mockRows,
+      total: mockRows.length,
+      stats: { total: mockRows.length, closed: 0 },
+    });
   });
 
   it('renders ControlPanel and toggles between Kanban Pipeline and List view', async () => {
     const { default: FollowUpsPage } = await import('./page');
     render(<FollowUpsPage />);
 
-    // Breadcrumb and ControlPanel
-    expect(await screen.findByText('المتابعات')).toBeInTheDocument();
+    // Breadcrumb and Header
+    expect(await screen.findByRole('heading', { name: 'المتابعات' })).toBeInTheDocument();
 
     // Default view shows Kanban Pipeline
     expect(await screen.findByText('متابعات نشطة')).toBeInTheDocument();

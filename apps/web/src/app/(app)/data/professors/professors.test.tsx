@@ -22,8 +22,9 @@ describe('Professors Page', () => {
   it('calls /professors/:id/assignments when saving class assignments', async () => {
     const user = userEvent.setup();
     mockApiFetch.mockImplementation(async (url: string) => {
+      // Shaped like the real `GET /professors` response: `{ items: ProfessorRow[], total }`.
       if (url.startsWith('/professors?')) {
-        return [
+        return { total: 1, items: [
           {
             id: 10,
             fullName: 'أحمد بن علي',
@@ -36,7 +37,7 @@ describe('Professors Page', () => {
             freeSlots: [],
             classCodes: ['1M1'],
           },
-        ];
+        ] };
       }
       if (url === '/classes') {
         return [
@@ -56,8 +57,9 @@ describe('Professors Page', () => {
       expect(screen.getByText('أحمد بن علي')).toBeInTheDocument();
     });
 
-    // Open assignment modal
-    const assignBtn = screen.getByRole('button', { name: 'تعديل الإسناد' });
+    // Open row actions menu and click assignment
+    await user.click(screen.getByRole('button', { name: 'خيارات إضافية' }));
+    const assignBtn = await screen.findByText('تعديل الإسناد');
     await user.click(assignBtn);
 
     expect(screen.getByText(/إسناد الأقسام للأستاذ/)).toBeInTheDocument();
@@ -79,8 +81,9 @@ describe('Professors Page', () => {
   it('displays conflict error message when a class is already assigned to another professor', async () => {
     const user = userEvent.setup();
     mockApiFetch.mockImplementation(async (url: string) => {
+      // Shaped like the real `GET /professors` response: `{ items: ProfessorRow[], total }`.
       if (url.startsWith('/professors?')) {
-        return [
+        return { total: 1, items: [
           {
             id: 10,
             fullName: 'أحمد بن علي',
@@ -93,7 +96,7 @@ describe('Professors Page', () => {
             freeSlots: [],
             classCodes: [],
           },
-        ];
+        ] };
       }
       if (url === '/classes') {
         return [{ id: 101, code: '1M1', grade: 1 }];
@@ -112,7 +115,8 @@ describe('Professors Page', () => {
       expect(screen.getByText('أحمد بن علي')).toBeInTheDocument();
     });
 
-    const assignBtn = screen.getByRole('button', { name: 'تعديل الإسناد' });
+    await user.click(screen.getByRole('button', { name: 'خيارات إضافية' }));
+    const assignBtn = await screen.findByText('تعديل الإسناد');
     await user.click(assignBtn);
 
     const saveBtn = screen.getByRole('button', { name: 'حفظ الإسناد' });

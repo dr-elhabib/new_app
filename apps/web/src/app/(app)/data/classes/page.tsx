@@ -1,74 +1,81 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Edit3, FolderClosed, Plus, RotateCcw, Trash2, Users, UserCheck } from 'lucide-react';
 import { type ClassRow, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
-import { OdooEmptyState } from '@/components/odoo/inputs';
+import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { ClassFormDialog } from '@/components/classes/ClassFormDialog';
 import { useCurriculumData } from '@/lib/curriculum-data';
 import { useSession } from '@/lib/session';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { apiFetch } from '@/lib/api';
 import { useUrlParam } from '@/lib/use-url-param';
+import { classesService } from '@/services/classes.service';
 
-type ClassListItem = Omit<ClassRow, 'id'> & { id: string };
+const PAGE_SIZE = 25;
+
+const QUICK_FILTERS = [
+  { id: 'ALL', label: 'الكل' },
+  { id: 'has_students', label: 'أقسام بها تلاميذ' },
+  { id: 'has_repeaters', label: 'تضم معيدين' },
+] as const;
+
+const SORT_OPTIONS = [
+  { value: 'code:asc', label: 'رمز القسم (أ-ي)' },
+  { value: 'headcount:desc', label: 'الأكثر عدداً' },
+  { value: 'repeaters:desc', label: 'المعيدون (الأكثر)' },
+] as const;
 
 function ClassesContent() {
-  const router = useRouter();
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // URL search
   const [q, setQ] = useUrlParam('q');
-
-  // Filters & Grouping
   const [selectedLevel, setSelectedLevel] = useState<string>('');
-  const [hasStudentsOnly, setHasStudentsOnly] = useState<boolean>(false);
-  const [hasRepeatersOnly, setHasRepeatersOnly] = useState<boolean>(false);
-  const [groupByLevel, setGroupByLevel] = useState<boolean>(false);
+  const [quickFilter, setQuickFilter] = useState<'ALL' | 'has_students' | 'has_repeaters'>('ALL');
   const [sortBy, setSortBy] = useState<string>('code');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [groupByLevel, setGroupByLevel] = useState(false);
+  const [currentView, setCurrentView] = useState<OdooViewType>('list');
+  const [page, setPage] = useState(1);
 
-  // User session
   const { session } = useSession();
-
-  // Create class modal
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
-  // Levels from database based on establishment type
   const { levels: dbLevels } = useCurriculumData({
     schoolType: session?.user?.schoolType,
   });
 
-  // Archive modal
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [classToArchive, setClassToArchive] = useState<ClassRow | null>(null);
   const [targetClassId, setTargetClassId] = useState<number | ''>('');
   const [archiving, setArchiving] = useState(false);
   const [allLevels, setAllLevels] = useState<string[]>([]);
 
-  const loadClasses = () => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (selectedLevel) params.set('level', selectedLevel);
-    if (hasStudentsOnly) params.set('hasStudents', 'true');
-    if (hasRepeatersOnly) params.set('hasRepeaters', 'true');
-    if (q.trim()) params.set('q', q.trim());
-    params.set('sortBy', groupByLevel ? 'level' : sortBy);
-    params.set('sortOrder', sortOrder);
-    const qs = params.toString() ? `?${params.toString()}` : '';
+  const hasStudentsOnly = quickFilter === 'has_students';
+  const hasRepeatersOnly = quickFilter === 'has_repeaters';
 
-    apiFetch<ClassRow[]>(`/classes${qs}`)
+  const loadClasses = useCallback(() => {
+    setLoading(true);
+    classesService
+      .list({
+        level: selectedLevel || undefined,
+        hasStudents: hasStudentsOnly,
+        hasRepeaters: hasRepeatersOnly,
+        q,
+        sortBy,
+        sortOrder,
+      })
       .then((data) => {
         setClassesList(data);
-        if (allLevels.length === 0 && !selectedLevel && !hasStudentsOnly && !hasRepeatersOnly && !q.trim()) {
-          setAllLevels(Array.from(new Set(data.map((cls) => cls.level).filter(Boolean))) as string[]);
+        if (allLevels.length === 0 && !selectedLevel && quickFilter === 'ALL' && !q.trim()) {
+          setAllLevels(
+            Array.from(new Set(data.map((cls) => cls.level).filter(Boolean))) as string[],
+          );
         }
       })
       .catch((err: unknown) => {
@@ -78,22 +85,23 @@ function ClassesContent() {
         });
       })
       .finally(() => setLoading(false));
-  };
+  }, [selectedLevel, hasStudentsOnly, hasRepeatersOnly, quickFilter, q, sortBy, sortOrder, allLevels.length]);
 
   useEffect(() => {
     loadClasses();
-  }, [selectedLevel, hasStudentsOnly, hasRepeatersOnly, q, sortBy, sortOrder, groupByLevel]);
+  }, [loadClasses]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedLevel, quickFilter, q, sortBy, sortOrder]);
 
   const handleArchive = async () => {
     if (!classToArchive) return;
     setArchiving(true);
     setMsg(null);
     try {
-      await apiFetch(`/classes/${classToArchive.id}/archive`, {
-        method: 'POST',
-        body: JSON.stringify({
-          moveStudentsTo: targetClassId ? Number(targetClassId) : null,
-        }),
+      await classesService.archive(classToArchive.id, {
+        moveStudentsTo: targetClassId ? Number(targetClassId) : null,
       });
       setArchiveModalOpen(false);
       setClassToArchive(null);
@@ -110,45 +118,59 @@ function ClassesContent() {
     }
   };
 
-  const levelItems = dbLevels.length > 0
-    ? dbLevels.map((l) => ({ code: l.code, label: l.nameAr }))
-    : (allLevels.length > 0
-        ? allLevels
-        : Array.from(new Set(classesList.map((cls) => cls.level).filter(Boolean)))
-      ).map((lvl) => ({ code: String(lvl), label: formatLevelAr(String(lvl)) }));
+  const levelItems =
+    dbLevels.length > 0
+      ? dbLevels.map((l) => ({ code: l.code, label: l.nameAr }))
+      : (allLevels.length > 0
+          ? allLevels
+          : Array.from(new Set(classesList.map((cls) => cls.level).filter(Boolean)))
+        ).map((lvl) => ({ code: String(lvl), label: formatLevelAr(String(lvl)) }));
 
-  const filteredClasses = classesList;
+  const paginatedClasses = useMemo(() => {
+    if (groupByLevel) return classesList;
+    const start = (page - 1) * PAGE_SIZE;
+    return classesList.slice(start, start + PAGE_SIZE);
+  }, [classesList, page, groupByLevel]);
 
-  const filterOptions = [
-    { id: 'has_students', label: 'أقسام بها تلاميذ', active: hasStudentsOnly },
-    { id: 'has_repeaters', label: 'تضم معيدين', active: hasRepeatersOnly },
-    ...levelItems.map((lvl) => ({
-      id: `lvl-${lvl.code}`,
-      label: lvl.label,
-      active: selectedLevel === lvl.code,
-    })),
-  ];
+  const groupedByLevel = useMemo<ListPageGroup<ClassRow>[] | undefined>(() => {
+    if (!groupByLevel) return undefined;
+    const map = new Map<string, { label: string; items: ClassRow[] }>();
+    for (const cls of classesList) {
+      const code = cls.level || 'OTHER';
+      const label =
+        levelItems.find((l) => l.code === code)?.label || formatLevelAr(code) || 'أخرى';
+      const existing = map.get(code);
+      if (existing) existing.items.push(cls);
+      else map.set(code, { label, items: [cls] });
+    }
+    return Array.from(map.entries()).map(([code, g]) => ({
+      key: code,
+      badge: code !== 'OTHER' ? code : undefined,
+      label: g.label,
+      items: g.items,
+    }));
+  }, [groupByLevel, classesList, levelItems]);
 
-  const activeFilters = [
-    ...(hasStudentsOnly ? [{ id: 'has_students', label: 'أقسام بها تلاميذ' }] : []),
-    ...(hasRepeatersOnly ? [{ id: 'has_repeaters', label: 'تضم معيدين' }] : []),
-    ...(selectedLevel
-      ? [
-          {
-            id: `lvl-${selectedLevel}`,
-            label: levelItems.find((l) => l.code === selectedLevel)?.label || formatLevelAr(selectedLevel),
-          },
-        ]
-      : []),
-  ];
+  const totalHeadcount = useMemo(
+    () => classesList.reduce((acc, c) => acc + c.headcount, 0),
+    [classesList],
+  );
+  const totalGirls = useMemo(() => classesList.reduce((acc, c) => acc + c.girls, 0), [classesList]);
+  const totalRepeaters = useMemo(
+    () => classesList.reduce((acc, c) => acc + c.repeaters, 0),
+    [classesList],
+  );
 
-  const columns: OdooListColumn<ClassListItem>[] = [
+  const columns: ListPageColumn<ClassRow>[] = [
     {
       key: 'code',
       label: 'رمز القسم',
       sortable: true,
-      render: (_val, cls) => (
-        <Link href={`/classes/${cls.id}`} className="font-bold hover:text-primary transition-colors">
+      render: (cls) => (
+        <Link
+          href={`/data/classes/${cls.id}`}
+          className="font-bold text-slate-900 hover:text-blue-600 transition-colors"
+        >
           {formatClassCodeAr(cls.code)}
         </Link>
       ),
@@ -157,8 +179,8 @@ function ClassesContent() {
       key: 'headcount',
       label: 'التعداد الإجمالي',
       sortable: true,
-      render: (_val, cls) => (
-        <span className="inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold tabular-nums text-secondary-foreground">
+      render: (cls) => (
+        <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-800">
           {cls.headcount}
         </span>
       ),
@@ -167,7 +189,7 @@ function ClassesContent() {
       key: 'boys',
       label: 'ذكور',
       sortable: true,
-      render: (_val, cls) => (
+      render: (cls) => (
         <span className="text-xs font-semibold tabular-nums text-blue-700">{cls.boys}</span>
       ),
     },
@@ -175,7 +197,7 @@ function ClassesContent() {
       key: 'girls',
       label: 'إناث',
       sortable: true,
-      render: (_val, cls) => (
+      render: (cls) => (
         <span className="text-xs font-semibold tabular-nums text-pink-700">{cls.girls}</span>
       ),
     },
@@ -183,138 +205,210 @@ function ClassesContent() {
       key: 'repeaters',
       label: 'معيدين',
       sortable: true,
-      render: (_val, cls) => (
+      render: (cls) => (
         <span className="text-xs font-semibold tabular-nums text-amber-700">{cls.repeaters}</span>
       ),
     },
     {
       key: 'actions',
-      label: 'إجراءات',
-      render: (_val, cls) => (
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/data/classes/${cls.id}`}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            تفاصيل وفترات الراحة
-          </Link>
-          <span className="text-border">|</span>
-          <Link
-            href={`/data/students?classId=${cls.id}`}
-            className="text-xs font-medium text-muted-foreground hover:underline"
-          >
-            قائمة التلاميذ
-          </Link>
-          <span className="text-border">|</span>
-          <button
-            type="button"
-            onClick={() => {
-              const original = classesList.find((c) => c.id === Number(cls.id)) ?? null;
-              setClassToArchive(original);
-              setTargetClassId('');
-              setArchiveModalOpen(true);
-            }}
-            className="text-xs font-medium text-destructive hover:underline"
-          >
-            أرشفة
-          </button>
-        </div>
+      label: 'الإجراءات',
+      render: (cls) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'تفاصيل',
+            href: `/data/classes/${cls.id}`,
+            icon: <Edit3 className="size-3 text-slate-400" />,
+          }}
+          menuItems={[
+            {
+              label: 'قائمة التلاميذ',
+              href: `/data/students?classId=${cls.id}`,
+              icon: <Users className="size-3.5 text-slate-400" />,
+            },
+            {
+              label: 'أرشفة القسم',
+              variant: 'danger',
+              icon: <Trash2 className="size-3.5" />,
+              onClick: () => {
+                setClassToArchive(cls);
+                setTargetClassId('');
+                setArchiveModalOpen(true);
+              },
+            },
+          ]}
+        />
       ),
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <ControlPanel
-        breadcrumbs={[
-          { label: 'تسجيل بيانات', href: '/data/classes' },
-          { label: 'الأقسام' },
-        ]}
+    <ListPage>
+      <ListPage.Header
+        breadcrumbs={[{ label: 'تسجيل بيانات' }, { label: 'الأقسام' }]}
         title="الأقسام التربوية"
         subtitle="إدارة وتسيير الأقسام التربوية، تعداد التلاميذ والتفويج"
-        searchQuery={q}
-        onSearchChange={(val) => setQ(val)}
-        searchPlaceholder="بحث بالرمز أو المستوى…"
-        availableViews={['list']}
-        filterOptions={filterOptions}
-        onFilterToggle={(id) => {
-          if (id === 'has_students') setHasStudentsOnly((prev) => !prev);
-          else if (id === 'has_repeaters') setHasRepeatersOnly((prev) => !prev);
-          else if (id.startsWith('lvl-')) {
-            const lvl = id.replace('lvl-', '');
-            setSelectedLevel((prev) => (prev === lvl ? '' : lvl));
-          }
-        }}
-        groupByOptions={[
-          { id: 'level', label: 'المستوى الدراسي', active: groupByLevel },
-        ]}
-        onGroupByToggle={(id) => {
-          if (id === 'level') setGroupByLevel((prev) => !prev);
-        }}
-        activeFilters={activeFilters}
-        onFilterRemove={(id) => {
-          if (id === 'has_students') setHasStudentsOnly(false);
-          else if (id === 'has_repeaters') setHasRepeatersOnly(false);
-          else if (id.startsWith('lvl-')) setSelectedLevel('');
-        }}
-        primaryAction={{
-          label: 'إضافة قسم',
-          onClick: () => setCreateModalOpen(true),
-        }}
-        secondaryActions={
-          <Link
-            href="/data/professors"
-            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
-          >
-            الأساتذة والمواد
-          </Link>
+        actions={
+          <>
+            <Link
+              href="/data/professors"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            >
+              الأساتذة والمواد
+            </Link>
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+            >
+              <Plus className="size-3.5" />
+              إضافة قسم
+            </button>
+          </>
         }
       />
 
-      {msg && (
-        <div
-          role="alert"
-          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
-            msg.type === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)} className="font-bold">
-            ×
-          </button>
-        </div>
-      )}
+      <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
 
-      <div aria-live="polite" aria-busy={loading ? 'true' : 'false'}>
-        {loading ? (
-          <div className="space-y-2 rounded-xl border border-border bg-card p-6">
-            <Skeleton className="h-6 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : filteredClasses.length === 0 ? (
-          <OdooEmptyState
-            title="لا توجد أقسام مسجلة لهذا الموسم."
-            description="يتم إنشاء الأقسام تلقائيًا عند استيراد قائمة التلاميذ."
-            actionLabel="الانتقال إلى صفحة التلاميذ لاستيراد ملف الرقمنة"
-            onAction={() => router.push('/students')}
+      <ListPage.KpiRow>
+        <ListPage.KpiCard
+          label="إجمالي الأقسام"
+          value={classesList.length}
+          loading={loading}
+          tone="slate"
+          active={quickFilter === 'ALL'}
+          onClick={() => setQuickFilter('ALL')}
+          icon={<FolderClosed className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="إجمالي التلاميذ"
+          value={totalHeadcount}
+          loading={loading}
+          tone="sky"
+          icon={<Users className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="الإناث"
+          value={totalGirls}
+          loading={loading}
+          tone="emerald"
+          icon={<UserCheck className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="المعيدون"
+          value={totalRepeaters}
+          loading={loading}
+          tone="amber"
+          active={quickFilter === 'has_repeaters'}
+          onClick={() =>
+            setQuickFilter(quickFilter === 'has_repeaters' ? 'ALL' : 'has_repeaters')
+          }
+          icon={<RotateCcw className="size-4" />}
+        />
+      </ListPage.KpiRow>
+
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={q}
+          onSearchChange={(val) => setQ(val)}
+          searchPlaceholder="بحث بالرمز أو المستوى…"
+          quickFilters={QUICK_FILTERS}
+          activeQuickFilter={quickFilter}
+          onQuickFilterChange={(id) =>
+            setQuickFilter(id as 'ALL' | 'has_students' | 'has_repeaters')
+          }
+          filtersSlot={
+            levelItems.length > 0 ? (
+              <select
+                value={selectedLevel}
+                onChange={(e) => setSelectedLevel(e.target.value)}
+                aria-label="تصفية حسب المستوى"
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+              >
+                <option value="">كل المستويات</option>
+                {levelItems.map((lvl) => (
+                  <option key={lvl.code} value={lvl.code}>
+                    {lvl.label}
+                  </option>
+                ))}
+              </select>
+            ) : null
+          }
+          groupByToggle={{
+            label: 'تجميع حسب المستوى',
+            active: groupByLevel,
+            onToggle: () => setGroupByLevel((prev) => !prev),
+          }}
+          sortOptions={SORT_OPTIONS}
+          sortValue={`${sortBy}:${sortOrder}`}
+          onSortChange={(val) => {
+            const [field, dir] = val.split(':') as [string, 'asc' | 'desc'];
+            setSortBy(field);
+            setSortOrder(dir);
+          }}
+          viewMode={currentView}
+          onViewModeChange={setCurrentView}
+          availableViews={['list', 'kanban']}
+        />
+
+        {currentView === 'kanban' ? (
+          <ListPage.Kanban
+            items={paginatedClasses}
+            groups={groupedByLevel}
+            getItemKey={(c) => c.id}
+            loading={loading}
+            loadingMessage="جاري تحميل الأقسام…"
+            emptyMessage="لا توجد أقسام مسجلة لهذا الموسم."
+            emptyDescription="يتم إنشاء الأقسام تلقائيًا عند استيراد قائمة التلاميذ أو إضافتها يدويًا."
+            renderCard={(cls) => (
+              <div className="p-4 border border-slate-200/80 rounded-xl bg-white space-y-2 shadow-2xs hover:border-slate-400 transition-colors">
+                <div className="flex items-center justify-between">
+                  <Link
+                    href={`/data/classes/${cls.id}`}
+                    className="font-bold text-slate-900 hover:text-blue-600 transition-colors"
+                  >
+                    {formatClassCodeAr(cls.code)}
+                  </Link>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
+                    {cls.headcount} تلميذ
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-xs text-slate-500">
+                  <span className="text-blue-700 font-medium">ذكور: {cls.boys}</span>
+                  <span className="text-pink-700 font-medium">إناث: {cls.girls}</span>
+                  <span className="text-amber-700 font-medium">معيدون: {cls.repeaters}</span>
+                </div>
+              </div>
+            )}
           />
         ) : (
-          <OdooListView<ClassListItem>
+          <ListPage.Table
             columns={columns}
-            data={filteredClasses.map((cls) => ({ ...cls, id: String(cls.id) }))}
+            items={paginatedClasses}
+            groups={groupedByLevel}
+            getRowKey={(c) => c.id}
+            loading={loading}
+            loadingMessage="جاري تحميل الأقسام…"
+            emptyMessage="لا توجد أقسام مسجلة لهذا الموسم."
+            emptyDescription="يتم إنشاء الأقسام تلقائيًا عند استيراد قائمة التلاميذ أو إضافتها يدويًا."
+            sortBy={sortBy}
+            sortOrder={sortOrder}
             onSort={(key, direction) => {
               setSortBy(key);
               setSortOrder(direction);
             }}
-            emptyMessage="لا توجد أقسام مسجلة لهذا الموسم."
           />
         )}
-      </div>
 
-      {/* Archive Modal */}
+        {!groupByLevel && (
+          <ListPage.Pagination
+            page={page}
+            limit={PAGE_SIZE}
+            total={classesList.length}
+            onPageChange={setPage}
+          />
+        )}
+      </ListPage.Card>
+
       {classToArchive && (
         <OdooConfirmDialog
           open={archiveModalOpen}
@@ -355,14 +449,13 @@ function ClassesContent() {
         </OdooConfirmDialog>
       )}
 
-      {/* Add Class Form Modal */}
       <ClassFormDialog
         open={createModalOpen}
         onOpenChange={setCreateModalOpen}
         establishmentType={session?.user?.schoolType}
         onSuccess={loadClasses}
       />
-    </div>
+    </ListPage>
   );
 }
 

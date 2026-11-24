@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Clock, ShieldAlert, Users } from 'lucide-react';
 import { AccountStatus, type MemberRow, type SchoolType } from '@oriachad/shared';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
-import { OdooEmptyState } from '@/components/odoo/inputs';
-import { apiFetch } from '@/lib/api';
+import { ListPage, type ListPageColumn } from '@/components/list-page';
+import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import { adminMembersService } from '@/services/admin-members.service';
+import { establishmentsService } from '@/services/establishments.service';
 
 const STATUS_LABELS: Record<AccountStatus, string> = {
   PENDING: 'قيد المراجعة',
@@ -20,7 +21,20 @@ const SCHOOL_TYPE_LABELS: Record<SchoolType, string> = {
   SECONDARY: 'ثانوي',
 };
 
-type MemberListItem = Omit<MemberRow, 'id'> & { id: string };
+const MEMBERS_PAGE_SIZE = 25;
+
+const STATUS_QUICK_FILTERS = [
+  { id: AccountStatus.PENDING, label: 'قيد المراجعة' },
+  { id: AccountStatus.ACTIVE, label: 'مفعّل' },
+  { id: AccountStatus.SUSPENDED, label: 'معلّق' },
+  { id: AccountStatus.REJECTED, label: 'مرفوض' },
+] as const;
+
+const MEMBERS_SORT_OPTIONS = [
+  { value: 'createdAt:desc', label: 'الأحدث طلباً' },
+  { value: 'createdAt:asc', label: 'الأقدم طلباً' },
+  { value: 'fullName:asc', label: 'الاسم (أ-ي)' },
+] as const;
 
 export default function AdminMembersPage() {
   const [selectedStatus, setSelectedStatus] = useState<AccountStatus>(AccountStatus.PENDING);
@@ -29,10 +43,11 @@ export default function AdminMembersPage() {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<string>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [groupByWilaya, setGroupByWilaya] = useState(false);
+  const [viewMode, setViewMode] = useState<OdooViewType>('list');
+  const [page, setPage] = useState(1);
 
   const [members, setMembers] = useState<MemberRow[]>([]);
-  const [_total, setTotal] = useState(0);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,25 +62,25 @@ export default function AdminMembersPage() {
   const [rejecting, setRejecting] = useState(false);
 
   useEffect(() => {
-    apiFetch<string[]>('/establishments/wilayas')
+    establishmentsService
+      .wilayas()
       .then(setWilayas)
       .catch(() => {});
   }, []);
 
-  const loadMembers = () => {
+  const loadMembers = useCallback(() => {
     setLoading(true);
     setError(null);
-    const query = new URLSearchParams({
-      status: selectedStatus,
-      page: '1',
-      pageSize: '50',
-    });
-    if (wilaya) query.set('wilaya', wilaya);
-    if (search.trim()) query.set('q', search.trim());
-    if (sortBy) query.set('sortBy', sortBy);
-    if (sortOrder) query.set('sortOrder', sortOrder);
-
-    apiFetch<{ items: MemberRow[]; total: number }>(`/admin/members?${query.toString()}`)
+    adminMembersService
+      .list({
+        status: selectedStatus,
+        page,
+        pageSize: MEMBERS_PAGE_SIZE,
+        wilaya,
+        q: search,
+        sortBy,
+        sortOrder,
+      })
       .then((res) => {
         setMembers(res.items);
         setTotal(res.total);
@@ -75,20 +90,21 @@ export default function AdminMembersPage() {
         setError(err instanceof Error ? err.message : 'فشل تحميل قائمة الأعضاء');
       })
       .finally(() => setLoading(false));
-  };
+  }, [selectedStatus, page, wilaya, search, sortBy, sortOrder]);
 
   useEffect(() => {
     loadMembers();
+  }, [loadMembers]);
+
+  useEffect(() => {
+    setPage(1);
   }, [selectedStatus, wilaya, search, sortBy, sortOrder]);
 
   const handleBulkActivate = async () => {
     if (selectedIds.length === 0) return;
     setLoading(true);
     try {
-      await apiFetch('/admin/members/activate', {
-        method: 'POST',
-        body: JSON.stringify({ userIds: selectedIds.map(Number) }),
-      });
+      await adminMembersService.activate({ userIds: selectedIds.map(Number) });
       loadMembers();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل التفعيل');
@@ -102,10 +118,7 @@ export default function AdminMembersPage() {
 
     setRejecting(true);
     try {
-      await apiFetch(`/admin/members/${rejectingUserId}/reject`, {
-        method: 'POST',
-        body: JSON.stringify({ reason: rejectReason.trim() }),
-      });
+      await adminMembersService.reject(rejectingUserId, { reason: rejectReason.trim() });
       setRejectingUserId(null);
       setRejectReason('');
       loadMembers();
@@ -118,7 +131,7 @@ export default function AdminMembersPage() {
 
   const handleSuspend = async (userId: number) => {
     try {
-      await apiFetch(`/admin/members/${userId}/suspend`, { method: 'POST' });
+      await adminMembersService.suspend(userId);
       loadMembers();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل تعليق الحساب');
@@ -127,55 +140,40 @@ export default function AdminMembersPage() {
 
   const handleReinstate = async (userId: number) => {
     try {
-      await apiFetch(`/admin/members/${userId}/reinstate`, { method: 'POST' });
+      await adminMembersService.reinstate(userId);
       loadMembers();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل إعادة التفعيل');
     }
   };
 
+  const activateOne = async (userId: number) => {
+    try {
+      await adminMembersService.activate({ userIds: [userId] });
+      loadMembers();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'فشل التفعيل');
+    }
+  };
+
   const handleTogglePastYearEdit = async (userId: number, currentVal: boolean) => {
     try {
-      await apiFetch(`/admin/members/${userId}/past-year-edit`, {
-        method: 'POST',
-        body: JSON.stringify({ enabled: !currentVal }),
-      });
+      await adminMembersService.setPastYearEdit(userId, { enabled: !currentVal });
       loadMembers();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل تحديث الصلاحية');
     }
   };
 
-  const filterOptions = [
-    ...(Object.keys(STATUS_LABELS) as AccountStatus[]).map((st) => ({
-      id: `status-${st}`,
-      label: STATUS_LABELS[st],
-      active: selectedStatus === st,
-    })),
-    ...wilayas.slice(0, 15).map((w) => ({
-      id: `wilaya-${w}`,
-      label: `ولاية: ${w}`,
-      active: wilaya === w,
-    })),
-  ];
-
-  const activeFilters = [
-    {
-      id: `status-${selectedStatus}`,
-      label: STATUS_LABELS[selectedStatus],
-    },
-    ...(wilaya ? [{ id: `wilaya-${wilaya}`, label: `ولاية: ${wilaya}` }] : []),
-  ];
-
-  const columns: OdooListColumn<MemberListItem>[] = [
+  const columns: ListPageColumn<MemberRow>[] = [
     {
       key: 'fullName',
       label: 'المستشار',
       sortable: true,
-      render: (_val, m) => (
+      render: (m) => (
         <div>
-          <div className="font-semibold text-foreground">{m.fullName}</div>
-          <div className="text-xs text-muted-foreground" dir="ltr">
+          <div className="font-semibold text-slate-900">{m.fullName}</div>
+          <div className="text-xs text-slate-500" dir="ltr">
             {m.email} · {m.phone}
           </div>
         </div>
@@ -185,18 +183,18 @@ export default function AdminMembersPage() {
       key: 'establishmentName',
       label: 'المؤسسة والولاية',
       sortable: true,
-      render: (_val, m) => (
+      render: (m) => (
         <div>
-          <div className="text-foreground">{m.establishmentName || 'غير محدد'}</div>
-          <div className="text-xs text-muted-foreground">{m.wilaya}</div>
+          <div className="text-slate-800">{m.establishmentName || 'غير محدد'}</div>
+          <div className="text-xs text-slate-500">{m.wilaya}</div>
         </div>
       ),
     },
     {
       key: 'schoolType',
       label: 'الطور',
-      render: (_val, m) => (
-        <span className="text-muted-foreground">
+      render: (m) => (
+        <span className="text-slate-500">
           {m.schoolType ? SCHOOL_TYPE_LABELS[m.schoolType] : '—'}
         </span>
       ),
@@ -205,8 +203,8 @@ export default function AdminMembersPage() {
       key: 'createdAt',
       label: 'تاريخ الطلب',
       sortable: true,
-      render: (_val, m) => (
-        <span className="text-xs text-muted-foreground tabular-nums">
+      render: (m) => (
+        <span className="text-xs text-slate-500 tabular-nums">
           {new Date(m.createdAt).toLocaleDateString('ar-DZ')}
         </span>
       ),
@@ -214,12 +212,12 @@ export default function AdminMembersPage() {
     {
       key: 'attestationFileId',
       label: 'الشهادة',
-      render: (_val, m) =>
+      render: (m) =>
         m.attestationFileId ? (
           <button
             type="button"
             onClick={() => setPreviewFileId(m.attestationFileId)}
-            className="text-xs font-medium text-primary hover:underline"
+            className="text-xs font-medium text-blue-600 hover:underline"
           >
             معاينة الشهادة
           </button>
@@ -230,153 +228,225 @@ export default function AdminMembersPage() {
     {
       key: 'canEditPastYears',
       label: 'تعديل السنوات السابقة',
-      render: (_val, m) =>
+      render: (m) =>
         m.status === AccountStatus.ACTIVE ? (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              handleTogglePastYearEdit(Number(m.id), Boolean(m.canEditPastYears));
+              handleTogglePastYearEdit(m.id, Boolean(m.canEditPastYears));
             }}
             className={`px-2.5 py-1 text-xs rounded-full font-medium transition-colors ${
               m.canEditPastYears
                 ? 'bg-blue-100 text-blue-800 hover:bg-blue-200 border border-blue-300'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80 border border-border'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
             }`}
           >
             {m.canEditPastYears ? 'مفعّل (إيقاف)' : 'معطّل (تفعيل)'}
           </button>
         ) : (
-          <span className="text-xs text-muted-foreground">—</span>
+          <span className="text-xs text-slate-400">—</span>
         ),
     },
     {
       key: 'actions',
       label: 'الإجراءات',
-      render: (_val, m) => (
-        <div className="flex items-center gap-2">
-          {m.status === 'PENDING' && (
-            <>
-              <button
-                type="button"
-                onClick={async () => {
-                  await apiFetch('/admin/members/activate', {
-                    method: 'POST',
-                    body: JSON.stringify({ userIds: [Number(m.id)] }),
-                  });
-                  loadMembers();
-                }}
-                className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
-              >
-                تفعيل
-              </button>
-              <button
-                type="button"
-                onClick={() => setRejectingUserId(Number(m.id))}
-                className="rounded bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-colors"
-              >
-                رفض
-              </button>
-            </>
-          )}
-          {m.status === 'ACTIVE' && (
-            <button
-              type="button"
-              onClick={() => handleSuspend(Number(m.id))}
-              className="text-xs text-destructive hover:underline"
-            >
-              تعليق الحساب
-            </button>
-          )}
-          {m.status === 'SUSPENDED' && (
-            <button
-              type="button"
-              onClick={() => handleReinstate(Number(m.id))}
-              className="text-xs text-emerald-600 hover:underline"
-            >
-              إعادة التفعيل
-            </button>
-          )}
-        </div>
-      ),
+      render: (m) => {
+        if (m.status === 'PENDING') {
+          return (
+            <ListPage.RowActions
+              primary={{
+                label: 'تفعيل',
+                tone: 'dark',
+                onClick: () => void activateOne(m.id),
+              }}
+              menuItems={[
+                {
+                  label: 'رفض الطلب',
+                  variant: 'danger',
+                  onClick: () => setRejectingUserId(m.id),
+                },
+              ]}
+            />
+          );
+        }
+        if (m.status === 'ACTIVE') {
+          return (
+            <ListPage.RowActions
+              primary={{
+                label: 'تعليق الحساب',
+                onClick: () => handleSuspend(m.id),
+              }}
+            />
+          );
+        }
+        if (m.status === 'SUSPENDED') {
+          return (
+            <ListPage.RowActions
+              primary={{
+                label: 'إعادة التفعيل',
+                onClick: () => handleReinstate(m.id),
+              }}
+            />
+          );
+        }
+        return <span className="text-xs text-slate-400">—</span>;
+      },
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <ControlPanel
+    <ListPage>
+      <ListPage.Header
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'الأعضاء' }]}
         title="إدارة الأعضاء والمستشارين"
         subtitle="متابعة وتفعيل حسابات مستشاري التوجيه ومراجعة الاعتمادات"
-        searchPlaceholder="بحث باسم المستشار أو البريد أو المؤسسة…"
-        searchQuery={search}
-        onSearchChange={setSearch}
-        filterOptions={filterOptions}
-        onFilterToggle={(id) => {
-          if (id.startsWith('status-')) {
-            const st = id.replace('status-', '') as AccountStatus;
-            setSelectedStatus(st);
-          } else if (id.startsWith('wilaya-')) {
-            const w = id.replace('wilaya-', '');
-            setWilaya((prev) => (prev === w ? '' : w));
-          }
-        }}
-        groupByOptions={[
-          { id: 'wilaya', label: 'الولاية', active: groupByWilaya },
-        ]}
-        onGroupByToggle={(id) => {
-          if (id === 'wilaya') setGroupByWilaya((prev) => !prev);
-        }}
-        activeFilters={activeFilters}
-        onFilterRemove={(id) => {
-          if (id.startsWith('wilaya-')) setWilaya('');
-        }}
-        primaryAction={
-          selectedStatus === AccountStatus.PENDING && selectedIds.length > 0
-            ? {
-                label: `تفعيل المحدد (${selectedIds.length})`,
-                onClick: handleBulkActivate,
-              }
-            : undefined
+        actions={
+          selectedStatus === AccountStatus.PENDING && selectedIds.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleBulkActivate}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+            >
+              تفعيل المحدد ({selectedIds.length})
+            </button>
+          ) : undefined
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="p-4 rounded-xl text-sm border bg-destructive/10 border-destructive/20 text-destructive flex items-center justify-between"
-        >
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="font-bold">
-            ×
-          </button>
-        </div>
-      )}
+      <ListPage.Alert
+        message={error ? { type: 'err', text: error } : null}
+        onDismiss={() => setError(null)}
+      />
 
-      {loading ? (
-        <div className="p-12 text-center text-muted-foreground text-sm">جاري التحميل…</div>
-      ) : members.length === 0 ? (
-        <OdooEmptyState
-          title="لا توجد طلبات في هذه الفئة."
-          description="سيظهر هنا أعضاء الفئة المختارة عند توفرهم."
+      <ListPage.KpiRow>
+        <ListPage.KpiCard
+          label="إجمالي النتائج"
+          value={total}
+          loading={loading}
+          tone="slate"
+          icon={<Users className="size-4" />}
         />
-      ) : (
-        <OdooListView<MemberListItem>
-          columns={columns}
-          data={members.map((m) => ({ ...m, id: String(m.id) }))}
-          sortBy={sortBy}
-          sortOrder={sortOrder}
-          onSort={(col, dir) => {
-            setSortBy(col);
+        <ListPage.KpiCard
+          label="قيد المراجعة"
+          value={selectedStatus === AccountStatus.PENDING ? total : '—'}
+          loading={loading}
+          tone="amber"
+          active={selectedStatus === AccountStatus.PENDING}
+          onClick={() => setSelectedStatus(AccountStatus.PENDING)}
+          icon={<Clock className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="مفعّل"
+          value={selectedStatus === AccountStatus.ACTIVE ? total : '—'}
+          loading={loading}
+          tone="emerald"
+          active={selectedStatus === AccountStatus.ACTIVE}
+          onClick={() => setSelectedStatus(AccountStatus.ACTIVE)}
+          icon={<CheckCircle2 className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="معلّق / مرفوض"
+          value={
+            selectedStatus === AccountStatus.SUSPENDED || selectedStatus === AccountStatus.REJECTED
+              ? total
+              : '—'
+          }
+          loading={loading}
+          tone="rose"
+          active={selectedStatus === AccountStatus.SUSPENDED}
+          onClick={() => setSelectedStatus(AccountStatus.SUSPENDED)}
+          icon={<ShieldAlert className="size-4" />}
+        />
+      </ListPage.KpiRow>
+
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="بحث باسم المستشار أو البريد أو المؤسسة…"
+          quickFilters={STATUS_QUICK_FILTERS}
+          activeQuickFilter={selectedStatus}
+          onQuickFilterChange={(id) => setSelectedStatus(id as AccountStatus)}
+          filtersSlot={
+            wilayas.length > 0 ? (
+              <select
+                value={wilaya}
+                onChange={(e) => setWilaya(e.target.value)}
+                aria-label="تصفية حسب الولاية"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-400"
+              >
+                <option value="">كل الولايات</option>
+                {wilayas.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+            ) : null
+          }
+          sortOptions={MEMBERS_SORT_OPTIONS}
+          sortValue={`${sortBy}:${sortOrder}`}
+          onSortChange={(val) => {
+            const [field, dir] = val.split(':') as [string, 'asc' | 'desc'];
+            setSortBy(field);
             setSortOrder(dir);
           }}
-          selectedIds={selectedStatus === AccountStatus.PENDING ? selectedIds : undefined}
-          onSelectChange={
-            selectedStatus === AccountStatus.PENDING ? setSelectedIds : undefined
-          }
-          emptyMessage="لا توجد طلبات في هذه الفئة."
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          availableViews={['list', 'kanban']}
         />
-      )}
+
+        {viewMode === 'kanban' ? (
+          <ListPage.Kanban
+            items={members}
+            getItemKey={(m) => m.id}
+            loading={loading}
+            loadingMessage="جاري التحميل…"
+            emptyMessage="لا توجد طلبات في هذه الفئة."
+            renderCard={(m) => (
+              <div className="p-4 border border-slate-200/80 rounded-xl bg-white space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-slate-900 text-sm">{m.fullName}</div>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {STATUS_LABELS[m.status]}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500">{m.establishmentName || 'غير محدد'} · {m.wilaya}</div>
+                <div className="text-xs text-slate-400" dir="ltr">{m.email}</div>
+              </div>
+            )}
+          />
+        ) : (
+          <ListPage.Table
+            columns={columns}
+            items={members}
+            getRowKey={(m) => m.id}
+            loading={loading}
+            loadingMessage="جاري التحميل…"
+            emptyMessage="لا توجد طلبات في هذه الفئة."
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onSort={(col, dir) => {
+              setSortBy(col);
+              setSortOrder(dir);
+            }}
+            selectedIds={selectedStatus === AccountStatus.PENDING ? selectedIds : undefined}
+            onSelectChange={
+              selectedStatus === AccountStatus.PENDING
+                ? (ids) => setSelectedIds(ids.map(String))
+                : undefined
+            }
+          />
+        )}
+
+        <ListPage.Pagination
+          page={page}
+          limit={MEMBERS_PAGE_SIZE}
+          total={total}
+          onPageChange={setPage}
+        />
+      </ListPage.Card>
 
       {/* Attestation Preview Modal */}
       {previewFileId && (
@@ -468,6 +538,6 @@ export default function AdminMembersPage() {
           </div>
         </div>
       )}
-    </div>
+    </ListPage>
   );
 }

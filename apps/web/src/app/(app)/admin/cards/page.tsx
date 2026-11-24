@@ -11,42 +11,21 @@ import {
 } from '@oriachad/shared';
 import {
   Archive,
-  ArrowUpDown,
   CheckCircle2,
-  ChevronDown,
   Clock,
-  Compass,
   Download,
   Edit3,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  Filter,
   Infinity as InfinityIcon,
-  Layers,
-  LayoutGrid,
-  List,
   ListTree,
-  MoreHorizontal,
   Plus,
-  RotateCcw,
-  Search,
   Send,
-  SlidersHorizontal,
   Trash2,
-  X,
 } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { OdooEmptyState } from '@/components/odoo/inputs';
-import { apiFetch } from '@/lib/api';
+import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
+import type { OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { toast } from '@/components/ui/use-toast';
+import { adminCardsService } from '@/services/admin-cards.service';
 import { cn } from '@/lib/utils';
 
 const AUDIENCE_NAMES: Record<string, string> = {
@@ -94,7 +73,8 @@ export default function AdminReferenceCardsPage() {
   const [timeTypeFilter, setTimeTypeFilter] = useState<string>('ALL');
   const [kpiFilter, setKpiFilter] = useState<'ALL' | 'PUBLISHED' | 'NO_STEPS' | 'DRAFTS'>('ALL');
   const [groupByCategory, setGroupByCategory] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [viewMode, setViewMode] = useState<OdooViewType>('list');
+  const [page, setPage] = useState(1);
 
   // Sorting
   const [sortBy, setSortBy] = useState<'code' | 'titleAr' | 'category' | 'version' | 'id'>('code');
@@ -115,10 +95,9 @@ export default function AdminReferenceCardsPage() {
 
   const loadCards = useCallback(() => {
     setLoading(true);
-    apiFetch<ReferenceCardDto[]>('/admin/cards')
-      .then((data) => {
-        setCards(Array.isArray(data) ? data : []);
-      })
+    adminCardsService
+      .list()
+      .then(setCards)
       .catch((err: unknown) => {
         setMsg({
           type: 'err',
@@ -137,7 +116,7 @@ export default function AdminReferenceCardsPage() {
     if (!archiveCardId) return;
     setArchiving(true);
     try {
-      await apiFetch(`/admin/cards/${archiveCardId}/archive`, { method: 'POST' });
+      await adminCardsService.archive(archiveCardId);
       toast({ title: 'تمت أرشفة البطاقة بنجاح' });
       setArchiveCardId(null);
       loadCards();
@@ -171,10 +150,7 @@ export default function AdminReferenceCardsPage() {
 
     setPublishing(true);
     try {
-      const rep = await apiFetch<PublishReport>(`/admin/cards/${publishCard.id}/publish`, {
-        method: 'POST',
-        body: JSON.stringify({ noteAr: publishNote, target }),
-      });
+      const rep = await adminCardsService.publish(publishCard.id, { noteAr: publishNote, target });
       setPublishReport(rep);
       toast({ title: `تم نشر البطاقة ${publishCard.titleAr} بنجاح!` });
       loadCards();
@@ -297,19 +273,6 @@ export default function AdminReferenceCardsPage() {
     return result;
   }, [cards, kpiFilter, selectedCategory, audienceFilter, timeTypeFilter, search, sortBy, sortOrder]);
 
-  // Grouped cards when groupByCategory is true
-  const groupedCards = useMemo(() => {
-    if (!groupByCategory) return null;
-    const map = new Map<string, ReferenceCardDto[]>();
-    filteredCards.forEach((c) => {
-      const catCode = getCategoryCode(c);
-      const list = map.get(catCode) || [];
-      list.push(c);
-      map.set(catCode, list);
-    });
-    return map;
-  }, [groupByCategory, filteredCards]);
-
   const toggleSort = (col: 'code' | 'titleAr' | 'category' | 'version') => {
     if (sortBy === col) {
       setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
@@ -319,651 +282,478 @@ export default function AdminReferenceCardsPage() {
     }
   };
 
-  return (
-    <div className="space-y-6 text-right pb-16" dir="rtl">
-      {/* 1. Header (Matching Design) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-            <Link href="/admin" className="hover:text-foreground transition-colors">
-              الإدارة
-            </Link>
-            <span>/</span>
-            <span className="text-foreground font-medium">البطاقات المرجعية</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            البطاقات المرجعية
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            إدارة ونشر البطاقات المرجعية الرسمية لمستشاري التوجيه وضبط خطواتها الإجرائية
-          </p>
-        </div>
+  const quickFilterOptions = useMemo(
+    () => [
+      { id: 'ALL', label: 'الكل' },
+      ...distinctCategoryCodes.map((cat) => ({ id: cat, label: cat })),
+    ],
+    [distinctCategoryCodes],
+  );
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Download className="size-3.5 text-muted-foreground" />
-            <span>تصدير الدليل</span>
-          </button>
+  const groupedCards = useMemo<ListPageGroup<ReferenceCardDto>[] | undefined>(() => {
+    if (!groupByCategory) return undefined;
+    const map = new Map<string, { label: string; items: ReferenceCardDto[] }>();
+    for (const card of filteredCards) {
+      const code = getCategoryCode(card);
+      const label = card.categoryLookup?.nameAr || card.category || code;
+      const existing = map.get(code);
+      if (existing) existing.items.push(card);
+      else map.set(code, { label, items: [card] });
+    }
+    return Array.from(map.entries()).map(([code, g]) => ({
+      key: code,
+      badge: code,
+      label: g.label,
+      items: g.items,
+    }));
+  }, [groupByCategory, filteredCards]);
 
-          <Link
-            href="/admin/cards/new"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="size-4" />
-            <span>بطاقة مرجعية جديدة</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* 2. KPI Metrics Cards (4 in a row) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Cards */}
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => setKpiFilter('ALL')}
-          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter('ALL')}
-          className={cn(
-            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
-            kpiFilter === 'ALL'
-              ? 'border-primary ring-2 ring-primary/10 bg-primary/5'
-              : 'border-border/80 hover:border-border',
-          )}
+  const cardColumns: ListPageColumn<ReferenceCardDto>[] = [
+    {
+      key: 'code',
+      label: 'الرمز',
+      sortable: true,
+      width: '8rem',
+      cellClassName: 'font-mono font-bold text-foreground whitespace-nowrap',
+      render: (card) => (
+        <span className="px-2.5 py-1 rounded-lg border border-border/70 font-mono text-xs font-bold text-foreground bg-muted/20">
+          {card.code || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'titleAr',
+      label: 'العنوان',
+      sortable: true,
+      render: (card) => (
+        <Link
+          href={`/admin/cards/${card.id}`}
+          className="font-bold text-xs text-foreground hover:text-primary transition-colors line-clamp-2 leading-relaxed"
         >
-          <div>
-            <span className="text-xs font-semibold text-muted-foreground block mb-1">
-              إجمالي البطاقات
-            </span>
-            <span className="text-3xl font-extrabold text-foreground tabular-nums">
-              {totalCount}
-            </span>
-          </div>
-          <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground bg-muted/40 px-2 py-1 rounded-lg border border-border/50">
-            <span className="size-2 rounded-full bg-primary" />
-            <span>الكل</span>
-          </div>
-        </div>
-
-        {/* Card 2: Published Cards */}
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => setKpiFilter(kpiFilter === 'PUBLISHED' ? 'ALL' : 'PUBLISHED')}
-          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter(kpiFilter === 'PUBLISHED' ? 'ALL' : 'PUBLISHED')}
-          className={cn(
-            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
-            kpiFilter === 'PUBLISHED'
-              ? 'border-emerald-500 ring-2 ring-emerald-500/10 bg-emerald-500/5'
-              : 'border-border/80 hover:border-border',
-          )}
-        >
-          <div>
-            <span className="text-xs font-semibold text-muted-foreground block mb-1">
-              بطاقات منشورة
-            </span>
-            <span className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {publishedCount}
-            </span>
-          </div>
-          <div className="size-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-            <CheckCircle2 className="size-5" />
-          </div>
-        </div>
-
-        {/* Card 3: Without Steps */}
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => setKpiFilter(kpiFilter === 'NO_STEPS' ? 'ALL' : 'NO_STEPS')}
-          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter(kpiFilter === 'NO_STEPS' ? 'ALL' : 'NO_STEPS')}
-          className={cn(
-            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
-            kpiFilter === 'NO_STEPS'
-              ? 'border-amber-500 ring-2 ring-amber-500/10 bg-amber-500/5'
-              : 'border-border/80 hover:border-border',
-          )}
-        >
-          <div>
-            <span className="text-xs font-semibold text-muted-foreground block mb-1">
-              بدون خطوات إجرائية
-            </span>
-            <span className="text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
-              {noStepsCount}
-            </span>
-          </div>
-          <div className="size-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-            <ListTree className="size-5" />
-          </div>
-        </div>
-
-        {/* Card 4: Drafts & Archived */}
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => setKpiFilter(kpiFilter === 'DRAFTS' ? 'ALL' : 'DRAFTS')}
-          onKeyDown={(e) => e.key === 'Enter' && setKpiFilter(kpiFilter === 'DRAFTS' ? 'ALL' : 'DRAFTS')}
-          className={cn(
-            'p-4 rounded-2xl border bg-card transition-colors shadow-2xs flex items-center justify-between cursor-pointer',
-            kpiFilter === 'DRAFTS'
-              ? 'border-slate-500 ring-2 ring-slate-500/10 bg-muted/40'
-              : 'border-border/80 hover:border-border',
-          )}
-        >
-          <div>
-            <span className="text-xs font-semibold text-muted-foreground block mb-1">
-              مسودات ومؤرشفة
-            </span>
-            <span className="text-3xl font-extrabold text-foreground tabular-nums">
-              {draftsCount}
-            </span>
-          </div>
-          <div className="size-9 rounded-xl bg-muted text-muted-foreground flex items-center justify-center">
-            <Archive className="size-5" />
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Filter & Control Toolbar */}
-      <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-        {/* Right side: Search & Category Pills */}
-        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
-          {/* Search Box */}
-          <div className="flex items-center h-9 rounded-xl border border-input bg-background px-3 shadow-2xs focus-within:ring-2 focus-within:ring-ring w-full sm:w-64 md:w-72 transition">
-            <Search className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0 me-2.5 pointer-events-none" />
-            <input
-              type="text"
-              role="searchbox"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="بحث في البطاقات المرجعية أو الرمز أو الفئة..."
-              className="w-full h-full bg-transparent border-0 p-0 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="h-4 w-4 rounded flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 ms-1"
-              >
-                <X className="size-3" />
-              </button>
-            )}
-          </div>
-
-          {/* Category Quick Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('ALL')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-2xs',
-                selectedCategory === 'ALL'
-                  ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground'
-                  : 'bg-muted/40 hover:bg-muted text-muted-foreground',
-              )}
-            >
-              الكل
-            </button>
-            {distinctCategoryCodes.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(selectedCategory === cat ? 'ALL' : cat)}
-                className={cn(
-                  'px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition shadow-2xs',
-                  selectedCategory === cat
-                    ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground'
-                    : 'bg-muted/40 hover:bg-muted text-muted-foreground',
-                )}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Left side: Dropdown Selects & View Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Audience Filter */}
-          <select
-            value={audienceFilter}
-            onChange={(e) => setAudienceFilter(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-input bg-card text-xs font-semibold text-foreground hover:bg-muted/40 transition shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          >
-            <option value="ALL">كل الأطوار</option>
-            <option value="SECONDARY">ثانوي</option>
-            <option value="MIDDLE">متوسط</option>
-            <option value="PRIMARY">ابتدائي</option>
-          </select>
-
-          {/* TimeType Filter */}
-          <select
-            value={timeTypeFilter}
-            onChange={(e) => setTimeTypeFilter(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-input bg-card text-xs font-semibold text-foreground hover:bg-muted/40 transition shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          >
-            <option value="ALL">كل التوقيتات</option>
-            <option value={TimeType.PERMANENT}>دائم (طوال السنة)</option>
-            <option value={TimeType.TEMPORARY}>مؤقت (محدد بزمن)</option>
-            <option value={TimeType.ON_ORDER}>حسب الطلب</option>
-          </select>
-
-          {/* Group by category toggle */}
-          <button
-            type="button"
-            onClick={() => setGroupByCategory((prev) => !prev)}
+          {card.titleAr}
+        </Link>
+      ),
+    },
+    {
+      key: 'category',
+      label: 'الفئة',
+      sortable: true,
+      headerClassName: 'text-center w-24',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) => {
+        const catCode = getCategoryCode(card);
+        const catColors = CATEGORY_COLORS[catCode] || {
+          bg: 'bg-muted/40',
+          text: 'text-foreground',
+          border: 'border-border',
+        };
+        return (
+          <span
             className={cn(
-              'inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-input text-xs font-semibold transition shadow-2xs',
-              groupByCategory
-                ? 'bg-primary/10 text-primary border-primary/30 font-bold'
-                : 'bg-card text-foreground hover:bg-muted/40',
+              'px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold border inline-block',
+              catColors.bg,
+              catColors.text,
+              catColors.border,
             )}
           >
-            <Layers className="size-3.5 text-muted-foreground" />
-            <span className="hidden sm:inline">تجميع حسب الفئة</span>
-          </button>
+            {catCode}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'audience',
+      label: 'الطور',
+      headerClassName: 'text-center w-28',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) => (
+        <span className="text-xs text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-md border border-border/50">
+          {AUDIENCE_NAMES[card.audience] || card.audience}
+        </span>
+      ),
+    },
+    {
+      key: 'timeType',
+      label: 'التوقيت',
+      headerClassName: 'text-center w-28',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) =>
+        card.timeType === TimeType.TEMPORARY ? (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80">
+            <Clock className="size-3" />
+            <span>مؤقت</span>
+          </span>
+        ) : card.timeType === TimeType.PERMANENT ? (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80">
+            <InfinityIcon className="size-3" />
+            <span>دائم</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80">
+            <span>حسب الطلب</span>
+          </span>
+        ),
+    },
+    {
+      key: 'steps',
+      label: 'الخطوات',
+      headerClassName: 'text-center w-28',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) => {
+        const stepsCount = card.steps?.length || 0;
+        return stepsCount === 0 ? (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border border-dashed border-amber-300 bg-amber-50/50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+            <span className="size-1.5 rounded-full bg-amber-500" />
+            <span>0 خطوات</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <ListTree className="size-3" />
+            <span>
+              {stepsCount} {stepsCount === 1 ? 'خطوة' : 'خطوات'}
+            </span>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'publishedVersion',
+      label: 'حالة النشر والإصدار',
+      headerClassName: 'text-center w-36',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) =>
+        card.publishedVersion !== null ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
+            <span className="size-1.5 rounded-full bg-emerald-500" />
+            <span>منشور</span>
+            <span className="font-mono text-[10px] opacity-75">
+              v{card.publishedVersion || card.version}
+            </span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold">
+            <span className="size-1.5 rounded-full bg-amber-500" />
+            <span>مسودة</span>
+            <span className="font-mono text-[10px] opacity-75">v{card.version}</span>
+          </span>
+        ),
+    },
+    {
+      key: 'actions',
+      label: 'الإجراءات',
+      headerClassName: 'text-center w-36',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) => {
+        const isPublished = card.publishedVersion !== null;
+        return (
+          <ListPage.RowActions
+            primary={
+              !isPublished
+                ? {
+                    label: 'نشر',
+                    tone: 'dark',
+                    icon: <Send className="size-3" />,
+                    onClick: () => {
+                      setPublishCard(card);
+                      setPublishNote('');
+                      setPublishReport(null);
+                    },
+                  }
+                : {
+                    label: 'تعديل',
+                    href: `/admin/cards/${card.id}`,
+                    icon: <Edit3 className="size-3 text-slate-400" />,
+                  }
+            }
+            menuItems={[
+              ...(!isPublished
+                ? [
+                    {
+                      label: 'تعديل البطاقة',
+                      href: `/admin/cards/${card.id}`,
+                      icon: <Edit3 className="size-3.5 text-slate-400" />,
+                    },
+                  ]
+                : [
+                    {
+                      label: 'إعادة النشر / تحديث',
+                      icon: <Send className="size-3.5 text-slate-400" />,
+                      onClick: () => {
+                        setPublishCard(card);
+                        setPublishNote('');
+                        setPublishReport(null);
+                      },
+                    },
+                  ]),
+              {
+                label: 'أرشفة البطاقة',
+                variant: 'danger' as const,
+                icon: <Trash2 className="size-3.5" />,
+                onClick: () => setArchiveCardId(card.id),
+              },
+            ]}
+          />
+        );
+      },
+    },
+  ];
 
-          {/* View mode switcher */}
-          <div className="flex items-center rounded-xl border border-input bg-muted/30 p-0.5 shadow-2xs">
+  const ADMIN_CARDS_PAGE_SIZE = 25;
+  const paginatedCards = useMemo(() => {
+    if (groupByCategory) return filteredCards;
+    const start = (page - 1) * ADMIN_CARDS_PAGE_SIZE;
+    return filteredCards.slice(start, start + ADMIN_CARDS_PAGE_SIZE);
+  }, [filteredCards, page, groupByCategory]);
+
+  return (
+    <ListPage className="text-right pb-16">
+      <ListPage.Header
+        breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'البطاقات المرجعية' }]}
+        title="البطاقات المرجعية"
+        subtitle="إدارة ونشر البطاقات المرجعية الرسمية لمستشاري التوجيه وضبط خطواتها الإجرائية"
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => setViewMode('list')}
-              aria-label="عرض جدولي"
-              className={cn(
-                'p-1.5 rounded-lg transition',
-                viewMode === 'list'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
+              onClick={handleExport}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <List className="size-4" />
+              <Download className="size-3.5 text-muted-foreground" />
+              <span>تصدير الدليل</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              aria-label="عرض شبكي"
-              className={cn(
-                'p-1.5 rounded-lg transition',
-                viewMode === 'grid'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <LayoutGrid className="size-4" />
-            </button>
-          </div>
-        </div>
-      </div>
 
-      {/* 4. Table / Content Section */}
-      {loading ? (
-        <div className="p-16 text-center text-muted-foreground text-sm bg-card rounded-2xl border border-border/80">
-          جاري تحميل البطاقات المرجعية…
-        </div>
-      ) : filteredCards.length === 0 ? (
-        <OdooEmptyState
-          title="لا توجد بطاقات مرجعية مطابقة."
-          description="قم بتعديل شروط البحث أو الفلاتر، أو أنشئ بطاقة مرجعية جديدة."
-          actionLabel="+ بطاقة مرجعية جديدة"
-          onAction={() => window.location.assign('/admin/cards/new')}
+            <Link
+              href="/admin/cards/new"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-4" />
+              <span>بطاقة مرجعية جديدة</span>
+            </Link>
+          </>
+        }
+      />
+
+      <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
+
+      <ListPage.KpiRow>
+        <ListPage.KpiCard
+          label="إجمالي البطاقات"
+          value={totalCount}
+          loading={loading}
+          tone="slate"
+          active={kpiFilter === 'ALL'}
+          onClick={() => setKpiFilter('ALL')}
+          badge={
+            <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-lg border border-border/50">
+              <span className="size-2 rounded-full bg-primary" />
+              الكل
+            </span>
+          }
         />
-      ) : viewMode === 'list' ? (
-        <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-right border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground text-[11px] font-bold">
-                  <th
-                    scope="col"
-                    onClick={() => toggleSort('code')}
-                    className="py-3 px-4 cursor-pointer hover:text-foreground transition select-none w-32"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span>الرمز</span>
-                      <ArrowUpDown className="size-3 opacity-60" />
-                    </div>
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => toggleSort('titleAr')}
-                    className="py-3 px-4 cursor-pointer hover:text-foreground transition select-none min-w-[240px]"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span>العنوان</span>
-                      <ArrowUpDown className="size-3 opacity-60" />
-                    </div>
-                  </th>
-                  <th
-                    scope="col"
-                    onClick={() => toggleSort('category')}
-                    className="py-3 px-4 cursor-pointer hover:text-foreground transition select-none w-24 text-center"
-                  >
-                    <div className="flex items-center justify-center gap-1.5">
-                      <span>الفئة</span>
-                      <ArrowUpDown className="size-3 opacity-60" />
-                    </div>
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-center w-28">
-                    الطور
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-center w-28">
-                    التوقيت
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-center w-28">
-                    الخطوات
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-center w-36">
-                    حالة النشر والإصدار
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-center w-36">
-                    الإجراءات
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {filteredCards.map((card) => {
-                  const catCode = getCategoryCode(card);
-                  const catColors = CATEGORY_COLORS[catCode] || {
-                    bg: 'bg-muted/40',
-                    text: 'text-foreground',
-                    border: 'border-border',
-                  };
-                  const isPublished = card.publishedVersion !== null;
-                  const stepsCount = card.steps?.length || 0;
+        <ListPage.KpiCard
+          label="بطاقات منشورة"
+          value={publishedCount}
+          loading={loading}
+          tone="emerald"
+          active={kpiFilter === 'PUBLISHED'}
+          onClick={() => setKpiFilter(kpiFilter === 'PUBLISHED' ? 'ALL' : 'PUBLISHED')}
+          icon={<CheckCircle2 className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="بدون خطوات إجرائية"
+          value={noStepsCount}
+          loading={loading}
+          tone="amber"
+          active={kpiFilter === 'NO_STEPS'}
+          onClick={() => setKpiFilter(kpiFilter === 'NO_STEPS' ? 'ALL' : 'NO_STEPS')}
+          icon={<ListTree className="size-4" />}
+        />
+        <ListPage.KpiCard
+          label="مسودات ومؤرشفة"
+          value={draftsCount}
+          loading={loading}
+          tone="slate"
+          active={kpiFilter === 'DRAFTS'}
+          onClick={() => setKpiFilter(kpiFilter === 'DRAFTS' ? 'ALL' : 'DRAFTS')}
+          icon={<Archive className="size-4" />}
+        />
+      </ListPage.KpiRow>
 
-                  return (
-                    <tr
-                      key={card.id}
-                      className="hover:bg-muted/30 transition-colors group/row"
-                    >
-                      {/* 1. Code */}
-                      <td className="py-3.5 px-4 font-mono font-bold text-foreground whitespace-nowrap">
-                        <span className="px-2.5 py-1 rounded-lg border border-border/70 font-mono text-xs font-bold text-foreground bg-muted/20">
-                          {card.code || '—'}
-                        </span>
-                      </td>
-
-                      {/* 2. Title */}
-                      <td className="py-3.5 px-4">
-                        <Link
-                          href={`/admin/cards/${card.id}`}
-                          className="font-bold text-xs text-foreground hover:text-primary transition-colors line-clamp-2 leading-relaxed"
-                        >
-                          {card.titleAr}
-                        </Link>
-                      </td>
-
-                      {/* 3. Category Code */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <span
-                          className={cn(
-                            'px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold border inline-block',
-                            catColors.bg,
-                            catColors.text,
-                            catColors.border,
-                          )}
-                        >
-                          {catCode}
-                        </span>
-                      </td>
-
-                      {/* 4. Audience */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <span className="text-xs text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-md border border-border/50">
-                          {AUDIENCE_NAMES[card.audience] || card.audience}
-                        </span>
-                      </td>
-
-                      {/* 5. Time Type */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        {card.timeType === TimeType.TEMPORARY ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80">
-                            <Clock className="size-3" />
-                            <span>مؤقت</span>
-                          </span>
-                        ) : card.timeType === TimeType.PERMANENT ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80">
-                            <InfinityIcon className="size-3" />
-                            <span>دائم</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80">
-                            <span>حسب الطلب</span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* 6. Steps Count */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        {stepsCount === 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border border-dashed border-amber-300 bg-amber-50/50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
-                            <span className="size-1.5 rounded-full bg-amber-500" />
-                            <span>0 خطوات</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            <ListTree className="size-3" />
-                            <span>
-                              {stepsCount} {stepsCount === 1 ? 'خطوة' : 'خطوات'}
-                            </span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* 7. Publication Status & Version */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        {isPublished ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
-                            <span className="size-1.5 rounded-full bg-emerald-500" />
-                            <span>منشور</span>
-                            <span className="font-mono text-[10px] opacity-75">
-                              v{card.publishedVersion || card.version}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold">
-                            <span className="size-1.5 rounded-full bg-amber-500" />
-                            <span>مسودة</span>
-                            <span className="font-mono text-[10px] opacity-75">
-                              v{card.version}
-                            </span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* 8. Actions */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {/* Main Action Button */}
-                          {!isPublished ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPublishCard(card);
-                                setPublishNote('');
-                                setPublishReport(null);
-                              }}
-                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition shadow-2xs"
-                            >
-                              <Send className="size-3" />
-                              <span>نشر</span>
-                            </button>
-                          ) : (
-                            <Link
-                              href={`/admin/cards/${card.id}`}
-                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-input bg-card hover:bg-muted text-foreground text-xs font-semibold transition shadow-2xs"
-                            >
-                              <Edit3 className="size-3 text-muted-foreground" />
-                              <span>تعديل</span>
-                            </Link>
-                          )}
-
-                          {/* More Options Dropdown */}
-                          <DropdownMenu dir="rtl">
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                aria-label="خيارات إضافية"
-                                className="h-7 w-7 rounded-lg border border-input bg-card hover:bg-muted flex items-center justify-center text-muted-foreground transition shadow-2xs"
-                              >
-                                <MoreHorizontal className="size-3.5" />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48 text-right">
-                              {!isPublished ? (
-                                <DropdownMenuItem asChild>
-                                  <Link
-                                    href={`/admin/cards/${card.id}`}
-                                    className="flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Edit3 className="size-3.5 text-muted-foreground" />
-                                    <span>تعديل البطاقة</span>
-                                  </Link>
-                                </DropdownMenuItem>
-                              ) : (
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    setPublishCard(card);
-                                    setPublishNote('');
-                                    setPublishReport(null);
-                                  }}
-                                  className="flex items-center gap-2 cursor-pointer"
-                                >
-                                  <Send className="size-3.5 text-muted-foreground" />
-                                  <span>إعادة النشر / تحديث</span>
-                                </DropdownMenuItem>
-                              )}
-
-                              <DropdownMenuSeparator />
-
-                              <DropdownMenuItem
-                                onClick={() => setArchiveCardId(card.id)}
-                                className="flex items-center gap-2 text-destructive focus:text-destructive cursor-pointer"
-                              >
-                                <Trash2 className="size-3.5" />
-                                <span>أرشفة البطاقة</span>
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        /* Grid / Cards View */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredCards.map((card) => {
-            const catCode = getCategoryCode(card);
-            const catColors = CATEGORY_COLORS[catCode] || {
-              bg: 'bg-muted/40',
-              text: 'text-foreground',
-              border: 'border-border',
-            };
-            const isPublished = card.publishedVersion !== null;
-            const stepsCount = card.steps?.length || 0;
-
-            return (
-              <div
-                key={card.id}
-                className="p-5 rounded-2xl border border-border/80 bg-card hover:border-primary/40 transition shadow-2xs flex flex-col justify-between space-y-4"
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={search}
+          onSearchChange={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
+          searchPlaceholder="بحث في البطاقات المرجعية أو الرمز أو الفئة..."
+          quickFilters={quickFilterOptions}
+          activeQuickFilter={selectedCategory}
+          onQuickFilterChange={(id) => {
+            setSelectedCategory((prev) => (prev === id && id !== 'ALL' ? 'ALL' : id));
+            setPage(1);
+          }}
+          filtersSlot={
+            <div className="flex items-center gap-2">
+              <select
+                value={audienceFilter}
+                onChange={(e) => {
+                  setAudienceFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="تصفية حسب الطور"
+                className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 cursor-pointer"
               >
-                <div className="space-y-3">
-                  {/* Top Bar: Code & Status */}
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded-lg border border-border/70 font-mono text-xs font-bold text-foreground bg-muted/20">
-                      {card.code || '—'}
-                    </span>
-                    {isPublished ? (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 text-xs font-semibold">
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
-                        <span>منشور</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 text-xs font-semibold">
-                        <span className="size-1.5 rounded-full bg-amber-500" />
-                        <span>مسودة</span>
-                      </span>
-                    )}
-                  </div>
+                <option value="ALL">كل الأطوار</option>
+                <option value="SECONDARY">ثانوي</option>
+                <option value="MIDDLE">متوسط</option>
+                <option value="PRIMARY">ابتدائي</option>
+              </select>
 
-                  {/* Title */}
-                  <Link
-                    href={`/admin/cards/${card.id}`}
-                    className="font-bold text-sm text-foreground hover:text-primary transition-colors line-clamp-2 block leading-snug"
-                  >
-                    {card.titleAr}
-                  </Link>
+              <select
+                value={timeTypeFilter}
+                onChange={(e) => {
+                  setTimeTypeFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="تصفية حسب التوقيت"
+                className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 cursor-pointer"
+              >
+                <option value="ALL">كل التوقيتات</option>
+                <option value={TimeType.PERMANENT}>دائم (طوال السنة)</option>
+                <option value={TimeType.TEMPORARY}>مؤقت (محدد بزمن)</option>
+                <option value={TimeType.ON_ORDER}>حسب الطلب</option>
+              </select>
+            </div>
+          }
+          groupByToggle={{
+            label: 'تجميع حسب الفئة',
+            active: groupByCategory,
+            onToggle: () => setGroupByCategory((prev) => !prev),
+          }}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          availableViews={['list', 'kanban']}
+        />
 
-                  {/* Badges: Category & Audience */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span
-                      className={cn(
-                        'px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border',
-                        catColors.bg,
-                        catColors.text,
-                        catColors.border,
+        {viewMode === 'kanban' ? (
+          <ListPage.Kanban
+            items={paginatedCards}
+            groups={groupedCards}
+            getItemKey={(c) => c.id}
+            loading={loading}
+            loadingMessage="جاري تحميل البطاقات المرجعية…"
+            emptyMessage="لا توجد بطاقات مرجعية مطابقة."
+            emptyDescription="قم بتعديل شروط البحث أو الفلاتر، أو أنشئ بطاقة مرجعية جديدة."
+            renderCard={(card) => {
+              const catCode = getCategoryCode(card);
+              const catColors = CATEGORY_COLORS[catCode] || {
+                bg: 'bg-muted/40',
+                text: 'text-foreground',
+                border: 'border-border',
+              };
+              const isPublished = card.publishedVersion !== null;
+              const stepsCount = card.steps?.length || 0;
+
+              return (
+                <div className="p-5 rounded-2xl border border-slate-200/80 bg-white hover:border-slate-400 transition-colors shadow-2xs flex flex-col justify-between space-y-4 h-full">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="px-2.5 py-0.5 rounded-lg border border-border/70 font-mono text-xs font-bold text-foreground bg-muted/20">
+                        {card.code || '—'}
+                      </span>
+                      {isPublished ? (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+                          <span className="size-1.5 rounded-full bg-emerald-500" />
+                          <span>منشور</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
+                          <span className="size-1.5 rounded-full bg-amber-500" />
+                          <span>مسودة</span>
+                        </span>
                       )}
-                    >
-                      {catCode}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-md border border-border/50">
-                      {AUDIENCE_NAMES[card.audience] || card.audience}
-                    </span>
-                    {card.timeType === TimeType.TEMPORARY ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80">
-                        <Clock className="size-3" />
-                        <span>مؤقت</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80">
-                        <InfinityIcon className="size-3" />
-                        <span>دائم</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
+                    </div>
 
-                {/* Footer: Steps & Action */}
-                <div className="pt-3 border-t border-border/60 flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    {stepsCount} {stepsCount === 1 ? 'خطوة' : 'خطوات'}
-                  </span>
-                  <div className="flex items-center gap-1.5">
                     <Link
                       href={`/admin/cards/${card.id}`}
-                      className="px-3 py-1 rounded-lg border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground transition"
+                      className="font-bold text-sm text-foreground hover:text-primary transition-colors line-clamp-2 block leading-snug"
                     >
-                      تعديل
+                      {card.titleAr}
                     </Link>
-                    {!isPublished && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPublishCard(card);
-                          setPublishNote('');
-                          setPublishReport(null);
-                        }}
-                        className="px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition"
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border',
+                          catColors.bg,
+                          catColors.text,
+                          catColors.border,
+                        )}
                       >
-                        نشر
-                      </button>
-                    )}
+                        {catCode}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-md border border-border/50">
+                        {AUDIENCE_NAMES[card.audience] || card.audience}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">
+                      {stepsCount} {stepsCount === 1 ? 'خطوة' : 'خطوات'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href={`/admin/cards/${card.id}`}
+                        className="px-3 py-1 rounded-lg border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground transition-colors"
+                      >
+                        تعديل
+                      </Link>
+                      {!isPublished && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPublishCard(card);
+                            setPublishNote('');
+                            setPublishReport(null);
+                          }}
+                          className="px-3 py-1 rounded-lg bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold transition-colors"
+                        >
+                          نشر
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            }}
+          />
+        ) : (
+          <ListPage.Table
+            columns={cardColumns}
+            items={paginatedCards}
+            groups={groupedCards}
+            getRowKey={(c) => c.id}
+            loading={loading}
+            loadingMessage="جاري تحميل البطاقات المرجعية…"
+            emptyMessage="لا توجد بطاقات مرجعية مطابقة."
+            emptyDescription="قم بتعديل شروط البحث أو الفلاتر، أو أنشئ بطاقة مرجعية جديدة."
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onSort={(col) => toggleSort(col as 'code' | 'titleAr' | 'category' | 'version')}
+          />
+        )}
+
+        {!groupByCategory && (
+          <ListPage.Pagination
+            page={page}
+            limit={ADMIN_CARDS_PAGE_SIZE}
+            total={filteredCards.length}
+            onPageChange={setPage}
+          />
+        )}
+      </ListPage.Card>
 
       {/* 5. Archive Confirm Dialog */}
       <OdooConfirmDialog
@@ -1132,6 +922,6 @@ export default function AdminReferenceCardsPage() {
           </div>
         </div>
       )}
-    </div>
+    </ListPage>
   );
 }

@@ -103,6 +103,8 @@ describe('Interview Resource Catalog Integration for all 4 categories', () => {
           nameAr: body.nameAr,
         });
       }
+      // `GET /diagnoses` returns an array (DiagnosisView[]), never an object.
+      if (url === '/diagnoses') return Promise.resolve([]);
       return Promise.resolve({});
     });
   });

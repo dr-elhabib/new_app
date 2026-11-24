@@ -6,25 +6,20 @@ import { useRouter } from 'next/navigation';
 import { User, Stethoscope, FileText } from 'lucide-react';
 import type {
   DiagnosisView,
-  InterviewView,
-  InterviewActivityLogItem,
-  InterviewConductInput,
-  InterviewUpdateInput,
-  InterviewExport,
-  InterviewOutcome,
-  SelectSupportsInput,
-  FollowUpRow,
-  SupportStudentDto,
-  SupportCounselorDto,
-  RequiredProcedureDto,
   DirectionShedDto,
+  FollowUpRow,
+  InterviewActivityLogItem,
+  InterviewView,
+  RequiredProcedureDto,
+  SelectSupportsInput,
+  SupportCounselorDto,
+  SupportStudentDto,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
 import { escapeHtml } from '@/lib/escape-html';
 import { useSession } from '@/lib/session';
-import { OfflineCasework } from '@/lib/offline-casework';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import type { SearchSelectionOption } from '@/components/ui/form/search-selection';
+import { getInitials } from '@/lib/utils';
+import { interviewsService } from '@/services/interviews.service';
 
 // Composed Child Components
 import { InterviewHeader } from './components/InterviewHeader';
@@ -35,46 +30,15 @@ import { InterviewSupportsTab } from './components/InterviewSupportsTab';
 import { InterviewNotesTab } from './components/InterviewNotesTab';
 import { InterviewSidebar } from './components/InterviewSidebar';
 import { InterviewConductModal } from './components/InterviewConductModal';
-import {
-  InterviewEditModal,
-  type StudentOption,
-  type GroupClassOption,
-} from './components/InterviewEditModal';
-import {
-  DiagnosisResourceSelectionDialog,
-  type ResourceCategoryType,
-  type CatalogItem,
-} from './components/DiagnosisResourceSelectionDialog';
+import { InterviewFormModal } from '../components/InterviewFormModal';
+import { DiagnosisResourceSelectionDialog } from './components/DiagnosisResourceSelectionDialog';
+import type { CatalogItem, ResourceCategoryType } from '@/services/diagnosis-resources.service';
+import { diagnosesService } from '@/services/diagnoses.service';
+import { followUpsService } from '@/services/follow-ups.service';
 import {
   ResourcePreviewModal,
   type PreviewResourceItem,
 } from './components/ResourcePreviewModal';
-
-interface GroupView {
-  id: number;
-  nameAr: string;
-  members: Array<{ studentId: number; fullName: string }>;
-}
-interface GroupRow {
-  id: number;
-  nameAr: string;
-  targetCount: number;
-  membersCount: number;
-}
-interface ClassRow {
-  id: number;
-  code: string;
-  levelNameAr: string;
-  specialtyNameAr: string | null;
-  headcount: number;
-}
-
-function getInitials(fullName?: string | null): string {
-  if (!fullName) return 'ت';
-  const parts = fullName.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0]!.slice(0, 2);
-  return `${parts[0]![0] || ''}.${parts[1]![0] || ''}`;
-}
 
 const QUICK_CHIPS = [
   'تجاوب إيجابي من التلميذ',
@@ -122,13 +86,9 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [savingSupports, setSavingSupports] = useState(false);
   const [activeDisplayMode, setActiveDisplayMode] = useState<'PREP' | 'ACTIVE'>('ACTIVE');
 
-  // Diagnosis Resource Catalog Selection Dialog State (all 4 categories)
+  // Diagnosis Resource Catalog Selection Dialog State
   const [catalogDialogOpen, setCatalogDialogOpen] = useState(false);
   const [catalogCategory, setCatalogCategory] = useState<ResourceCategoryType>('student');
-  const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(false);
-  const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
-  const [catalogSelectedIds, setCatalogSelectedIds] = useState<string[]>([]);
 
   // Additional items added during interview
   const [extraSupportStudents, setExtraSupportStudents] = useState<SupportStudentDto[]>([]);
@@ -173,25 +133,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
     // Persist to DB immediately
     try {
-      await apiFetch<InterviewView>(`/interviews/${interviewId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          activityLogs: nextLogs,
-          durationSeconds: timerSeconds,
-        }),
+      await interviewsService.update(interviewId, {
+        activityLogs: nextLogs,
+        durationSeconds: timerSeconds,
       });
     } catch {
       // silent
     }
   };
-
-  // Inline Resource creation form state inside Catalog Dialog
-  const [showAddNewResource, setShowAddNewResource] = useState(false);
-  const [newResourceNameAr, setNewResourceNameAr] = useState('');
-  const [newResourceUrl, setNewResourceUrl] = useState('');
-  const [newResourceFileType, setNewResourceFileType] = useState('PDF');
-  const [creatingNewResource, setCreatingNewResource] = useState(false);
-  const [newResourceError, setNewResourceError] = useState<string | null>(null);
 
   // Tab 3 inline notes state
   const [inlineNotes, setInlineNotes] = useState('');
@@ -200,128 +149,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [hideConfidential, setHideConfidential] = useState(false);
   const [savingInlineNotes, setSavingInlineNotes] = useState(false);
 
-  // Conduct form modal
+  // Conduct modal state
   const [conductOpen, setConductOpen] = useState(false);
-  const [conductOutcome, setConductOutcome] = useState<InterviewOutcome>('RESOLVED');
-  const [conductNotes, setConductNotes] = useState('');
-  const [conductConfidential, setConductConfidential] = useState('');
-  const [conductNextStep, setConductNextStep] = useState('');
-  const [conductOpenNewInterview, setConductOpenNewInterview] = useState(false);
-  const [conductTickedKeys, setConductTickedKeys] = useState<string[]>([]);
-  const [conductSupportStudentIds, setConductSupportStudentIds] = useState<string[]>([]);
-  const [conductSupportCounselorIds, setConductSupportCounselorIds] = useState<string[]>([]);
-  const [conductRequiredProcedureIds, setConductRequiredProcedureIds] = useState<string[]>([]);
-  const [conductDirectionShedIds, setConductDirectionShedIds] = useState<string[]>([]);
-  const [conducting, setConducting] = useState(false);
 
-  // Edit form modal (Main Information)
+  // Edit form modal
   const [editOpen, setEditOpen] = useState(false);
-  const [editKind, setEditKind] = useState<'INDIVIDUAL' | 'GROUP'>('INDIVIDUAL');
-  const [editWithParent, setEditWithParent] = useState(false);
-  const [editStudentId, setEditStudentId] = useState<number | null>(null);
-  const [editSelectedStudent, setEditSelectedStudent] = useState<StudentOption | null>(null);
-  const [editGroupId, setEditGroupId] = useState<number | '' | null>('');
-  const [editSelectedClassId, setEditSelectedClassId] = useState<number | null>(null);
-  const [editSelectedGroupTitle, setEditSelectedGroupTitle] = useState('');
-  const [studentsList, setStudentsList] = useState<StudentOption[]>([]);
-  const [groups, setGroups] = useState<GroupRow[]>([]);
-  const [classesList, setClassesList] = useState<ClassRow[]>([]);
-  const [editScheduledDate, setEditScheduledDate] = useState('');
-  const [editScheduledTime, setEditScheduledTime] = useState('');
-  const [editCategory, setEditCategory] = useState<string>('');
-  const [editDiagnosisIds, setEditDiagnosisIds] = useState<number[]>([]);
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
-  const [editNotes, setEditNotes] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (diagnoses.length === 0) {
-      apiFetch<DiagnosisView[]>('/diagnoses')
-        .then((res) => {
-          const list = Array.isArray(res) ? res : [];
-          setDiagnoses(list);
-          if (interview) {
-            syncResourceStates(interview, list);
-          }
-        })
-        .catch(() => undefined);
-    }
-  }, [diagnoses.length, interview]);
-
-  useEffect(() => {
-    if (!editOpen) return;
-    if (studentsList.length === 0) {
-      apiFetch<StudentOption[]>('/students/search?q=')
-        .then((res) => setStudentsList(Array.isArray(res) ? res : []))
-        .catch(() => undefined);
-    }
-    if (groups.length === 0) {
-      apiFetch<{ items: GroupRow[]; total: number }>('/groups?limit=100')
-        .then((res) => setGroups(res.items))
-        .catch(() => undefined);
-    }
-    if (classesList.length === 0) {
-      apiFetch<ClassRow[]>('/classes')
-        .then(setClassesList)
-        .catch(() => undefined);
-    }
-  }, [editOpen, studentsList.length, groups.length, classesList.length]);
-
-  const availableGroupsAndClasses: GroupClassOption[] = useMemo(() => {
-    const items: GroupClassOption[] = [];
-    classesList.forEach((c, idx) => {
-      items.push({
-        id: `class-${c.id}`,
-        type: 'CLASS',
-        rawId: c.id,
-        title: `فوج تلاميذ ${c.code} (${c.headcount} ${c.headcount > 10 ? 'تلميذ' : 'تلاميذ'})`,
-        subtitle: `${c.levelNameAr} ${c.specialtyNameAr || ''}`,
-        badge: c.code,
-        initials: `ف.${idx + 1}`,
-      });
-    });
-    groups.forEach((g, idx) => {
-      items.push({
-        id: `group-${g.id}`,
-        type: 'GROUP',
-        rawId: g.id,
-        title: g.nameAr,
-        subtitle: 'فوج إرشادي',
-        badge: 'فوج',
-        initials: `ب.${idx + 1}`,
-      });
-    });
-    return items;
-  }, [classesList, groups]);
-
-  const diagnosisCategoryOptions: SearchSelectionOption[] = useMemo(() => {
-    const arr = Array.isArray(diagnoses) ? diagnoses : [];
-    const cats = Array.from(new Set(arr.map((d) => d.categoryAr).filter(Boolean)));
-    return cats.map((cat) => ({
-      value: cat,
-      label: cat,
-      badge: 'تشخيص',
-      badgeTone: 'purple' as const,
-      icon: <Stethoscope className="size-4 text-purple-600 shrink-0" />,
-    }));
-  }, [diagnoses]);
-
-  const filteredManifestationOptions: SearchSelectionOption[] = useMemo(() => {
-    const arr = Array.isArray(diagnoses) ? diagnoses : [];
-    const list = editCategory
-      ? arr.filter((d) => d.categoryAr === editCategory)
-      : arr;
-
-    return list.map((d) => ({
-      value: d.id,
-      label: d.titleAr,
-      description: d.descriptionAr ?? d.categoryAr,
-      badge: d.categoryAr,
-      badgeTone: 'purple' as const,
-      icon: <Stethoscope className="size-4 text-purple-600 shrink-0" />,
-      raw: d,
-    }));
-  }, [diagnoses, editCategory]);
 
   // Timer interval
   useEffect(() => {
@@ -368,11 +201,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       }
     });
 
-    const conductStudentIds = (data.selectedResourceIds?.supportStudentIds ?? []).map(String);
-    const conductCounselorIds = (data.selectedResourceIds?.supportCounselorIds ?? []).map(String);
-    const conductProcedureIds = (data.selectedResourceIds?.requiredProcedureIds ?? []).map(String);
-    const conductDirectionIds = (data.selectedResourceIds?.directionShedIds ?? []).map(String);
-
     const hasExplicitSelected =
       data.selectedResourceIds &&
       (data.selectedResourceIds.supportStudentIds.length > 0 ||
@@ -393,11 +221,6 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       ? data.selectedResourceIds!.directionShedIds.map(String)
       : Array.from(defaultDirectionIds);
 
-    setConductSupportStudentIds(conductStudentIds);
-    setConductSupportCounselorIds(conductCounselorIds);
-    setConductRequiredProcedureIds(conductProcedureIds);
-    setConductDirectionShedIds(conductDirectionIds);
-
     setTabSupportStudentIds(tabStudentIds);
     setTabSupportCounselorIds(tabCounselorIds);
     setTabRequiredProcedureIds(tabProcedureIds);
@@ -407,26 +230,11 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     setInlineConfidential(data.confidentialNotes ?? '');
     setInlineNextStep(data.nextStep ?? '');
 
-    // Restore saved activity logs from DB (or fallback to notes field)
+    // Restore saved activity logs from DB
     if (data.activityLogs && data.activityLogs.length > 0) {
       setQuickNotesList(data.activityLogs);
-    } else if (data.notes) {
-      const lines = data.notes.split('\n');
-      const restored: Array<{ id: string; text: string; time: string; createdAt?: string }> = [];
-      lines.forEach((line, idx) => {
-        const trimmed = line.trim();
-        const match = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/);
-        if (match && match[1] && match[2]) {
-          restored.unshift({
-            id: `note-${idx}-${match[1]}`,
-            time: match[1],
-            text: match[2],
-          });
-        }
-      });
-      if (restored.length > 0) {
-        setQuickNotesList(restored);
-      }
+    } else {
+      setQuickNotesList([]);
     }
 
     // Timer restores the last saved duration from DB (or 0 if new/not set)
@@ -437,14 +245,22 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
   const loadInterview = useCallback(() => {
     setLoading(true);
-    apiFetch<InterviewView>(`/interviews/${interviewId}`)
-      .then((data) => {
+    Promise.all([
+      interviewsService.getById(interviewId),
+      diagnosesService.list().catch(() => [] as DiagnosisView[]),
+    ])
+      .then(async ([data, diagList]) => {
         setInterview(data);
-        syncResourceStates(data);
+        setDiagnoses(diagList);
+        syncResourceStates(data, diagList);
+
         if (data.followUpId) {
-          apiFetch<FollowUpRow>(`/follow-ups/${data.followUpId}`)
-            .then(setLinkedFollowUp)
-            .catch(() => undefined);
+          try {
+            const fu = await followUpsService.getById(data.followUpId);
+            setLinkedFollowUp(fu);
+          } catch {
+            // Optional follow-up link
+          }
         }
       })
       .catch((err: unknown) => {
@@ -466,236 +282,68 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }, [timerSeconds]);
 
-  const openStudentSupportsDialog = () => {
-    setCatalogCategory('student');
-    setCatalogSelectedIds(allAvailableSupportStudents.map((s) => String(s.id)));
-    setCatalogSearchQuery('');
-    setShowAddNewResource(false);
-    setNewResourceNameAr('');
-    setNewResourceUrl('');
-    setNewResourceFileType('PDF');
-    setNewResourceError(null);
+  const openResourceDialog = (category: ResourceCategoryType) => {
+    setCatalogCategory(category);
     setCatalogDialogOpen(true);
-
-    setLoadingCatalog(true);
-    apiFetch<CatalogItem[]>('/admin/support-students')
-      .then((data) => {
-        setCatalogItems(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        setCatalogItems(interview?.diagnosisSnapshot?.supportStudents ?? []);
-      })
-      .finally(() => setLoadingCatalog(false));
   };
 
-  const openCounselorSupportsDialog = () => {
-    setCatalogCategory('counselor');
-    setCatalogSelectedIds(availableSupportCounselors.map((c) => String(c.id)));
-    setCatalogSearchQuery('');
-    setShowAddNewResource(false);
-    setNewResourceNameAr('');
-    setNewResourceUrl('');
-    setNewResourceFileType('PDF');
-    setNewResourceError(null);
-    setCatalogDialogOpen(true);
+  const openStudentSupportsDialog = () => openResourceDialog('student');
+  const openCounselorSupportsDialog = () => openResourceDialog('counselor');
+  const openProcedureSupportsDialog = () => openResourceDialog('procedure');
+  const openDirectionSupportsDialog = () => openResourceDialog('direction');
 
-    setLoadingCatalog(true);
-    apiFetch<CatalogItem[]>('/admin/support-counselors')
-      .then((data) => {
-        setCatalogItems(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        setCatalogItems(interview?.diagnosisSnapshot?.supportCounselors ?? []);
-      })
-      .finally(() => setLoadingCatalog(false));
-  };
+  const handleConfirmCatalogSelection = (
+    category: ResourceCategoryType,
+    selectedIds: string[],
+    newlyCreatedItems: CatalogItem[],
+  ) => {
+    const selectedNumIds = selectedIds.map(Number);
 
-  const openProcedureSupportsDialog = () => {
-    setCatalogCategory('procedure');
-    setCatalogSelectedIds(allAvailableRequiredProcedures.map((p) => String(p.id)));
-    setCatalogSearchQuery('');
-    setShowAddNewResource(false);
-    setNewResourceNameAr('');
-    setNewResourceUrl('');
-    setNewResourceFileType('PDF');
-    setNewResourceError(null);
-    setCatalogDialogOpen(true);
-
-    setLoadingCatalog(true);
-    apiFetch<CatalogItem[]>('/admin/required-procedures')
-      .then((data) => {
-        setCatalogItems(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        setCatalogItems(interview?.diagnosisSnapshot?.requiredProcedures ?? []);
-      })
-      .finally(() => setLoadingCatalog(false));
-  };
-
-  const openDirectionSupportsDialog = () => {
-    setCatalogCategory('direction');
-    setCatalogSelectedIds(allAvailableDirectionSheds.map((d) => String(d.id)));
-    setCatalogSearchQuery('');
-    setShowAddNewResource(false);
-    setNewResourceNameAr('');
-    setNewResourceUrl('');
-    setNewResourceFileType('PDF');
-    setNewResourceError(null);
-    setCatalogDialogOpen(true);
-
-    setLoadingCatalog(true);
-    apiFetch<CatalogItem[]>('/admin/direction-sheds')
-      .then((data) => {
-        setCatalogItems(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        setCatalogItems(interview?.diagnosisSnapshot?.directionSheds ?? []);
-      })
-      .finally(() => setLoadingCatalog(false));
-  };
-
-  const handleCreateNewResource = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newResourceNameAr.trim()) {
-      setNewResourceError('يرجى إدخال اسم العنصر أو السند.');
-      return;
-    }
-    setCreatingNewResource(true);
-    setNewResourceError(null);
-    try {
-      let endpoint = '/admin/support-students';
-      let payload: Record<string, unknown> = { nameAr: newResourceNameAr.trim() };
-
-      if (catalogCategory === 'student') {
-        endpoint = '/admin/support-students';
-        payload = {
-          nameAr: newResourceNameAr.trim(),
-          url: newResourceUrl.trim() || undefined,
-          fileType: newResourceFileType || 'PDF',
-        };
-      } else if (catalogCategory === 'counselor') {
-        endpoint = '/admin/support-counselors';
-        payload = {
-          nameAr: newResourceNameAr.trim(),
-          url: newResourceUrl.trim() || undefined,
-          fileType: newResourceFileType || 'PDF',
-          isPublished: false,
-        };
-      } else if (catalogCategory === 'procedure') {
-        endpoint = '/admin/required-procedures';
-        payload = {
-          nameAr: newResourceNameAr.trim(),
-        };
-      } else if (catalogCategory === 'direction') {
-        endpoint = '/admin/direction-sheds';
-        payload = {
-          nameAr: newResourceNameAr.trim(),
-        };
-      }
-
-      const created = await apiFetch<CatalogItem>(endpoint, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-
-      setCatalogItems((prev) => [created, ...prev]);
-      const createdIdStr = String(created.id);
-      setCatalogSelectedIds((prev) =>
-        prev.includes(createdIdStr) ? prev : [...prev, createdIdStr],
-      );
-
-      if (catalogCategory === 'student') {
-        setExtraSupportStudents((prev) => [created as SupportStudentDto, ...prev]);
-        setTabSupportStudentIds((prev) =>
-          prev.includes(createdIdStr) ? prev : [...prev, createdIdStr],
-        );
-        setRemovedSupportStudentIds((prev) => prev.filter((id) => id !== created.id));
-      } else if (catalogCategory === 'counselor') {
-        setExtraSupportCounselors((prev) => [created as SupportCounselorDto, ...prev]);
-        setTabSupportCounselorIds((prev) =>
-          prev.includes(createdIdStr) ? prev : [...prev, createdIdStr],
-        );
-        setRemovedSupportCounselorIds((prev) => prev.filter((id) => id !== created.id));
-      } else if (catalogCategory === 'procedure') {
-        setExtraRequiredProcedures((prev) => [created, ...prev]);
-        setTabRequiredProcedureIds((prev) =>
-          prev.includes(createdIdStr) ? prev : [...prev, createdIdStr],
-        );
-        setRemovedRequiredProcedureIds((prev) => prev.filter((id) => id !== created.id));
-      } else if (catalogCategory === 'direction') {
-        setExtraDirectionSheds((prev) => [created, ...prev]);
-        setTabDirectionShedIds((prev) =>
-          prev.includes(createdIdStr) ? prev : [...prev, createdIdStr],
-        );
-        setRemovedDirectionShedIds((prev) => prev.filter((id) => id !== created.id));
-      }
-
-      setNewResourceNameAr('');
-      setNewResourceUrl('');
-      setShowAddNewResource(false);
-      setMsg({ type: 'ok', text: 'تمت إضافة العنصر الجديد بنجاح.' });
-    } catch (err: unknown) {
-      setNewResourceError(
-        err instanceof Error ? err.message : 'فشل إضافة العنصر الجديد.',
-      );
-    } finally {
-      setCreatingNewResource(false);
-    }
-  };
-
-  const handleConfirmCatalogSelection = () => {
-    const selectedNumIds = catalogSelectedIds.map(Number);
-    const chosenItems = catalogItems.filter((item) =>
-      catalogSelectedIds.includes(String(item.id)),
-    );
-
-    if (catalogCategory === 'student') {
+    if (category === 'student') {
       setExtraSupportStudents((prev) => {
         const map = new Map<number, SupportStudentDto>();
         prev.forEach((s) => map.set(s.id, s));
-        (chosenItems as SupportStudentDto[]).forEach((s) => map.set(s.id, s));
+        (newlyCreatedItems as SupportStudentDto[]).forEach((s) => map.set(s.id, s));
         return Array.from(map.values());
       });
       setRemovedSupportStudentIds((prev) =>
         prev.filter((id) => !selectedNumIds.includes(id)),
       );
-      setTabSupportStudentIds([...catalogSelectedIds]);
-    } else if (catalogCategory === 'counselor') {
+      setTabSupportStudentIds([...selectedIds]);
+    } else if (category === 'counselor') {
       setExtraSupportCounselors((prev) => {
         const map = new Map<number, SupportCounselorDto>();
         prev.forEach((c) => map.set(c.id, c));
-        (chosenItems as SupportCounselorDto[]).forEach((c) => map.set(c.id, c));
+        (newlyCreatedItems as SupportCounselorDto[]).forEach((c) => map.set(c.id, c));
         return Array.from(map.values());
       });
       setRemovedSupportCounselorIds((prev) =>
         prev.filter((id) => !selectedNumIds.includes(id)),
       );
-      setTabSupportCounselorIds([...catalogSelectedIds]);
-    } else if (catalogCategory === 'procedure') {
+      setTabSupportCounselorIds([...selectedIds]);
+    } else if (category === 'procedure') {
       setExtraRequiredProcedures((prev) => {
         const map = new Map<number, RequiredProcedureDto>();
         prev.forEach((p) => map.set(p.id, p));
-        (chosenItems as unknown as RequiredProcedureDto[]).forEach((p) => map.set(p.id, p));
+        (newlyCreatedItems as unknown as RequiredProcedureDto[]).forEach((p) => map.set(p.id, p));
         return Array.from(map.values());
       });
       setRemovedRequiredProcedureIds((prev) =>
         prev.filter((id) => !selectedNumIds.includes(id)),
       );
-      setTabRequiredProcedureIds([...catalogSelectedIds]);
-    } else if (catalogCategory === 'direction') {
+      setTabRequiredProcedureIds([...selectedIds]);
+    } else if (category === 'direction') {
       setExtraDirectionSheds((prev) => {
         const map = new Map<number, DirectionShedDto>();
         prev.forEach((d) => map.set(d.id, d));
-        (chosenItems as unknown as DirectionShedDto[]).forEach((d) => map.set(d.id, d));
+        (newlyCreatedItems as unknown as DirectionShedDto[]).forEach((d) => map.set(d.id, d));
         return Array.from(map.values());
       });
       setRemovedDirectionShedIds((prev) =>
         prev.filter((id) => !selectedNumIds.includes(id)),
       );
-      setTabDirectionShedIds([...catalogSelectedIds]);
+      setTabDirectionShedIds([...selectedIds]);
     }
-
-    setCatalogDialogOpen(false);
   };
 
   const handleRemoveSupportStudent = (id: number) => {
@@ -886,48 +534,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     removedDirectionShedIds,
   ]);
 
-  const filteredCatalogItems = useMemo(() => {
-    const all = new Map<number, CatalogItem>();
-    catalogItems.forEach((item) => all.set(item.id, item));
-    if (catalogCategory === 'student') {
-      (interview?.diagnosisSnapshot?.supportStudents ?? []).forEach((s) => all.set(s.id, s));
-      extraSupportStudents.forEach((s) => all.set(s.id, s));
-    } else if (catalogCategory === 'counselor') {
-      (interview?.diagnosisSnapshot?.supportCounselors ?? []).forEach((c) => all.set(c.id, c));
-      extraSupportCounselors.forEach((c) => all.set(c.id, c));
-    } else if (catalogCategory === 'procedure') {
-      (interview?.diagnosisSnapshot?.requiredProcedures ?? []).forEach((p) => all.set(p.id, p));
-      extraRequiredProcedures.forEach((p) => all.set(p.id, p));
-    } else if (catalogCategory === 'direction') {
-      (interview?.diagnosisSnapshot?.directionSheds ?? []).forEach((d) => all.set(d.id, d));
-      extraDirectionSheds.forEach((d) => all.set(d.id, d));
-    }
-    const list = Array.from(all.values());
-    if (!catalogSearchQuery.trim()) return list;
-    const q = catalogSearchQuery.trim().toLowerCase();
-    return list.filter(
-      (item) =>
-        item.nameAr.toLowerCase().includes(q) ||
-        (item.url && item.url.toLowerCase().includes(q)) ||
-        (item.fileType && item.fileType.toLowerCase().includes(q)),
-    );
-  }, [
-    catalogCategory,
-    catalogItems,
-    catalogSearchQuery,
-    interview?.diagnosisSnapshot,
-    extraSupportStudents,
-    extraSupportCounselors,
-    extraRequiredProcedures,
-    extraDirectionSheds,
-  ]);
+
 
   // Start interview action
   const handleStart = async () => {
     try {
-      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/start`, {
-        method: 'POST',
-      });
+      const updated = await interviewsService.start(interviewId);
       setInterview(updated);
       syncResourceStates(updated);
       setTimerRunning(true);
@@ -962,15 +574,9 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           diagnosisId: interview.diagnosisSnapshot.id,
           ...selectedResourceIds,
         };
-        await apiFetch(`/interviews/${interviewId}/select-supports`, {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        await interviewsService.selectSupports(interviewId, payload);
       } else {
-        await apiFetch(`/interviews/${interviewId}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ selectedResourceIds }),
-        });
+        await interviewsService.update(interviewId, { selectedResourceIds });
       }
 
       setInterview((prev) =>
@@ -1006,13 +612,10 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     setSavingInlineNotes(true);
     setMsg(null);
     try {
-      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          notes: inlineNotes.trim() || null,
-          confidentialNotes: inlineConfidential.trim() || null,
-          nextStep: inlineNextStep.trim() || null,
-        }),
+      const updated = await interviewsService.update(interviewId, {
+        notes: inlineNotes.trim() || null,
+        confidentialNotes: inlineConfidential.trim() || null,
+        nextStep: inlineNextStep.trim() || null,
       });
       setInterview(updated);
       setMsg({ type: 'ok', text: 'تم حفظ الملاحظات بنجاح.' });
@@ -1031,10 +634,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
       const next = !prev;
       if (!next) {
         // Paused: persist last elapsed duration to DB
-        apiFetch<InterviewView>(`/interviews/${interviewId}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ durationSeconds: timerSeconds }),
-        }).catch(() => {});
+        interviewsService.update(interviewId, { durationSeconds: timerSeconds }).catch(() => {});
       }
       return next;
     });
@@ -1043,10 +643,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const handleResetTimer = () => {
     setTimerRunning(false);
     setTimerSeconds(0);
-    apiFetch<InterviewView>(`/interviews/${interviewId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ durationSeconds: 0 }),
-    }).catch(() => {});
+    interviewsService.update(interviewId, { durationSeconds: 0 }).catch(() => {});
   };
 
   // Add quick note from live summary sidebar and persist directly to DB
@@ -1070,13 +667,10 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     setNotesSavingStatus('saving');
 
     try {
-      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          notes: newNotes,
-          activityLogs: nextLogs,
-          durationSeconds: timerSeconds,
-        }),
+      const updated = await interviewsService.update(interviewId, {
+        notes: newNotes,
+        activityLogs: nextLogs,
+        durationSeconds: timerSeconds,
       });
       setInterview(updated);
       setNotesSavingStatus('saved');
@@ -1085,99 +679,15 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     }
   };
 
-  const handleConduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setConducting(true);
-    setMsg(null);
-    try {
-      const body: InterviewConductInput = {
-        conductedAt: new Date().toISOString(),
-        tickedSupportKeys: conductTickedKeys,
-        selectedResourceIds: {
-          supportStudentIds: conductSupportStudentIds.map(Number),
-          supportCounselorIds: conductSupportCounselorIds.map(Number),
-          requiredProcedureIds: conductRequiredProcedureIds.map(Number),
-          directionShedIds: conductDirectionShedIds.map(Number),
-        },
-        durationSeconds: timerSeconds,
-        activityLogs: activityLogsRef.current,
-        notes: conductNotes.trim() || null,
-        confidentialNotes: conductConfidential.trim() || null,
-        outcome: conductOutcome,
-        nextStep: conductNextStep.trim() || null,
-      };
-      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/conduct`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
-
-      if (conductOpenNewInterview) {
-        try {
-          await apiFetch(`/interviews/${interviewId}/end`, {
-            method: 'POST',
-            body: JSON.stringify({ openNewInterview: true }),
-          });
-        } catch {
-          // ignore auto-clone secondary error
-        }
-      }
-
-      setInterview(updated);
-      syncResourceStates(updated);
-      setTimerRunning(false);
-      setConductOpen(false);
-      setMsg({ type: 'ok', text: 'تم تسجيل إنجاز المقابلة بنجاح.' });
-    } catch (err: unknown) {
-      if (!navigator.onLine || err instanceof TypeError) {
-        if (session?.user?.id && interview?.studentId) {
-          try {
-            const store = new OfflineCasework(session.user.id);
-            await store.saveDraft({
-              conductedAt: new Date().toISOString(),
-              tickedSupportKeys: conductTickedKeys,
-              notes: conductNotes.trim() || null,
-              confidentialNotes: conductConfidential.trim() || null,
-              outcome: conductOutcome,
-              nextStep: conductNextStep.trim() || null,
-              clientSubmissionId: crypto.randomUUID(),
-              interviewId,
-              studentId: interview.studentId,
-              savedAt: new Date().toISOString(),
-              userId: session.user.id,
-            });
-            setConductOpen(false);
-            setMsg({
-              type: 'ok',
-              text: 'تم حفظ المسودة دون اتصال (غير مُرسَل). ستُرسل تلقائياً عند الاتصال بالشبكة.',
-            });
-            return;
-          } catch {
-            /* ignore fallback to error */
-          }
-        }
-      }
-      setMsg({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'فشل تسجيل إنجاز المقابلة.',
-      });
-    } finally {
-      setConducting(false);
-    }
-  };
-
   const handleConductDirect = async () => {
     if (!interview) return;
-    setConducting(true);
     setMsg(null);
     try {
-      const conducted = await apiFetch<InterviewView>(`/interviews/${interviewId}/conduct`, {
-        method: 'POST',
-        body: JSON.stringify({
-          outcome: 'RESOLVED',
-          notes: interview.notes || null,
-          confidentialNotes: null,
-          nextStep: null,
-        }),
+      const conducted = await interviewsService.conduct(interviewId, {
+        outcome: 'RESOLVED',
+        notes: interview.notes || null,
+        confidentialNotes: null,
+        nextStep: null,
       });
       setInterview(conducted);
       syncResourceStates(conducted);
@@ -1187,82 +697,14 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         type: 'err',
         text: err instanceof Error ? err.message : 'فشل تسجيل إنجاز المقابلة.',
       });
-    } finally {
-      setConducting(false);
     }
   };
 
-  const handleUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editKind === 'INDIVIDUAL' && !editStudentId) {
-      setMsg({ type: 'err', text: 'يرجى اختيار التلميذ أولاً.' });
-      return;
-    }
-    if (editKind === 'GROUP' && !editGroupId && !editSelectedClassId) {
-      setMsg({ type: 'err', text: 'يرجى اختيار الفوج أو القسم أولاً.' });
-      return;
-    }
 
-    setSaving(true);
-    setMsg(null);
-    try {
-      let members: number[] | undefined;
-      let finalGroupId: number | null = null;
-
-      if (editKind === 'GROUP') {
-        if (editGroupId) {
-          finalGroupId = Number(editGroupId);
-          const gView = await apiFetch<GroupView>(`/groups/${editGroupId}`);
-          members = gView.members.map((m) => m.studentId);
-        } else if (editSelectedClassId) {
-          const classStudents = await apiFetch<{ items: Array<{ id: number }> }>(
-            `/students?classId=${editSelectedClassId}&limit=100`,
-          );
-          members = classStudents.items.map((s) => s.id);
-        }
-      }
-
-      const scheduledAtIso = editScheduledDate
-        ? new Date(`${editScheduledDate}T${editScheduledTime || '09:00'}`).toISOString()
-        : null;
-
-      const notesToSave = editWithParent
-        ? (editNotes.trim() ? `[مقابلة مع ولي الأمر] ${editNotes.trim()}` : 'مقابلة مع ولي الأمر')
-        : editNotes.trim() || null;
-
-      const body: InterviewUpdateInput = {
-        kind: editKind,
-        studentId: editKind === 'INDIVIDUAL' ? editStudentId : null,
-        groupId: editKind === 'GROUP' ? finalGroupId : null,
-        studentIds: members,
-        scheduledAt: scheduledAtIso,
-        diagnosisId: editDiagnosisIds.length > 0 ? editDiagnosisIds[0]! : null,
-        diagnosisIds: editDiagnosisIds,
-        notes: notesToSave,
-      };
-      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(body),
-      });
-      setInterview(updated);
-      syncResourceStates(updated);
-      setEditOpen(false);
-      setMsg({ type: 'ok', text: 'تم حفظ تعديل البيانات الأساسية بنجاح.' });
-    } catch (err: unknown) {
-      setMsg({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'فشل حفظ التعديلات.',
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const handleCancel = async () => {
     try {
-      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/cancel`, {
-        method: 'POST',
-      });
+      const updated = await interviewsService.cancel(interviewId);
       setInterview(updated);
       setCancelConfirmOpen(false);
       setMsg({ type: 'ok', text: 'تم إلغاء المقابلة.' });
@@ -1276,7 +718,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
 
   const handlePrint = async () => {
     try {
-      const data = await apiFetch<InterviewExport>(`/interviews/${interviewId}/print`);
+      const data = await interviewsService.print(interviewId);
       const printWindow = window.open('', '_blank');
       if (!printWindow) return;
       printWindow.document.write(`
@@ -1330,51 +772,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   };
 
   const openEditForm = () => {
-    if (!interview) return;
-    setEditKind(interview.kind);
-    setEditWithParent(interview.notes?.startsWith('[مقابلة مع ولي الأمر]') ?? false);
-    setEditStudentId(interview.student?.id ?? interview.studentId ?? null);
-    if (interview.student) {
-      setEditSelectedStudent({
-        id: interview.student.id,
-        fullName: interview.student.fullName,
-        classCode: interview.student.classCode,
-      });
-    } else {
-      setEditSelectedStudent(null);
-    }
-    setEditGroupId(interview.groupId ?? '');
-    setEditSelectedClassId(null);
-    setEditSelectedGroupTitle(interview.group?.nameAr ?? '');
-    if (interview.scheduledAt) {
-      const d = new Date(interview.scheduledAt);
-      setEditScheduledDate(d.toISOString().slice(0, 10));
-      setEditScheduledTime(d.toTimeString().slice(0, 5));
-    } else {
-      setEditScheduledDate('');
-      setEditScheduledTime('');
-    }
-    setEditCategory(interview.diagnosisSnapshot?.categoryAr ?? '');
-    const initialDiagnosisIds =
-      interview.diagnosisIds && interview.diagnosisIds.length > 0
-        ? interview.diagnosisIds
-        : interview.diagnosisSnapshot?.diagnosisIds && interview.diagnosisSnapshot.diagnosisIds.length > 0
-          ? interview.diagnosisSnapshot.diagnosisIds
-          : interview.diagnosisSnapshot?.items && interview.diagnosisSnapshot.items.length > 0
-            ? interview.diagnosisSnapshot.items.map((it) => it.id)
-            : interview.diagnosisSnapshot?.id
-              ? [interview.diagnosisSnapshot.id]
-              : [];
-    setEditDiagnosisIds(initialDiagnosisIds);
-    setEditNotes(interview.notes ? interview.notes.replace(/^\[مقابلة مع ولي الأمر\]\s*/, '') : '');
     setEditOpen(true);
   };
 
   const handleReopen = async () => {
     try {
-      const updated = await apiFetch<InterviewView>(`/interviews/${interviewId}/reopen`, {
-        method: 'POST',
-      });
+      const updated = await interviewsService.reopen(interviewId);
       setInterview(updated);
       syncResourceStates(updated);
       setMsg({ type: 'ok', text: 'تم تحويل المقابلة إلى جارية بنجاح، يمكنك الآن تعديل بياناتها.' });
@@ -1389,15 +792,12 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const handleCreateFollowUp = async () => {
     if (!interview) return;
     try {
-      const fu = await apiFetch<{ id: number }>('/follow-ups', {
-        method: 'POST',
-        body: JSON.stringify({
-          kind: interview.kind,
-          studentId: interview.studentId ?? undefined,
-          groupId: interview.groupId ?? undefined,
-          diagnosisId: interview.diagnosisSnapshot?.id ?? undefined,
-          fromInterviewId: interview.id,
-        }),
+      const fu = await followUpsService.create({
+        kind: interview.kind,
+        studentId: interview.studentId ?? undefined,
+        groupId: interview.groupId ?? undefined,
+        diagnosisId: interview.diagnosisSnapshot?.id ?? undefined,
+        fromInterviewId: interview.id,
       });
       router.push(`/casework/follow-ups/${fu.id}`);
     } catch (e: unknown) {
@@ -1635,70 +1035,35 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         open={conductOpen}
         onClose={() => setConductOpen(false)}
         interview={interview}
-        outcome={conductOutcome}
-        setOutcome={setConductOutcome}
-        openNewInterview={conductOpenNewInterview}
-        setOpenNewInterview={setConductOpenNewInterview}
-        supportStudentIds={conductSupportStudentIds}
-        setSupportStudentIds={setConductSupportStudentIds}
-        supportCounselorIds={conductSupportCounselorIds}
-        setSupportCounselorIds={setConductSupportCounselorIds}
-        requiredProcedureIds={conductRequiredProcedureIds}
-        setRequiredProcedureIds={setConductRequiredProcedureIds}
-        directionShedIds={conductDirectionShedIds}
-        setDirectionShedIds={setConductDirectionShedIds}
-        notes={conductNotes}
-        setNotes={setConductNotes}
-        confidential={conductConfidential}
-        setConfidential={setConductConfidential}
-        nextStep={conductNextStep}
-        setNextStep={setConductNextStep}
-        onSubmit={handleConduct}
-        submitting={conducting}
+        durationSeconds={timerSeconds}
+        activityLogs={activityLogsRef.current}
+        userId={session?.user?.id}
+        onSuccess={(updated) => {
+          setInterview(updated);
+          syncResourceStates(updated);
+          setTimerRunning(false);
+          setConductOpen(false);
+          setMsg({ type: 'ok', text: 'تم تسجيل إنجاز المقابلة بنجاح.' });
+        }}
+        onError={(errText) => {
+          setMsg({ type: 'err', text: errText });
+        }}
       />
 
       {/* Edit Modal */}
-      <InterviewEditModal
+      <InterviewFormModal
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        formattedNumber={interview.formattedNumber ?? String(interview.number)}
-        kind={editKind}
-        setKind={setEditKind}
-        withParent={editWithParent}
-        setWithParent={setEditWithParent}
-        studentId={editStudentId}
-        setStudentId={setEditStudentId}
-        selectedStudent={editSelectedStudent}
-        setSelectedStudent={setEditSelectedStudent}
-        groupId={editGroupId}
-        setGroupId={setEditGroupId}
-        selectedClassId={editSelectedClassId}
-        setSelectedClassId={setEditSelectedClassId}
-        selectedGroupTitle={editSelectedGroupTitle}
-        setSelectedGroupTitle={setEditSelectedGroupTitle}
-        studentsList={studentsList}
-        availableGroupsAndClasses={availableGroupsAndClasses}
-        scheduledDate={editScheduledDate}
-        setScheduledDate={setEditScheduledDate}
-        scheduledTime={editScheduledTime}
-        setScheduledTime={setEditScheduledTime}
-        selectedCategory={editCategory}
-        setSelectedCategory={(cat) => {
-          setEditCategory(cat);
-          const validIds = editDiagnosisIds.filter((id) => {
-            const d = diagnoses.find((item) => item.id === id);
-            return d && d.categoryAr === cat;
-          });
-          setEditDiagnosisIds(validIds);
+        interview={interview}
+        diagnosesCatalog={diagnoses}
+        onSuccess={(updated) => {
+          setInterview(updated);
+          syncResourceStates(updated);
+          setMsg({ type: 'ok', text: 'تم حفظ تعديل البيانات الأساسية بنجاح.' });
         }}
-        selectedDiagnosisIds={editDiagnosisIds}
-        setSelectedDiagnosisIds={setEditDiagnosisIds}
-        diagnosisCategoryOptions={diagnosisCategoryOptions}
-        manifestationOptions={filteredManifestationOptions}
-        notes={editNotes}
-        setNotes={setEditNotes}
-        onSubmit={handleUpdate}
-        submitting={saving}
+        onError={(errText) => {
+          setMsg({ type: 'err', text: errText });
+        }}
       />
 
       {/* Resource Catalog Selection & Creation Dialog (4 categories) */}
@@ -1706,29 +1071,25 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         open={catalogDialogOpen}
         onClose={() => setCatalogDialogOpen(false)}
         category={catalogCategory}
-        items={filteredCatalogItems}
-        loading={loadingCatalog}
-        selectedIds={catalogSelectedIds}
-        onToggleSelect={(id) => {
-          const idStr = String(id);
-          setCatalogSelectedIds((prev) =>
-            prev.includes(idStr) ? prev.filter((item) => item !== idStr) : [...prev, idStr],
-          );
-        }}
-        onConfirmSave={handleConfirmCatalogSelection}
-        searchQuery={catalogSearchQuery}
-        setSearchQuery={setCatalogSearchQuery}
-        showAddNew={showAddNewResource}
-        setShowAddNew={setShowAddNewResource}
-        newNameAr={newResourceNameAr}
-        setNewNameAr={setNewResourceNameAr}
-        newUrl={newResourceUrl}
-        setNewUrl={setNewResourceUrl}
-        newFileType={newResourceFileType}
-        setNewFileType={setNewResourceFileType}
-        newError={newResourceError}
-        creatingNew={creatingNewResource}
-        onCreateNew={handleCreateNewResource}
+        initialSelectedIds={
+          catalogCategory === 'student'
+            ? allAvailableSupportStudents.map((s) => String(s.id))
+            : catalogCategory === 'counselor'
+              ? availableSupportCounselors.map((c) => String(c.id))
+              : catalogCategory === 'procedure'
+                ? allAvailableRequiredProcedures.map((p) => String(p.id))
+                : allAvailableDirectionSheds.map((d) => String(d.id))
+        }
+        fallbackItems={
+          catalogCategory === 'student'
+            ? interview?.diagnosisSnapshot?.supportStudents
+            : catalogCategory === 'counselor'
+              ? interview?.diagnosisSnapshot?.supportCounselors
+              : catalogCategory === 'procedure'
+                ? interview?.diagnosisSnapshot?.requiredProcedures
+                : interview?.diagnosisSnapshot?.directionSheds
+        }
+        onConfirm={handleConfirmCatalogSelection}
       />
 
       {/* Resource Interactive Preview Modal */}

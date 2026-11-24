@@ -9,8 +9,12 @@ import type {
   OfficialTextDto,
   TcCategoryDto,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+import {
+  type CardLookupKind,
+  type CardLookupTypes,
+  cardLookupsService,
+} from '@/services/card-lookups.service';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooNotebook } from '@/components/odoo/layout';
 import { OdooEmptyState, OdooInput } from '@/components/odoo/inputs';
@@ -18,6 +22,15 @@ import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 
 type LookupTab = 'categories' | 'audiences' | 'objectives' | 'human-tools' | 'official-texts' | 'sub-objectives';
+
+/** The lookup table each tab edits (sub-objectives belong to general objectives). */
+const TAB_KIND: Record<Exclude<LookupTab, 'sub-objectives'>, CardLookupKind> = {
+  categories: 'tc-categories',
+  audiences: 'audiences',
+  objectives: 'general-objectives',
+  'human-tools': 'human-tools',
+  'official-texts': 'official-texts',
+};
 
 export default function AdminCardLookupsPage() {
   const [activeTab, setActiveTab] = useState<LookupTab>('categories');
@@ -62,24 +75,19 @@ export default function AdminCardLookupsPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const qParam = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
     try {
       if (activeTab === 'categories') {
-        const data = await apiFetch<TcCategoryDto[]>(`/admin/tc-categories${qParam}`);
-        setCategories(data);
+        setCategories(await cardLookupsService.list('tc-categories', search));
       } else if (activeTab === 'audiences') {
-        const data = await apiFetch<AudienceDto[]>(`/admin/audiences${qParam}`);
-        setAudiences(data);
+        setAudiences(await cardLookupsService.list('audiences', search));
       } else if (activeTab === 'objectives') {
-        const data = await apiFetch<GeneralObjectiveDto[]>(`/admin/general-objectives${qParam}`);
-        setObjectives(data);
+        setObjectives(await cardLookupsService.list('general-objectives', search));
       } else if (activeTab === 'human-tools') {
-        const data = await apiFetch<HumanToolDto[]>(`/admin/human-tools${qParam}`);
-        setHumanTools(data);
+        setHumanTools(await cardLookupsService.list('human-tools', search));
       } else if (activeTab === 'official-texts') {
         const [texts, cats] = await Promise.all([
-          apiFetch<OfficialTextDto[]>(`/admin/official-texts${qParam}`),
-          apiFetch<OfficialTextCategoryDto[]>('/admin/official-text-categories'),
+          cardLookupsService.list('official-texts', search),
+          cardLookupsService.officialTextCategories(),
         ]);
         setOfficialTexts(texts);
         setOfficialTextCategories(cats);
@@ -144,31 +152,26 @@ export default function AdminCardLookupsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      let endpoint = '';
-      let payload: Record<string, unknown> = {};
+      // Create, or update the row being edited — one typed call per lookup kind.
+      const upsert = <K extends CardLookupKind>(
+        kind: K,
+        input: CardLookupTypes[K]['create'] & CardLookupTypes[K]['update'],
+      ) =>
+        editingId
+          ? cardLookupsService.update(kind, editingId, input)
+          : cardLookupsService.create(kind, input);
 
       if (modalTab === 'categories') {
-        endpoint = editingId ? `/admin/tc-categories/${editingId}` : '/admin/tc-categories';
-        payload = { nameAr, code, nameEn };
+        await upsert('tc-categories', { nameAr, code, nameEn });
       } else if (modalTab === 'audiences') {
-        endpoint = editingId ? `/admin/audiences/${editingId}` : '/admin/audiences';
-        payload = { nameAr };
+        await upsert('audiences', { nameAr });
       } else if (modalTab === 'objectives') {
-        endpoint = editingId ? `/admin/general-objectives/${editingId}` : '/admin/general-objectives';
-        payload = { contentAr };
+        await upsert('general-objectives', { contentAr });
       } else if (modalTab === 'human-tools') {
-        endpoint = editingId ? `/admin/human-tools/${editingId}` : '/admin/human-tools';
-        payload = { firstName, lastName, address: address || null };
+        await upsert('human-tools', { firstName, lastName, address: address || null });
       } else if (modalTab === 'official-texts') {
-        endpoint = editingId ? `/admin/official-texts/${editingId}` : '/admin/official-texts';
-        payload = { number, titleAr, date, categoryId: Number(categoryId) };
+        await upsert('official-texts', { number, titleAr, date, categoryId: Number(categoryId) });
       }
-
-      await apiFetch(endpoint, {
-        method: editingId ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
 
       toast({
         title: 'تم الحفظ بنجاح',
@@ -192,16 +195,12 @@ export default function AdminCardLookupsPage() {
     setSaving(true);
     try {
       if (subObjectiveEditingId) {
-        await apiFetch(`/admin/sub-objectives/${subObjectiveEditingId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contentAr: subObjectiveContentAr }),
+        await cardLookupsService.updateSubObjective(subObjectiveEditingId, {
+          contentAr: subObjectiveContentAr,
         });
       } else if (subObjectiveParentId) {
-        await apiFetch(`/admin/general-objectives/${subObjectiveParentId}/sub-objectives`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contentAr: subObjectiveContentAr }),
+        await cardLookupsService.createSubObjective(subObjectiveParentId, {
+          contentAr: subObjectiveContentAr,
         });
       }
       toast({
@@ -224,15 +223,10 @@ export default function AdminCardLookupsPage() {
   const handleArchive = async () => {
     if (!archiveTarget) return;
     try {
-      let endpoint = '';
-      if (archiveTarget.tab === 'categories') endpoint = `/admin/tc-categories/${archiveTarget.id}/archive`;
-      else if (archiveTarget.tab === 'audiences') endpoint = `/admin/audiences/${archiveTarget.id}/archive`;
-      else if (archiveTarget.tab === 'objectives') endpoint = `/admin/general-objectives/${archiveTarget.id}/archive`;
-      else if (archiveTarget.tab === 'human-tools') endpoint = `/admin/human-tools/${archiveTarget.id}/archive`;
-      else if (archiveTarget.tab === 'official-texts') endpoint = `/admin/official-texts/${archiveTarget.id}/archive`;
-      else if (archiveTarget.tab === 'sub-objectives') endpoint = `/admin/sub-objectives/${archiveTarget.id}/archive`;
-
-      await apiFetch(endpoint, { method: 'POST' });
+      await cardLookupsService.archive(
+        archiveTarget.tab === 'sub-objectives' ? 'sub-objectives' : TAB_KIND[archiveTarget.tab],
+        archiveTarget.id,
+      );
       toast({ title: 'تمت الأرشفة', description: 'تمت أرشفة العنصر بنجاح.' });
       setArchiveTarget(null);
       loadData();

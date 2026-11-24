@@ -68,6 +68,8 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
           status: 'CANCELLED',
         });
       }
+      // `GET /diagnoses` returns an array (DiagnosisView[]), never an object.
+      if (url === '/diagnoses') return Promise.resolve([]);
       return Promise.resolve({});
     });
   });
@@ -186,6 +188,8 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
           },
         });
       }
+      // `GET /diagnoses` returns an array (DiagnosisView[]), never an object.
+      if (url === '/diagnoses') return Promise.resolve([]);
       return Promise.resolve({});
     });
 
@@ -253,6 +257,8 @@ describe('Interview Detail Inputs Integration (Odoo Primitives)', () => {
       if (url === '/interviews/101/select-supports') {
         return Promise.resolve({ success: true });
       }
+      // `GET /diagnoses` returns an array (DiagnosisView[]), never an object.
+      if (url === '/diagnoses') return Promise.resolve([]);
       return Promise.resolve({});
     });
 

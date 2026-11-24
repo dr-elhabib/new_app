@@ -5,15 +5,16 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   type CardStepKind,
+  FileKind,
   parseStepTarget,
-  type StoredFile,
   type TaskStepView,
   type TaskView,
   todayInAlgiers,
 } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/layout';
-import { apiFetch } from '@/lib/api';
+import { filesService } from '@/services/files.service';
+import { tasksService } from '@/services/tasks.service';
 
 const ANALYSIS_ROUTES: Record<string, string> = {
   PAST_SCHOOLING: '/analyses/past-schooling',
@@ -43,25 +44,24 @@ export default function TaskPage() {
   const [finishing, setFinishing] = useState(false);
   const [feedback, setFeedback] = useState('');
 
+  const taskId = Number(id);
+
+  /** Run one task operation, keep the returned task, and report failures in the banner. */
   const call = useCallback(
-    async (path: string, body?: unknown) => {
+    async (op: (taskId: number) => Promise<TaskView>) => {
       try {
-        const t = await apiFetch<TaskView>(`/tasks/${id}${path}`, {
-          method: path ? 'POST' : 'GET',
-          body: body === undefined ? undefined : JSON.stringify(body),
-        });
-        setTask(t);
+        setTask(await op(taskId));
         return true;
       } catch (e: unknown) {
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'تعذّر تنفيذ العملية.' });
         return false;
       }
     },
-    [id],
+    [taskId],
   );
 
   useEffect(() => {
-    void call('');
+    void call((t) => tasksService.get(t));
   }, [call]);
 
   const submitStep = async (e: React.FormEvent) => {
@@ -69,18 +69,19 @@ export default function TaskPage() {
     if (doneFor === null) return;
     let attachmentFileId: number | null = null;
     if (file) {
-      const form = new FormData();
-      form.append('file', file);
       try {
-        attachmentFileId = (
-          await apiFetch<StoredFile>('/files?kind=ATTACHMENT', { method: 'POST', body: form })
-        ).id;
+        attachmentFileId = (await filesService.upload(file, FileKind.ATTACHMENT)).id;
       } catch (err: unknown) {
         setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشل رفع المرفق.' });
         return;
       }
     }
-    if (await call(`/steps/${doneFor}/done`, { doneOn, note: note || null, attachmentFileId })) {
+    const position = doneFor;
+    if (
+      await call((t) =>
+        tasksService.completeStep(t, position, { doneOn, note: note || null, attachmentFileId }),
+      )
+    ) {
       setDoneFor(null);
       setNote('');
       setFile(null);
@@ -89,7 +90,7 @@ export default function TaskPage() {
 
   const finish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await call('/done', { doneOn, feedback: feedback || null })) {
+    if (await call((t) => tasksService.complete(t, { doneOn, feedback: feedback || null }))) {
       setFinishing(false);
       setMsg({ type: 'ok', text: 'أُنهيت المهمة بنجاح.' });
     }
@@ -123,7 +124,7 @@ export default function TaskPage() {
           task.status === 'PLANNED' || task.status === 'PAUSED'
             ? {
                 label: 'بدء المهمة',
-                onClick: () => call('/start'),
+                onClick: () => call((t) => tasksService.start(t)),
               }
             : inProgress
               ? {
@@ -133,7 +134,7 @@ export default function TaskPage() {
               : task.status === 'DONE'
                 ? {
                     label: 'إعادة فتح',
-                    onClick: () => call('/reopen'),
+                    onClick: () => call((t) => tasksService.reopen(t)),
                   }
                 : undefined
         }
@@ -255,7 +256,7 @@ export default function TaskPage() {
                           inProgress && (
                             <button
                               type="button"
-                              onClick={() => call(`/steps/${step.position}/undo`)}
+                              onClick={() => call((t) => tasksService.undoStep(t, step.position))}
                               className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-card px-2.5 text-xs font-medium hover:bg-muted transition-colors text-muted-foreground"
                             >
                               تراجع

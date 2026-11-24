@@ -170,6 +170,8 @@ export const createCardSchema = z.object({
 });
 
 export type CreateCardInput = z.infer<typeof createCardSchema>;
+/** What a client sends to `POST /admin/cards`: defaulted fields (steps, lookups, timeType) may be omitted. */
+export type CreateCardRequest = z.input<typeof createCardSchema>;
 
 export const updateCardSchema = z.object({
   code: z
@@ -197,6 +199,8 @@ export const updateCardSchema = z.object({
   steps: z.array(cardStepSchema),
 });
 export type UpdateCardInput = z.infer<typeof updateCardSchema>;
+/** What a client sends to `PUT /admin/cards/:id`. */
+export type UpdateCardRequest = z.input<typeof updateCardSchema>;
 
 export const publishCardSchema = z.object({
   noteAr: z.string().min(1).max(500),
@@ -275,6 +279,8 @@ export const createTechnicalCardSchema = z.object({
   steps: z.array(technicalCardStepSchema).default([]),
 });
 export type CreateTechnicalCardInput = z.infer<typeof createTechnicalCardSchema>;
+/** What a client sends to `POST /cards`: defaulted fields (lookups, timeType) may be omitted. */
+export type CreateTechnicalCardRequest = z.input<typeof createTechnicalCardSchema>;
 
 export const updateTechnicalCardSchema = z.object({
   titleAr: z.string().min(1).max(255),
@@ -297,6 +303,8 @@ export const updateTechnicalCardSchema = z.object({
   plannedEnd: z.string().nullable().optional(),
 });
 export type UpdateTechnicalCardInput = z.infer<typeof updateTechnicalCardSchema>;
+/** What a client sends to `PUT /cards/:id`. */
+export type UpdateTechnicalCardRequest = z.input<typeof updateTechnicalCardSchema>;
 
 export interface TechnicalCardStepDto {
   id: number;

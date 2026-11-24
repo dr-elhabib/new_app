@@ -64,7 +64,7 @@ export class JournalService implements OnModuleInit {
       sortBy?: string;
       sortOrder?: 'asc' | 'desc';
     },
-  ): Promise<{ items: JournalEntryView[]; total: number }> {
+  ): Promise<{ items: JournalEntryView[]; total: number } | JournalEntryView[]> {
     const page = Math.max(1, Number(q.page || 1));
     const limit = Math.max(1, Math.min(100, Number(q.limit || 50)));
     const offset = (page - 1) * limit;
@@ -101,7 +101,7 @@ export class JournalService implements OnModuleInit {
         .from(journalEntries)
         .where(and(...conditions))
         .orderBy(...orderClauses);
-      return allRows.map(toView) as any;
+      return allRows.map(toView);
     }
 
     const [rows, [countRow]] = await Promise.all([

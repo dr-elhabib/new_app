@@ -8,7 +8,6 @@ import {
   type CardDiagnosisDto,
   type CardStepKind,
   checkStepDependencies,
-  type DiagnosisView,
   type GeneralObjectiveDto,
   type HumanToolDto,
   type OfficialTextDto,
@@ -19,7 +18,7 @@ import {
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooNotebook, OdooSheet } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
+import { technicalCardsService } from '@/services/technical-cards.service';
 import { originBadge } from '../origin-badge';
 
 const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
@@ -139,15 +138,13 @@ export default function AdviserCardPage() {
 
   const load = useCallback(() => {
     Promise.all([
-      apiFetch<TechnicalCardDetail>(`/cards/${id}`),
-      apiFetch<TcCategoryDto[]>('/admin/tc-categories').catch(() => []),
-      apiFetch<AudienceDto[]>('/admin/audiences').catch(() => []),
-      apiFetch<GeneralObjectiveDto[]>('/admin/general-objectives').catch(() => []),
-      apiFetch<HumanToolDto[]>('/admin/human-tools').catch(() => []),
-      apiFetch<DiagnosisView[]>('/diagnoses').catch(() =>
-        apiFetch<DiagnosisView[]>('/admin/diagnoses').catch(() => []),
-      ),
-      apiFetch<OfficialTextDto[]>('/admin/official-texts').catch(() => []),
+      technicalCardsService.getById(id),
+      technicalCardsService.getCategories(),
+      technicalCardsService.getAudiences(),
+      technicalCardsService.getObjectives(),
+      technicalCardsService.getHumanTools(),
+      technicalCardsService.getDiagnoses(),
+      technicalCardsService.getOfficialTexts(),
     ])
       .then(([cardData, cats, auds, objs, tools, diags, texts]) => {
         setCategories(cats);
@@ -263,10 +260,7 @@ export default function AdviserCardPage() {
           : {}),
       };
 
-      const updated = await apiFetch<TechnicalCardDetail>(`/cards/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      });
+      const updated = await technicalCardsService.update(id, payload);
       apply(updated);
       setMsg({ type: 'ok', text: 'تم حفظ البطاقة بنجاح.' });
     } catch (err: unknown) {
@@ -279,7 +273,7 @@ export default function AdviserCardPage() {
   const reset = async () => {
     setShowReset(false);
     try {
-      await apiFetch(`/cards/${id}/reset-to-reference`, { method: 'POST' });
+      await technicalCardsService.resetToReference(id);
       setMsg({ type: 'ok', text: 'أُعيدت البطاقة إلى النسخة المرجعية.' });
       load();
     } catch (err: unknown) {
@@ -289,7 +283,7 @@ export default function AdviserCardPage() {
 
   const handleArchive = async () => {
     try {
-      await apiFetch(`/cards/${id}/archive`, { method: 'POST' });
+      await technicalCardsService.archive(id);
       router.push('/casework/cards');
     } catch (err: unknown) {
       setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشلت الأرشفة.' });

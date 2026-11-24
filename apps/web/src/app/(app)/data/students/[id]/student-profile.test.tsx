@@ -40,15 +40,21 @@ const mockStudent = {
   ],
 };
 
-const mockInterviews = [
-  {
-    id: 501,
-    studentId: 42,
-    date: '2024-11-10',
-    title: 'مقابلة توجيه أولى',
-    summary: 'رغبة في التوجه نحو العلوم',
-  },
-];
+// Shaped like the real `GET /interviews` response: `{ items: InterviewView[], total }`.
+const mockInterviews = {
+  total: 1,
+  items: [
+    {
+      id: 501,
+      number: 1,
+      studentId: 42,
+      scheduledAt: '2024-11-10T09:00:00.000Z',
+      conductedAt: '2024-11-10T09:30:00.000Z',
+      notes: 'رغبة في التوجه نحو العلوم',
+      createdAt: '2024-11-10T08:00:00.000Z',
+    },
+  ],
+};
 
 describe('Student Profile Page (OdooSheet)', () => {
   beforeEach(() => {

@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Users, Calendar } from 'lucide-react';
-import type { GroupView, InterviewView } from '@oriachad/shared';
+import type { GroupView } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/layout';
 import { OdooStatButton } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
+import { groupsService } from '@/services/groups.service';
 
 export default function GroupPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,17 +19,20 @@ export default function GroupPage() {
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [removeStudentId, setRemoveStudentId] = useState<number | null>(null);
 
+  const groupId = Number(id);
+
   const load = useCallback(() => {
-    apiFetch<GroupView>(`/groups/${id}`)
+    groupsService
+      .getById(groupId)
       .then(setGroup)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
-  }, [id]);
+  }, [groupId]);
 
   useEffect(load, [load]);
 
   const newSession = async () => {
     try {
-      const iv = await apiFetch<InterviewView>(`/groups/${id}/sessions`, { method: 'POST' });
+      const iv = await groupsService.newSession(groupId);
       router.push(`/casework/interviews/${iv.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'تعذّر إنشاء الحصة.');
@@ -39,11 +42,8 @@ export default function GroupPage() {
   const handleRemoveMember = async () => {
     if (!group || removeStudentId === null) return;
     try {
-      const g = await apiFetch<GroupView>(`/groups/${id}/members`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          studentIds: group.members.map((m) => m.studentId).filter((s) => s !== removeStudentId),
-        }),
+      const g = await groupsService.setMembers(groupId, {
+        studentIds: group.members.map((m) => m.studentId).filter((s) => s !== removeStudentId),
       });
       setGroup(g);
       setRemoveStudentId(null);
@@ -54,7 +54,7 @@ export default function GroupPage() {
 
   const handleArchive = async () => {
     try {
-      await apiFetch(`/groups/${id}/archive`, { method: 'POST' });
+      await groupsService.archive(groupId);
       router.push('/casework/groups');
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'تعذّرت أرشفة الفوج.');

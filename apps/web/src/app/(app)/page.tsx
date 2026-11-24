@@ -12,7 +12,8 @@ import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { apiFetch } from '@/lib/api';
+import { dashboardService } from '@/services/dashboard.service';
+import { studentsService } from '@/services/students.service';
 import { formatDateRangeAr, formatDayAr } from '@/lib/dashboard-format';
 import { useUrlParam } from '@/lib/use-url-param';
 
@@ -83,7 +84,8 @@ function DashboardContent() {
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch<TodayView>('/dashboard/today', { signal: controller.signal })
+    dashboardService
+      .today(controller.signal)
       .then(setData)
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
@@ -101,7 +103,8 @@ function DashboardContent() {
     }
     setSearching(true);
     const timer = setTimeout(() => {
-      apiFetch<StudentSearchResult[]>(`/students/search?q=${encodeURIComponent(term)}`)
+      studentsService
+        .search(term)
         .then(setResults)
         .catch(() => setResults([]))
         .finally(() => setSearching(false));

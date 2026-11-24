@@ -12,6 +12,8 @@ import {
   staffInputSchema,
   type StaffInput,
   type StaffMemberView,
+  staffUpdateSchema,
+  type StaffUpdateInput,
 } from '@oriachad/shared';
 import { AdviserScoped, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
@@ -40,7 +42,7 @@ export class StaffController {
   async update(
     @Scope() scope: OwnerScope,
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: Partial<StaffInput>,
+    @Body(new ZodValidationPipe(staffUpdateSchema)) body: StaffUpdateInput,
   ): Promise<{ success: true }> {
     await this.profileService.updateStaff(scope, id, body);
     return { success: true };

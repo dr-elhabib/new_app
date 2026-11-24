@@ -3,8 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ClassRow, type ImportReport, type RowIssue, Term, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
+import {
+  type ClassRow,
+  FileKind,
+  type ImportReport,
+  type RowIssue,
+  Term,
+  formatClassCodeAr,
+  formatLevelAr,
+} from '@oriachad/shared';
+import { aliasesService } from '@/services/aliases.service';
+import { classesService } from '@/services/classes.service';
+import { filesService } from '@/services/files.service';
+import { gradesService } from '@/services/grades.service';
+import { importsService } from '@/services/imports.service';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 
 export default function GradeImportPage() {
@@ -13,7 +25,7 @@ export default function GradeImportPage() {
   const [loadingClasses, setLoadingClasses] = useState(true);
 
   // Form selections
-  const [term, setTerm] = useState<string>(Term.T1);
+  const [term, setTerm] = useState<Term>(Term.T1);
   const [selectedClassCode, setSelectedClassCode] = useState<string>('');
 
   // Upload & Check state
@@ -31,7 +43,8 @@ export default function GradeImportPage() {
   const [aliasCanonical, setAliasCanonical] = useState('MATH');
 
   useEffect(() => {
-    apiFetch<ClassRow[]>('/classes')
+    classesService
+      .list()
       .then((data) => {
         setClassesList(data);
         if (data.length > 0 && !selectedClassCode) {
@@ -48,21 +61,11 @@ export default function GradeImportPage() {
     setErrorMsg(null);
     setCheckReport(null);
 
-    const formData = new FormData();
-    formData.append('file', selectedFile);
-
     try {
-      const uploadRes = await apiFetch<{ id: string }>('/files?kind=SPREADSHEET', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const report = await apiFetch<ImportReport>('/imports/GRADES/check', {
-        method: 'POST',
-        body: JSON.stringify({
-          fileId: uploadRes.id,
-          options: { term, classCode: selectedClassCode },
-        }),
+      const uploaded = await filesService.upload(selectedFile, FileKind.SPREADSHEET);
+      const report = await importsService.check('GRADES', {
+        fileId: uploaded.id,
+        options: { term, classCode: selectedClassCode },
       });
 
       setCheckReport(report);
@@ -77,12 +80,9 @@ export default function GradeImportPage() {
     if (!checkReport) return;
     setUploading(true);
     try {
-      const report = await apiFetch<ImportReport>('/imports/GRADES/check', {
-        method: 'POST',
-        body: JSON.stringify({
-          fileId: checkReport.fileId,
-          options: { term, classCode: selectedClassCode },
-        }),
+      const report = await importsService.check('GRADES', {
+        fileId: checkReport.fileId,
+        options: { term, classCode: selectedClassCode },
       });
       setCheckReport(report);
     } catch (err: unknown) {
@@ -99,17 +99,8 @@ export default function GradeImportPage() {
     const birthDate = previewRow?.birthDate || '';
 
     try {
-      await apiFetch('/grades/matches', {
-        method: 'POST',
-        body: JSON.stringify({
-          items: [
-            {
-              rawName: issue.value || '',
-              birthDate,
-              studentId,
-            },
-          ],
-        }),
+      await gradesService.saveMatches({
+        items: [{ rawName: issue.value || '', birthDate, studentId }],
       });
       await reCheck();
     } catch (err: unknown) {
@@ -121,13 +112,10 @@ export default function GradeImportPage() {
 
   const handleSaveAlias = async () => {
     try {
-      await apiFetch('/aliases', {
-        method: 'POST',
-        body: JSON.stringify({
-          kind: 'SUBJECT',
-          raw: aliasSubjectRaw,
-          canonical: aliasCanonical,
-        }),
+      await aliasesService.create({
+        kind: 'SUBJECT',
+        raw: aliasSubjectRaw,
+        canonical: aliasCanonical,
       });
       setAliasModalOpen(false);
       await reCheck();
@@ -150,13 +138,10 @@ export default function GradeImportPage() {
     setErrorMsg(null);
 
     try {
-      await apiFetch('/imports/GRADES/commit', {
-        method: 'POST',
-        body: JSON.stringify({
-          fileId: checkReport.fileId,
-          skipRows,
-          options: { term, classCode: selectedClassCode },
-        }),
+      await importsService.commit('GRADES', {
+        fileId: checkReport.fileId,
+        skipRows,
+        options: { term, classCode: selectedClassCode },
       });
 
       setSuccessMsg('تم استيراد النقاط بنجاح.');
@@ -221,7 +206,10 @@ export default function GradeImportPage() {
             <label className="block text-xs font-semibold text-gray-700 mb-1">الفصل الدراسي</label>
             <select
               value={term}
-              onChange={(e) => setTerm(e.target.value)}
+              onChange={(e) => {
+                const next = Object.values(Term).find((t) => t === e.target.value);
+                if (next) setTerm(next);
+              }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               <option value="T1">الفصل الأول (T1)</option>

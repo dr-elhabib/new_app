@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from '@/lib/api';
 import { OfflineCasework } from '@/lib/offline-casework';
+import { interviewsService } from '@/services/interviews.service';
 import { useSession } from '@/lib/session';
 
 export function SyncPill({ onSynced }: { onSynced?: () => void }) {
@@ -28,10 +28,7 @@ export function SyncPill({ onSynced }: { onSynced?: () => void }) {
     try {
       const store = new OfflineCasework(userId);
       const res = await store.syncAll(async (draft) => {
-        return apiFetch<{ id: number }>('/interviews/submit', {
-          method: 'POST',
-          body: JSON.stringify(draft),
-        });
+        return interviewsService.submit(draft);
       });
       if (res.sent > 0 && onSynced) {
         onSynced();

@@ -11,8 +11,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
-import { apiFetch } from '@/lib/api';
 import { useCurriculumData } from '@/lib/curriculum-data';
+import { classesService } from '@/services/classes.service';
 
 export interface ClassFormDialogProps {
   open: boolean;
@@ -68,7 +68,7 @@ export function ClassFormDialog({
 
   // Sync phase with establishment levels once loaded
   useEffect(() => {
-    if (distinctPhases.length > 0 && !distinctPhases.includes(phase as any)) {
+    if (distinctPhases.length > 0 && !distinctPhases.some((p) => p === phase)) {
       setPhase(distinctPhases[0]!);
     }
   }, [distinctPhases, phase]);
@@ -150,10 +150,7 @@ export function ClassFormDialog({
     if (!parsed) {
       throw new Error('بيانات القسم غير صالحة، يرجى التحقق من المدخلات');
     }
-    await apiFetch('/classes', {
-      method: 'POST',
-      body: JSON.stringify({ code: parsed.code }),
-    });
+    await classesService.create({ code: parsed.code });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

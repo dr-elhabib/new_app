@@ -9,11 +9,11 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { UserRole } from '@oriachad/shared';
+import { createAliasSchema, type CreateAliasInput, UserRole } from '@oriachad/shared';
 import { AdviserScoped, Roles, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AliasesService } from './aliases.service';
-import { type CreateAliasInput } from './aliases.service';
 
 @Controller()
 export class AliasesController {
@@ -28,7 +28,10 @@ export class AliasesController {
   @AdviserScoped()
   @Post('aliases')
   @HttpCode(201)
-  create(@Scope() scope: OwnerScope, @Body() body: CreateAliasInput) {
+  create(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(createAliasSchema)) body: CreateAliasInput,
+  ) {
     return this.aliases.create(scope.adviserId, body);
   }
 

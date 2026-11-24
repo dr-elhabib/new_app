@@ -89,24 +89,28 @@ export function InterviewStatusPipeline({
         <div className="w-5 h-0.5 bg-slate-200" />
 
         {/* Stage 2: جارية */}
-        <div
-          onClick={interview.status === 'DONE' && onReopen ? onReopen : undefined}
-          title={interview.status === 'DONE' && onReopen ? 'تحويل المقابلة إلى جارية' : undefined}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors ${
-            interview.status === 'IN_PROGRESS'
-              ? 'bg-[#1E435A] text-white shadow-xs'
-              : interview.status === 'DONE'
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-sky-50 hover:text-sky-800 hover:border-sky-300 cursor-pointer'
-                : 'bg-slate-100 text-slate-500'
-          }`}
-        >
-          {interview.status === 'DONE' ? (
+        {interview.status === 'DONE' && onReopen ? (
+          <button
+            type="button"
+            onClick={onReopen}
+            title="تحويل المقابلة إلى جارية"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-sky-50 hover:text-sky-800 hover:border-sky-300 cursor-pointer"
+          >
             <Check className="size-3 stroke-[2.5]" />
-          ) : (
+            <span>جارية</span>
+          </button>
+        ) : (
+          <div
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors ${
+              interview.status === 'IN_PROGRESS'
+                ? 'bg-[#1E435A] text-white shadow-xs'
+                : 'bg-slate-100 text-slate-500'
+            }`}
+          >
             <span className="font-mono text-[11px]">2</span>
-          )}
-          <span>جارية</span>
-        </div>
+            <span>جارية</span>
+          </div>
+        )}
 
         <div className="w-5 h-0.5 bg-slate-200" />
 

@@ -47,6 +47,13 @@ export interface StoredFile {
   createdAt: string;
 }
 
+/** An establishment a new adviser can sign up under (`GET /establishments?wilaya&commune`). */
+export interface EstablishmentOption {
+  id: number;
+  name: string;
+  schoolType: SchoolType;
+}
+
 /** In-app notification received by a user. */
 export interface StoredNotification {
   id: number;

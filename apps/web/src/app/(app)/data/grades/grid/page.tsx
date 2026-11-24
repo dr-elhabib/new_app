@@ -20,12 +20,12 @@ import {
   type GradeTerm,
   Term,
   formatClassCodeAr,
-  formatLevelAr,
 } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { OdooAvatar } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { classesService } from '@/services/classes.service';
+import { gradesService } from '@/services/grades.service';
 
 function GradeGridContent() {
   const router = useRouter();
@@ -76,7 +76,8 @@ function GradeGridContent() {
 
   // Load classes
   useEffect(() => {
-    apiFetch<ClassRow[]>('/classes')
+    classesService
+      .list()
       .then((data) => {
         setClassesList(data);
         if (data.length > 0 && selectedClassId === '') {
@@ -97,7 +98,8 @@ function GradeGridContent() {
     setMsg(null);
     setDirtyMarks(new Map());
 
-    apiFetch<GradeGrid>(`/grades?classId=${selectedClassId}&term=${selectedTerm}`)
+    gradesService
+      .grid(selectedClassId, selectedTerm)
       .then((data) => setGridData(data))
       .catch((err: unknown) => {
         setMsg({
@@ -170,13 +172,7 @@ function GradeGridContent() {
 
     const changes: BatchGradeChange[] = Array.from(dirtyMarks.values());
     try {
-      await apiFetch<{ updated: number }>('/grades/batch', {
-        method: 'POST',
-        body: JSON.stringify({
-          term: selectedTerm,
-          changes,
-        }),
-      });
+      await gradesService.saveBatch({ term: selectedTerm, changes });
       setMsg({ type: 'ok', text: `تم حفظ ${changes.length} علامة بنجاح.` });
       setDirtyMarks(new Map());
       loadGrid();

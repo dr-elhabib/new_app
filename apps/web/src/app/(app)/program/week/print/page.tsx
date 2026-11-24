@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PERIOD_TIMES, type Period, type PrintHeader, type WeekView } from '@oriachad/shared';
 import { DocumentBlock, EditableDocument } from '@/components/print/EditableDocument';
-import { apiFetch } from '@/lib/api';
 import { getSelectedYearId } from '@/lib/session';
+import { profileService } from '@/services/profile.service';
+import { programService } from '@/services/program.service';
 
 const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
 const PERIODS: Period[] = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -14,15 +15,25 @@ function WeekPrint() {
   const week = Number(useSearchParams().get('week') ?? '1') || 1;
   const [data, setData] = useState<WeekView | null>(null);
   const [header, setHeader] = useState<PrintHeader | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const yearId = getSelectedYearId();
-    apiFetch<WeekView>(`/program/week/${week}`).then(setData).catch(() => undefined);
-    apiFetch<PrintHeader>(`/profile/print-header${yearId ? `?yearId=${yearId}` : ''}`)
+    // Both are required to render the document, so a failure must surface — not leave the page
+    // on "preparing" forever.
+    programService
+      .week(week)
+      .then(setData)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'تعذّر تحميل البرنامج.'));
+    profileService
+      .printHeader(yearId)
       .then(setHeader)
-      .catch(() => undefined);
+      .catch((e: unknown) =>
+        setError(e instanceof Error ? e.message : 'تعذّر تحميل ترويسة الطباعة.'),
+      );
   }, [week]);
 
+  if (error) return <p className="p-12 text-center text-sm text-destructive">{error}</p>;
   if (!data || !header) return <p className="p-12 text-center text-sm">جاري التحضير للطباعة...</p>;
 
   return (

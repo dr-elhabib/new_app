@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { AccountStatusView } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
+import { type AccountStatusView, FileKind, type StoredFile } from '@oriachad/shared';
 import { logout } from '@/lib/session';
+import { authService } from '@/services/auth.service';
+import { filesService } from '@/services/files.service';
 
 export default function PendingPage() {
   const [statusView, setStatusView] = useState<AccountStatusView | null>(null);
@@ -12,7 +13,8 @@ export default function PendingPage() {
   const [uploadSuccess, setUploadSuccess] = useState(false);
 
   const loadStatus = () => {
-    apiFetch<AccountStatusView>('/auth/status')
+    authService
+      .status()
       .then(setStatusView)
       .catch(() => {});
   };
@@ -30,25 +32,13 @@ export default function PendingPage() {
     setUploadSuccess(false);
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await fetch('/api/files?kind=ATTESTATION', {
-        method: 'POST',
-        headers: { 'x-oriachad': '1' },
-        credentials: 'include',
-        body: formData,
-      });
-
-      if (!res.ok) {
+      let fileRecord: StoredFile;
+      try {
+        fileRecord = await filesService.upload(file, FileKind.ATTESTATION);
+      } catch {
         throw new Error('فشل رفع الملف. تأكد من نوعه (PDF أو صورة) وحجمه.');
       }
-
-      const fileRecord = (await res.json()) as { id: number };
-      await apiFetch('/auth/attestation', {
-        method: 'PUT',
-        body: JSON.stringify({ fileId: fileRecord.id }),
-      });
+      await authService.submitAttestation(fileRecord.id);
 
       setUploadSuccess(true);
       loadStatus();

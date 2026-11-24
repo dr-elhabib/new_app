@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import {
+  FileKind,
   type ProfileInput,
   type ProfileView,
   SchoolRegime,
@@ -9,8 +10,10 @@ import {
   type StaffMemberView,
   StaffRole,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { filesService } from '@/services/files.service';
+import { profileService } from '@/services/profile.service';
+import { staffService } from '@/services/staff.service';
 import { toast } from '@/components/ui/use-toast';
 import {
   ControlPanel,
@@ -83,7 +86,8 @@ export default function ProfilePage() {
   const [staffError, setStaffError] = useState<string | null>(null);
 
   const loadProfile = () => {
-    apiFetch<ProfileView>('/profile')
+    profileService
+      .get()
       .then((data) => {
         setProfile(data);
         setRegime(data.regime);
@@ -95,15 +99,19 @@ export default function ProfilePage() {
         setStampFileId(data.stampFileId);
         setStampUrl(data.stampUrl || null);
       })
-      .catch((err) => {
-        setProfileMsg({ type: 'err', text: err.message || 'فشل تحميل بيانات المؤسسة' });
+      .catch((err: unknown) => {
+        setProfileMsg({
+          type: 'err',
+          text: err instanceof Error && err.message ? err.message : 'فشل تحميل بيانات المؤسسة',
+        });
       })
       .finally(() => setLoading(false));
   };
 
   const loadStaff = () => {
     setStaffLoading(true);
-    apiFetch<StaffMemberView[]>('/staff')
+    staffService
+      .list()
       .then(setStaff)
       .catch(() => {})
       .finally(() => setStaffLoading(false));
@@ -121,14 +129,8 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const fd = new FormData();
-    fd.append('file', file);
-
     try {
-      const res = await apiFetch<{ id: number }>('/files?kind=IMAGE', {
-        method: 'POST',
-        body: fd,
-      });
+      const res = await filesService.upload(file, FileKind.IMAGE);
       if (type === 'logo') {
         setLogoFileId(res.id);
         setLogoUrl(`/api/files/${res.id}`);
@@ -159,10 +161,7 @@ export default function ProfilePage() {
     };
 
     try {
-      await apiFetch('/profile', {
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      });
+      await profileService.update(payload);
       setProfileMsg({ type: 'ok', text: 'تم حفظ بيانات المؤسسة بنجاح' });
       loadProfile();
     } catch (err: unknown) {
@@ -209,15 +208,9 @@ export default function ProfilePage() {
 
     try {
       if (editingStaffId) {
-        await apiFetch(`/staff/${editingStaffId}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
+        await staffService.update(editingStaffId, payload);
       } else {
-        await apiFetch('/staff', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        await staffService.create(payload);
       }
       setStaffModalOpen(false);
       loadStaff();
@@ -235,7 +228,7 @@ export default function ProfilePage() {
   const handleConfirmArchiveStaff = async () => {
     if (!archiveTargetId) return;
     try {
-      await apiFetch(`/staff/${archiveTargetId}/archive`, { method: 'POST' });
+      await staffService.archive(archiveTargetId);
       loadStaff();
     } catch (err: unknown) {
       toast({
@@ -250,9 +243,7 @@ export default function ProfilePage() {
   const handleCopyFromPrevious = async () => {
     setCopyingStaff(true);
     try {
-      const res = await apiFetch<{ copied: number }>('/staff/copy-from-previous', {
-        method: 'POST',
-      });
+      const res = await staffService.copyFromPrevious();
       toast({
         title: `تم نسخ ${res.copied} موظف من السنة الماضية بنجاح`,
         variant: 'success',

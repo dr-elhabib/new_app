@@ -49,8 +49,9 @@ describe('Follow-up Detail Record Page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockApiFetch.mockImplementation(async (url: string) => {
-      if (url === '/follow-ups') {
-        return [mockFollowUp];
+      // `GET /follow-ups/:id` returns the row itself.
+      if (url === '/follow-ups/1') {
+        return mockFollowUp;
       }
       if (url === '/follow-ups/1/timeline') {
         return mockTimeline;

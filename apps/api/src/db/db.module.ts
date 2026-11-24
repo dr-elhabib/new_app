@@ -1,9 +1,10 @@
 import { Global, Module, type OnModuleDestroy } from '@nestjs/common';
 import { loadEnv } from '../config/env';
 import { closeDb, createDb, type Database } from './client';
+import { DB } from './token';
+import { UnitOfWork } from './unit-of-work';
 
-/** DI token for the Drizzle database handle. Inject with `@Inject(DB)`. */
-export const DB = Symbol('DB');
+export { DB } from './token';
 
 @Global()
 @Module({
@@ -12,8 +13,9 @@ export const DB = Symbol('DB');
       provide: DB,
       useFactory: (): Database => createDb(loadEnv()).db,
     },
+    UnitOfWork,
   ],
-  exports: [DB],
+  exports: [DB, UnitOfWork],
 })
 export class DbModule implements OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {

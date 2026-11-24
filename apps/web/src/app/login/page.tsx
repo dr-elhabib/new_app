@@ -1,13 +1,14 @@
 'use client';
 
-import { ErrorCode, errorMessageAr, type SessionInfo } from '@oriachad/shared';
+import { ErrorCode, errorMessageAr } from '@oriachad/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useRef, useState } from 'react';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ApiClientError, apiFetch } from '@/lib/api';
+import { ApiClientError } from '@/lib/api';
+import { authService } from '@/services/auth.service';
 
 function LoginForm() {
   const router = useRouter();
@@ -28,13 +29,10 @@ function LoginForm() {
     setBusy(true);
     setError(null);
     try {
-      const session = await apiFetch<SessionInfo>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: String(form.get('email') ?? ''),
-          password: String(form.get('password') ?? ''),
-          rememberMe: form.get('rememberMe') === 'on',
-        }),
+      const session = await authService.login({
+        email: String(form.get('email') ?? ''),
+        password: String(form.get('password') ?? ''),
+        rememberMe: form.get('rememberMe') === 'on',
       });
       router.replace(session.user.status === 'ACTIVE' ? '/' : '/pending');
     } catch (err) {

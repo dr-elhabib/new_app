@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { JOURNAL_ACTIVITY_AR, type JournalReport, type PrintHeader } from '@oriachad/shared';
 import { DocumentBlock, EditableDocument } from '@/components/print/EditableDocument';
-import { apiFetch } from '@/lib/api';
 import { getSelectedYearId } from '@/lib/session';
+import { journalService } from '@/services/journal.service';
+import { profileService } from '@/services/profile.service';
 
 const TITLES: Record<string, string> = {
   daily: 'التقرير اليومي للنشاطات',
@@ -23,12 +24,18 @@ function Report() {
 
   useEffect(() => {
     const yearId = getSelectedYearId();
-    apiFetch<JournalReport>(`/journal/reports/${report}${period ? `?period=${encodeURIComponent(period)}` : ''}`)
+    journalService
+      .report(report, period)
       .then(setData)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'تعذّر إعداد التقرير.'));
-    apiFetch<PrintHeader>(`/profile/print-header${yearId ? `?yearId=${yearId}` : ''}`)
+    // Without the header the document can't render, so a failure must surface — not leave the
+    // page on "preparing" forever.
+    profileService
+      .printHeader(yearId)
       .then(setHeader)
-      .catch(() => undefined);
+      .catch((e: unknown) =>
+        setError(e instanceof Error ? e.message : 'تعذّر تحميل ترويسة الطباعة.'),
+      );
   }, [report, period]);
 
   if (error) return <p className="p-12 text-center text-sm text-destructive">{error}</p>;

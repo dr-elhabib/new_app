@@ -7,15 +7,20 @@ import type {
   SupportCounselorDto,
   SupportStudentDto,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+import {
+  categoryFromSegment,
+  diagnosisResourcesService,
+  type ResourceSegment,
+} from '@/services/diagnosis-resources.service';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooGroup, OdooNotebook, OdooSeparator } from '@/components/odoo/layout';
 import { OdooEmptyState, OdooInput, OdooUrl } from '@/components/odoo/inputs';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 
-type ResourceType = 'support-students' | 'support-counselors' | 'required-procedures' | 'direction-sheds';
+/** Tabs are keyed by the resource's URL segment (see RESOURCE_CATEGORIES). */
+type ResourceType = ResourceSegment;
 
 interface BaseResource {
   id: number;
@@ -62,18 +67,17 @@ export default function AdminDiagnosisResourcesPage() {
 
   const loadAll = useCallback(() => {
     setLoading(true);
-    const qParam = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
     Promise.all([
-      apiFetch<SupportStudentDto[]>(`/admin/support-students${qParam}`),
-      apiFetch<SupportCounselorDto[]>(`/admin/support-counselors${qParam}`),
-      apiFetch<RequiredProcedureDto[]>(`/admin/required-procedures${qParam}`),
-      apiFetch<DirectionShedDto[]>(`/admin/direction-sheds${qParam}`),
+      diagnosisResourcesService.list('student', search),
+      diagnosisResourcesService.list('counselor', search),
+      diagnosisResourcesService.list('procedure', search),
+      diagnosisResourcesService.list('direction', search),
     ])
       .then(([ss, sc, rp, ds]) => {
-        setSupportStudents(Array.isArray(ss) ? ss : []);
-        setSupportCounselors(Array.isArray(sc) ? sc : []);
-        setRequiredProcedures(Array.isArray(rp) ? rp : []);
-        setDirectionSheds(Array.isArray(ds) ? ds : []);
+        setSupportStudents(ss);
+        setSupportCounselors(sc);
+        setRequiredProcedures(rp);
+        setDirectionSheds(ds);
       })
       .catch((err: unknown) => {
         toast({
@@ -115,26 +119,22 @@ export default function AdminDiagnosisResourcesPage() {
     setSaving(true);
     try {
       const isSupport = modalType === 'support-students' || modalType === 'support-counselors';
-      const payload: Record<string, unknown> = {
-        nameAr: nameAr.trim(),
-      };
-      if (isSupport) {
-        payload.url = url.trim() || undefined;
-        payload.fileName = fileName.trim() || undefined;
-        payload.fileType = fileType.trim() || undefined;
-      }
+      // Supports are files (url, name, type); procedures and directions are named only.
+      const payload = isSupport
+        ? {
+            nameAr: nameAr.trim(),
+            url: url.trim() || undefined,
+            fileName: fileName.trim() || undefined,
+            fileType: fileType.trim() || undefined,
+          }
+        : { nameAr: nameAr.trim() };
+      const category = categoryFromSegment(modalType);
 
       if (editingResource) {
-        await apiFetch(`/admin/${modalType}/${editingResource.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
+        await diagnosisResourcesService.update(category, editingResource.id, payload);
         toast({ title: 'تم تعديل المورد بنجاح.' });
       } else {
-        await apiFetch(`/admin/${modalType}`, {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        await diagnosisResourcesService.create(category, payload);
         toast({ title: 'تم إنشاء المورد بنجاح.' });
       }
 
@@ -153,9 +153,10 @@ export default function AdminDiagnosisResourcesPage() {
   const handleArchive = async () => {
     if (!archiveTarget) return;
     try {
-      await apiFetch(`/admin/${archiveTarget.type}/${archiveTarget.id}/archive`, {
-        method: 'POST',
-      });
+      await diagnosisResourcesService.archive(
+        categoryFromSegment(archiveTarget.type),
+        archiveTarget.id,
+      );
       toast({ title: 'تمت أرشفة المورد بنجاح.' });
       setArchiveTarget(null);
       loadAll();
@@ -172,7 +173,10 @@ export default function AdminDiagnosisResourcesPage() {
   const filteredRequiredProcedures = requiredProcedures;
   const filteredDirectionSheds = directionSheds;
 
-  const supportColumns = (type: ResourceType, originalList: BaseResource[]): OdooListColumn<ResourceListItem>[] => [
+  const supportColumns = (
+    type: 'support-students' | 'support-counselors',
+    originalList: BaseResource[],
+  ): OdooListColumn<ResourceListItem>[] => [
     {
       key: 'nameAr',
       label: 'اسم الدعامة',
@@ -249,7 +253,10 @@ export default function AdminDiagnosisResourcesPage() {
                 title="قبول ونشر لجميع المستشارين"
                 onClick={async () => {
                   try {
-                    await apiFetch(`/admin/${type}/${item.id}/publish`, { method: 'POST' });
+                    await diagnosisResourcesService.publish(
+                      type === 'support-students' ? 'student' : 'counselor',
+                      Number(item.id),
+                    );
                     toast({ title: 'تم قبول السند ونشره لجميع المستشارين بنجاح.' });
                     loadAll();
                   } catch (err: unknown) {
@@ -286,7 +293,11 @@ export default function AdminDiagnosisResourcesPage() {
     },
   ];
 
-  const simpleColumns = (type: ResourceType, originalList: BaseResource[], label: string): OdooListColumn<ResourceListItem>[] => [
+  const simpleColumns = (
+    type: 'required-procedures' | 'direction-sheds',
+    originalList: BaseResource[],
+    label: string,
+  ): OdooListColumn<ResourceListItem>[] => [
     {
       key: 'nameAr',
       label,
@@ -328,27 +339,7 @@ export default function AdminDiagnosisResourcesPage() {
         const original = originalList.find((r) => r.id === Number(item.id));
         return (
           <div className="flex items-center justify-end gap-1.5">
-            {original?.isPublished === false && (
-              <button
-                type="button"
-                title="قبول ونشر لجميع المستشارين"
-                onClick={async () => {
-                  try {
-                    await apiFetch(`/admin/${type}/${item.id}/publish`, { method: 'POST' });
-                    toast({ title: 'تم قبول السند ونشره لجميع المستشارين بنجاح.' });
-                    loadAll();
-                  } catch (err: unknown) {
-                    toast({
-                      title: err instanceof Error ? err.message : 'فشل نشر السند.',
-                      variant: 'destructive',
-                    });
-                  }
-                }}
-                className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-700 transition-colors shadow-xs"
-              >
-                قبول ونشر للجميع
-              </button>
-            )}
+            {/* No publish action here: procedures and directions have no publish route. */}
             <button
               type="button"
               title="تعديل"

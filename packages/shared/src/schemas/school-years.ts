@@ -120,3 +120,45 @@ export const schoolYearInputSchema = z
   });
 
 export type SchoolYearInput = z.infer<typeof schoolYearInputSchema>;
+
+/** A published school year (`GET /school-years`, the header year selector). Dates are ISO `YYYY-MM-DD`. */
+export interface SchoolYearDto {
+  id: number;
+  label: string;
+  order: number;
+  startsOn: string;
+  endsOn: string;
+}
+
+/** A term of a school year, as the admin screens read it. */
+export interface SchoolTermView {
+  id: number;
+  schoolYearId: number;
+  term: TermType;
+  startsOn: string;
+  endsOn: string;
+  examStartsOn: string | null;
+  examEndsOn: string | null;
+}
+
+/** A holiday of a school year, as the admin screens read it. */
+export interface SchoolHolidayView {
+  id: number;
+  schoolYearId: number;
+  label: string;
+  startsOn: string;
+  endsOn: string;
+}
+
+/** `GET /school-years/:id/calendar`: the year's terms and holidays. */
+export interface SchoolYearCalendarView {
+  terms: SchoolTermView[];
+  holidays: SchoolHolidayView[];
+}
+
+/** A school year with its terms and holidays (`GET /admin/school-years`), published or draft. */
+export interface SchoolYearAdminView extends SchoolYearDto {
+  published: boolean;
+  terms: SchoolTermView[];
+  holidays: SchoolHolidayView[];
+}

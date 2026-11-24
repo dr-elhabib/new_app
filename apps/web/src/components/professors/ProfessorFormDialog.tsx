@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, GraduationCap, Loader2, Mail, Phone, Plus, User, X } from 'lucide-react';
+import { GraduationCap, Loader2, Phone } from 'lucide-react';
 import { type ClassRow, type ProfessorRow, type SchoolType, formatClassCodeAr } from '@oriachad/shared';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
-import { apiFetch } from '@/lib/api';
+import { professorsService } from '@/services/professors.service';
 import { useSubjects } from '@/lib/curriculum-data';
 
 export interface ProfessorFormDialogProps {
@@ -120,12 +120,6 @@ export function ProfessorFormDialog({
     return safeSubjects.find((s) => s.code === subjectCode)?.nameAr || subjectCode;
   }, [safeSubjects, subjectCode]);
 
-  const toggleClassAssignment = (classId: number) => {
-    setSelectedClassIds((prev) =>
-      prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId],
-    );
-  };
-
   const persist = async () => {
     const trimmedName = fullName.trim();
     if (!trimmedName) {
@@ -133,38 +127,27 @@ export function ProfessorFormDialog({
     }
 
     if (mode === 'create') {
-      await apiFetch('/professors', {
-        method: 'POST',
-        body: JSON.stringify({
-          fullName: trimmedName,
-          subjectCode,
-          phone: phone.trim() || undefined,
-          email: email.trim() || undefined,
-          isActive,
-          isCoordinator,
-          classIds: selectedClassIds,
-        }),
+      await professorsService.create({
+        fullName: trimmedName,
+        subjectCode,
+        phone: phone.trim() || undefined,
+        email: email.trim() || undefined,
+        isActive,
+        isCoordinator,
+        classIds: selectedClassIds,
       });
     } else if (initialData?.id) {
       // 1. Update professor base & year details
-      await apiFetch(`/professors/${initialData.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          fullName: trimmedName,
-          phone: phone.trim() || null,
-          email: email.trim() || null,
-          isActive,
-          isCoordinator,
-        }),
+      await professorsService.patch(initialData.id, {
+        fullName: trimmedName,
+        phone: phone.trim() || null,
+        email: email.trim() || null,
+        isActive,
+        isCoordinator,
       });
 
       // 2. Update assignments
-      await apiFetch(`/professors/${initialData.id}/assignments`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          classIds: selectedClassIds,
-        }),
-      });
+      await professorsService.assignClasses(initialData.id, { classIds: selectedClassIds });
     }
   };
 
@@ -301,11 +284,11 @@ export function ProfessorFormDialog({
         label="إسناد الأقسام التربوية"
         helper="ابحث بالشعبة أو المستوى لإسناد الأقسام للأستاذ كـ وسوم"
       >
-        <SearchSelection<ClassRow>
+        <SearchSelection<ClassRow, 'multiple'>
           mode="multiple"
           variant="dropdown"
           value={selectedClassIds}
-          onChange={(newVals) => setSelectedClassIds(newVals)}
+          onChange={(newVals) => setSelectedClassIds(newVals.map(Number))}
           searchEndpoint="/classes"
           searchParam="q"
           placeholder="ابحث واختر الأقسام التربوية المسندة للأستاذ…"

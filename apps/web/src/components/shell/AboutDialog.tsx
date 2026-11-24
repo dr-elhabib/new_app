@@ -9,7 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { apiFetch } from '@/lib/api';
+import { aboutService } from '@/services/about.service';
 
 /** "عن التطبيق": version, build time and the changelog. */
 export function AboutDialog({
@@ -33,7 +33,8 @@ export function AboutDialog({
 
   useEffect(() => {
     if (open && !about) {
-      apiFetch<AboutInfo>('/about')
+      aboutService
+        .get()
         .then(setAbout)
         .catch(() => undefined);
     }

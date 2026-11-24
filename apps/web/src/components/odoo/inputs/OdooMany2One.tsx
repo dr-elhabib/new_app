@@ -4,11 +4,9 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Loader2, X, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Many2OneOption } from '@/lib/select-options';
 
-export interface Many2OneOption {
-  id: string;
-  label: string;
-}
+export type { Many2OneOption };
 
 export interface OdooMany2OneProps {
   value: string | null;

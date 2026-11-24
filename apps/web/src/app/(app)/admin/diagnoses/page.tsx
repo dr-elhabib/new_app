@@ -12,8 +12,12 @@ import type {
   SupportCounselorDto,
   SupportStudentDto,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+import { adminDiagnosesService } from '@/services/admin-diagnoses.service';
+import {
+  diagnosisResourcesService,
+  type ResourceCategoryType,
+} from '@/services/diagnosis-resources.service';
 import { SearchSelection } from '@/components/ui/form';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooGroup, OdooNotebook, OdooSeparator } from '@/components/odoo/layout';
@@ -81,16 +85,9 @@ export default function AdminDiagnosesPage() {
 
   const loadDiagnoses = useCallback(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (categoryFilter) params.set('category', categoryFilter);
-    if (search.trim()) params.set('q', search.trim());
-    if (sortBy) params.set('sortBy', sortBy);
-    if (sortOrder) params.set('sortOrder', sortOrder);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-
-    apiFetch<DiagnosisView[]>(`/admin/diagnoses${qs}`)
-      .then((data) => {
-        const list = Array.isArray(data) ? data : [];
+    adminDiagnosesService
+      .list({ category: categoryFilter, q: search, sortBy, sortOrder })
+      .then((list) => {
         setDiagnoses(list);
         setAllCategories((prev) =>
           prev.length === 0 && !categoryFilter && !search.trim()
@@ -109,8 +106,9 @@ export default function AdminDiagnosesPage() {
 
   const loadSuggestions = useCallback(() => {
     setLoadingSuggestions(true);
-    apiFetch<AdviserSupportDto[]>('/admin/supports/suggestions')
-      .then((data) => setSuggestions(data))
+    adminDiagnosesService
+      .suggestions()
+      .then(setSuggestions)
       .catch((err: unknown) => {
         setMsg({
           type: 'err',
@@ -121,16 +119,17 @@ export default function AdminDiagnosesPage() {
   }, []);
 
   const loadResources = useCallback(() => {
+    // Pickers for the diagnosis form; a failed list just leaves that picker empty.
     Promise.all([
-      apiFetch<SupportStudentDto[]>('/admin/support-students').catch(() => []),
-      apiFetch<SupportCounselorDto[]>('/admin/support-counselors').catch(() => []),
-      apiFetch<RequiredProcedureDto[]>('/admin/required-procedures').catch(() => []),
-      apiFetch<DirectionShedDto[]>('/admin/direction-sheds').catch(() => []),
+      diagnosisResourcesService.list('student').catch((): SupportStudentDto[] => []),
+      diagnosisResourcesService.list('counselor').catch((): SupportCounselorDto[] => []),
+      diagnosisResourcesService.list('procedure').catch((): RequiredProcedureDto[] => []),
+      diagnosisResourcesService.list('direction').catch((): DirectionShedDto[] => []),
     ]).then(([ss, sc, rp, ds]) => {
-      setAvailableSupportStudents(Array.isArray(ss) ? ss : []);
-      setAvailableSupportCounselors(Array.isArray(sc) ? sc : []);
-      setAvailableRequiredProcedures(Array.isArray(rp) ? rp : []);
-      setAvailableDirectionSheds(Array.isArray(ds) ? ds : []);
+      setAvailableSupportStudents(ss);
+      setAvailableSupportCounselors(sc);
+      setAvailableRequiredProcedures(rp);
+      setAvailableDirectionSheds(ds);
     });
   }, []);
 
@@ -212,39 +211,35 @@ export default function AdminDiagnosesPage() {
 
       let diagId = editingId;
       if (editingId) {
-        await apiFetch(`/admin/diagnoses/${editingId}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
+        await adminDiagnosesService.update(editingId, payload);
         setMsg({ type: 'ok', text: 'تم تحديث التشخيص وزيادة رقم الإصدار بنجاح.' });
       } else {
-        const created = await apiFetch<DiagnosisView>('/admin/diagnoses', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        diagId = created?.id;
+        const created = await adminDiagnosesService.create(payload);
+        diagId = created.id;
         setMsg({ type: 'ok', text: 'تم إنشاء التشخيص الرسمي بنجاح.' });
       }
 
       if (diagId) {
-        await Promise.all([
-          apiFetch(`/admin/diagnoses/${diagId}/support-students`, {
-            method: 'PUT',
-            body: JSON.stringify({ ids: selectedSupportStudentIds.map(Number) }),
-          }).catch(() => {}),
-          apiFetch(`/admin/diagnoses/${diagId}/support-counselors`, {
-            method: 'PUT',
-            body: JSON.stringify({ ids: selectedSupportCounselorIds.map(Number) }),
-          }).catch(() => {}),
-          apiFetch(`/admin/diagnoses/${diagId}/required-procedures`, {
-            method: 'PUT',
-            body: JSON.stringify({ ids: selectedRequiredProcedureIds.map(Number) }),
-          }).catch(() => {}),
-          apiFetch(`/admin/diagnoses/${diagId}/direction-sheds`, {
-            method: 'PUT',
-            body: JSON.stringify({ ids: selectedDirectionShedIds.map(Number) }),
-          }).catch(() => {}),
-        ]);
+        const savedId = diagId;
+        const links: Array<[ResourceCategoryType, string[]]> = [
+          ['student', selectedSupportStudentIds],
+          ['counselor', selectedSupportCounselorIds],
+          ['procedure', selectedRequiredProcedureIds],
+          ['direction', selectedDirectionShedIds],
+        ];
+        const results = await Promise.allSettled(
+          links.map(([category, ids]) =>
+            diagnosisResourcesService.setForDiagnosis(savedId, category, { ids: ids.map(Number) }),
+          ),
+        );
+        // The diagnosis is saved at this point; if some links failed, say so instead of
+        // reporting success. (An atomic save needs a single API call — a backend follow-up.)
+        if (results.some((r) => r.status === 'rejected')) {
+          setMsg({
+            type: 'err',
+            text: 'حُفظ التشخيص، لكن تعذّر ربط بعض السندات والإجراءات. أعد الحفظ للمحاولة مجددًا.',
+          });
+        }
       }
 
       setDiagModalOpen(false);
@@ -262,7 +257,7 @@ export default function AdminDiagnosesPage() {
   const handleArchiveDiag = async () => {
     if (!archiveConfirmId) return;
     try {
-      await apiFetch(`/admin/diagnoses/${archiveConfirmId}/archive`, { method: 'POST' });
+      await adminDiagnosesService.archive(archiveConfirmId);
       setMsg({ type: 'ok', text: 'تمت أرشفة التشخيص بنجاح.' });
       setArchiveConfirmId(null);
       loadDiagnoses();
@@ -276,7 +271,7 @@ export default function AdminDiagnosesPage() {
 
   const handleAcceptSuggestion = async (id: number) => {
     try {
-      await apiFetch(`/admin/supports/${id}/accept`, { method: 'POST' });
+      await adminDiagnosesService.acceptSuggestion(id);
       setMsg({ type: 'ok', text: 'تم قبول المقترح وإدراجه ضمن الدليل الرسمي وإشعار المستشار.' });
       loadSuggestions();
     } catch (err: unknown) {
@@ -290,7 +285,7 @@ export default function AdminDiagnosesPage() {
   const handleDeclineSuggestion = async () => {
     if (!declineConfirmId) return;
     try {
-      await apiFetch(`/admin/supports/${declineConfirmId}/decline`, { method: 'POST' });
+      await adminDiagnosesService.declineSuggestion(declineConfirmId);
       setMsg({ type: 'ok', text: 'تم رفض المقترح وإشعار المستشار.' });
       setDeclineConfirmId(null);
       loadSuggestions();

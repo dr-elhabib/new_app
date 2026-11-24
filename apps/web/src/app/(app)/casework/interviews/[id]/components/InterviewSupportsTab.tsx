@@ -7,7 +7,6 @@ import {
   Compass,
   ArrowUpLeft,
   X,
-  Check,
   Save,
   SlidersHorizontal,
   Eye,
@@ -18,7 +17,6 @@ import {
   ClipboardList,
   ChevronDown,
   ChevronUp,
-  Stethoscope,
 } from 'lucide-react';
 import type {
   InterviewView,
@@ -320,7 +318,8 @@ export function InterviewSupportsTab({
                   const isPdf = isPdfResource(s.fileType, s.url);
                   const subtitle = getResourceSubtitle(s.nameAr, isPdf, s.fileName);
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={s.id}
                       onClick={() => {
                         if (onPreviewResource) {
@@ -342,7 +341,7 @@ export function InterviewSupportsTab({
                           window.open(s.url, '_blank', 'noopener,noreferrer');
                         }
                       }}
-                      className={`group flex items-center justify-between p-3 rounded-2xl border transition-colors ${
+                      className={`w-full text-start group flex items-center justify-between p-3 rounded-2xl border transition-colors ${
                         s.url
                           ? 'border-slate-200/90 hover:border-blue-400 bg-white hover:bg-blue-50/20 cursor-pointer shadow-2xs'
                           : 'border-slate-200 bg-white cursor-default'
@@ -386,7 +385,7 @@ export function InterviewSupportsTab({
                           {s.fileType || (isPdf ? 'PDF' : 'صفحة تفاعلية')}
                         </span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )
@@ -399,9 +398,8 @@ export function InterviewSupportsTab({
                 const isChecked = isStudentChecked(s.id);
                 const isPdf = isPdfResource(s.fileType, s.url);
                 return (
-                  <div
+                  <label
                     key={s.id}
-                    onClick={() => onToggleSupportStudent(s.id)}
                     className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
                       isChecked
                         ? 'border-blue-300 bg-blue-50/30'
@@ -437,6 +435,7 @@ export function InterviewSupportsTab({
                             type="button"
                             title="إزالة من القائمة"
                             onClick={(e) => {
+                              e.preventDefault();
                               e.stopPropagation();
                               onRemoveSupportStudent(s.id);
                             }}
@@ -449,10 +448,10 @@ export function InterviewSupportsTab({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => onToggleSupportStudent(s.id)}
-                        className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer pointer-events-none"
+                        className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                       />
                     </div>
-                  </div>
+                  </label>
                 );
               })
             )}
@@ -495,7 +494,8 @@ export function InterviewSupportsTab({
                   const isPdf = isPdfResource(c.fileType, c.url);
                   const subtitle = getResourceSubtitle(c.nameAr, isPdf, c.fileName);
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={c.id}
                       onClick={() => {
                         if (onPreviewResource) {
@@ -517,7 +517,7 @@ export function InterviewSupportsTab({
                           window.open(c.url, '_blank', 'noopener,noreferrer');
                         }
                       }}
-                      className={`group flex items-center justify-between p-3 rounded-2xl border transition-colors ${
+                      className={`w-full text-start group flex items-center justify-between p-3 rounded-2xl border transition-colors ${
                         c.url
                           ? 'border-slate-200/90 hover:border-purple-400 bg-white hover:bg-purple-50/20 cursor-pointer shadow-2xs'
                           : 'border-slate-200 bg-white cursor-default'
@@ -561,7 +561,7 @@ export function InterviewSupportsTab({
                           {c.fileType || (isPdf ? 'PDF' : 'صفحة')}
                         </span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )
@@ -574,9 +574,8 @@ export function InterviewSupportsTab({
                 const isChecked = isCounselorChecked(c.id);
                 const isPdf = isPdfResource(c.fileType, c.url);
                 return (
-                  <div
+                  <label
                     key={c.id}
-                    onClick={() => onToggleSupportCounselor(c.id)}
                     className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
                       isChecked
                         ? 'border-purple-300 bg-purple-50/30'
@@ -612,6 +611,7 @@ export function InterviewSupportsTab({
                             type="button"
                             title="إزالة من القائمة"
                             onClick={(e) => {
+                              e.preventDefault();
                               e.stopPropagation();
                               onRemoveSupportCounselor(c.id);
                             }}
@@ -624,10 +624,10 @@ export function InterviewSupportsTab({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => onToggleSupportCounselor(c.id)}
-                        className="size-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer pointer-events-none"
+                        className="size-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
                       />
                     </div>
-                  </div>
+                  </label>
                 );
               })
             )}
@@ -667,7 +667,8 @@ export function InterviewSupportsTab({
                 </div>
               ) : (
                 activeGroupProcedures.map((p) => (
-                  <div
+                  <button
+                    type="button"
                     key={p.id}
                     onClick={() => {
                       if (onPreviewResource) {
@@ -684,7 +685,7 @@ export function InterviewSupportsTab({
                         });
                       }
                     }}
-                    className="group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-amber-400 bg-white hover:bg-amber-50/20 cursor-pointer transition-colors shadow-2xs"
+                    className="w-full text-start group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-amber-400 bg-white hover:bg-amber-50/20 cursor-pointer transition-colors shadow-2xs"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="size-10 rounded-xl flex items-center justify-center shrink-0 border bg-amber-50 border-amber-100 text-amber-600">
@@ -704,7 +705,7 @@ export function InterviewSupportsTab({
                         {p.badge}
                       </span>
                     )}
-                  </div>
+                  </button>
                 ))
               )
             ) : procedures.length === 0 ? (
@@ -715,9 +716,8 @@ export function InterviewSupportsTab({
               procedures.map((p) => {
                 const isChecked = isProcedureChecked(p.id);
                 return (
-                  <div
+                  <label
                     key={p.id}
-                    onClick={() => onToggleRequiredProcedure(p.id)}
                     className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
                       isChecked
                         ? 'border-amber-300 bg-amber-50/30'
@@ -744,6 +744,7 @@ export function InterviewSupportsTab({
                             type="button"
                             title="إزالة من القائمة"
                             onClick={(e) => {
+                              e.preventDefault();
                               e.stopPropagation();
                               onRemoveRequiredProcedure(p.id);
                             }}
@@ -756,10 +757,10 @@ export function InterviewSupportsTab({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => onToggleRequiredProcedure(p.id)}
-                        className="size-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer pointer-events-none"
+                        className="size-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
                       />
                     </div>
-                  </div>
+                  </label>
                 );
               })
             )}
@@ -799,7 +800,8 @@ export function InterviewSupportsTab({
                 </div>
               ) : (
                 activeGroupDirections.map((d) => (
-                  <div
+                  <button
+                    type="button"
                     key={d.id}
                     onClick={() => {
                       if (onPreviewResource) {
@@ -818,7 +820,7 @@ export function InterviewSupportsTab({
                         });
                       }
                     }}
-                    className="group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-emerald-400 bg-white hover:bg-emerald-50/20 cursor-pointer transition-colors shadow-2xs"
+                    className="w-full text-start group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-emerald-400 bg-white hover:bg-emerald-50/20 cursor-pointer transition-colors shadow-2xs"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="size-10 rounded-xl flex items-center justify-center shrink-0 border bg-emerald-50 border-emerald-100 text-emerald-600">
@@ -838,7 +840,7 @@ export function InterviewSupportsTab({
                         {d.badge}
                       </span>
                     )}
-                  </div>
+                  </button>
                 ))
               )
             ) : directions.length === 0 ? (
@@ -849,9 +851,8 @@ export function InterviewSupportsTab({
               directions.map((d) => {
                 const isChecked = isDirectionChecked(d.id);
                 return (
-                  <div
+                  <label
                     key={d.id}
-                    onClick={() => onToggleDirectionShed(d.id)}
                     className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
                       isChecked
                         ? 'border-emerald-300 bg-emerald-50/30'
@@ -878,6 +879,7 @@ export function InterviewSupportsTab({
                             type="button"
                             title="إزالة من القائمة"
                             onClick={(e) => {
+                              e.preventDefault();
                               e.stopPropagation();
                               onRemoveDirectionShed(d.id);
                             }}
@@ -890,10 +892,10 @@ export function InterviewSupportsTab({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => onToggleDirectionShed(d.id)}
-                        className="size-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer pointer-events-none"
+                        className="size-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                       />
                     </div>
-                  </div>
+                  </label>
                 );
               })
             )}
@@ -1029,9 +1031,10 @@ export function InterviewSupportsTab({
                   }`}
                 >
                   {/* Collapsible Header */}
-                  <div
+                  <button
+                    type="button"
                     onClick={() => toggleManifestation(m.id)}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50/70 transition-colors select-none"
+                    className="w-full text-start flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50/70 transition-colors select-none"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="size-8 rounded-xl bg-purple-100/80 border border-purple-200 flex items-center justify-center shrink-0 text-purple-700 font-bold text-xs">
@@ -1079,7 +1082,7 @@ export function InterviewSupportsTab({
                         )}
                       </div>
                     </div>
-                  </div>
+                  </button>
 
                   {/* Body with 4 resource categories when expanded */}
                   {!collapsed &&
@@ -1096,9 +1099,10 @@ export function InterviewSupportsTab({
             {/* Extra user-added resources not belonging to any of the selected manifestations */}
             {hasExtraResources && (
               <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
-                <div
+                <button
+                  type="button"
                   onClick={() => toggleManifestation('extra-resources')}
-                  className="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50/70 transition-colors select-none"
+                  className="w-full text-start flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50/70 transition-colors select-none"
                 >
                   <div className="flex items-center gap-3">
                     <div className="size-8 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-700 font-bold text-xs">
@@ -1121,7 +1125,7 @@ export function InterviewSupportsTab({
                       <ChevronUp className="size-5 text-slate-600" />
                     )}
                   </div>
-                </div>
+                </button>
 
                 {!isManifestationCollapsed('extra-resources') &&
                   renderResourceCategories(extraStudents, extraCounselors, extraProcedures, extraDirections)}

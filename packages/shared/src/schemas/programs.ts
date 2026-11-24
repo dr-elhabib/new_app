@@ -4,7 +4,16 @@ import type { TaskStatus } from '../domain/enums';
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 
 /** Statuses an adviser may set from the program; DONE comes only from finishing the task (2.16). */
-const settableStatus = z.enum(['PLANNED', 'IN_PROGRESS', 'PAUSED', 'CANCELLED', 'NOT_COMPLETED']);
+/** Statuses an adviser can set directly on a program item; DONE comes only from completing the task. */
+export const settableTaskStatusEnum = z.enum([
+  'PLANNED',
+  'IN_PROGRESS',
+  'PAUSED',
+  'CANCELLED',
+  'NOT_COMPLETED',
+]);
+export type SettableTaskStatus = z.infer<typeof settableTaskStatusEnum>;
+const settableStatus = settableTaskStatusEnum;
 
 const NEEDS_REASON = new Set(['CANCELLED', 'NOT_COMPLETED']);
 

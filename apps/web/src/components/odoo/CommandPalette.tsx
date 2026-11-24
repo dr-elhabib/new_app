@@ -19,8 +19,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { studentsService } from '@/services/students.service';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -87,7 +87,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     debounceRef.current = setTimeout(() => {
-      apiFetch<{ items: StudentRow[]; total: number }>(`/students?q=${encodeURIComponent(trimmed)}`)
+      studentsService
+        .list({ q: trimmed })
         .then((res) => {
           setStudents(res.items || []);
           setSelectedIndex(0);

@@ -8,6 +8,16 @@ import * as schema from './schema/index';
 
 export type Database = NodePgDatabase<typeof schema> | PgliteDatabase<typeof schema>;
 
+/** The transaction handle `db.transaction(async (tx) => …)` hands its callback. */
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Anything a query can run on: the database itself, or an open transaction (the unit of work).
+ * Repository-style helpers take an `Executor` first so a use case can run them inside one
+ * transaction (clean-code-backend §7).
+ */
+export type Executor = Database | Transaction;
+
 let pool: Pool | null = null;
 let embedded: PGlite | null = null;
 
@@ -50,3 +60,4 @@ export async function closeDb(): Promise<void> {
 }
 
 export { schema };
+export { UnitOfWork } from './unit-of-work';

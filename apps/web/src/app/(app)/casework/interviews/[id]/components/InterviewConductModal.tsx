@@ -1,10 +1,18 @@
 'use client';
 
-import type { InterviewView, InterviewOutcome } from '@oriachad/shared';
+import React, { useEffect, useState } from 'react';
+import type {
+  InterviewView,
+  InterviewOutcome,
+  InterviewConductInput,
+  InterviewActivityLogItem,
+} from '@oriachad/shared';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooBadgeSelect } from '@/components/odoo/inputs/OdooBadgeSelect';
 import { OdooMany2ManyCheckboxes } from '@/components/odoo/inputs/OdooMany2ManyCheckboxes';
 import { OdooTextarea } from '@/components/odoo/inputs/OdooTextarea';
+import { OfflineCasework } from '@/lib/offline-casework';
+import { interviewsService } from '@/services/interviews.service';
 
 const OUTCOME_OPTIONS: Array<{ value: InterviewOutcome; label: string; color?: string }> = [
   { value: 'RESOLVED', label: 'معالجة ومغلقة', color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
@@ -12,58 +20,146 @@ const OUTCOME_OPTIONS: Array<{ value: InterviewOutcome; label: string; color?: s
   { value: 'REFERRED', label: 'تحويل لجهة أخرى', color: 'bg-amber-100 text-amber-800 border-amber-300' },
 ];
 
-interface InterviewConductModalProps {
+export interface InterviewConductModalProps {
   open: boolean;
   onClose: () => void;
   interview: InterviewView;
-  outcome: InterviewOutcome;
-  setOutcome: (val: InterviewOutcome) => void;
-  openNewInterview: boolean;
-  setOpenNewInterview: (val: boolean) => void;
-  supportStudentIds: string[];
-  setSupportStudentIds: (val: string[]) => void;
-  supportCounselorIds: string[];
-  setSupportCounselorIds: (val: string[]) => void;
-  requiredProcedureIds: string[];
-  setRequiredProcedureIds: (val: string[]) => void;
-  directionShedIds: string[];
-  setDirectionShedIds: (val: string[]) => void;
-  notes: string;
-  setNotes: (val: string) => void;
-  confidential: string;
-  setConfidential: (val: string) => void;
-  nextStep: string;
-  setNextStep: (val: string) => void;
-  onSubmit: (e: React.FormEvent) => void;
-  submitting: boolean;
+  defaultSupportStudentIds?: string[];
+  defaultSupportCounselorIds?: string[];
+  defaultRequiredProcedureIds?: string[];
+  defaultDirectionShedIds?: string[];
+  durationSeconds?: number;
+  activityLogs?: InterviewActivityLogItem[];
+  userId?: number;
+  onSuccess: (updated: InterviewView) => void;
+  onError?: (errText: string) => void;
 }
 
 export function InterviewConductModal({
   open,
   onClose,
   interview,
-  outcome,
-  setOutcome,
-  openNewInterview,
-  setOpenNewInterview,
-  supportStudentIds,
-  setSupportStudentIds,
-  supportCounselorIds,
-  setSupportCounselorIds,
-  requiredProcedureIds,
-  setRequiredProcedureIds,
-  directionShedIds,
-  setDirectionShedIds,
-  notes,
-  setNotes,
-  confidential,
-  setConfidential,
-  nextStep,
-  setNextStep,
-  onSubmit,
-  submitting,
+  defaultSupportStudentIds,
+  defaultSupportCounselorIds,
+  defaultRequiredProcedureIds,
+  defaultDirectionShedIds,
+  durationSeconds = 0,
+  activityLogs = [],
+  userId,
+  onSuccess,
+  onError,
 }: InterviewConductModalProps) {
+  const [outcome, setOutcome] = useState<InterviewOutcome>('RESOLVED');
+  const [openNewInterview, setOpenNewInterview] = useState(false);
+  const [supportStudentIds, setSupportStudentIds] = useState<string[]>([]);
+  const [supportCounselorIds, setSupportCounselorIds] = useState<string[]>([]);
+  const [requiredProcedureIds, setRequiredProcedureIds] = useState<string[]>([]);
+  const [directionShedIds, setDirectionShedIds] = useState<string[]>([]);
+  const [notes, setNotes] = useState('');
+  const [confidential, setConfidential] = useState('');
+  const [nextStep, setNextStep] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setOutcome('RESOLVED');
+    setOpenNewInterview(false);
+    setNotes(interview.notes || '');
+    setConfidential(interview.confidentialNotes || '');
+    setNextStep(interview.nextStep || '');
+    setSupportStudentIds(
+      defaultSupportStudentIds ??
+        (interview.selectedResourceIds?.supportStudentIds ?? []).map(String),
+    );
+    setSupportCounselorIds(
+      defaultSupportCounselorIds ??
+        (interview.selectedResourceIds?.supportCounselorIds ?? []).map(String),
+    );
+    setRequiredProcedureIds(
+      defaultRequiredProcedureIds ??
+        (interview.selectedResourceIds?.requiredProcedureIds ?? []).map(String),
+    );
+    setDirectionShedIds(
+      defaultDirectionShedIds ??
+        (interview.selectedResourceIds?.directionShedIds ?? []).map(String),
+    );
+  }, [
+    open,
+    interview.notes,
+    interview.confidentialNotes,
+    interview.nextStep,
+    defaultSupportStudentIds,
+    defaultSupportCounselorIds,
+    defaultRequiredProcedureIds,
+    defaultDirectionShedIds,
+  ]);
+
   if (!open) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const body: InterviewConductInput = {
+        tickedSupportKeys: [],
+        selectedResourceIds: {
+          supportStudentIds: supportStudentIds.map(Number),
+          supportCounselorIds: supportCounselorIds.map(Number),
+          requiredProcedureIds: requiredProcedureIds.map(Number),
+          directionShedIds: directionShedIds.map(Number),
+        },
+        durationSeconds,
+        activityLogs,
+        notes: notes.trim() || null,
+        confidentialNotes: confidential.trim() || null,
+        outcome,
+        nextStep: nextStep.trim() || null,
+      };
+
+      const updated = await interviewsService.conduct(interview.id, body);
+
+      if (openNewInterview) {
+        try {
+          await interviewsService.end(interview.id, { openNewInterview: true });
+        } catch {
+          // ignore auto-clone secondary error
+        }
+      }
+
+      onSuccess(updated);
+      onClose();
+    } catch (err: unknown) {
+      if (!navigator.onLine || err instanceof TypeError) {
+        if (userId && interview.studentId) {
+          try {
+            const store = new OfflineCasework(userId);
+            await store.saveDraft({
+              conductedAt: new Date().toISOString(),
+              tickedSupportKeys: [],
+              notes: notes.trim() || null,
+              confidentialNotes: confidential.trim() || null,
+              outcome,
+              nextStep: nextStep.trim() || null,
+              clientSubmissionId: crypto.randomUUID(),
+              interviewId: interview.id,
+              studentId: interview.studentId,
+              savedAt: new Date().toISOString(),
+              userId,
+            });
+            onSuccess(interview);
+            onClose();
+            onError?.('تم حفظ المسودة دون اتصال (غير مُرسَل). ستُرسل تلقائياً عند الاتصال بالشبكة.');
+            return;
+          } catch {
+            /* ignore fallback to error */
+          }
+        }
+      }
+      onError?.(err instanceof Error ? err.message : 'فشل تسجيل إنجاز المقابلة.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
@@ -79,7 +175,7 @@ export function InterviewConductModal({
             ✕
           </button>
         </div>
-        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
             <OdooGroup title="تقييم المقابلة والنتيجة" colSpan={1}>
               <div className="space-y-1.5">
@@ -97,7 +193,7 @@ export function InterviewConductModal({
                   id="conductOpenNew"
                   checked={openNewInterview}
                   onChange={(e) => setOpenNewInterview(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                 />
                 <label htmlFor="conductOpenNew" className="text-xs text-slate-700 cursor-pointer">
                   برمجة مقابلة متابعة لاحقة تلقائياً بعد الإنجاز

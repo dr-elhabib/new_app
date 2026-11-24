@@ -3,7 +3,14 @@
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, Calendar, GraduationCap } from 'lucide-react';
-import { type ClassRow, type StudentDetail, type UpdateStudentInput, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
+import {
+  type ClassRow,
+  type InterviewView,
+  type StudentDetail,
+  type UpdateStudentInput,
+  formatClassCodeAr,
+  formatLevelAr,
+} from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
@@ -19,7 +26,9 @@ import {
 } from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { StudentFormDialog } from '@/components/students/StudentFormDialog';
-import { apiFetch } from '@/lib/api';
+import { classesService } from '@/services/classes.service';
+import { interviewsService } from '@/services/interviews.service';
+import { studentsService } from '@/services/students.service';
 
 function parseTags(str?: string | null): TagItem[] {
   if (!str) return [];
@@ -51,7 +60,7 @@ export default function StudentDetailPage({
   const [student, setStudent] = useState<StudentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
-  const [interviews, setInterviews] = useState<Array<{ id: number; date: string; title: string; summary?: string }>>([]);
+  const [interviews, setInterviews] = useState<InterviewView[]>([]);
   const [scheduledActivities, setScheduledActivities] = useState<ChatterActivity[]>([]);
 
   // Feedback messages
@@ -118,16 +127,17 @@ export default function StudentDetailPage({
   const loadData = () => {
     setLoading(true);
     Promise.all([
-      apiFetch<StudentDetail>(`/students/${studentId}`),
-      apiFetch<ClassRow[]>('/classes').catch(() => []),
-      apiFetch<{ items?: Array<{ id: number; date: string; title: string; summary?: string }>; total?: number } | Array<{ id: number; date: string; title: string; summary?: string }>>(`/interviews?studentId=${studentId}&limit=100`)
-        .then((res) => (Array.isArray(res) ? res : res?.items ?? []))
-        .catch(() => []),
+      studentsService.getById(studentId),
+      classesService.list().catch((): ClassRow[] => []),
+      interviewsService
+        .list({ studentId, limit: 100 })
+        .then((res) => res.items)
+        .catch((): InterviewView[] => []),
     ])
       .then(([stdData, clsData, intData]) => {
         setStudent(stdData);
-        setClassesList(Array.isArray(clsData) ? clsData : []);
-        setInterviews(Array.isArray(intData) ? intData : []);
+        setClassesList(clsData);
+        setInterviews(intData);
         setSpecialNeedsTags(parseTags(stdData.specialNeeds));
         setHealthNotesTags(parseTags(stdData.healthNotes));
         setIsOrphan(stdData.isOrphan);
@@ -155,10 +165,7 @@ export default function StudentDetailPage({
         healthNotes: stringifyTags(healthNotesTags) || null,
         isOrphan,
       };
-      const updated = await apiFetch<StudentDetail>(`/students/${studentId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      });
+      const updated = await studentsService.update(studentId, payload);
       setStudent(updated);
       setSpecialNeedsTags(parseTags(updated.specialNeeds));
       setHealthNotesTags(parseTags(updated.healthNotes));
@@ -180,10 +187,7 @@ export default function StudentDetailPage({
     setChangingClass(true);
     setMsg(null);
     try {
-      await apiFetch(`/students/${studentId}/change-class`, {
-        method: 'POST',
-        body: JSON.stringify({ classId: Number(targetClassId) }),
-      });
+      await studentsService.changeClass(studentId, { classId: Number(targetClassId) });
       setChangeClassModalOpen(false);
       setMsg({ type: 'ok', text: 'تم تغيير القسم بنجاح.' });
       loadData();
@@ -202,10 +206,7 @@ export default function StudentDetailPage({
     setRemoving(true);
     setMsg(null);
     try {
-      await apiFetch(`/students/${studentId}/remove`, {
-        method: 'POST',
-        body: JSON.stringify({ kind: removeKind, leftOn }),
-      });
+      await studentsService.remove(studentId, { kind: removeKind, leftOn });
       setRemoveModalOpen(false);
       setMsg({
         type: 'ok',
@@ -227,10 +228,7 @@ export default function StudentDetailPage({
     setRestoring(true);
     setMsg(null);
     try {
-      await apiFetch(`/students/${studentId}/restore`, {
-        method: 'POST',
-        body: JSON.stringify({}),
-      });
+      await studentsService.restore(studentId);
       setMsg({ type: 'ok', text: 'تم إعادة إدماج التلميذ بنجاح.' });
       loadData();
     } catch (err: unknown) {
@@ -262,11 +260,12 @@ export default function StudentDetailPage({
 
   const chatterActivities: ChatterActivity[] = [
     ...scheduledActivities,
-    ...(Array.isArray(interviews) ? interviews : []).map((item) => ({
+    ...interviews.map((item) => ({
       id: String(item.id),
       author: 'المستشار',
-      date: item.date,
-      content: `${item.title}${item.summary ? ` — ${item.summary}` : ''}`,
+      date: item.conductedAt ?? item.scheduledAt ?? item.createdAt,
+      title: `مقابلة رقم ${item.formattedNumber ?? item.number}`,
+      content: item.notes?.trim() || item.diagnosisSnapshot?.titleAr || 'مقابلة إرشادية',
       type: 'interview' as const,
     })),
   ];

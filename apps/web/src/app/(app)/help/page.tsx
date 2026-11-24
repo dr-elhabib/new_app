@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { HelpArticleView } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { Markdown } from '@/components/help/Markdown';
-import { apiFetch } from '@/lib/api';
+import { helpService } from '@/services/help.service';
 
 export default function HelpCentrePage() {
   const [all, setAll] = useState<HelpArticleView[]>([]);
@@ -15,8 +15,8 @@ export default function HelpCentrePage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   useEffect(() => {
-    const qs = selectedCategory ? `?category=${encodeURIComponent(selectedCategory)}` : '';
-    apiFetch<HelpArticleView[]>(`/help/all${qs}`)
+    helpService
+      .listAll(selectedCategory)
       .then((data) => {
         setAll(data);
         if (availableCategories.length === 0 && !selectedCategory) {
@@ -33,9 +33,8 @@ export default function HelpCentrePage() {
       return;
     }
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ q });
-      if (selectedCategory) params.set('category', selectedCategory);
-      apiFetch<HelpArticleView[]>(`/help/search?${params.toString()}`)
+      helpService
+        .search(q, selectedCategory)
         .then(setFound)
         .catch(() => setFound([]));
     }, 250);

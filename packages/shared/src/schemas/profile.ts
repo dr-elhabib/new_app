@@ -49,6 +49,9 @@ export const staffInputSchema = z.object({
 });
 export type StaffInput = z.infer<typeof staffInputSchema>;
 
+export const staffUpdateSchema = staffInputSchema.partial();
+export type StaffUpdateInput = z.infer<typeof staffUpdateSchema>;
+
 export interface StaffMemberView {
   id: number;
   adviserId: number;

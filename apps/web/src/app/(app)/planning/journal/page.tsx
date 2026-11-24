@@ -14,7 +14,7 @@ import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
+import { journalService } from '@/services/journal.service';
 
 type JournalListItem = Omit<JournalEntryView, 'id'> & { id: string };
 
@@ -62,17 +62,17 @@ export default function JournalPage() {
   }, []);
 
   useEffect(() => {
-    const qs = new URLSearchParams();
-    qs.set('from', from);
-    qs.set('to', to);
-    qs.set('limit', '50');
-    if (type) qs.set('type', type);
-    if (search.trim()) qs.set('q', search.trim());
-    qs.set('sortBy', groupByType ? 'activityType' : sortBy);
-    qs.set('sortOrder', sortOrder);
-
     const timer = setTimeout(() => {
-      apiFetch<{ items: JournalEntryView[]; total: number }>(`/journal?${qs}`)
+      journalService
+        .list({
+          from,
+          to,
+          limit: 50,
+          type,
+          q: search,
+          sortBy: groupByType ? 'activityType' : sortBy,
+          sortOrder,
+        })
         .then((res) => setEntries(res.items))
         .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
     }, search.trim() ? 300 : 0);
@@ -90,13 +90,10 @@ export default function JournalPage() {
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/journal', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...form,
-          audience: form.audience || null,
-          notes: form.notes || null,
-        }),
+      await journalService.create({
+        ...form,
+        audience: form.audience || null,
+        notes: form.notes || null,
       });
       setAdding(false);
       setForm((f) => ({ ...f, titleAr: '', notes: '' }));
@@ -109,7 +106,7 @@ export default function JournalPage() {
   const remove = async () => {
     if (deleteTarget === null) return;
     try {
-      await apiFetch(`/journal/${deleteTarget}`, { method: 'DELETE' });
+      await journalService.remove(deleteTarget);
       setDeleteTarget(null);
       load();
     } catch (err: unknown) {

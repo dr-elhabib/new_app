@@ -6,6 +6,12 @@ export interface ClassCompleteness {
   missingSubjects: string[];
 }
 
+/** `GET /grades/completeness`: whether the term is locked, and how complete each class is. */
+export interface GradeCompletenessView {
+  locked: boolean;
+  classes: Array<ClassCompleteness & { classCode: string }>;
+}
+
 export function completeness(
   expected: Array<{ classId: number; subjects: string[]; students: number }>,
   present: Array<{ classId: number; subjectCode: string; count: number }>,

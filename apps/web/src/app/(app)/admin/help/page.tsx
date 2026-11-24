@@ -5,7 +5,7 @@ import type { HelpArticleInput, HelpArticleView } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
+import { adminHelpService } from '@/services/admin-help.service';
 
 const empty: HelpArticleInput = {
   screenKey: null,
@@ -30,14 +30,8 @@ export default function AdminHelpPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const load = useCallback(() => {
-    const params = new URLSearchParams();
-    if (typeFilter !== 'ALL') params.set('type', typeFilter);
-    if (search.trim()) params.set('q', search.trim());
-    if (sortBy) params.set('sortBy', sortBy);
-    if (sortOrder) params.set('sortOrder', sortOrder);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-
-    apiFetch<HelpArticleView[]>(`/admin/help${qs}`)
+    adminHelpService
+      .list({ type: typeFilter, q: search, sortBy, sortOrder })
       .then(setArticles)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
@@ -62,10 +56,11 @@ export default function AdminHelpPage() {
     e.preventDefault();
     if (!draft) return;
     try {
-      await apiFetch(editingId ? `/admin/help/${editingId}` : '/admin/help', {
-        method: editingId ? 'PUT' : 'POST',
-        body: JSON.stringify(draft),
-      });
+      if (editingId) {
+        await adminHelpService.update(editingId, draft);
+      } else {
+        await adminHelpService.create(draft);
+      }
       setDraft(null);
       setEditingId(null);
       setMsg({ type: 'ok', text: 'تم حفظ المقالة بنجاح.' });
@@ -78,7 +73,7 @@ export default function AdminHelpPage() {
   const handleRemove = async () => {
     if (!articleToRemove) return;
     try {
-      await apiFetch(`/admin/help/${articleToRemove.id}`, { method: 'DELETE' });
+      await adminHelpService.remove(articleToRemove.id);
       setArticleToRemove(null);
       setMsg({ type: 'ok', text: 'تم حذف المقالة بنجاح.' });
       load();

@@ -8,7 +8,7 @@ import {
   type ProfessorRow,
   type SchoolSlot,
 } from '@oriachad/shared';
-import { and, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNull, ne, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import {

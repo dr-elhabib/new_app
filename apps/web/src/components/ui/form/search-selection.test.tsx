@@ -102,7 +102,7 @@ describe('SearchSelection Component', () => {
         <SearchSelection
           searchEndpoint="/classes"
           searchParam="q"
-          mapItem={(item: any) => ({
+          mapItem={(item: { id: number; code: string; nameAr: string }) => ({
             value: item.id,
             label: item.nameAr,
             badge: item.code,

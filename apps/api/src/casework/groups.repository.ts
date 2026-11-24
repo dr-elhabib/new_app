@@ -1,0 +1,88 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq, isNull } from 'drizzle-orm';
+import type { Database, Executor } from '../db/client';
+import { DB } from '../db/db.module';
+import { guidanceGroupMembers, guidanceGroups } from '../db/schema/index';
+import type { OwnerScope } from '../access/scope';
+import { ownedBy } from '../access/scope';
+
+@Injectable()
+export class GroupsRepository {
+  constructor(@Inject(DB) private readonly db: Database) {}
+
+  async findOwnedById(
+    executor: Executor = this.db,
+    scope: OwnerScope,
+    id: number,
+  ) {
+    const [row] = await executor
+      .select()
+      .from(guidanceGroups)
+      .where(and(ownedBy(guidanceGroups, scope), eq(guidanceGroups.id, id), isNull(guidanceGroups.archivedAt)));
+    return row ?? null;
+  }
+
+  async insert(
+    executor: Executor = this.db,
+    values: typeof guidanceGroups.$inferInsert,
+  ) {
+    const [inserted] = await executor.insert(guidanceGroups).values(values).returning();
+    return inserted!;
+  }
+
+  async update(
+    executor: Executor = this.db,
+    scope: OwnerScope,
+    id: number,
+    values: Partial<typeof guidanceGroups.$inferInsert>,
+  ) {
+    const [updated] = await executor
+      .update(guidanceGroups)
+      .set(values)
+      .where(and(ownedBy(guidanceGroups, scope), eq(guidanceGroups.id, id), isNull(guidanceGroups.archivedAt)))
+      .returning();
+    return updated ?? null;
+  }
+
+  async addMembers(
+    executor: Executor = this.db,
+    groupId: number,
+    studentIds: number[],
+  ): Promise<void> {
+    if (studentIds.length === 0) return;
+    await executor
+      .insert(guidanceGroupMembers)
+      .values(studentIds.map((studentId) => ({ groupId, studentId })))
+      .onConflictDoNothing();
+  }
+
+  async replaceMembers(
+    executor: Executor = this.db,
+    groupId: number,
+    studentIds: number[],
+  ): Promise<void> {
+    await executor
+      .delete(guidanceGroupMembers)
+      .where(eq(guidanceGroupMembers.groupId, groupId));
+
+    if (studentIds.length > 0) {
+      await executor.insert(guidanceGroupMembers).values(
+        studentIds.map((sid) => ({
+          groupId,
+          studentId: sid,
+        })),
+      );
+    }
+  }
+
+  async findMemberStudentIds(
+    executor: Executor = this.db,
+    groupId: number,
+  ): Promise<number[]> {
+    const rows = await executor
+      .select({ studentId: guidanceGroupMembers.studentId })
+      .from(guidanceGroupMembers)
+      .where(eq(guidanceGroupMembers.groupId, groupId));
+    return rows.map((r) => r.studentId);
+  }
+}

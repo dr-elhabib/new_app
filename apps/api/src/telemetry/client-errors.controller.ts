@@ -1,14 +1,11 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { type AuthPrincipal, UserRole } from '@oriachad/shared';
+import { type AuthPrincipal, clientErrorSchema, type ClientErrorInput, UserRole } from '@oriachad/shared';
 import { AllowInactive, CurrentUser, Roles } from '../access/decorators';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ErrorsService } from './errors.service';
 
-export interface ClientErrorDto {
-  message: string;
-  stack?: string;
-  route?: string;
-}
+export type { ClientErrorInput as ClientErrorDto };
 
 @Controller('client-errors')
 export class ClientErrorsController {
@@ -19,7 +16,10 @@ export class ClientErrorsController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   @HttpCode(204)
-  recordClientError(@CurrentUser() principal: AuthPrincipal, @Body() body: ClientErrorDto): void {
+  recordClientError(
+    @CurrentUser() principal: AuthPrincipal,
+    @Body(new ZodValidationPipe(clientErrorSchema)) body: ClientErrorInput,
+  ): void {
     this.errors.record({
       source: 'web',
       route: body.route,

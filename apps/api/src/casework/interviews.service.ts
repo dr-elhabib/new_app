@@ -4,6 +4,7 @@ import {
   EMPTY_SELECTED_RESOURCE_IDS,
   ErrorCode,
   formatInterviewNumber,
+  isParentInterview,
   type InterviewConductInput,
   type InterviewCreateInput,
   type InterviewEndInput,
@@ -32,12 +33,14 @@ import {
   interviews,
   schoolYears,
   students,
-  users,
   supportStudents,
   supportCounselors,
   requiredProcedures,
   directionSheds,
 } from '../db/schema/index';
+import { UnitOfWork } from '../db/unit-of-work';
+import { AttendanceRepository } from './attendance.repository';
+import { InterviewsRepository } from './interviews.repository';
 import { DiagnosesService } from './diagnoses.service';
 import { assertGroupOwned, assertStudentsOwned } from '../access/owned-ids';
 
@@ -47,6 +50,9 @@ export class InterviewsService {
 
   constructor(
     @Inject(DB) private readonly db: Database,
+    private readonly uow: UnitOfWork,
+    private readonly interviewsRepo: InterviewsRepository,
+    private readonly attendanceRepo: AttendanceRepository,
     private readonly diagnosesService: DiagnosesService,
     private readonly events: AppEvents,
   ) {}
@@ -91,24 +97,11 @@ export class InterviewsService {
     }
 
     return this.withAdviserLock(scope.adviserId, async () => {
-      return await this.db.transaction(async (tx) => {
+      return await this.uow.execute(async (tx) => {
         // Serialise concurrent interview creations for this adviser
-        await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, scope.adviserId))
-          .for('update');
+        await this.interviewsRepo.lockAdviserSequence(tx, scope.adviserId);
 
-        const [maxRow] = await tx
-          .select({ maxNumber: sql<number>`coalesce(max(${interviews.number}), 0)` })
-          .from(interviews)
-          .where(
-            and(
-              eq(interviews.adviserId, scope.adviserId),
-              eq(interviews.schoolYearId, scope.yearId),
-            ),
-          );
-        const nextNumber = Number(maxRow?.maxNumber ?? 0) + 1;
+        const nextNumber = await this.interviewsRepo.getNextNumber(tx, scope.adviserId, scope.yearId);
 
         const targetFollowUpId = input.followUpId ?? opts.followUpId ?? null;
 
@@ -123,25 +116,22 @@ export class InterviewsService {
               }
             : EMPTY_SELECTED_RESOURCE_IDS);
 
-        const [inserted] = await tx
-          .insert(interviews)
-          .values({
-            adviserId: scope.adviserId,
-            schoolYearId: scope.yearId,
-            number: nextNumber,
-            kind: input.kind ?? 'INDIVIDUAL',
-            studentId: input.studentId ?? null,
-            groupId: input.groupId ?? null,
-            scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
-            status: 'SCHEDULED',
-            diagnosisSnapshot,
-            selectedResourceIds: initialSelectedResourceIds,
-            notes: input.notes ?? null,
-            confidentialNotes: input.confidentialNotes ?? null,
-            clientSubmissionId: input.clientSubmissionId ?? null,
-            followUpId: targetFollowUpId,
-          })
-          .returning();
+        const inserted = await this.interviewsRepo.insert(tx, {
+          adviserId: scope.adviserId,
+          schoolYearId: scope.yearId,
+          number: nextNumber,
+          kind: input.kind ?? 'INDIVIDUAL',
+          studentId: input.studentId ?? null,
+          groupId: input.groupId ?? null,
+          scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+          status: 'SCHEDULED',
+          diagnosisSnapshot,
+          selectedResourceIds: initialSelectedResourceIds,
+          notes: input.notes ?? null,
+          confidentialNotes: input.confidentialNotes ?? null,
+          clientSubmissionId: input.clientSubmissionId ?? null,
+          followUpId: targetFollowUpId,
+        });
 
         if (targetFollowUpId && input.scheduledAt) {
           const day = todayInAlgiers(new Date(input.scheduledAt));
@@ -155,13 +145,7 @@ export class InterviewsService {
         }
 
         if (input.studentIds && input.studentIds.length > 0) {
-          await tx.insert(interviewAttendance).values(
-            input.studentIds.map((sid) => ({
-              interviewId: inserted!.id,
-              studentId: sid,
-              present: true,
-            })),
-          );
+          await this.attendanceRepo.createMany(tx, inserted.id, input.studentIds);
         }
 
         const [year] = await tx
@@ -410,7 +394,7 @@ export class InterviewsService {
 
     await assertStudentsOwned(this.db, scope.adviserId, (input.attendance ?? []).map((a) => a.studentId));
     const conductedAt = input.conductedAt ? new Date(input.conductedAt) : new Date();
-    await this.db.transaction(async (tx) => {
+    await this.uow.execute(async (tx) => {
       // A done interview is activity on its follow-up (2.24).
       if (existing.followUpId) {
         const day = todayInAlgiers(conductedAt);
@@ -419,37 +403,24 @@ export class InterviewsService {
           .set({ lastActivityOn: sql`greatest(${followUps.lastActivityOn}, ${day}::date)` })
           .where(eq(followUps.id, existing.followUpId));
       }
-      await tx
-        .update(interviews)
-        .set({
-          status: 'DONE',
-          conductedAt,
-          tickedSupportKeys: input.tickedSupportKeys ?? [],
-          selectedResourceIds: input.selectedResourceIds ?? EMPTY_SELECTED_RESOURCE_IDS,
-          notes: input.notes !== undefined ? input.notes : existing.notes,
-          confidentialNotes:
-            input.confidentialNotes !== undefined
-              ? input.confidentialNotes
-              : existing.confidentialNotes,
-          outcome: input.outcome,
-          nextStep:
-            input.nextStep !== undefined ? input.nextStep : existing.nextStep,
-          updatedAt: new Date(),
-        })
-        .where(eq(interviews.id, id));
+      await this.interviewsRepo.update(tx, scope, id, {
+        status: 'DONE',
+        conductedAt,
+        tickedSupportKeys: input.tickedSupportKeys ?? [],
+        selectedResourceIds: input.selectedResourceIds ?? EMPTY_SELECTED_RESOURCE_IDS,
+        notes: input.notes !== undefined ? input.notes : existing.notes,
+        confidentialNotes:
+          input.confidentialNotes !== undefined
+            ? input.confidentialNotes
+            : existing.confidentialNotes,
+        outcome: input.outcome,
+        nextStep:
+          input.nextStep !== undefined ? input.nextStep : existing.nextStep,
+        updatedAt: new Date(),
+      });
 
       if (input.attendance && input.attendance.length > 0) {
-        await tx
-          .delete(interviewAttendance)
-          .where(eq(interviewAttendance.interviewId, id));
-
-        await tx.insert(interviewAttendance).values(
-          input.attendance.map((a) => ({
-            interviewId: id,
-            studentId: a.studentId,
-            present: a.present,
-          })),
-        );
+        await this.attendanceRepo.recordConduct(tx, id, input.attendance);
       }
     });
 
@@ -628,48 +599,28 @@ export class InterviewsService {
     let next: InterviewView | undefined;
 
     await this.withAdviserLock(scope.adviserId, async () => {
-      await this.db.transaction(async (tx) => {
-        await tx
-          .update(interviews)
-          .set({
-            status: 'DONE',
-            updatedAt: new Date(),
-          })
-          .where(eq(interviews.id, id));
+      await this.uow.execute(async (tx) => {
+        await this.interviewsRepo.update(tx, scope, id, {
+          status: 'DONE',
+          updatedAt: new Date(),
+        });
 
         if (input.openNewInterview) {
-          await tx
-            .select({ id: users.id })
-            .from(users)
-            .where(eq(users.id, scope.adviserId))
-            .for('update');
+          await this.interviewsRepo.lockAdviserSequence(tx, scope.adviserId);
+          const nextNumber = await this.interviewsRepo.getNextNumber(tx, scope.adviserId, scope.yearId);
 
-          const [maxRow] = await tx
-            .select({ maxNumber: sql<number>`coalesce(max(${interviews.number}), 0)` })
-            .from(interviews)
-            .where(
-              and(
-                eq(interviews.adviserId, scope.adviserId),
-                eq(interviews.schoolYearId, scope.yearId),
-              ),
-            );
-          const nextNumber = Number(maxRow?.maxNumber ?? 0) + 1;
-
-          const [inserted] = await tx
-            .insert(interviews)
-            .values({
-              adviserId: existing.adviserId,
-              schoolYearId: existing.schoolYearId,
-              number: nextNumber,
-              kind: existing.kind,
-              studentId: existing.studentId,
-              groupId: existing.groupId,
-              status: 'SCHEDULED',
-              diagnosisSnapshot: existing.diagnosisSnapshot,
-              followUpId: existing.followUpId,
-              parentId: existing.id,
-            })
-            .returning();
+          const inserted = await this.interviewsRepo.insert(tx, {
+            adviserId: existing.adviserId,
+            schoolYearId: existing.schoolYearId,
+            number: nextNumber,
+            kind: existing.kind,
+            studentId: existing.studentId,
+            groupId: existing.groupId,
+            status: 'SCHEDULED',
+            diagnosisSnapshot: existing.diagnosisSnapshot,
+            followUpId: existing.followUpId,
+            parentId: existing.id,
+          });
 
           const [year] = await tx
             .select({ label: schoolYears.label })
@@ -941,7 +892,7 @@ export class InterviewsService {
       sortBy?: string;
       sortOrder?: 'asc' | 'desc';
     },
-  ): Promise<{ items: InterviewView[]; total: number }> {
+  ): Promise<{ items: InterviewView[]; total: number } | InterviewView[]> {
     const page = Math.max(1, Number(filters?.page || 1));
     const limit = Math.max(1, Math.min(100, Number(filters?.limit || 50)));
     const offset = (page - 1) * limit;
@@ -1098,7 +1049,7 @@ export class InterviewsService {
     });
 
     if (!hasPagination) {
-      return items as any;
+      return items;
     }
 
     return {
@@ -1195,6 +1146,7 @@ export class InterviewsService {
       studentId: row.studentId,
       groupId: row.groupId,
       parentId: row.parentId ?? null,
+      withParent: isParentInterview({ notes: row.notes }),
       scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null,
       conductedAt: row.conductedAt ? row.conductedAt.toISOString() : null,
       status: row.status,

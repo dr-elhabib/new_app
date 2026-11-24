@@ -147,6 +147,33 @@ describe('Follow-ups (2.24)', () => {
     expect((await b.agent.post('/api/follow-ups').send({ studentId, titleAr: 'x' })).status).toBe(404);
   });
 
+  it('GET /:id returns the owner’s follow-up as a row', async () => {
+    const { agent, id } = await adviser();
+    const studentId = await student(id);
+    const open = await agent.post('/api/follow-ups').send({ studentId, titleAr: 'متابعة فردية' });
+    expect(open.status).toBe(201);
+
+    const res = await agent.get(`/api/follow-ups/${open.body.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id: open.body.id,
+      studentId,
+      titleAr: 'متابعة فردية',
+      status: 'OPEN',
+    });
+  });
+
+  it('owner isolation on GET /:id (adviser B → 404, unknown id → 404)', async () => {
+    const a = await adviser();
+    const b = await adviser();
+    const studentId = await student(a.id);
+    const open = await a.agent.post('/api/follow-ups').send({ studentId, titleAr: 'متابعة' });
+    const asB = await b.agent.get(`/api/follow-ups/${open.body.id}`);
+    expect(asB.status).toBe(404);
+    expect(asB.body.code).toBe('NOT_FOUND');
+    expect((await a.agent.get('/api/follow-ups/999999')).status).toBe(404);
+  });
+
   describe('Group follow-ups', () => {
     it('create a group follow-up and link group interviews', async () => {
       const { agent, id } = await adviser();

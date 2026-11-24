@@ -1,14 +1,9 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import {
   AppError,
-  type AudienceDto,
-  type CardDiagnosisDto,
   checkStepDependencies,
   type CreateTechnicalCardInput,
   ErrorCode,
-  type GeneralObjectiveDto,
-  type HumanToolDto,
-  type OfficialTextDto,
   type PublishReport,
   type PublicationTarget,
   type SubObjectiveDto,
@@ -171,7 +166,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
   }
 
   private async copyJoinsFromReference(
-    executor: any,
+    executor: Database,
     refCardId: number,
     technicalCardId: number,
   ): Promise<void> {
@@ -200,7 +195,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
 
     if (auds.length > 0) {
       await executor.insert(technicalCardAudiences).values(
-        auds.map((a: any) => ({
+        auds.map((a) => ({
           technicalCardId,
           audienceId: a.audienceId,
         })),
@@ -208,7 +203,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (objs.length > 0) {
       await executor.insert(technicalCardObjectives).values(
-        objs.map((o: any) => ({
+        objs.map((o) => ({
           technicalCardId,
           objectiveId: o.objectiveId,
         })),
@@ -216,7 +211,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (hts.length > 0) {
       await executor.insert(technicalCardHumanTools).values(
-        hts.map((h: any) => ({
+        hts.map((h) => ({
           technicalCardId,
           humanToolId: h.humanToolId,
         })),
@@ -224,7 +219,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (diags.length > 0) {
       await executor.insert(technicalCardDiagnoses).values(
-        diags.map((d: any) => ({
+        diags.map((d) => ({
           technicalCardId,
           diagnosisId: d.diagnosisId,
         })),
@@ -232,7 +227,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (ots.length > 0) {
       await executor.insert(technicalCardOfficialTexts).values(
-        ots.map((ot: any) => ({
+        ots.map((ot) => ({
           technicalCardId,
           officialTextId: ot.officialTextId,
         })),
@@ -241,7 +236,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
   }
 
   private async copyJoinsFromTechnical(
-    executor: any,
+    executor: Database,
     sourceCardId: number,
     targetCardId: number,
   ): Promise<void> {
@@ -270,7 +265,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
 
     if (auds.length > 0) {
       await executor.insert(technicalCardAudiences).values(
-        auds.map((a: any) => ({
+        auds.map((a) => ({
           technicalCardId: targetCardId,
           audienceId: a.audienceId,
         })),
@@ -278,7 +273,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (objs.length > 0) {
       await executor.insert(technicalCardObjectives).values(
-        objs.map((o: any) => ({
+        objs.map((o) => ({
           technicalCardId: targetCardId,
           objectiveId: o.objectiveId,
         })),
@@ -286,7 +281,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (hts.length > 0) {
       await executor.insert(technicalCardHumanTools).values(
-        hts.map((h: any) => ({
+        hts.map((h) => ({
           technicalCardId: targetCardId,
           humanToolId: h.humanToolId,
         })),
@@ -294,7 +289,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (diags.length > 0) {
       await executor.insert(technicalCardDiagnoses).values(
-        diags.map((d: any) => ({
+        diags.map((d) => ({
           technicalCardId: targetCardId,
           diagnosisId: d.diagnosisId,
         })),
@@ -302,7 +297,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
     if (ots.length > 0) {
       await executor.insert(technicalCardOfficialTexts).values(
-        ots.map((ot: any) => ({
+        ots.map((ot) => ({
           technicalCardId: targetCardId,
           officialTextId: ot.officialTextId,
         })),
@@ -310,7 +305,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     }
   }
 
-  private async clearTechnicalJoins(executor: any, technicalCardId: number): Promise<void> {
+  private async clearTechnicalJoins(executor: Database, technicalCardId: number): Promise<void> {
     await Promise.all([
       executor
         .delete(technicalCardAudiences)
@@ -331,7 +326,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
   }
 
   private async setTechnicalJoins(
-    executor: any,
+    executor: Database,
     technicalCardId: number,
     input: {
       audienceIds?: number[];
@@ -594,7 +589,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         isModified: card.isModified,
         updateAvailable,
         stepsCount: steps.length,
-        audiences: audienceRows.map((a: any) => ({
+        audiences: audienceRows.map((a) => ({
           id: a.id,
           nameAr: a.nameAr,
           archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
@@ -668,7 +663,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
     steps: Array<typeof technicalCardSteps.$inferSelect>,
     updateAvailable: boolean,
     changelog: TechnicalCardDetail['changelog'],
-    executor: any = this.db,
+    executor: Database = this.db,
   ): Promise<TechnicalCardDetail> {
     const [
       categoryRow,
@@ -683,7 +678,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
             .select()
             .from(tcCategories)
             .where(eq(tcCategories.id, card.categoryId))
-            .then((r: any[]) => r[0] ?? null)
+            .then(([r]) => r ?? null)
         : null,
       executor
         .select({
@@ -738,7 +733,7 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         .where(eq(technicalCardOfficialTexts.technicalCardId, card.id)),
     ]);
 
-    const objIds = objectiveRows.map((o: any) => o.id);
+    const objIds = objectiveRows.map((o) => o.id);
     const subRows =
       objIds.length > 0
         ? await executor
@@ -805,31 +800,31 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
           origin: (s.origin ?? 'REFERENCE') as 'REFERENCE' | 'OWN',
         }),
       ),
-      audiences: audienceRows.map((a: any) => ({
+      audiences: audienceRows.map((a) => ({
         id: a.id,
         nameAr: a.nameAr,
         archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
       })),
-      objectives: objectiveRows.map((o: any) => ({
+      objectives: objectiveRows.map((o) => ({
         id: o.id,
         contentAr: o.contentAr,
         archivedAt: o.archivedAt ? o.archivedAt.toISOString() : null,
         subObjectives: subMap.get(o.id) ?? [],
       })),
-      humanTools: humanToolRows.map((h: any) => ({
+      humanTools: humanToolRows.map((h) => ({
         id: h.id,
         firstName: h.firstName,
         lastName: h.lastName,
         address: h.address,
         archivedAt: h.archivedAt ? h.archivedAt.toISOString() : null,
       })),
-      diagnoses: diagnosisRows.map((d: any) => ({
+      diagnoses: diagnosisRows.map((d) => ({
         id: d.id,
         titleAr: d.titleAr,
         categoryAr: d.categoryAr,
         archivedAt: d.archivedAt ? d.archivedAt.toISOString() : null,
       })),
-      officialTexts: officialTextRows.map((ot: any) => ({
+      officialTexts: officialTextRows.map((ot) => ({
         id: ot.id,
         number: ot.number,
         titleAr: ot.titleAr,

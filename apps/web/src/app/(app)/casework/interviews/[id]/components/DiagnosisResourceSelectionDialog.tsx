@@ -1,5 +1,6 @@
 'use client';
 
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   User,
@@ -10,59 +11,23 @@ import {
   X,
   ArrowUpLeft,
 } from 'lucide-react';
+import {
+  diagnosisResourcesService,
+  type CatalogItem,
+  type ResourceCategoryType,
+} from '@/services/diagnosis-resources.service';
 
-export type ResourceCategoryType = 'student' | 'counselor' | 'procedure' | 'direction';
-
-export interface CatalogItem {
-  id: number;
-  nameAr: string;
-  url?: string | null;
-  fileName?: string | null;
-  fileType?: string | null;
-  isPublished?: boolean;
-  badge?: string | null;
-  badgeSub?: string | null;
-  description?: string | null;
-  goal?: string | null;
-  method?: string | null;
-  tool?: string | null;
-  axesTitle?: string | null;
-  axes?: string[] | null;
-  tip?: string | null;
-  party?: string | null;
-  timing?: string | null;
-  registry?: string | null;
-  steps?: string[] | null;
-  notice?: string | null;
-  sec1Title?: string | null;
-  sec1Desc?: string | null;
-  sec2Title?: string | null;
-  sec2Desc?: string | null;
-}
-
-interface DiagnosisResourceSelectionDialogProps {
+export interface DiagnosisResourceSelectionDialogProps {
   open: boolean;
   onClose: () => void;
   category: ResourceCategoryType;
-  items: CatalogItem[];
-  loading: boolean;
-  selectedIds: string[];
-  onToggleSelect: (id: number) => void;
-  onConfirmSave: () => void;
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
-  // Creation form
-  showAddNew: boolean;
-  setShowAddNew: (show: boolean | ((prev: boolean) => boolean)) => void;
-  newNameAr: string;
-  setNewNameAr: (name: string) => void;
-  newUrl: string;
-  setNewUrl: (url: string) => void;
-  newFileType: string;
-  setNewFileType: (type: string) => void;
-  newError: string | null;
-  creatingNew: boolean;
-  onCreateNew: (e: React.FormEvent) => void;
+  initialSelectedIds: string[];
+  fallbackItems?: CatalogItem[];
+  onConfirm: (
+    category: ResourceCategoryType,
+    selectedIds: string[],
+    newlyCreatedItems: CatalogItem[],
+  ) => void;
 }
 
 const CATEGORY_CONFIG: Record<
@@ -139,25 +104,45 @@ export function DiagnosisResourceSelectionDialog({
   open,
   onClose,
   category,
-  items,
-  loading,
-  selectedIds,
-  onToggleSelect,
-  onConfirmSave,
-  searchQuery,
-  setSearchQuery,
-  showAddNew,
-  setShowAddNew,
-  newNameAr,
-  setNewNameAr,
-  newUrl,
-  setNewUrl,
-  newFileType,
-  setNewFileType,
-  newError,
-  creatingNew,
-  onCreateNew,
+  initialSelectedIds,
+  fallbackItems,
+  onConfirm,
 }: DiagnosisResourceSelectionDialogProps) {
+  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [newlyCreated, setNewlyCreated] = useState<CatalogItem[]>([]);
+
+  // Creation form state
+  const [showAddNew, setShowAddNew] = useState(false);
+  const [newNameAr, setNewNameAr] = useState('');
+  const [newUrl, setNewUrl] = useState('');
+  const [newFileType, setNewFileType] = useState('PDF');
+  const [creatingNew, setCreatingNew] = useState(false);
+  const [newError, setNewError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setSelectedIds(initialSelectedIds);
+    setSearchQuery('');
+    setShowAddNew(false);
+    setNewNameAr('');
+    setNewUrl('');
+    setNewFileType('PDF');
+    setNewError(null);
+    setNewlyCreated([]);
+
+    setLoading(true);
+    diagnosisResourcesService
+      .list(category)
+      .then(setItems)
+      .catch(() => {
+        setItems(fallbackItems ?? []);
+      })
+      .finally(() => setLoading(false));
+  }, [open, category, initialSelectedIds, fallbackItems]);
+
   if (!open) return null;
 
   const cfg = CATEGORY_CONFIG[category];
@@ -202,7 +187,53 @@ export function DiagnosisResourceSelectionDialog({
     },
   }[cfg.color];
 
-  // Filter items by search query
+  const handleToggleSelect = (id: number) => {
+    const idStr = String(id);
+    setSelectedIds((prev) =>
+      prev.includes(idStr) ? prev.filter((item) => item !== idStr) : [...prev, idStr],
+    );
+  };
+
+  const handleCreateNew = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newNameAr.trim()) {
+      setNewError('يرجى إدخال اسم العنصر أو السند.');
+      return;
+    }
+    setCreatingNew(true);
+    setNewError(null);
+    try {
+      const nameAr = newNameAr.trim();
+      // Student and counselor supports are files (url + type); procedures and directions are named only.
+      const withFile = { nameAr, url: newUrl.trim() || undefined, fileType: newFileType || 'PDF' };
+      const created =
+        category === 'student'
+          ? await diagnosisResourcesService.create('student', withFile)
+          : category === 'counselor'
+            ? await diagnosisResourcesService.create('counselor', withFile)
+            : await diagnosisResourcesService.create(category, { nameAr });
+
+      setItems((prev) => [created, ...prev]);
+      const createdIdStr = String(created.id);
+      setSelectedIds((prev) => (prev.includes(createdIdStr) ? prev : [...prev, createdIdStr]));
+      setNewlyCreated((prev) => [created, ...prev]);
+
+      setShowAddNew(false);
+      setNewNameAr('');
+      setNewUrl('');
+      setNewFileType('PDF');
+    } catch (err: unknown) {
+      setNewError(err instanceof Error ? err.message : 'فشل إنشاء السند الجديد.');
+    } finally {
+      setCreatingNew(false);
+    }
+  };
+
+  const handleConfirmSave = () => {
+    onConfirm(category, selectedIds, newlyCreated);
+    onClose();
+  };
+
   const filteredItems = items.filter((item) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.trim().toLowerCase();
@@ -274,7 +305,7 @@ export function DiagnosisResourceSelectionDialog({
           {/* Add New Item Form */}
           {showAddNew && (
             <form
-              onSubmit={onCreateNew}
+              onSubmit={handleCreateNew}
               className={`rounded-xl border p-4 space-y-3 ${colorStyles.formBorder}`}
             >
               <div className="flex items-center justify-between pb-1 border-b border-slate-200/50">
@@ -394,7 +425,7 @@ export function DiagnosisResourceSelectionDialog({
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          onChange={() => onToggleSelect(s.id)}
+                          onChange={() => handleToggleSelect(s.id)}
                           className={`size-4 rounded border-slate-300 ${colorStyles.checkText} cursor-pointer`}
                         />
                         <div className="space-y-0.5 min-w-0 flex-1">
@@ -458,7 +489,7 @@ export function DiagnosisResourceSelectionDialog({
             </button>
             <button
               type="button"
-              onClick={onConfirmSave}
+              onClick={handleConfirmSave}
               className="px-4 py-2 rounded-xl bg-[#1E435A] text-xs font-bold text-white hover:bg-[#163345] transition-colors shadow-xs cursor-pointer"
             >
               تأكيد الإضافة للمقابلة

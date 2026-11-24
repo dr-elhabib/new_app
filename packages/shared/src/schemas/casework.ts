@@ -150,6 +150,8 @@ export const interviewCreateSchema = z.object({
   clientSubmissionId: z.string().uuid().nullable().optional(),
 });
 export type InterviewCreateInput = z.infer<typeof interviewCreateSchema>;
+/** What a client sends to `POST /interviews`: `kind` may be omitted (defaults to INDIVIDUAL). */
+export type InterviewCreateRequest = z.input<typeof interviewCreateSchema>;
 
 export const interviewActivityLogItemSchema = z.object({
   id: z.string(),
@@ -190,6 +192,8 @@ export const interviewConductSchema = z.object({
   activityLogs: z.array(interviewActivityLogItemSchema).optional(),
 });
 export type InterviewConductInput = z.infer<typeof interviewConductSchema>;
+/** What a client sends to `POST /interviews/:id/conduct`: `tickedSupportKeys` may be omitted. */
+export type InterviewConductRequest = z.input<typeof interviewConductSchema>;
 
 export const interviewStartSchema = z.object({});
 export type InterviewStartInput = z.infer<typeof interviewStartSchema>;
@@ -198,6 +202,8 @@ export const interviewEndSchema = z.object({
   openNewInterview: z.boolean().default(false),
 });
 export type InterviewEndInput = z.infer<typeof interviewEndSchema>;
+/** What a client sends to `POST /interviews/:id/end`: `openNewInterview` may be omitted. */
+export type InterviewEndRequest = z.input<typeof interviewEndSchema>;
 
 export const selectSupportsSchema = z.object({
   diagnosisId: z.number().int().positive(),
@@ -232,6 +238,7 @@ export interface InterviewView {
   studentId: number | null;
   groupId: number | null;
   parentId?: number | null;
+  withParent?: boolean;
   scheduledAt: string | null;
   conductedAt: string | null;
   status: InterviewStatus;
@@ -285,6 +292,8 @@ export const followUpCreateSchema = z.object({
   { path: ['studentId'], message: 'Provide studentId for INDIVIDUAL or groupId for GROUP, not both' },
 );
 export type FollowUpCreateInput = z.infer<typeof followUpCreateSchema>;
+/** What a client sends to `POST /follow-ups`: fields with defaults (`kind`, `titleAr`) may be omitted. */
+export type FollowUpCreateRequest = z.input<typeof followUpCreateSchema>;
 
 export const followUpCloseSchema = z.object({
   status: z.enum(['RESOLVED', 'REFERRED']),
@@ -384,3 +393,11 @@ export const interviewSubmitSchema = interviewConductSchema.extend({
   diagnosisId: z.number().int().positive().nullable().optional(),
 }).refine((v) => v.interviewId || v.studentId, { path: ['studentId'], message: 'REQUIRED' });
 export type InterviewSubmitInput = z.infer<typeof interviewSubmitSchema>;
+
+/** Accept an adviser suggestion by admin (`POST /admin/diagnoses/supports/:id/accept`). */
+export const acceptSuggestionSchema = z
+  .object({
+    diagnosisId: z.number().int().positive().optional(),
+  })
+  .default({});
+export type AcceptSuggestionInput = z.infer<typeof acceptSuggestionSchema>;

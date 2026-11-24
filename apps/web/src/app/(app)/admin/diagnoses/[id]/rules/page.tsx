@@ -14,7 +14,8 @@ import {
 import { ConditionEditor } from '@/components/analyses/ConditionEditor';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
+import { adminDiagnosesService } from '@/services/admin-diagnoses.service';
+import { analysisRulesService } from '@/services/analysis-rules.service';
 
 const ANALYSES = [{ value: 'PAST_SCHOOLING', label: 'الماضي الدراسي' }];
 const SCHOOL_TYPES = [
@@ -55,15 +56,14 @@ export default function DiagnosisRulesPage() {
   const [targetFilter, setTargetFilter] = useState<string>('ALL');
 
   const load = useCallback(() => {
-    apiFetch<DiagnosisView>(`/admin/diagnoses/${diagnosisId}`)
+    // The diagnosis only titles the page; the rules list below still loads without it.
+    adminDiagnosesService
+      .get(diagnosisId)
       .then(setDiagnosis)
       .catch(() => undefined);
 
-    const params = new URLSearchParams({ diagnosisId: String(diagnosisId) });
-    if (targetFilter !== 'ALL') params.set('target', targetFilter);
-    if (searchQuery.trim()) params.set('q', searchQuery.trim());
-
-    apiFetch<AnalysisRuleView[]>(`/admin/analysis-rules?${params.toString()}`)
+    analysisRulesService
+      .list({ diagnosisId, target: targetFilter, q: searchQuery })
       .then(setRules)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
@@ -72,7 +72,8 @@ export default function DiagnosisRulesPage() {
 
   useEffect(() => {
     load();
-    apiFetch<Array<{ code: string; nameAr: string }>>('/admin/analysis-rules/subjects')
+    analysisRulesService
+      .subjects()
       .then(setSubjects)
       .catch(() => undefined);
   }, [load]);
@@ -81,10 +82,8 @@ export default function DiagnosisRulesPage() {
   useEffect(() => {
     if (!draft) return;
     const timer = setTimeout(() => {
-      apiFetch<{ textAr: string }>('/admin/analysis-rules/preview', {
-        method: 'POST',
-        body: JSON.stringify(draft),
-      })
+      analysisRulesService
+        .preview(draft)
         .then((r) => setPreview(r.textAr))
         .catch(() => setPreview('شرط غير صالح: تحقق من الحدود.'));
     }, 300);
@@ -95,10 +94,11 @@ export default function DiagnosisRulesPage() {
     e.preventDefault();
     if (!draft) return;
     try {
-      await apiFetch(editingId ? `/admin/analysis-rules/${editingId}` : '/admin/analysis-rules', {
-        method: editingId ? 'PUT' : 'POST',
-        body: JSON.stringify(draft),
-      });
+      if (editingId) {
+        await analysisRulesService.update(editingId, draft);
+      } else {
+        await analysisRulesService.create(draft);
+      }
       setDraft(null);
       setEditingId(null);
       setMsg({ type: 'ok', text: 'حُفظ الشرط.' });
@@ -124,7 +124,7 @@ export default function DiagnosisRulesPage() {
   const handleArchive = async () => {
     if (archiveRuleId === null) return;
     try {
-      await apiFetch(`/admin/analysis-rules/${archiveRuleId}/archive`, { method: 'POST' });
+      await analysisRulesService.archive(archiveRuleId);
       setArchiveRuleId(null);
       setMsg({ type: 'ok', text: 'تمت أرشفة الشرط بنجاح.' });
       load();

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { SchoolType } from '../domain/enums';
-import { schoolingSystemSchema, type SchoolingSystem } from '../schemas/students';
+import { schoolingSystemSchema } from '../schemas/students';
 import { normalizeArabic } from '../text/normalize';
 import { parseExcelDate } from '../text/parse';
 import type { ImportColumn, ImportDefinition } from './types';

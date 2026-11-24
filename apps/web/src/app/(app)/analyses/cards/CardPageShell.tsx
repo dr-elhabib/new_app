@@ -6,7 +6,7 @@ import { Clock, RefreshCw } from 'lucide-react';
 import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { Skeleton } from '@/components/ui/skeleton';
-import { apiFetch } from '@/lib/api';
+import { analysesService } from '@/services/analyses.service';
 import { cn } from '@/lib/utils';
 
 export interface CardPageShellProps {
@@ -23,7 +23,8 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
 
   const loadData = () => {
     setLoading(true);
-    apiFetch<CardSnapshotResponse>('/analyses/cards')
+    analysesService
+      .cards()
       .then((res) => {
         setData(res);
         setLoading(false);
@@ -42,10 +43,7 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
     setComputing(true);
     setError(null);
     try {
-      const res = await apiFetch<CardSnapshotResponse>('/analyses/cards/compute', {
-        method: 'POST',
-      });
-      setData(res);
+      setData(await analysesService.computeCards());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر حساب بطاقات التحليل');
     } finally {

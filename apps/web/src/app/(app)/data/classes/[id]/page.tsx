@@ -19,7 +19,7 @@ import {
 } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { SlotGrid } from '@/components/SlotGrid';
-import { apiFetch } from '@/lib/api';
+import { classesService } from '@/services/classes.service';
 
 export default function ClassDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams =
@@ -36,7 +36,8 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
 
   const loadClass = () => {
     setLoading(true);
-    apiFetch<ClassDetail>(`/classes/${classId}`)
+    classesService
+      .getById(classId)
       .then((data) => {
         setCls(data);
         setBreakSlots(data.breakSlots || []);
@@ -61,10 +62,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
       const payload: PatchClassInput = {
         breakSlots,
       };
-      const updated = await apiFetch<ClassDetail>(`/classes/${classId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      });
+      const updated = await classesService.patch(classId, payload);
       setCls(updated);
       setBreakSlots(updated.breakSlots || []);
       setMsg({ type: 'ok', text: 'تم حفظ فترات الراحة الأسبوعية للقسم بنجاح.' });

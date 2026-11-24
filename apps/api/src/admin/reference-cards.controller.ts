@@ -20,6 +20,7 @@ import {
   type PublishCardInput,
   type PublishReport,
   type ReferenceCardDto,
+  type SchoolTypeOrAll,
   updateCardSchema,
   type UpdateCardInput,
   UserRole,
@@ -53,7 +54,7 @@ export class ReferenceCardsController {
     const code = await this.cardsService.generateNextCode({
       categoryId: categoryId ? parseInt(categoryId, 10) : undefined,
       category,
-      audience: audience as any,
+      audience: audience as SchoolTypeOrAll,
     });
     return { code };
   }

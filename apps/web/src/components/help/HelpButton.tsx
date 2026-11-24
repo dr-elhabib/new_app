@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { apiFetch } from '@/lib/api';
+import { helpService } from '@/services/help.service';
 import { Markdown } from './Markdown';
 
 /** "؟" in the header: opens the article of the current page in a side drawer. */
@@ -45,7 +45,8 @@ export function HelpButton({
 
   useEffect(() => {
     if (!open || !screenKey || article) return;
-    apiFetch<HelpArticleView>(`/help?screenKey=${encodeURIComponent(screenKey)}`)
+    helpService
+      .forScreen(screenKey)
       .then(setArticle)
       .catch(() => setError(true));
   }, [open, screenKey, article]);

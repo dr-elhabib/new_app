@@ -4,10 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, GraduationCap, Stethoscope, Users } from 'lucide-react';
 import {
-  type CardSnapshotResponse,
   type Finding,
-  type GroupView,
-  type InterviewView,
   type PastSchoolingResponse,
   readinessBlocks,
   RULE_TARGET_AR,
@@ -18,7 +15,7 @@ import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooNotebook, type OdooNotebookTab } from '@/components/odoo/layout';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooStatButton } from '@/components/odoo/inputs';
-import { apiFetch } from '@/lib/api';
+import { analysesService } from '@/services/analyses.service';
 
 const TABS: RuleTarget[] = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'SUBJECT', 'PROFESSOR'];
 
@@ -40,9 +37,7 @@ export default function PastSchoolingPage() {
   const handleComputeCards = async () => {
     setComputing(true);
     try {
-      const res = await apiFetch<CardSnapshotResponse>('/analyses/cards/compute', {
-        method: 'POST',
-      });
+      const res = await analysesService.computeCards();
       const timeStr = res.computedAt ? new Date(res.computedAt).toLocaleTimeString('ar-DZ') : '';
       setMsg({
         type: 'ok',
@@ -56,13 +51,9 @@ export default function PastSchoolingPage() {
   };
 
   const load = useCallback((execute = false) => {
-    const params = new URLSearchParams();
-    if (searchQuery.trim()) params.set('q', searchQuery.trim());
-    if (execute) params.set('run', 'true');
-    const qs = params.toString() ? `?${params.toString()}` : '';
-
     if (execute) setRunning(true);
-    apiFetch<PastSchoolingResponse>(`/analyses/past-schooling${qs}`)
+    analysesService
+      .pastSchooling({ q: searchQuery, run: execute })
       .then(setData)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
@@ -96,10 +87,7 @@ export default function PastSchoolingPage() {
 
   const createGroup = async (ruleId: number) => {
     try {
-      const g = await apiFetch<GroupView>('/analyses/past-schooling/groups', {
-        method: 'POST',
-        body: JSON.stringify({ ruleId }),
-      });
+      const g = await analysesService.groupFromRule({ ruleId });
       router.push(`/casework/groups/${g.id}`);
     } catch (e: unknown) {
       setMsg({ type: 'err', text: e instanceof Error ? e.message : 'تعذّر إنشاء الفوج.' });
@@ -108,10 +96,7 @@ export default function PastSchoolingPage() {
 
   const planInterview = async (ruleId: number, studentId: number) => {
     try {
-      const iv = await apiFetch<InterviewView>('/analyses/past-schooling/interviews', {
-        method: 'POST',
-        body: JSON.stringify({ ruleId, studentId }),
-      });
+      const iv = await analysesService.interviewFromRule({ ruleId, studentId });
       router.push(`/casework/interviews/${iv.id}`);
     } catch (e: unknown) {
       setMsg({ type: 'err', text: e instanceof Error ? e.message : 'تعذّر تخطيط المقابلة.' });

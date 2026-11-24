@@ -48,6 +48,10 @@ export const pastSchoolingInterviewSchema = z.object({
   ruleId: z.number().int().positive(),
   studentId: z.number().int().positive(),
 });
+/** Body of `POST /analyses/past-schooling/groups`: turn a rule's findings into a group. */
+export type PastSchoolingGroupInput = z.infer<typeof pastSchoolingGroupSchema>;
+/** Body of `POST /analyses/past-schooling/interviews`: plan an interview for one finding. */
+export type PastSchoolingInterviewInput = z.infer<typeof pastSchoolingInterviewSchema>;
 
 export interface PastSchoolingResponse {
   readiness: import('../domain/past-schooling/readiness').ReadinessItem[];

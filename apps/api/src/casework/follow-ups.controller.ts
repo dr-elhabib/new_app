@@ -52,6 +52,12 @@ export class FollowUpsController {
     return this.followUps.create(scope, body);
   }
 
+  @Get(':id')
+  @AllowPreviousYear()
+  get(@Scope() scope: OwnerScope, @Param('id', ParseIntPipe) id: number): Promise<FollowUpRow> {
+    return this.followUps.get(scope, id);
+  }
+
   @Get(':id/timeline')
   @AllowPreviousYear()
   timeline(

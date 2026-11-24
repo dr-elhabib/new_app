@@ -2,6 +2,7 @@
 
 import { ErrorCode, errorMessagesAr } from '@oriachad/shared';
 import { useEffect } from 'react';
+import { telemetryService } from '@/services/telemetry.service';
 
 export default function GlobalError({
   error,
@@ -11,20 +12,10 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Send unhandled client error to telemetry endpoint
-    fetch('/api/client-errors', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-oriachad': '1',
-      },
-      body: JSON.stringify({
-        message: error.message,
-        stack: error.stack,
-        route: typeof window !== 'undefined' ? window.location.pathname : undefined,
-      }),
-    }).catch(() => {
-      // Ignore background reporting errors
+    telemetryService.reportClientError({
+      message: error.message,
+      stack: error.stack,
+      route: typeof window !== 'undefined' ? window.location.pathname : undefined,
     });
   }, [error]);
 

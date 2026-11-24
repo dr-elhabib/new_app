@@ -11,6 +11,8 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  acceptSuggestionSchema,
+  type AcceptSuggestionInput,
   type AdviserSupportDto,
   type AuthPrincipal,
   createDiagnosisSchema,
@@ -81,9 +83,9 @@ export class AdminDiagnosesController {
   async acceptSuggestion(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: AuthPrincipal,
-    @Body('diagnosisId') diagnosisId?: number,
+    @Body(new ZodValidationPipe(acceptSuggestionSchema)) body: AcceptSuggestionInput,
   ): Promise<void> {
-    await this.diagnosesService.adminAcceptSuggestion(id, diagnosisId, user.userId);
+    await this.diagnosesService.adminAcceptSuggestion(id, body?.diagnosisId, user.userId);
   }
 
   @Post('supports/:id/decline')

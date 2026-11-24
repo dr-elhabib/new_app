@@ -10,20 +10,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { apiFetch } from '@/lib/api';
+import type { SchoolYearDto } from '@oriachad/shared';
 import { getSelectedYearId, setSelectedYearId } from '@/lib/session';
-
-interface Year {
-  id: number;
-  label: string;
-}
+import { schoolYearsService } from '@/services/school-years.service';
 
 export function YearSelector({ currentYearId }: { currentYearId: number | null }) {
-  const [years, setYears] = useState<Year[]>([]);
+  const [years, setYears] = useState<SchoolYearDto[]>([]);
   const selected = getSelectedYearId() ?? currentYearId;
 
   useEffect(() => {
-    apiFetch<Year[]>('/school-years')
+    schoolYearsService
+      .listPublished()
       .then(setYears)
       .catch(() => setYears([]));
   }, []);

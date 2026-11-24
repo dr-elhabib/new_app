@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import type { FollowUpRow, InterviewView, TimelineEntry } from '@oriachad/shared';
+import type { FollowUpRow, TimelineEntry } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
 import { Chatter, type ChatterActivity } from '@/components/odoo/Chatter';
 import { OdooStatusbar, type OdooStatusbarStage } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { Label } from '@/components/ui/label';
-import { apiFetch } from '@/lib/api';
+import { followUpsService } from '@/services/follow-ups.service';
 
 const OUTCOME_AR: Record<string, string> = {
   RESOLVED: 'حُلّت',
@@ -83,39 +83,27 @@ export default function FollowUpDetailPage() {
   const [status, setStatus] = useState<'RESOLVED' | 'REFERRED'>('RESOLVED');
   const [summary, setSummary] = useState('');
 
+  const followUpId = Number(id);
+
   const load = useCallback(() => {
-    const handleResponse = (res: unknown) => {
-      const list = Array.isArray(res) ? res : ((res as { items?: FollowUpRow[] })?.items ?? []);
-      return list.find((r: FollowUpRow) => r.id === Number(id)) ?? null;
-    };
+    // A follow-up that isn't found (or isn't the caller's) leaves `row` empty, as before;
+    // a real load failure still surfaces through the timeline request below.
+    followUpsService
+      .getById(followUpId)
+      .then(setRow)
+      .catch(() => undefined);
 
-    apiFetch<unknown>('/follow-ups')
-      .then((res) => {
-        const found = handleResponse(res);
-        if (found) {
-          setRow(found);
-        } else {
-          apiFetch<unknown>('/follow-ups?limit=100')
-            .then((r2) => setRow(handleResponse(r2)))
-            .catch(() => undefined);
-        }
-      })
-      .catch(() => {
-        apiFetch<unknown>('/follow-ups?limit=100')
-          .then((r2) => setRow(handleResponse(r2)))
-          .catch(() => undefined);
-      });
-
-    apiFetch<TimelineEntry[]>(`/follow-ups/${id}/timeline`)
+    followUpsService
+      .timeline(followUpId)
       .then(setTimeline)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'فشل التحميل.'));
-  }, [id]);
+  }, [followUpId]);
 
   useEffect(load, [load]);
 
   const newInterview = async () => {
     try {
-      const iv = await apiFetch<InterviewView>(`/follow-ups/${id}/interviews`, { method: 'POST' });
+      const iv = await followUpsService.newInterview(followUpId);
       router.push(`/casework/interviews/${iv.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'تعذّر إنشاء المقابلة.');
@@ -124,10 +112,7 @@ export default function FollowUpDetailPage() {
 
   const handleCloseConfirm = async () => {
     try {
-      await apiFetch(`/follow-ups/${id}/close`, {
-        method: 'POST',
-        body: JSON.stringify({ status, closeSummary: summary }),
-      });
+      await followUpsService.close(followUpId, { status, closeSummary: summary });
       setClosing(false);
       setSummary('');
       load();

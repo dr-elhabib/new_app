@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   type HolidayInput,
+  type SchoolYearAdminView,
   schoolYearInputSchema,
   type SchoolYearInput,
   type TermInput,
@@ -12,37 +13,11 @@ import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooEmptyState, OdooInput } from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { ApiClientError, apiFetch } from '@/lib/api';
+import { ApiClientError } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
+import { adminSchoolYearsService } from '@/services/admin-school-years.service';
 
-interface TermRecord {
-  id: number;
-  schoolYearId: number;
-  term: 'T1' | 'T2' | 'T3';
-  startsOn: string;
-  endsOn: string;
-  examStartsOn: string | null;
-  examEndsOn: string | null;
-}
-
-interface HolidayRecord {
-  id: number;
-  schoolYearId: number;
-  label: string;
-  startsOn: string;
-  endsOn: string;
-}
-
-interface SchoolYearRow {
-  id: number;
-  label: string;
-  order: number;
-  startsOn: string;
-  endsOn: string;
-  published: boolean;
-  terms: TermRecord[];
-  holidays: HolidayRecord[];
-}
+type SchoolYearRow = SchoolYearAdminView;
 
 type SchoolYearListItem = Omit<SchoolYearRow, 'id'> & { id: string };
 
@@ -86,16 +61,19 @@ export default function AdminSchoolYearsPage() {
   const loadYears = () => {
     setLoading(true);
     setError(null);
-    const params = new URLSearchParams();
-    if (statusFilter !== 'ALL') params.set('status', statusFilter);
-    if (search.trim()) params.set('q', search.trim());
-    if (sortBy) params.set('sortBy', sortBy);
-    if (sortOrder) params.set('sortOrder', sortOrder);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-
-    apiFetch<SchoolYearRow[]>(`/admin/school-years${qs}`)
+    adminSchoolYearsService
+      .list({
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        q: search,
+        sortBy,
+        sortOrder,
+      })
       .then(setYears)
-      .catch((err) => setError(err.message || 'فشل تحميل السنوات الدراسية'))
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error && err.message ? err.message : 'فشل تحميل السنوات الدراسية',
+        ),
+      )
       .finally(() => setLoading(false));
   };
 
@@ -206,15 +184,9 @@ export default function AdminSchoolYearsPage() {
 
     try {
       if (editingId) {
-        await apiFetch(`/admin/school-years/${editingId}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
+        await adminSchoolYearsService.update(editingId, payload);
       } else {
-        await apiFetch('/admin/school-years', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        await adminSchoolYearsService.create(payload);
       }
       setModalOpen(false);
       loadYears();
@@ -252,9 +224,7 @@ export default function AdminSchoolYearsPage() {
     if (!publishingId) return;
     setPublishing(true);
     try {
-      await apiFetch(`/admin/school-years/${publishingId}/publish`, {
-        method: 'POST',
-      });
+      await adminSchoolYearsService.publish(publishingId);
       setPublishingId(null);
       loadYears();
     } catch (err: unknown) {

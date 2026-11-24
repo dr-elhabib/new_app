@@ -18,17 +18,16 @@ import {
   type TcCategoryDto,
   TimeType,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
+import { adminCardsService } from '@/services/admin-cards.service';
+import { adminDiagnosesService } from '@/services/admin-diagnoses.service';
+import { cardLookupsService } from '@/services/card-lookups.service';
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
   Clock,
   Compass,
   Eye,
-  FileText,
   Infinity as InfinityIcon,
-  Layers,
   ListTree,
   RotateCcw,
   Save,
@@ -143,7 +142,6 @@ export default function CardEditorPage() {
   const [feedback, setFeedback] = useState('');
   const [image, setImage] = useState('');
   const [version, setVersion] = useState(1);
-  const [publishedVersion, setPublishedVersion] = useState<number | null>(null);
 
   // Tab State
   const [activeTab, setActiveTab] = useState<'steps' | 'lookups' | 'materials'>('steps');
@@ -167,15 +165,16 @@ export default function CardEditorPage() {
   // Load existing card and all lookups
   useEffect(() => {
     setLoading(true);
+    // Lookups degrade to empty lists so the editor still opens; only the card itself is required.
     Promise.all([
-      apiFetch<TcCategoryDto[]>('/admin/tc-categories').catch(() => []),
-      apiFetch<AudienceDto[]>('/admin/audiences').catch(() => []),
-      apiFetch<GeneralObjectiveDto[]>('/admin/general-objectives').catch(() => []),
-      apiFetch<HumanToolDto[]>('/admin/human-tools').catch(() => []),
-      apiFetch<DiagnosisView[]>('/admin/diagnoses').catch(() => []),
-      apiFetch<OfficialTextDto[]>('/admin/official-texts').catch(() => []),
-      !isNew ? apiFetch<ReferenceCardDto>(`/admin/cards/${idParam}`) : Promise.resolve(null),
-      apiFetch<ReferenceCardDto[]>('/admin/cards').catch(() => []),
+      cardLookupsService.list('tc-categories').catch((): TcCategoryDto[] => []),
+      cardLookupsService.list('audiences').catch((): AudienceDto[] => []),
+      cardLookupsService.list('general-objectives').catch((): GeneralObjectiveDto[] => []),
+      cardLookupsService.list('human-tools').catch((): HumanToolDto[] => []),
+      adminDiagnosesService.list().catch((): DiagnosisView[] => []),
+      cardLookupsService.list('official-texts').catch((): OfficialTextDto[] => []),
+      !isNew ? adminCardsService.get(Number(idParam)) : Promise.resolve(null),
+      adminCardsService.list().catch((): ReferenceCardDto[] => []),
     ])
       .then(([cats, auds, objs, tools, diags, texts, card, allCards]) => {
         setCategories(cats);
@@ -184,7 +183,7 @@ export default function CardEditorPage() {
         setHumanToolsList(tools);
         setDiagnosesList(diags);
         setOfficialTextsList(texts);
-        const codes = Array.isArray(allCards) ? allCards.map((c) => c.code).filter(Boolean) : [];
+        const codes = allCards.map((c) => c.code).filter(Boolean);
         setExistingCodes(codes);
 
         if (card) {
@@ -200,7 +199,6 @@ export default function CardEditorPage() {
           setRunMonth(card.runMonth ?? null);
           setRunWeek(card.runWeek ?? null);
           setVersion(card.version);
-          setPublishedVersion(card.publishedVersion);
           setSteps(
             card.steps.map((s) => ({
               position: s.position,
@@ -223,10 +221,8 @@ export default function CardEditorPage() {
             setCategoryId(defaultCat.id);
             setCategory(defaultCat.nameAr);
           }
-          const params = new URLSearchParams();
-          if (defaultCat?.id) params.set('categoryId', String(defaultCat.id));
-          params.set('audience', SchoolType.SECONDARY);
-          apiFetch<{ code: string }>(`/admin/cards/next-code?${params.toString()}`)
+          adminCardsService
+            .nextCode({ categoryId: defaultCat?.id, audience: SchoolType.SECONDARY })
             .then((res) => {
               if (res?.code) setCode(res.code);
             })
@@ -245,10 +241,7 @@ export default function CardEditorPage() {
 
   const fetchNextCode = async (catId?: number | null, aud?: SchoolTypeOrAll) => {
     try {
-      const params = new URLSearchParams();
-      if (catId) params.set('categoryId', String(catId));
-      if (aud) params.set('audience', String(aud));
-      const res = await apiFetch<{ code: string }>(`/admin/cards/next-code?${params.toString()}`);
+      const res = await adminCardsService.nextCode({ categoryId: catId, audience: aud });
       if (res?.code) {
         setCode(res.code);
       }
@@ -396,15 +389,9 @@ export default function CardEditorPage() {
       };
 
       if (isNew) {
-        await apiFetch('/admin/cards', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        await adminCardsService.create(payload);
       } else {
-        await apiFetch(`/admin/cards/${idParam}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
+        await adminCardsService.update(Number(idParam), payload);
       }
 
       router.push('/admin/cards');
@@ -434,6 +421,16 @@ export default function CardEditorPage() {
   if (isMaterialsDone) completionPercentage += 20;
 
   const selectedCategoryObj = categories.find((c) => c.id === categoryId);
+
+  // Don't render the editor until the card and its lookups are loaded: an empty form with a
+  // live Save button could otherwise overwrite the reference card with blank fields.
+  if (loading) {
+    return (
+      <div role="status" className="p-12 text-center text-sm text-muted-foreground">
+        جاري تحميل البطاقة…
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-12">
@@ -1274,7 +1271,7 @@ export default function CardEditorPage() {
                             {selectedObjectiveIds.length} محددة
                           </span>
                         </div>
-                        <SearchSelection<GeneralObjectiveDto>
+                        <SearchSelection<GeneralObjectiveDto, 'multiple'>
                           mode="multiple"
                           variant="dropdown"
                           maxVisibleTags={3}
@@ -1328,7 +1325,7 @@ export default function CardEditorPage() {
                                       الأهداف الفرعية ({subs.length}):
                                     </div>
                                     <ul className="list-disc list-inside space-y-1 text-xs text-muted-foreground">
-                                      {subs.map((sub: any) => (
+                                      {subs.map((sub) => (
                                         <li key={sub.id} className="leading-snug text-foreground">
                                           {sub.contentAr}
                                         </li>

@@ -3,18 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type SchoolType, signupSchema } from '@oriachad/shared';
+import { type EstablishmentOption, signupSchema } from '@oriachad/shared';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { apiFetch } from '@/lib/api';
-
-interface EstablishmentOption {
-  id: number;
-  name: string;
-  schoolType: SchoolType;
-}
+import { authService } from '@/services/auth.service';
+import { establishmentsService } from '@/services/establishments.service';
 
 const selectClass =
   'h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
@@ -43,7 +38,8 @@ export default function SignupPage() {
   }, [error]);
 
   useEffect(() => {
-    apiFetch<string[]>('/establishments/wilayas')
+    establishmentsService
+      .wilayas()
       .then(setWilayas)
       .catch(() => {});
   }, []);
@@ -54,7 +50,8 @@ export default function SignupPage() {
       setSelectedCommune('');
       return;
     }
-    apiFetch<string[]>(`/establishments/communes?wilaya=${encodeURIComponent(selectedWilaya)}`)
+    establishmentsService
+      .communes(selectedWilaya)
       .then(setCommunes)
       .catch(() => {});
     setSelectedCommune('');
@@ -68,9 +65,8 @@ export default function SignupPage() {
       setSelectedEstablishmentId(null);
       return;
     }
-    apiFetch<EstablishmentOption[]>(
-      `/establishments?wilaya=${encodeURIComponent(selectedWilaya)}&commune=${encodeURIComponent(selectedCommune)}`,
-    )
+    establishmentsService
+      .list(selectedWilaya, selectedCommune)
       .then(setEstablishments)
       .catch(() => {});
     setSelectedEstablishmentId(null);
@@ -104,10 +100,7 @@ export default function SignupPage() {
 
     setLoading(true);
     try {
-      await apiFetch('/auth/sign-up', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
+      await authService.signUp(payload);
       router.push('/pending');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل التسجيل');

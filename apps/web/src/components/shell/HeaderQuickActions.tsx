@@ -1,6 +1,6 @@
 'use client';
 
-import { type ProgramItemView, type TodayView } from '@oriachad/shared';
+import { type ProgramItemView } from '@oriachad/shared';
 import {
   BookOpen,
   Building2,
@@ -25,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { apiFetch } from '@/lib/api';
+import { dashboardService } from '@/services/dashboard.service';
 
 export function HeaderQuickActions() {
   const [tasks, setTasks] = useState<ProgramItemView[]>([]);
@@ -34,7 +34,8 @@ export function HeaderQuickActions() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    apiFetch<TodayView>('/dashboard/today')
+    dashboardService
+      .today()
       .then((data) => {
         if (active && data?.tasksThisWeek) {
           setTasks(data.tasksThisWeek);

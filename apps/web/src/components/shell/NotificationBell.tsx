@@ -3,6 +3,7 @@
 import { notificationTextAr, type StoredNotification } from '@oriachad/shared';
 import { Bell, BellOff, CheckCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notificationsService } from '@/services/notifications.service';
 
 export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -16,11 +17,8 @@ export function NotificationBell() {
       return;
     }
     try {
-      const res = await fetch('/api/notifications/unread-count');
-      if (res.ok) {
-        const data = (await res.json()) as { count: number };
-        setUnreadCount(data.count);
-      }
+      const data = await notificationsService.unreadCount();
+      setUnreadCount(data.count);
     } catch {
       // ignore network errors during background polling
     }
@@ -29,11 +27,7 @@ export function NotificationBell() {
   const fetchList = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/notifications?limit=10');
-      if (res.ok) {
-        const data = (await res.json()) as StoredNotification[];
-        setNotifications(data);
-      }
+      setNotifications(await notificationsService.list(10));
     } catch {
       // ignore
     } finally {
@@ -79,10 +73,7 @@ export function NotificationBell() {
 
   const markRead = async (id: number) => {
     try {
-      await fetch(`/api/notifications/${id}/read`, {
-        method: 'POST',
-        headers: { 'x-oriachad': '1' },
-      });
+      await notificationsService.markRead(id);
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)),
       );
@@ -94,10 +85,7 @@ export function NotificationBell() {
 
   const markAllRead = async () => {
     try {
-      await fetch('/api/notifications/read-all', {
-        method: 'POST',
-        headers: { 'x-oriachad': '1' },
-      });
+      await notificationsService.markAllRead();
       setNotifications((prev) =>
         prev.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })),
       );

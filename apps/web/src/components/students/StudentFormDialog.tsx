@@ -19,8 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
 import { computeAgeYears } from '@/lib/age';
-import { apiFetch } from '@/lib/api';
-import { getSelectedYearId } from '@/lib/session';
+import { studentsService } from '@/services/students.service';
 
 export interface StudentFormDialogProps {
   open: boolean;
@@ -157,7 +156,6 @@ export function StudentFormDialog({
     } else {
       resetFields();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, initialData, classes]);
 
   /** Validate fields; returns the payload or null (and sets errorMsg) when invalid. */
@@ -208,12 +206,9 @@ export function StudentFormDialog({
 
   const persist = async (payload: NonNullable<ReturnType<typeof buildPayload>>) => {
     if (mode === 'create') {
-      await apiFetch('/students', { method: 'POST', body: JSON.stringify(payload) });
+      await studentsService.create(payload);
     } else if (initialData?.id) {
-      await apiFetch(`/students/${initialData.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      });
+      await studentsService.update(initialData.id, payload);
     }
   };
 

@@ -1,19 +1,17 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import type { ImportReport } from '@oriachad/shared';
+import {
+  importCheckSchema,
+  type ImportCheckInput,
+  importCommitSchema,
+  type ImportCommitInput,
+  type ImportReport,
+} from '@oriachad/shared';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ImportsService } from './imports.service';
 
-export interface CheckImportDto {
-  fileId: number;
-  options?: unknown;
-}
-
-export interface CommitImportDto {
-  fileId: number;
-  skipRows?: number[];
-  options?: unknown;
-}
+export type { ImportCheckInput as CheckImportDto, ImportCommitInput as CommitImportDto };
 
 @Controller('imports')
 export class ImportsController {
@@ -26,7 +24,7 @@ export class ImportsController {
   async check(
     @Scope() scope: OwnerScope,
     @Param('kind') kind: string,
-    @Body() body: CheckImportDto,
+    @Body(new ZodValidationPipe(importCheckSchema)) body: ImportCheckInput,
   ): Promise<ImportReport<unknown>> {
     return this.imports.check(scope, kind, body.fileId, body.options);
   }
@@ -38,7 +36,7 @@ export class ImportsController {
   async commit(
     @Scope() scope: OwnerScope,
     @Param('kind') kind: string,
-    @Body() body: CommitImportDto,
+    @Body(new ZodValidationPipe(importCommitSchema)) body: ImportCommitInput,
   ): Promise<{ batchId: number; committed: number }> {
     return this.imports.commit(scope, kind, body.fileId, body.skipRows ?? [], body.options);
   }

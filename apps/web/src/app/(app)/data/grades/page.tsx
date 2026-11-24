@@ -3,18 +3,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, FileSpreadsheet, Table2 } from 'lucide-react';
-import { type ClassCompleteness, type GradeTerm, Term, formatClassCodeAr } from '@oriachad/shared';
+import {
+  type ClassCompleteness,
+  type GradeCompletenessView,
+  type GradeTerm,
+  Term,
+  formatClassCodeAr,
+} from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooStatusbar, type OdooStatusbarStage, OdooProgressBar } from '@/components/odoo/inputs';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
-
-interface CompletenessResponse {
-  locked: boolean;
-  classes: Array<ClassCompleteness & { classCode: string }>;
-}
+import { gradesService } from '@/services/grades.service';
 
 type ClassCompletenessItem = ClassCompleteness & { classCode: string; id: string };
 
@@ -25,7 +26,7 @@ const LOCK_STAGES: OdooStatusbarStage[] = [
 
 export default function GradesCompletenessPage() {
   const [selectedTerm, setSelectedTerm] = useState<GradeTerm>(Term.T1);
-  const [data, setData] = useState<CompletenessResponse | null>(null);
+  const [data, setData] = useState<GradeCompletenessView | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -39,11 +40,12 @@ export default function GradesCompletenessPage() {
   const loadData = useCallback(() => {
     setLoading(true);
     setMsg(null);
-    const params = new URLSearchParams({ term: selectedTerm });
-    if (statusFilter !== 'ALL') params.set('status', statusFilter);
-    if (searchQuery.trim()) params.set('q', searchQuery.trim());
-
-    apiFetch<CompletenessResponse>(`/grades/completeness?${params.toString()}`)
+    gradesService
+      .completeness({
+        term: selectedTerm,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        q: searchQuery,
+      })
       .then((res) => setData(res))
       .catch((err: unknown) => {
         setMsg({
@@ -62,10 +64,7 @@ export default function GradesCompletenessPage() {
     setActionLoading(true);
     setMsg(null);
     try {
-      await apiFetch('/grades/lock', {
-        method: 'POST',
-        body: JSON.stringify({ term: selectedTerm }),
-      });
+      await gradesService.lockTerm({ term: selectedTerm });
       setMsg({ type: 'ok', text: `تم اعتماد علامات ${selectedTerm} بنجاح وقفل التعديل.` });
       setShowLockConfirm(false);
       loadData();
@@ -84,10 +83,7 @@ export default function GradesCompletenessPage() {
     setActionLoading(true);
     setMsg(null);
     try {
-      await apiFetch('/grades/unlock', {
-        method: 'POST',
-        body: JSON.stringify({ term: selectedTerm }),
-      });
+      await gradesService.unlockTerm({ term: selectedTerm });
       setMsg({
         type: 'ok',
         text: 'تم إلغاء اعتماد الفصل.',

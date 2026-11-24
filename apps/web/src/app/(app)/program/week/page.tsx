@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  type AutoFillReport,
   PERIOD_TIMES,
   type Period,
   schoolWeekOf,
@@ -15,8 +14,9 @@ import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooCalendarView, type OdooCalendarEvent } from '@/components/odoo/views';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { apiFetch } from '@/lib/api';
 import { getSelectedYearId, useSession } from '@/lib/session';
+import { programService } from '@/services/program.service';
+import { schoolYearsService } from '@/services/school-years.service';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 
 const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
@@ -36,7 +36,8 @@ export default function WeekProgramPage() {
   // Start on the school week that contains today.
   useEffect(() => {
     if (!yearId || week !== null) return;
-    apiFetch<Array<{ id: number; startsOn: string }>>('/school-years')
+    schoolYearsService
+      .listPublished()
       .then((ys) => {
         const y = ys.find((x) => x.id === yearId);
         setWeek(y ? Math.max(1, schoolWeekOf(todayInAlgiers(), y.startsOn)) : 1);
@@ -46,7 +47,8 @@ export default function WeekProgramPage() {
 
   const load = useCallback(() => {
     if (week === null) return;
-    apiFetch<WeekView>(`/program/week/${week}`)
+    programService
+      .week(week)
       .then(setData)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
@@ -55,9 +57,11 @@ export default function WeekProgramPage() {
 
   useEffect(load, [load]);
 
-  const act = async (path: string, init: RequestInit) => {
+  /** Run one slot operation on the current week, then reload; reports failures in the banner. */
+  const act = async (op: (week: number) => Promise<unknown>) => {
+    if (week === null) return false;
     try {
-      await apiFetch(`/program/week/${week}${path}`, init);
+      await op(week);
       load();
       return true;
     } catch (e: unknown) {
@@ -68,9 +72,8 @@ export default function WeekProgramPage() {
 
   const handleAutoFill = async () => {
     try {
-      const r = await apiFetch<AutoFillReport>(`/program/week/${week}/auto-fill`, {
-        method: 'POST',
-      });
+      if (week === null) return;
+      const r = await programService.autoFillWeek(week);
       setMsg({
         type: r.unplaced.length ? 'err' : 'ok',
         text:
@@ -94,10 +97,8 @@ export default function WeekProgramPage() {
     const titleAr = values.titleAr?.trim();
     if (!titleAr) return;
     const note = values.note?.trim() || null;
-    void act(`/slots/${customSlot.day}/${customSlot.period}`, {
-      method: 'PUT',
-      body: JSON.stringify({ titleAr, note }),
-    });
+    const { day, period } = customSlot;
+    void act((w) => programService.putWeekSlot(w, day, period, { titleAr, note }));
     setCustomSlot(null);
   };
 
@@ -105,10 +106,11 @@ export default function WeekProgramPage() {
     const from = dragFrom;
     setDragFrom(null);
     if (!from || (from.day === day && from.period === period)) return;
-    void act(`/slots/${day}/${period}`, {
-      method: 'PUT',
-      body: JSON.stringify({ moveFrom: { day: from.day, period: from.period } }),
-    });
+    void act((w) =>
+      programService.putWeekSlot(w, day, period, {
+        moveFrom: { day: from.day, period: from.period },
+      }),
+    );
   };
 
   const cell = (day: number, period: number) =>
@@ -295,7 +297,7 @@ export default function WeekProgramPage() {
                                 <button
                                   type="button"
                                   aria-label="حذف من الأسبوع"
-                                  onClick={() => act(`/slots/${day}/${p}`, { method: 'DELETE' })}
+                                  onClick={() => act((w) => programService.clearWeekSlot(w, day, p))}
                                   className="text-muted-foreground hover:text-destructive text-sm font-bold leading-none px-1"
                                 >
                                   ×

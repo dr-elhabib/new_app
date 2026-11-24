@@ -12,6 +12,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
+import { UnitOfWork } from '../db/unit-of-work';
 import {
   classes,
   enrollments,
@@ -21,6 +22,7 @@ import {
   interviews,
   students,
 } from '../db/schema/index';
+import { GroupsRepository } from './groups.repository';
 import { InterviewsService } from './interviews.service';
 
 type Group = typeof guidanceGroups.$inferSelect;
@@ -29,6 +31,8 @@ type Group = typeof guidanceGroups.$inferSelect;
 export class GroupsService {
   constructor(
     @Inject(DB) private readonly db: Database,
+    private readonly uow: UnitOfWork,
+    private readonly groupsRepo: GroupsRepository,
     private readonly interviewsService: InterviewsService,
   ) {}
 
@@ -42,7 +46,7 @@ export class GroupsService {
       sortBy?: string;
       sortOrder?: 'asc' | 'desc';
     },
-  ): Promise<{ items: GroupRow[]; total: number }> {
+  ): Promise<{ items: GroupRow[]; total: number } | GroupRow[]> {
     const page = Math.max(1, Number(query?.page || 1));
     const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));
     const offset = (page - 1) * limit;
@@ -69,7 +73,7 @@ export class GroupsService {
         .from(guidanceGroups)
         .where(and(...conditions))
         .orderBy(orderClause);
-      return Promise.all(all.map((g) => this.row(g))) as any;
+      return Promise.all(all.map((g) => this.row(g)));
     }
 
     const [groups, [countRow]] = await Promise.all([
@@ -118,18 +122,18 @@ export class GroupsService {
       studentIds = await this.studentsWithLatestDiagnosis(scope, input.diagnosisId);
     }
 
-    const [group] = await this.db
-      .insert(guidanceGroups)
-      .values({
+    const group = await this.uow.execute(async (tx) => {
+      const inserted = await this.groupsRepo.insert(tx, {
         adviserId: scope.adviserId,
         schoolYearId: scope.yearId,
         nameAr: input.nameAr,
         source: input.source,
         diagnosisId: input.source === 'DIAGNOSIS' ? input.diagnosisId : null,
-      })
-      .returning();
-    await this.addMembers(this.db, group!.id, studentIds);
-    return this.get(scope, group!.id);
+      });
+      await this.groupsRepo.addMembers(tx, inserted.id, studentIds);
+      return inserted;
+    });
+    return this.get(scope, group.id);
   }
 
   /**
@@ -162,7 +166,7 @@ export class GroupsService {
           eq(guidanceGroups.sourceRuleKey, input.ruleKey),
         ),
       );
-    await this.addMembers(tx, group!.id, input.studentIds);
+    await this.groupsRepo.addMembers(tx, group!.id, input.studentIds);
     return group!.id;
   }
 
@@ -218,9 +222,8 @@ export class GroupsService {
   async setMembers(scope: OwnerScope, id: number, studentIds: number[]): Promise<GroupView> {
     await this.findOwned(scope, id);
     const owned = await this.ownedStudents(scope, studentIds);
-    await this.db.transaction(async (tx) => {
-      await tx.delete(guidanceGroupMembers).where(eq(guidanceGroupMembers.groupId, id));
-      await this.addMembers(tx, id, owned);
+    await this.uow.execute(async (tx) => {
+      await this.groupsRepo.replaceMembers(tx, id, owned);
     });
     return this.get(scope, id);
   }
@@ -241,10 +244,10 @@ export class GroupsService {
 
   async archive(scope: OwnerScope, id: number): Promise<void> {
     await this.findOwned(scope, id);
-    await this.db
-      .update(guidanceGroups)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(guidanceGroups.id, id));
+    await this.groupsRepo.update(this.db, scope, id, {
+      archivedAt: new Date(),
+      updatedAt: new Date(),
+    });
   }
 
   private async row(g: Group): Promise<GroupRow> {
@@ -265,10 +268,7 @@ export class GroupsService {
   }
 
   private async findOwned(scope: OwnerScope, id: number): Promise<Group> {
-    const [g] = await this.db
-      .select()
-      .from(guidanceGroups)
-      .where(and(eq(guidanceGroups.id, id), ownedBy(guidanceGroups, scope)));
+    const g = await this.groupsRepo.findOwnedById(this.db, scope, id);
     if (!g) throw new AppError(ErrorCode.NOT_FOUND);
     return g;
   }
@@ -303,13 +303,5 @@ export class GroupsService {
       latest.set(i.studentId, i.diagnosis?.id ?? null);
     }
     return [...latest].filter(([, d]) => d === diagnosisId).map(([s]) => s);
-  }
-
-  private async addMembers(tx: Database, groupId: number, studentIds: number[]): Promise<void> {
-    if (studentIds.length === 0) return;
-    await tx
-      .insert(guidanceGroupMembers)
-      .values(studentIds.map((studentId) => ({ groupId, studentId })))
-      .onConflictDoNothing();
   }
 }

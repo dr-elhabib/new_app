@@ -1,4 +1,5 @@
 import type { Database } from '../client';
+import { type TimeType } from '@oriachad/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import {
   referenceCardAudiences,
@@ -45,8 +46,8 @@ export async function seedReferenceCards(db: Database): Promise<void> {
           titleAr: c.titleAr,
           category: c.category,
           categoryId: c.categoryId,
-          audience: c.audience as any,
-          timeType: c.timeType as any,
+          audience: c.audience as 'PRIMARY' | 'MIDDLE' | 'SECONDARY' | 'ALL',
+          timeType: c.timeType as TimeType,
           isPermanent: c.isPermanent,
           materielToots: c.materielToots,
           feedback: c.feedback,
@@ -55,7 +56,7 @@ export async function seedReferenceCards(db: Database): Promise<void> {
           runWeek: c.runWeek,
           version: c.version,
           publishedVersion: c.publishedVersion,
-          changelog: c.changelog as any,
+          changelog: c.changelog as unknown as typeof referenceCards.$inferInsert.changelog,
         })),
       )
       .onConflictDoUpdate({
@@ -89,7 +90,7 @@ export async function seedReferenceCards(db: Database): Promise<void> {
         titleAr: step.titleAr,
         kind: step.kind,
         target: step.target,
-        dependsOnPositions: step.dependsOnPositions as any,
+        dependsOnPositions: step.dependsOnPositions as unknown as number[],
       })
       .onConflictDoNothing();
   }

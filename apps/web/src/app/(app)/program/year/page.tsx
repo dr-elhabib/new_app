@@ -3,15 +3,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  type BuildProgramReport,
   isHoliday,
   type ProgramItemView,
+  type SchoolYearDto,
   schoolWeekOf,
+  type SettableTaskStatus,
+  settableTaskStatusEnum,
   type TaskStatus,
+  type UpdateProgramItemInput,
   weekDates,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
 import { getSelectedYearId, useSession } from '@/lib/session';
+import { programService } from '@/services/program.service';
+import { schoolYearsService } from '@/services/school-years.service';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 
@@ -50,13 +54,6 @@ const MONTHS_AR = [
 
 const WEEK_PX = 28;
 
-interface SchoolYearDto {
-  id: number;
-  label: string;
-  startsOn: string;
-  endsOn: string;
-}
-
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
   const t = new Date(Date.UTC(y!, m! - 1, d!) + days * 86400000);
@@ -84,17 +81,13 @@ export default function YearProgramPage() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [statusPrompt, setStatusPrompt] = useState<{
     item: ProgramItemView;
-    status: TaskStatus;
+    status: SettableTaskStatus;
   } | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
   const load = useCallback(() => {
-    const params = new URLSearchParams();
-    if (statusFilter) params.set('status', statusFilter);
-    if (search.trim()) params.set('q', search.trim());
-    const qs = params.toString() ? `?${params.toString()}` : '';
-
-    apiFetch<ProgramItemView[]>(`/program/year${qs}`)
+    programService
+      .yearItems({ status: statusFilter, q: search })
       .then(setItems)
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
@@ -105,12 +98,13 @@ export default function YearProgramPage() {
 
   useEffect(() => {
     if (!yearId) return;
-    apiFetch<SchoolYearDto[]>('/school-years')
+    schoolYearsService
+      .listPublished()
       .then((ys) => setYear(ys.find((y) => y.id === yearId) ?? null))
       .catch(() => undefined);
-    apiFetch<{ holidays: Array<{ startsOn: string; endsOn: string }> }>(
-      `/api/school-years/${yearId}/calendar`,
-    )
+    // The calendar only shades holidays on the timeline; without it the program still works.
+    schoolYearsService
+      .calendar(yearId)
       .then((c) => setHolidays(c.holidays))
       .catch(() => undefined);
   }, [yearId]);
@@ -141,7 +135,7 @@ export default function YearProgramPage() {
 
   const build = async () => {
     try {
-      const r = await apiFetch<BuildProgramReport>('/program/year/build', { method: 'POST' });
+      const r = await programService.buildYear();
       setMsg({ type: 'ok', text: `أُضيفت ${r.created} بطاقة إلى البرنامج (${r.skipped} موجودة).` });
       load();
     } catch (e: unknown) {
@@ -149,12 +143,9 @@ export default function YearProgramPage() {
     }
   };
 
-  const patch = async (id: number, body: Record<string, unknown>) => {
+  const patch = async (id: number, body: UpdateProgramItemInput) => {
     try {
-      const updated = await apiFetch<ProgramItemView>(`/program/year/items/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(body),
-      });
+      const updated = await programService.updateYearItem(id, body);
       setItems((prev) => prev.map((i) => (i.id === id ? updated : i)));
     } catch (e: unknown) {
       setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل الحفظ.' });
@@ -162,7 +153,7 @@ export default function YearProgramPage() {
     }
   };
 
-  const changeStatus = (item: ProgramItemView, status: TaskStatus) => {
+  const changeStatus = (item: ProgramItemView, status: SettableTaskStatus) => {
     if (status === 'CANCELLED' || status === 'NOT_COMPLETED') {
       setStatusPrompt({ item, status });
       return;
@@ -437,7 +428,12 @@ export default function YearProgramPage() {
                       aria-label="الحالة"
                       value={item.status}
                       disabled={item.status === 'DONE'}
-                      onChange={(e) => changeStatus(item, e.target.value as TaskStatus)}
+                      onChange={(e) => {
+                        // DONE is display-only (it comes from completing the task), so only settable
+                        // statuses reach the API.
+                        const next = settableTaskStatusEnum.options.find((s) => s === e.target.value);
+                        if (next) changeStatus(item, next);
+                      }}
                       className="border rounded p-1 text-xs bg-background"
                     >
                       {Object.entries(STATUS_LABELS)

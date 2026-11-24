@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createStudentSchema, schoolingSystemSchema, studentDetailViewSchema } from './students';
+import { createStudentSchema } from './students';
 
 describe('createStudentSchema', () => {
   it('validates a valid create student input', () => {

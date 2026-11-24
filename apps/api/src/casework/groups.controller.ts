@@ -4,7 +4,6 @@ import {
   groupCreateSchema,
   type GroupMembersInput,
   groupMembersSchema,
-  type GroupRow,
   type GroupView,
   type InterviewView,
 } from '@oriachad/shared';

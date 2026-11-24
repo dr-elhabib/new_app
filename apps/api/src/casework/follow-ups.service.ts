@@ -13,6 +13,7 @@ import { and, asc, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
+import { UnitOfWork } from '../db/unit-of-work';
 import {
   diagnoses,
   followUps,
@@ -23,6 +24,7 @@ import {
   students,
   terms,
 } from '../db/schema/index';
+import { FollowUpsRepository } from './follow-ups.repository';
 import { InterviewsService } from './interviews.service';
 
 /** Days without a done interview after which an open follow-up is "متوقفة". */
@@ -40,6 +42,8 @@ type FollowUp = typeof followUps.$inferSelect;
 export class FollowUpsService {
   constructor(
     @Inject(DB) private readonly db: Database,
+    private readonly uow: UnitOfWork,
+    private readonly followUpsRepo: FollowUpsRepository,
     private readonly interviewsService: InterviewsService,
   ) {}
 
@@ -64,17 +68,11 @@ export class FollowUpsService {
 
     const today = todayInAlgiers();
 
-    const nextNumber = await this.db
-      .select({ n: sql<number>`coalesce(max(${followUps.number}), 0) + 1` })
-      .from(followUps)
-      .where(and(eq(followUps.adviserId, scope.adviserId), eq(followUps.schoolYearId, scope.yearId)));
+    const row = await this.uow.execute(async (tx) => {
+      const num = await this.followUpsRepo.getNextNumber(tx, scope);
+      const titleAr = input.titleAr?.trim() || `المتابعة رقم ${num}`;
 
-    const num = nextNumber[0]!.n;
-    const titleAr = input.titleAr?.trim() || `المتابعة رقم ${num}`;
-
-    const [row] = await this.db
-      .insert(followUps)
-      .values({
+      const created = await this.followUpsRepo.insert(tx, {
         adviserId: scope.adviserId,
         schoolYearId: scope.yearId,
         number: num,
@@ -87,27 +85,23 @@ export class FollowUpsService {
         resourceUrl: input.resourceUrl ?? null,
         openedOn: today,
         lastActivityOn: today,
-      })
-      .returning();
+      });
 
-    if (input.fromInterviewId) {
-      const interviewConditions = [
-        eq(interviews.id, input.fromInterviewId),
-        ownedBy(interviews, scope),
-      ];
-      if (kind === 'INDIVIDUAL') {
-        interviewConditions.push(eq(interviews.studentId, input.studentId!));
-      } else {
-        interviewConditions.push(eq(interviews.groupId, input.groupId!));
+      if (input.fromInterviewId) {
+        const linked = await this.followUpsRepo.linkInterview(
+          tx,
+          scope,
+          created.id,
+          input.fromInterviewId,
+          kind === 'INDIVIDUAL' ? { studentId: input.studentId! } : { groupId: input.groupId! },
+        );
+        if (!linked) throw new AppError(ErrorCode.NOT_FOUND, { field: 'fromInterviewId' });
       }
-      const [linked] = await this.db
-        .update(interviews)
-        .set({ followUpId: row!.id })
-        .where(and(...interviewConditions))
-        .returning();
-      if (!linked) throw new AppError(ErrorCode.NOT_FOUND, { field: 'fromInterviewId' });
-    }
-    return (await this.rows(scope, row!.id))[0]!;
+
+      return created;
+    });
+
+    return (await this.rows(scope, row.id))[0]!;
   }
 
   async list(
@@ -122,7 +116,7 @@ export class FollowUpsService {
       sortBy?: string;
       sortOrder?: 'asc' | 'desc';
     },
-  ): Promise<{ items: FollowUpRow[]; total: number; stats: { total: number; closed: number } }> {
+  ): Promise<{ items: FollowUpRow[]; total: number; stats: { total: number; closed: number } } | FollowUpRow[]> {
     const page = Math.max(1, Number(query?.page || 1));
     const limit = Math.max(1, Math.min(100, Number(query?.limit || 50)));
     const offset = (page - 1) * limit;
@@ -223,7 +217,7 @@ export class FollowUpsService {
     }));
 
     if (!query?.page && !query?.limit) {
-      return items as any;
+      return items;
     }
 
     return {
@@ -267,26 +261,20 @@ export class FollowUpsService {
   async close(scope: OwnerScope, id: number, input: FollowUpCloseInput): Promise<FollowUpRow> {
     const fu = await this.findOwned(scope, id);
     if (fu.status !== 'OPEN') throw new AppError(ErrorCode.CONFLICT);
-    await this.db
-      .update(followUps)
-      .set({
-        status: input.status,
-        closeSummary: input.closeSummary,
-        closedOn: todayInAlgiers(),
-        updatedAt: new Date(),
-      })
-      .where(eq(followUps.id, id));
+    await this.followUpsRepo.update(this.db, scope, id, {
+      status: input.status,
+      closeSummary: input.closeSummary,
+      closedOn: todayInAlgiers(),
+      updatedAt: new Date(),
+    });
     return (await this.rows(scope, id))[0]!;
   }
 
   async delete(scope: OwnerScope, id: number): Promise<void> {
     const fu = await this.findOwned(scope, id);
-    await this.db.transaction(async (tx) => {
-      await tx
-        .update(interviews)
-        .set({ followUpId: null })
-        .where(eq(interviews.followUpId, fu.id));
-      await tx.delete(followUps).where(eq(followUps.id, fu.id));
+    await this.uow.execute(async (tx) => {
+      await this.followUpsRepo.unlinkInterviews(tx, fu.id);
+      await this.followUpsRepo.delete(tx, scope, fu.id);
     });
   }
 
@@ -366,11 +354,15 @@ export class FollowUpsService {
     });
   }
 
+  /** One follow-up as a row; `NOT_FOUND` when it doesn't exist, is archived, or isn't the caller's. */
+  async get(scope: OwnerScope, id: number): Promise<FollowUpRow> {
+    const [row] = await this.rows(scope, id);
+    if (!row) throw new AppError(ErrorCode.NOT_FOUND);
+    return row;
+  }
+
   private async findOwned(scope: OwnerScope, id: number): Promise<FollowUp> {
-    const [row] = await this.db
-      .select()
-      .from(followUps)
-      .where(and(eq(followUps.id, id), ownedBy(followUps, scope)));
+    const row = await this.followUpsRepo.findOwnedById(this.db, scope, id);
     if (!row) throw new AppError(ErrorCode.NOT_FOUND);
     return row;
   }

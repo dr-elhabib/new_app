@@ -9,8 +9,8 @@ import { seedCardLookups } from './seeds/card-lookups';
 import { seedDiagnosisResources } from './seeds/diagnosis-resources';
 import { seedDiagnoses } from './seeds/diagnoses';
 import { seedCurriculum } from './seeds/curriculum';
+import { seedDemoReferenceCard } from './seeds/demo-reference-card';
 import { seedHelp } from './seeds/help';
-import { seedReferenceCards } from './seeds/reference-cards';
 
 /**
  * Minimal seed: one admin and one demo establishment, so a fresh database is
@@ -25,8 +25,6 @@ async function main() {
   if (!adminPassword) {
     throw new Error('Set SEED_ADMIN_PASSWORD in .env before seeding (no default password).');
   }
-
-  await seedCardLookups(db);
 
   const existing = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
   if (existing.length === 0) {
@@ -125,7 +123,7 @@ async function main() {
   await seedCardLookups(db);
   await seedDiagnoses(db);
   await seedDiagnosisResources(db);
-  await seedReferenceCards(db);
+  await seedDemoReferenceCard(db);
   await seedAnalysisRules(db);
   await seedHelp(db);
   await seedCurriculum(db);

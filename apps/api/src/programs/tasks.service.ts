@@ -3,6 +3,7 @@ import {
   AppError,
   ErrorCode,
   nextAvailableSteps,
+  StepCompletionMode,
   type StepDoneInput,
   type TaskDoneInput,
   type TaskStepView,
@@ -35,6 +36,54 @@ export class TasksService {
     }
     const [view] = await this.program.toViews([await this.program.findOwned(scope, id)]);
     const snaps = await this.repo.listSnapshots(this.repo.executor, id);
+    if (snaps.length === 0 && item.technicalCardId !== null) {
+      const cardSteps = await this.repo.listCardSteps(this.repo.executor, item.technicalCardId);
+      const previewDone = new Map<number, { sourceRef: string }>();
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const s of cardSteps) {
+          if (previewDone.has(s.position)) continue;
+          if (!s.dependsOnPositions.every((p) => previewDone.has(p))) continue;
+          if (s.kind === 'CHECK' || s.kind === 'OPEN_ANALYSIS') {
+            const res = await this.stepChecks.evaluate(scope, s);
+            if (res.passed && res.sourceRef) {
+              previewDone.set(s.position, { sourceRef: res.sourceRef });
+              changed = true;
+            }
+          }
+        }
+      }
+      const donePositions = new Set(previewDone.keys());
+      const available = new Set(nextAvailableSteps(cardSteps, donePositions));
+      const today = todayInAlgiers();
+      return {
+        ...view!,
+        progress: { total: cardSteps.length, done: previewDone.size },
+        feedback: item.feedback,
+        steps: cardSteps.map(
+          (s): TaskStepView => {
+            const auto = previewDone.get(s.position);
+            return {
+              position: s.position,
+              titleAr: s.titleAr,
+              kind: s.kind,
+              target: s.target,
+              dependsOnPositions: s.dependsOnPositions,
+              doneOn: auto ? today : null,
+              note: null,
+              attachmentFileId: null,
+              done: Boolean(auto),
+              blocked: !auto && !available.has(s.position),
+              completionMode: auto ? StepCompletionMode.AUTO : StepCompletionMode.MANUAL,
+              autoSourceRef: auto?.sourceRef ?? null,
+              suggestedDone: false,
+            };
+          },
+        ),
+      };
+    }
+
     const done = new Set(snaps.filter((s) => s.doneOn).map((s) => s.position));
     const available = new Set(nextAvailableSteps(snaps, done));
     return {
@@ -107,6 +156,11 @@ export class TasksService {
       note: input.note ?? null,
       attachmentFileId: input.attachmentFileId ?? null,
     });
+    await this.events.emitAsync('task.step.done', {
+      stepId: step.id,
+      adviserId: item.adviserId,
+      schoolYearId: item.schoolYearId,
+    });
     return this.get(scope, id);
   }
 
@@ -114,6 +168,7 @@ export class TasksService {
     const item = await this.inProgress(scope, id);
     const row = await this.repo.undoStepDone(this.repo.executor, item.id, position);
     if (!row) throw new AppError(ErrorCode.NOT_FOUND);
+    await this.events.emitAsync('task.step.undone', { stepId: row.id });
     return this.get(scope, id);
   }
 
@@ -134,6 +189,11 @@ export class TasksService {
         todayInAlgiers(),
         step.target ?? 'DOWNLOAD',
       );
+      await this.events.emitAsync('task.step.done', {
+        stepId: step.id,
+        adviserId: item.adviserId,
+        schoolYearId: item.schoolYearId,
+      });
     }
     return this.get(scope, id);
   }
@@ -237,5 +297,13 @@ export class TasksService {
         await this.repo.markStepSuggestedDone(tx, suggestedIds);
       }
     });
+
+    for (const { stepId } of autoDone) {
+      await this.events.emitAsync('task.step.done', {
+        stepId,
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+      });
+    }
   }
 }

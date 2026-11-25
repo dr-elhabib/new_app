@@ -1,9 +1,12 @@
 'use client';
 
 import { ErrorCode, errorMessageAr } from '@oriachad/shared';
+import { AlertCircle, Loader2, Mail } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useRef, useState } from 'react';
 import { AuthShell } from '@/components/auth/auth-shell';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,7 +20,7 @@ function LoginForm() {
     params.get('expired') === '1' ? errorMessageAr(ErrorCode.SESSION_EXPIRED) : null,
   );
   const [busy, setBusy] = useState(false);
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -45,52 +48,85 @@ function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {error && (
-        <p
+        <div
           role="alert"
           tabIndex={-1}
           ref={errorRef}
-          className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex items-start gap-2.5 rounded-lg border border-destructive/20 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {error}
-        </p>
+          <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
       )}
+
       <div className="space-y-1.5">
         <Label htmlFor="email">البريد الإلكتروني</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          dir="ltr"
-          autoComplete="email"
-          spellCheck={false}
-          required
-        />
+        <div className="relative" dir="ltr">
+          <Mail
+            aria-hidden="true"
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            dir="ltr"
+            autoComplete="email"
+            spellCheck={false}
+            placeholder="name@example.dz"
+            className="h-10 ps-9"
+            required
+          />
+        </div>
       </div>
+
       <div className="space-y-1.5">
         <Label htmlFor="password">كلمة السر</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
-          dir="ltr"
           autoComplete="current-password"
+          className="h-10"
           required
         />
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input name="rememberMe" type="checkbox" className="accent-primary" />
+
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground/90 select-none">
+        <input name="rememberMe" type="checkbox" className="size-4 rounded accent-primary" />
         تذكرني على هذا الجهاز
       </label>
-      <Button type="submit" className="w-full" disabled={busy} aria-busy={busy}>
-        {busy ? 'دخول…' : 'دخول'}
+
+      <Button type="submit" size="lg" className="w-full font-semibold" disabled={busy} aria-busy={busy}>
+        {busy ? (
+          <>
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            <span>جاري الدخول…</span>
+          </>
+        ) : (
+          'دخول'
+        )}
       </Button>
+
+      <p className="pt-2 text-center text-sm text-muted-foreground">
+        ليس لديك حساب؟{' '}
+        <Link
+          href="/signup"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          إنشاء حساب جديد
+        </Link>
+      </p>
     </form>
   );
 }
 
 export default function LoginPage() {
   return (
-    <AuthShell title="تسجيل الدخول" subtitle="أدخل بيانات حسابك للمتابعة">
+    <AuthShell
+      activeMode="login"
+      title="تسجيل الدخول"
+      subtitle="أدخل بيانات حسابك للمتابعة إلى المنصة"
+    >
       <Suspense>
         <LoginForm />
       </Suspense>

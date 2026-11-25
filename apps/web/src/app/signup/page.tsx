@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { type EstablishmentOption, signupSchema } from '@oriachad/shared';
+import { AlertCircle, Building2, Check, Circle, Loader2, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type EstablishmentOption, signupSchema } from '@oriachad/shared';
+import { useEffect, useRef, useState } from 'react';
 import { AuthShell } from '@/components/auth/auth-shell';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,7 +14,37 @@ import { authService } from '@/services/auth.service';
 import { establishmentsService } from '@/services/establishments.service';
 
 const selectClass =
-  'h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'h-10 w-full rounded-md border border-input bg-card px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:border-ring disabled:cursor-not-allowed disabled:bg-muted/50 disabled:opacity-60';
+
+function PasswordRequirements({ password }: { password: string }) {
+  const rules = [
+    { label: '8 أحرف على الأقل', met: password.length >= 8 },
+    { label: 'حرف واحد على الأقل', met: /[A-Za-z]/.test(password) },
+    { label: 'رقم واحد على الأقل', met: /\d/.test(password) },
+  ];
+
+  return (
+    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="شروط كلمة السر">
+      {rules.map((rule) => (
+        <li
+          key={rule.label}
+          className={
+            rule.met
+              ? 'flex items-center gap-1 font-medium text-emerald-700'
+              : 'flex items-center gap-1 text-muted-foreground'
+          }
+        >
+          {rule.met ? (
+            <Check aria-hidden="true" className="size-3.5" />
+          ) : (
+            <Circle aria-hidden="true" className="size-2.5" />
+          )}
+          <span>{rule.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function SignupPage() {
   const router = useRouter();
@@ -29,34 +61,67 @@ export default function SignupPage() {
   const [establishments, setEstablishments] = useState<EstablishmentOption[]>([]);
   const [selectedEstablishmentId, setSelectedEstablishmentId] = useState<number | null>(null);
 
+  const [loadingWilayas, setLoadingWilayas] = useState(true);
+  const [loadingCommunes, setLoadingCommunes] = useState(false);
+  const [loadingEstablishments, setLoadingEstablishments] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
 
   useEffect(() => {
+    let active = true;
+    setLoadingWilayas(true);
+    setLookupError(null);
     establishmentsService
       .wilayas()
-      .then(setWilayas)
-      .catch(() => {});
+      .then((list) => {
+        if (active) setWilayas(list);
+      })
+      .catch(() => {
+        if (active) setLookupError('تعذر تحميل قائمة الولايات، يرجى المحاولة لاحقاً');
+      })
+      .finally(() => {
+        if (active) setLoadingWilayas(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
     if (!selectedWilaya) {
       setCommunes([]);
       setSelectedCommune('');
+      setEstablishments([]);
+      setSelectedEstablishmentId(null);
       return;
     }
-    establishmentsService
-      .communes(selectedWilaya)
-      .then(setCommunes)
-      .catch(() => {});
+    let active = true;
+    setLoadingCommunes(true);
+    setLookupError(null);
     setSelectedCommune('');
     setEstablishments([]);
     setSelectedEstablishmentId(null);
+    establishmentsService
+      .communes(selectedWilaya)
+      .then((list) => {
+        if (active) setCommunes(list);
+      })
+      .catch(() => {
+        if (active) setLookupError('تعذر تحميل قائمة البلديات');
+      })
+      .finally(() => {
+        if (active) setLoadingCommunes(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [selectedWilaya]);
 
   useEffect(() => {
@@ -65,11 +130,24 @@ export default function SignupPage() {
       setSelectedEstablishmentId(null);
       return;
     }
+    let active = true;
+    setLoadingEstablishments(true);
+    setLookupError(null);
+    setSelectedEstablishmentId(null);
     establishmentsService
       .list(selectedWilaya, selectedCommune)
-      .then(setEstablishments)
-      .catch(() => {});
-    setSelectedEstablishmentId(null);
+      .then((list) => {
+        if (active) setEstablishments(list);
+      })
+      .catch(() => {
+        if (active) setLookupError('تعذر تحميل قائمة المؤسسات التعليمية');
+      })
+      .finally(() => {
+        if (active) setLoadingEstablishments(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [selectedWilaya, selectedCommune]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,133 +188,193 @@ export default function SignupPage() {
   };
 
   return (
-    <AuthShell title="إنشاء حساب جديد" subtitle="سجّل بياناتك ثم اختر مؤسستك التعليمية">
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <AuthShell
+      activeMode="signup"
+      wide
+      title="إنشاء حساب جديد"
+      subtitle="سجّل بياناتك ثم اختر مؤسستك التعليمية"
+    >
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         {error && (
-          <p
+          <div
             role="alert"
             tabIndex={-1}
             ref={errorRef}
-            className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-start gap-2.5 rounded-lg border border-destructive/20 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {error}
-          </p>
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>{error}</span>
+          </div>
         )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="fullName">الاسم واللقب</Label>
-          <Input
-            id="fullName"
-            type="text"
-            required
-            autoComplete="name"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-          />
-        </div>
+        <section className="space-y-3.5" aria-labelledby="personal-info-heading">
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <User aria-hidden="true" className="size-3.5" />
+            <h2 id="personal-info-heading">البيانات الشخصية والحساب</h2>
+          </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="phone">رقم الهاتف</Label>
-          <Input
-            id="phone"
-            type="tel"
-            required
-            autoComplete="tel"
-            placeholder="0551234567"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            dir="ltr"
-          />
-        </div>
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="fullName">الاسم واللقب</Label>
+              <Input
+                id="fullName"
+                type="text"
+                required
+                autoComplete="name"
+                placeholder="مثال: أمينة بن علي"
+                className="h-10"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+            </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="signup-email">البريد الإلكتروني</Label>
-          <Input
-            id="signup-email"
-            type="email"
-            required
-            autoComplete="email"
-            spellCheck={false}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            dir="ltr"
-          />
-        </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="phone">رقم الهاتف</Label>
+              <Input
+                id="phone"
+                type="tel"
+                required
+                autoComplete="tel"
+                placeholder="0551234567"
+                className="h-10"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                dir="ltr"
+              />
+            </div>
+          </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="signup-password">كلمة السر</Label>
-          <Input
-            id="signup-password"
-            type="password"
-            required
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            dir="ltr"
-          />
-          <p className="mt-1 text-xs text-muted-foreground">8 أحرف على الأقل، تشمل حرفاً ورقماً</p>
-        </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="signup-email">البريد الإلكتروني</Label>
+            <Input
+              id="signup-email"
+              type="email"
+              required
+              autoComplete="email"
+              spellCheck={false}
+              placeholder="name@example.dz"
+              className="h-10"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              dir="ltr"
+            />
+          </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="wilaya">الولاية</Label>
-          <select
-            id="wilaya"
-            value={selectedWilaya}
-            onChange={(e) => setSelectedWilaya(e.target.value)}
-            className={selectClass}
-          >
-            <option value="">-- اختر الولاية --</option>
-            {wilayas.map((w) => (
-              <option key={w} value={w}>
-                {w}
+          <div className="space-y-1.5">
+            <Label htmlFor="signup-password">كلمة السر</Label>
+            <PasswordInput
+              id="signup-password"
+              required
+              autoComplete="new-password"
+              className="h-10"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <PasswordRequirements password={password} />
+          </div>
+        </section>
+
+        <section
+          className="space-y-3.5 border-t border-border/70 pt-4"
+          aria-labelledby="establishment-info-heading"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <Building2 aria-hidden="true" className="size-3.5" />
+            <h2 id="establishment-info-heading">بيانات المؤسسة التعليمية</h2>
+          </div>
+
+          {lookupError && (
+            <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {lookupError}
+            </p>
+          )}
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="wilaya">الولاية</Label>
+              <select
+                id="wilaya"
+                disabled={loadingWilayas}
+                value={selectedWilaya}
+                onChange={(e) => setSelectedWilaya(e.target.value)}
+                className={selectClass}
+              >
+                <option value="">
+                  {loadingWilayas ? 'جاري تحميل الولايات…' : '-- اختر الولاية --'}
+                </option>
+                {wilayas.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="commune">البلدية</Label>
+              <select
+                id="commune"
+                disabled={!selectedWilaya || loadingCommunes}
+                value={selectedCommune}
+                onChange={(e) => setSelectedCommune(e.target.value)}
+                className={selectClass}
+              >
+                <option value="">
+                  {loadingCommunes ? 'جاري تحميل البلديات…' : '-- اختر البلدية --'}
+                </option>
+                {communes.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="establishment">المؤسسة التعليمية</Label>
+            <select
+              id="establishment"
+              disabled={!selectedCommune || loadingEstablishments}
+              value={selectedEstablishmentId ?? ''}
+              onChange={(e) => setSelectedEstablishmentId(Number(e.target.value) || null)}
+              className={selectClass}
+            >
+              <option value="">
+                {loadingEstablishments ? 'جاري تحميل المؤسسات…' : '-- اختر المؤسسة --'}
               </option>
-            ))}
-          </select>
-        </div>
+              {establishments.map((est) => (
+                <option key={est.id} value={est.id}>
+                  {est.name} ({est.schoolType})
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="commune">البلدية</Label>
-          <select
-            id="commune"
-            disabled={!selectedWilaya}
-            value={selectedCommune}
-            onChange={(e) => setSelectedCommune(e.target.value)}
-            className={selectClass}
-          >
-            <option value="">-- اختر البلدية --</option>
-            {communes.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="establishment">المؤسسة التعليمية</Label>
-          <select
-            id="establishment"
-            disabled={!selectedCommune}
-            value={selectedEstablishmentId ?? ''}
-            onChange={(e) => setSelectedEstablishmentId(Number(e.target.value) || null)}
-            className={selectClass}
-          >
-            <option value="">-- اختر المؤسسة --</option>
-            {establishments.map((est) => (
-              <option key={est.id} value={est.id}>
-                {est.name} ({est.schoolType})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <Button type="submit" className="mt-2 w-full" disabled={loading} aria-busy={loading}>
-          {loading ? 'جاري التسجيل…' : 'تسجيل حساب'}
+        <Button
+          type="submit"
+          size="lg"
+          className="mt-2 w-full font-semibold"
+          disabled={loading}
+          aria-busy={loading}
+        >
+          {loading ? (
+            <>
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              <span>جاري التسجيل…</span>
+            </>
+          ) : (
+            'تسجيل حساب'
+          )}
         </Button>
 
-        <p className="mt-4 text-center text-sm text-muted-foreground">
+        <p className="pt-1 text-center text-sm text-muted-foreground">
           لديك حساب بالفعل؟{' '}
-          <Link href="/login" className="text-primary underline underline-offset-4">
+          <Link
+            href="/login"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
             تسجيل الدخول
           </Link>
         </p>

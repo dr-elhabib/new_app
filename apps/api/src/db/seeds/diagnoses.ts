@@ -1,9 +1,13 @@
-import type { Database } from '../client';
 import { sql } from 'drizzle-orm';
+import type { Database } from '../client';
 import { diagnoses } from '../schema/index';
 import { OLD_DIAGNOSES } from './data/diagnosis-resources.data';
+import { chunk, dedupByKey } from './seed-utils';
 
-export const OFFICIAL_DIAGNOSES = OLD_DIAGNOSES.map((d) => ({
+const dedupedDiagnoses = dedupByKey(OLD_DIAGNOSES, (d) => d.titleAr);
+export const DIAGNOSIS_ID_MAP = dedupedDiagnoses.idMap;
+
+export const OFFICIAL_DIAGNOSES = dedupedDiagnoses.items.map((d) => ({
   id: d.id,
   categoryAr: d.categoryAr,
   titleAr: d.titleAr,
@@ -13,14 +17,6 @@ export const OFFICIAL_DIAGNOSES = OLD_DIAGNOSES.map((d) => ({
   directions: [],
   version: d.version,
 }));
-
-function chunk<T>(items: readonly T[], size = 100): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size) as T[]);
-  }
-  return chunks;
-}
 
 export async function seedDiagnoses(db: Database): Promise<void> {
   for (const batch of chunk(OFFICIAL_DIAGNOSES, 50)) {

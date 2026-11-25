@@ -105,6 +105,9 @@ export class StepAutomationListener implements OnModuleInit {
       await this.uow.execute(async (tx) => {
         await this.tasksRepo.clearAutoStepsDone(tx, toClearIds);
       });
+      for (const stepId of toClearIds) {
+        await this.events.emitAsync('task.step.undone', { stepId });
+      }
     }
 
     await this.evaluatePendingTasks(payload.adviserId, payload.schoolYearId);

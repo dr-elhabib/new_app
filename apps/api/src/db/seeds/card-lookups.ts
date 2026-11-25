@@ -1,5 +1,5 @@
-import type { Database } from '../client';
 import { sql } from 'drizzle-orm';
+import type { Database } from '../client';
 import {
   audiences,
   generalObjectives,
@@ -18,36 +18,7 @@ import {
   OLD_SUB_OBJECTIVES,
   OLD_TC_CATEGORIES,
 } from './data/card-lookups.data';
-
-export const DEFAULT_TC_CATEGORIES = [
-  { code: 'ORIENTATION', nameAr: 'التوجيه', nameEn: 'Orientation' },
-  { code: 'INFORMATION', nameAr: 'الإعلام', nameEn: 'Information' },
-  { code: 'FOLLOW_UP', nameAr: 'المتابعة', nameEn: 'Follow-up' },
-  { code: 'EVALUATION', nameAr: 'التقييم', nameEn: 'Evaluation' },
-  { code: 'PEDAGOGY', nameAr: 'البيداغوجيا', nameEn: 'Pedagogy' },
-];
-
-export const DEFAULT_AUDIENCES = [
-  { nameAr: 'التلاميذ' },
-  { nameAr: 'الأولياء' },
-  { nameAr: 'الأساتذة' },
-  { nameAr: 'الإدارة التربوية' },
-  { nameAr: 'مستشارو التوجيه' },
-];
-
-export const DEFAULT_OFFICIAL_TEXT_CATEGORIES = [
-  { nameAr: 'مناشير وزارية' },
-  { nameAr: 'قرارات ومراسيم' },
-  { nameAr: 'تعليمات وتوجيهات' },
-];
-
-function chunk<T>(items: readonly T[], size = 100): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size) as T[]);
-  }
-  return chunks;
-}
+import { chunk, dedupByKey } from './seed-utils';
 
 export async function seedCardLookups(db: Database): Promise<void> {
   // 1. tc_categories
@@ -74,10 +45,7 @@ export async function seedCardLookups(db: Database): Promise<void> {
   for (const aud of OLD_AUDIENCES) {
     await db
       .insert(audiences)
-      .values({
-        id: aud.id,
-        nameAr: aud.nameAr,
-      })
+      .values({ id: aud.id, nameAr: aud.nameAr })
       .onConflictDoUpdate({
         target: audiences.id,
         set: { nameAr: aud.nameAr },
@@ -88,10 +56,7 @@ export async function seedCardLookups(db: Database): Promise<void> {
   for (const otc of OLD_OFFICIAL_TEXT_CATEGORIES) {
     await db
       .insert(officialTextCategories)
-      .values({
-        id: otc.id,
-        nameAr: otc.nameAr,
-      })
+      .values({ id: otc.id, nameAr: otc.nameAr })
       .onConflictDoUpdate({
         target: officialTextCategories.id,
         set: { nameAr: otc.nameAr },
@@ -99,7 +64,11 @@ export async function seedCardLookups(db: Database): Promise<void> {
   }
 
   // 4. official_texts
-  for (const batch of chunk(OLD_OFFICIAL_TEXTS, 100)) {
+  const { items: dedupTexts } = dedupByKey(
+    OLD_OFFICIAL_TEXTS,
+    (ot) => `${ot.number}|${ot.titleAr}`,
+  );
+  for (const batch of chunk(dedupTexts, 100)) {
     await db
       .insert(officialTexts)
       .values(
@@ -115,7 +84,11 @@ export async function seedCardLookups(db: Database): Promise<void> {
   }
 
   // 5. human_tools
-  for (const batch of chunk(OLD_HUMAN_TOOLS, 100)) {
+  const { items: dedupTools } = dedupByKey(
+    OLD_HUMAN_TOOLS,
+    (ht) => `${ht.firstName}|${ht.lastName}`,
+  );
+  for (const batch of chunk(dedupTools, 100)) {
     await db
       .insert(humanTools)
       .values(
@@ -130,20 +103,27 @@ export async function seedCardLookups(db: Database): Promise<void> {
   }
 
   // 6. general_objectives
-  for (const batch of chunk(OLD_GENERAL_OBJECTIVES, 100)) {
+  const { items: dedupGenObj, idMap: genObjMap } = dedupByKey(
+    OLD_GENERAL_OBJECTIVES,
+    (go) => go.contentAr,
+  );
+  for (const batch of chunk(dedupGenObj, 100)) {
     await db
       .insert(generalObjectives)
-      .values(
-        batch.map((go) => ({
-          id: go.id,
-          contentAr: go.contentAr,
-        })),
-      )
+      .values(batch.map((go) => ({ id: go.id, contentAr: go.contentAr })))
       .onConflictDoNothing({ target: generalObjectives.id });
   }
 
   // 7. sub_objectives
-  for (const batch of chunk(OLD_SUB_OBJECTIVES, 100)) {
+  const remappedSubObj = OLD_SUB_OBJECTIVES.map((so) => ({
+    ...so,
+    objectiveId: genObjMap.get(so.objectiveId) ?? so.objectiveId,
+  }));
+  const { items: dedupSubObj } = dedupByKey(
+    remappedSubObj,
+    (so) => `${so.objectiveId}|${so.contentAr}`,
+  );
+  for (const batch of chunk(dedupSubObj, 100)) {
     await db
       .insert(subObjectives)
       .values(

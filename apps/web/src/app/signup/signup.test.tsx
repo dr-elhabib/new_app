@@ -42,4 +42,27 @@ describe('SignupPage', () => {
     expect(screen.getByLabelText('البريد الإلكتروني')).toHaveAttribute('autoComplete', 'email');
     expect(screen.getByLabelText('كلمة السر')).toHaveAttribute('autoComplete', 'new-password');
   });
+
+  it('toggles password visibility, updates password requirements, and renders old logo', async () => {
+    const user = userEvent.setup();
+    render(<SignupPage />);
+
+    const passwordInput = screen.getByLabelText('كلمة السر');
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    await user.type(passwordInput, 'Abc12345');
+    const reqList = screen.getByRole('list', { name: 'شروط كلمة السر' });
+    expect(reqList).toHaveTextContent('8 أحرف على الأقل');
+    expect(reqList).toHaveTextContent('حرف واحد على الأقل');
+    expect(reqList).toHaveTextContent('رقم واحد على الأقل');
+
+    await user.click(screen.getByRole('button', { name: 'إظهار كلمة السر' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    expect(screen.getByAltText('شعار أوريٌاشاد')).toHaveAttribute('src', '/images/logo.png');
+    expect(screen.getAllByRole('link', { name: 'تسجيل الدخول' })[0]).toHaveAttribute(
+      'href',
+      '/login',
+    );
+  });
 });

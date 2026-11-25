@@ -23,7 +23,7 @@ export const journalEntries = pgTable(
     durationMinutes: integer('duration_minutes').notNull().default(0),
     notes: text('notes'),
     /** Set on derived entries; null for manual ones. */
-    sourceKind: varchar('source_kind', { length: 12 }).$type<'TASK' | 'INTERVIEW'>(),
+    sourceKind: varchar('source_kind', { length: 12 }).$type<'TASK' | 'TASK_STEP' | 'INTERVIEW' | 'FOLLOW_UP'>(),
     sourceId: integer('source_id'),
     ...timestamps,
   },

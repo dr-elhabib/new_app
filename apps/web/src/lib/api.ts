@@ -75,7 +75,18 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       if (await refreshSession()) {
         res = await doFetch();
       } else {
-        if (typeof window !== 'undefined') window.location.assign('/login?expired=1');
+        if (typeof window !== 'undefined') {
+          if (window.location.pathname === '/') {
+            void fetch('/api/auth/logout', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'x-oriachad': '1' },
+            }).catch(() => {});
+            window.location.assign('/landing');
+          } else {
+            window.location.assign('/login?expired=1');
+          }
+        }
         throw err;
       }
     }

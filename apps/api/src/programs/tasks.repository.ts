@@ -71,6 +71,14 @@ export class TasksRepository {
       .orderBy(taskStepSnapshots.position);
   }
 
+  async listCardSteps(executor: Executor = this.db, technicalCardId: number) {
+    return executor
+      .select()
+      .from(technicalCardSteps)
+      .where(eq(technicalCardSteps.technicalCardId, technicalCardId))
+      .orderBy(technicalCardSteps.position);
+  }
+
   async listSnapshotsByProgramItems(
     executor: Executor = this.db,
     programItemIds: number[],

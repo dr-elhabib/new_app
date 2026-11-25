@@ -92,7 +92,9 @@ function StudentsContent() {
   const [classesList, setClassesList] = useState<ClassRow[]>([]);
 
   // Import modal state
-  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(
+    () => searchParams.get('import') === '1',
+  );
   const [confirmCommitOpen, setConfirmCommitOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);

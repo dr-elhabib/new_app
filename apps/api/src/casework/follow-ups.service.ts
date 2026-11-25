@@ -12,6 +12,7 @@ import {
 } from '@oriachad/shared';
 import { and, asc, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
+import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { UnitOfWork } from '../db/unit-of-work';
@@ -46,6 +47,7 @@ export class FollowUpsService {
     private readonly uow: UnitOfWork,
     private readonly followUpsRepo: FollowUpsRepository,
     private readonly interviewsService: InterviewsService,
+    private readonly events: AppEvents,
   ) {}
 
   async create(scope: OwnerScope, input: FollowUpCreateInput): Promise<FollowUpRow> {
@@ -100,6 +102,12 @@ export class FollowUpsService {
       }
 
       return created;
+    });
+
+    await this.events.emitAsync('followup.created', {
+      followUpId: row.id,
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
     });
 
     return (await this.rows(scope, row.id))[0]!;
@@ -303,6 +311,7 @@ export class FollowUpsService {
       await this.followUpsRepo.unlinkInterviews(tx, fu.id);
       await this.followUpsRepo.delete(tx, scope, fu.id);
     });
+    await this.events.emitAsync('followup.deleted', { followUpId: fu.id });
   }
 
   async timeline(scope: OwnerScope, id: number): Promise<TimelineEntry[]> {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const JOURNAL_ACTIVITY_TYPES = [
   'INTERVIEW',
   'GROUP_SESSION',
+  'FOLLOW_UP',
   'TASK',
   'INFORMATION_SESSION',
   'MEETING',
@@ -14,6 +15,7 @@ export type JournalActivityType = (typeof JOURNAL_ACTIVITY_TYPES)[number];
 export const JOURNAL_ACTIVITY_AR: Record<JournalActivityType, string> = {
   INTERVIEW: 'مقابلة فردية',
   GROUP_SESSION: 'حصة إرشاد جماعي',
+  FOLLOW_UP: 'متابعة',
   TASK: 'مهمة من البرنامج',
   INFORMATION_SESSION: 'حصة إعلامية',
   MEETING: 'لقاء / اجتماع',
@@ -47,7 +49,7 @@ export interface JournalEntryView {
   beneficiaries: number;
   durationMinutes: number;
   notes: string | null;
-  sourceKind: 'TASK' | 'INTERVIEW' | null;
+  sourceKind: 'TASK' | 'TASK_STEP' | 'INTERVIEW' | 'FOLLOW_UP' | null;
   sourceId: number | null;
 }
 

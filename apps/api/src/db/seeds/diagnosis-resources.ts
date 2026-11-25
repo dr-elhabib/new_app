@@ -1,5 +1,5 @@
-import type { Database } from '../client';
 import { sql } from 'drizzle-orm';
+import type { Database } from '../client';
 import {
   diagnosisDirectionSheds,
   diagnosisRequiredProcedures,
@@ -20,44 +20,46 @@ import {
   OLD_SUPPORT_COUNSELORS,
   OLD_SUPPORT_STUDENTS,
 } from './data/diagnosis-resources.data';
+import { DIAGNOSIS_ID_MAP } from './diagnoses';
+import { chunk, dedupByKey } from './seed-utils';
 
-function chunk<T>(items: readonly T[], size = 100): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size) as T[]);
+function dedupPairs<T>(
+  rows: readonly T[],
+  keyFn: (row: T) => string,
+): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const row of rows) {
+    const key = keyFn(row);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(row);
+    }
   }
-  return chunks;
+  return out;
 }
 
 export async function seedDiagnosisResources(db: Database): Promise<void> {
-  // 1. direction_sheds (1169)
-  for (const batch of chunk(OLD_DIRECTION_SHEDS, 100)) {
+  const { items: dirSheds, idMap: dirMap } = dedupByKey(OLD_DIRECTION_SHEDS, (d) => d.nameAr);
+  const { items: reqProcs, idMap: procMap } = dedupByKey(OLD_REQUIRED_PROCEDURES, (p) => p.nameAr);
+  const { items: stuSupports, idMap: stuMap } = dedupByKey(OLD_SUPPORT_STUDENTS, (s) => s.nameAr);
+  const { items: couSupports, idMap: couMap } = dedupByKey(OLD_SUPPORT_COUNSELORS, (c) => c.nameAr);
+
+  for (const batch of chunk(dirSheds, 100)) {
     await db
       .insert(directionSheds)
-      .values(
-        batch.map((ds) => ({
-          id: ds.id,
-          nameAr: ds.nameAr,
-        })),
-      )
+      .values(batch.map((ds) => ({ id: ds.id, nameAr: ds.nameAr })))
       .onConflictDoNothing({ target: directionSheds.id });
   }
 
-  // 2. required_procedures (1171)
-  for (const batch of chunk(OLD_REQUIRED_PROCEDURES, 100)) {
+  for (const batch of chunk(reqProcs, 100)) {
     await db
       .insert(requiredProcedures)
-      .values(
-        batch.map((rp) => ({
-          id: rp.id,
-          nameAr: rp.nameAr,
-        })),
-      )
+      .values(batch.map((rp) => ({ id: rp.id, nameAr: rp.nameAr })))
       .onConflictDoNothing({ target: requiredProcedures.id });
   }
 
-  // 3. support_students (8)
-  for (const batch of chunk(OLD_SUPPORT_STUDENTS, 100)) {
+  for (const batch of chunk(stuSupports, 100)) {
     await db
       .insert(supportStudents)
       .values(
@@ -73,8 +75,7 @@ export async function seedDiagnosisResources(db: Database): Promise<void> {
       .onConflictDoNothing({ target: supportStudents.id });
   }
 
-  // 4. support_counselors (8)
-  for (const batch of chunk(OLD_SUPPORT_COUNSELORS, 100)) {
+  for (const batch of chunk(couSupports, 100)) {
     await db
       .insert(supportCounselors)
       .values(
@@ -90,56 +91,52 @@ export async function seedDiagnosisResources(db: Database): Promise<void> {
       .onConflictDoNothing({ target: supportCounselors.id });
   }
 
-  // 5. Join tables
-  for (const batch of chunk(OLD_DIAGNOSIS_DIRECTION_SHEDS, 100)) {
-    await db
-      .insert(diagnosisDirectionSheds)
-      .values(
-        batch.map((j) => ({
-          diagnosisId: j.diagnosisId,
-          directionShedId: j.directionShedId,
-        })),
-      )
-      .onConflictDoNothing();
+  const mapDiag = (id: number) => DIAGNOSIS_ID_MAP.get(id) ?? id;
+
+  const dirJoins = dedupPairs(
+    OLD_DIAGNOSIS_DIRECTION_SHEDS.map((j) => ({
+      diagnosisId: mapDiag(j.diagnosisId),
+      directionShedId: dirMap.get(j.directionShedId) ?? j.directionShedId,
+    })),
+    (j) => `${j.diagnosisId}:${j.directionShedId}`,
+  );
+  for (const batch of chunk(dirJoins, 100)) {
+    await db.insert(diagnosisDirectionSheds).values(batch).onConflictDoNothing();
   }
 
-  for (const batch of chunk(OLD_DIAGNOSIS_REQUIRED_PROCEDURES, 100)) {
-    await db
-      .insert(diagnosisRequiredProcedures)
-      .values(
-        batch.map((j) => ({
-          diagnosisId: j.diagnosisId,
-          requiredProcedureId: j.requiredProcedureId,
-        })),
-      )
-      .onConflictDoNothing();
+  const procJoins = dedupPairs(
+    OLD_DIAGNOSIS_REQUIRED_PROCEDURES.map((j) => ({
+      diagnosisId: mapDiag(j.diagnosisId),
+      requiredProcedureId: procMap.get(j.requiredProcedureId) ?? j.requiredProcedureId,
+    })),
+    (j) => `${j.diagnosisId}:${j.requiredProcedureId}`,
+  );
+  for (const batch of chunk(procJoins, 100)) {
+    await db.insert(diagnosisRequiredProcedures).values(batch).onConflictDoNothing();
   }
 
-  for (const batch of chunk(OLD_DIAGNOSIS_SUPPORT_STUDENTS, 100)) {
-    await db
-      .insert(diagnosisSupportStudents)
-      .values(
-        batch.map((j) => ({
-          diagnosisId: j.diagnosisId,
-          supportStudentId: j.supportStudentId,
-        })),
-      )
-      .onConflictDoNothing();
+  const stuJoins = dedupPairs(
+    OLD_DIAGNOSIS_SUPPORT_STUDENTS.map((j) => ({
+      diagnosisId: mapDiag(j.diagnosisId),
+      supportStudentId: stuMap.get(j.supportStudentId) ?? j.supportStudentId,
+    })),
+    (j) => `${j.diagnosisId}:${j.supportStudentId}`,
+  );
+  for (const batch of chunk(stuJoins, 100)) {
+    await db.insert(diagnosisSupportStudents).values(batch).onConflictDoNothing();
   }
 
-  for (const batch of chunk(OLD_DIAGNOSIS_SUPPORT_COUNSELORS, 100)) {
-    await db
-      .insert(diagnosisSupportCounselors)
-      .values(
-        batch.map((j) => ({
-          diagnosisId: j.diagnosisId,
-          supportCounselorId: j.supportCounselorId,
-        })),
-      )
-      .onConflictDoNothing();
+  const couJoins = dedupPairs(
+    OLD_DIAGNOSIS_SUPPORT_COUNSELORS.map((j) => ({
+      diagnosisId: mapDiag(j.diagnosisId),
+      supportCounselorId: couMap.get(j.supportCounselorId) ?? j.supportCounselorId,
+    })),
+    (j) => `${j.diagnosisId}:${j.supportCounselorId}`,
+  );
+  for (const batch of chunk(couJoins, 100)) {
+    await db.insert(diagnosisSupportCounselors).values(batch).onConflictDoNothing();
   }
 
-  // Reset sequences
   const tables = ['direction_sheds', 'required_procedures', 'support_students', 'support_counselors'];
   for (const tbl of tables) {
     await db.execute(

@@ -149,6 +149,76 @@ describe('Activity journal (2.18)', () => {
     expect(monthly.body.entries).toHaveLength(2);
   });
 
+  it('task step done creates a TASK_STEP entry and undo removes it', async () => {
+    const { agent } = await adviser();
+    const card = await agent.post('/api/cards').send({
+      titleAr: 'مهمة بخطوات',
+      category: 'OTHER',
+      steps: [{ position: 1, titleAr: 'الخطوة الأولى', kind: 'MANUAL', target: null, dependsOnPositions: [] }],
+    });
+    expect(card.status).toBe(201);
+    await agent.post('/api/program/year/build');
+    const taskItem = (await agent.get('/api/program/year')).body.find(
+      (i: { technicalCardId: number }) => i.technicalCardId === card.body.id,
+    );
+    await agent.post(`/api/tasks/${taskItem.id}/start`);
+    const stepDone = await agent
+      .post(`/api/tasks/${taskItem.id}/steps/1/done`)
+      .send({ doneOn: '2026-01-12', note: 'ملاحظة خطوة' });
+    expect(stepDone.status).toBe(200);
+
+    const list = (await agent.get('/api/journal')).body;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      activityType: 'TASK',
+      sourceKind: 'TASK_STEP',
+      date: '2026-01-12',
+      titleAr: 'مهمة بخطوات — الخطوة الأولى',
+      notes: 'ملاحظة خطوة',
+    });
+
+    await agent.post(`/api/tasks/${taskItem.id}/steps/1/undo`);
+    expect((await agent.get('/api/journal')).body).toEqual([]);
+  });
+
+  it('follow-up create registers a FOLLOW_UP entry and delete removes it', async () => {
+    const { agent, id } = await adviser();
+    const [student] = await t.db
+      .insert(students)
+      .values({
+        adviserId: id,
+        fullName: 'تلميذ متابعة',
+        normalizedName: 'تلميذ متابعة',
+        birthDate: '2009-01-01',
+        sex: 'M',
+        status: 'ACTIVE',
+      })
+      .returning();
+
+    const fu = await agent.post('/api/follow-ups').send({
+      kind: 'INDIVIDUAL',
+      studentId: student!.id,
+      titleAr: 'متابعة دراسية',
+      description: 'وصف المتابعة',
+    });
+    expect(fu.status).toBe(201);
+
+    const list = (await agent.get('/api/journal')).body;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      activityType: 'FOLLOW_UP',
+      sourceKind: 'FOLLOW_UP',
+      sourceId: fu.body.id,
+      titleAr: 'متابعة دراسية — تلميذ متابعة',
+      beneficiaries: 1,
+      notes: 'وصف المتابعة',
+    });
+
+    const del = await agent.delete(`/api/follow-ups/${fu.body.id}`);
+    expect(del.status).toBe(200);
+    expect((await agent.get('/api/journal')).body).toEqual([]);
+  });
+
   it('owner isolation', async () => {
     const a = await adviser();
     const b = await adviser();

@@ -22,6 +22,7 @@ export type CardStepKind = z.infer<typeof cardStepKindSchema>;
 /** Automatic checks a CHECK step can point at; the step ticks itself when it passes. */
 export const StepCheck = {
   GRADES_COMPLETE: 'grades.complete',
+  PREVIOUS_YEAR_GRADES_IMPORTED: 'grades.previousYearImported',
   STUDENTS_IMPORTED: 'students.imported',
   INTERVIEWS_LOGGED: 'interviews.logged',
   GROUPS_CREATED: 'groups.created',
@@ -55,6 +56,11 @@ export const STEP_CHECK_OPTIONS: readonly StepCheckOption[] = [
     value: StepCheck.GRADES_COMPLETE,
     labelAr: 'اكتمال إدخال العلامات لجميع الأقسام',
     supportsTerm: true,
+  },
+  {
+    value: StepCheck.PREVIOUS_YEAR_GRADES_IMPORTED,
+    labelAr: 'استيراد نقاط السنة الماضية (قسم واحد على الأقل)',
+    supportsTerm: false,
   },
   {
     value: StepCheck.STUDENTS_IMPORTED,

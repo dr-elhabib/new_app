@@ -6,6 +6,8 @@ import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import {
   enrollments,
+  followUps,
+  guidanceGroupMembers,
   guidanceGroups,
   interviewAttendance,
   interviews,
@@ -13,6 +15,7 @@ import {
   programItems,
   schoolYears,
   students,
+  taskStepSnapshots,
   terms,
 } from '../db/schema/index';
 
@@ -150,7 +153,7 @@ export class JournalRepository {
 
   async deleteDerived(
     executor: Executor = this.db,
-    kind: 'TASK' | 'INTERVIEW',
+    kind: 'TASK' | 'TASK_STEP' | 'INTERVIEW' | 'FOLLOW_UP',
     sourceId: number,
   ): Promise<void> {
     await executor
@@ -222,6 +225,18 @@ export class JournalRepository {
     return row ?? null;
   }
 
+  async findTaskStepById(executor: Executor = this.db, stepId: number) {
+    const [row] = await executor
+      .select({
+        step: taskStepSnapshots,
+        item: programItems,
+      })
+      .from(taskStepSnapshots)
+      .innerJoin(programItems, eq(programItems.id, taskStepSnapshots.programItemId))
+      .where(eq(taskStepSnapshots.id, stepId));
+    return row ?? null;
+  }
+
   async countActiveStudentsInClasses(
     executor: Executor = this.db,
     classIds: number[],
@@ -263,5 +278,27 @@ export class JournalRepository {
       .from(guidanceGroups)
       .where(eq(guidanceGroups.id, groupId));
     return g?.nameAr ?? null;
+  }
+
+  async findFollowUpById(executor: Executor = this.db, id: number) {
+    const [row] = await executor
+      .select({
+        fu: followUps,
+        studentName: students.fullName,
+        groupName: guidanceGroups.nameAr,
+      })
+      .from(followUps)
+      .leftJoin(students, eq(students.id, followUps.studentId))
+      .leftJoin(guidanceGroups, eq(guidanceGroups.id, followUps.groupId))
+      .where(eq(followUps.id, id));
+    return row ?? null;
+  }
+
+  async countGroupMembers(executor: Executor = this.db, groupId: number): Promise<number> {
+    const [row] = await executor
+      .select({ n: count() })
+      .from(guidanceGroupMembers)
+      .where(eq(guidanceGroupMembers.groupId, groupId));
+    return row?.n ?? 0;
   }
 }

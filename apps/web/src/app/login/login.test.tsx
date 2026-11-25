@@ -39,4 +39,26 @@ describe('LoginPage', () => {
     const alert = await screen.findByRole('alert');
     await waitFor(() => expect(document.activeElement).toBe(alert));
   });
+
+  it('toggles password visibility and renders mode navigation and old logo', async () => {
+    const user = userEvent.setup();
+    render(<LoginPage />);
+
+    const passwordInput = screen.getByLabelText('كلمة السر');
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    const toggleBtn = screen.getByRole('button', { name: 'إظهار كلمة السر' });
+    await user.click(toggleBtn);
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'إخفاء كلمة السر' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    expect(screen.getAllByRole('link', { name: 'إنشاء حساب جديد' })[0]).toHaveAttribute(
+      'href',
+      '/signup',
+    );
+    expect(screen.getByAltText('شعار أوريٌاشاد')).toHaveAttribute('src', '/images/logo.png');
+  });
 });

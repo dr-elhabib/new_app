@@ -33,6 +33,18 @@ export class JournalService implements OnModuleInit {
     this.events.on('task.reopened', (e: { programItemId: number }) =>
       this.repo.deleteDerived(this.repo.executor, 'TASK', e.programItemId),
     );
+    this.events.on('task.step.done', (e: SourceEvent & { stepId: number }) =>
+      this.onTaskStepDone(e),
+    );
+    this.events.on('task.step.undone', (e: { stepId: number }) =>
+      this.repo.deleteDerived(this.repo.executor, 'TASK_STEP', e.stepId),
+    );
+    this.events.on('followup.created', (e: SourceEvent & { followUpId: number }) =>
+      this.onFollowUpCreated(e),
+    );
+    this.events.on('followup.deleted', (e: { followUpId: number }) =>
+      this.repo.deleteDerived(this.repo.executor, 'FOLLOW_UP', e.followUpId),
+    );
     this.events.on('interview.done', (e: SourceEvent & { interviewId: number }) =>
       this.onInterviewDone(e),
     );
@@ -138,6 +150,29 @@ export class JournalService implements OnModuleInit {
     });
   }
 
+  private async onTaskStepDone(e: SourceEvent & { stepId: number }): Promise<void> {
+    const found = await this.repo.findTaskStepById(this.repo.executor, e.stepId);
+    if (!found) return;
+    const { step, item } = found;
+    if (!step.doneOn) return;
+    const beneficiaries = await this.repo.countActiveStudentsInClasses(
+      this.repo.executor,
+      item.classIds,
+      item.schoolYearId,
+    );
+    await this.repo.insertDerivedIgnoreConflicts(this.repo.executor, {
+      adviserId: item.adviserId,
+      schoolYearId: item.schoolYearId,
+      date: step.doneOn,
+      activityType: 'TASK',
+      titleAr: `${item.titleAr} — ${step.titleAr}`.slice(0, 255),
+      beneficiaries,
+      notes: step.note,
+      sourceKind: 'TASK_STEP',
+      sourceId: step.id,
+    });
+  }
+
   private async onInterviewDone(e: SourceEvent & { interviewId: number }): Promise<void> {
     const iv = await this.repo.findInterviewById(this.repo.executor, e.interviewId);
     if (!iv) return;
@@ -160,6 +195,30 @@ export class JournalService implements OnModuleInit {
       beneficiaries,
       sourceKind: 'INTERVIEW',
       sourceId: iv.id,
+    });
+  }
+
+  private async onFollowUpCreated(e: SourceEvent & { followUpId: number }): Promise<void> {
+    const found = await this.repo.findFollowUpById(this.repo.executor, e.followUpId);
+    if (!found) return;
+    const { fu, studentName, groupName } = found;
+    const isGroup = fu.kind === 'GROUP';
+    const beneficiaries =
+      isGroup && fu.groupId
+        ? await this.repo.countGroupMembers(this.repo.executor, fu.groupId)
+        : 1;
+    const targetName = isGroup ? groupName : studentName;
+    const titleAr = (targetName ? `${fu.titleAr} — ${targetName}` : fu.titleAr).slice(0, 255);
+    await this.repo.insertDerivedIgnoreConflicts(this.repo.executor, {
+      adviserId: fu.adviserId,
+      schoolYearId: fu.schoolYearId,
+      date: fu.openedOn,
+      activityType: 'FOLLOW_UP',
+      titleAr,
+      beneficiaries,
+      notes: fu.description,
+      sourceKind: 'FOLLOW_UP',
+      sourceId: fu.id,
     });
   }
 

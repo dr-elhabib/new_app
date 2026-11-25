@@ -342,7 +342,7 @@ export default function JournalPage() {
                       className="block w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                     >
                       {JOURNAL_ACTIVITY_TYPES.filter(
-                        (t) => t !== 'TASK' && t !== 'INTERVIEW' && t !== 'GROUP_SESSION',
+                        (t) => t !== 'TASK' && t !== 'INTERVIEW' && t !== 'GROUP_SESSION' && t !== 'FOLLOW_UP',
                       ).map((t) => (
                         <option key={t} value={t}>
                           {JOURNAL_ACTIVITY_AR[t]}

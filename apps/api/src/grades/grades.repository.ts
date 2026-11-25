@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type ClassCompleteness, completeness, formatClassCodeAr } from '@oriachad/shared';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
@@ -12,6 +12,7 @@ import {
   grades,
   levels,
   professorAssignments,
+  schoolYears,
   streams,
   students,
   subjects,
@@ -322,5 +323,31 @@ export class GradesRepository {
       .select()
       .from(gradeMatches)
       .where(and(eq(gradeMatches.adviserId, scope.adviserId), eq(gradeMatches.schoolYearId, scope.yearId)));
+  }
+
+  async hasPreviousYearGrades(executor: Executor = this.db, scope: OwnerScope): Promise<boolean> {
+    const [current] = await executor
+      .select({ order: schoolYears.order })
+      .from(schoolYears)
+      .where(eq(schoolYears.id, scope.yearId))
+      .limit(1);
+
+    let targetYearId = scope.yearId;
+    if (current) {
+      const [prev] = await executor
+        .select({ id: schoolYears.id })
+        .from(schoolYears)
+        .where(lt(schoolYears.order, current.order))
+        .orderBy(desc(schoolYears.order))
+        .limit(1);
+      if (prev) targetYearId = prev.id;
+    }
+
+    const [row] = await executor
+      .select({ id: grades.id })
+      .from(grades)
+      .where(and(eq(grades.adviserId, scope.adviserId), eq(grades.schoolYearId, targetYearId)))
+      .limit(1);
+    return Boolean(row);
   }
 }

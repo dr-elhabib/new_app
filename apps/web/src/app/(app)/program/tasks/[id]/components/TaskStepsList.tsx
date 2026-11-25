@@ -36,6 +36,14 @@ function formatAutoSourceRef(ref: string): string {
   return ref;
 }
 
+const CHECK_LINKS: Record<string, { href: string; label: string }> = {
+  'students.imported': { href: '/data/students?import=1', label: 'استيراد التلاميذ' },
+  'grades.previousYearImported': { href: '/data/grades/import', label: 'استيراد النقاط' },
+  'grades.complete': { href: '/data/grades/import', label: 'استيراد النقاط' },
+  'interviews.logged': { href: '/casework/interviews', label: 'المقابلات' },
+  'groups.created': { href: '/casework/groups', label: 'الأفواج' },
+};
+
 /** Where a step's action leads, or null when the step is done by hand only. */
 function stepLink(step: TaskStepView): { href: string; label: string } | null {
   const t = parseStepTarget(step.kind as CardStepKind, step.target);
@@ -45,6 +53,7 @@ function stepLink(step: TaskStepView): { href: string; label: string } | null {
     const base = ANALYSIS_ROUTES[t.analysis] ?? '/soon';
     return { href: t.term ? `${base}?term=${t.term}` : base, label: 'فتح التحليل' };
   }
+  if (t.kind === 'CHECK') return CHECK_LINKS[t.check] ?? null;
   if (t.kind === 'DOWNLOAD' && t.text) return { href: t.text, label: 'تحميل' };
   return null;
 }
@@ -77,11 +86,13 @@ export function TaskStepsList({
     <div className="space-y-3 pt-6">
       <h3 className="text-sm font-bold text-foreground">خطوات المهمة</h3>
 
-      {isPlanned ? (
-        <p className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
+      {isPlanned && (
+        <p className="px-4 py-3 text-xs text-muted-foreground border border-dashed rounded-xl bg-muted/10">
           اضغط «بدء المهمة» في الشريط العلوي لتثبيت خطواتها والبدء في تنفيذها وتأكيد إنجازها.
         </p>
-      ) : (
+      )}
+
+      {steps.length > 0 && (
         <ol className="space-y-2.5">
           {steps.map((step) => {
             const link = stepLink(step);

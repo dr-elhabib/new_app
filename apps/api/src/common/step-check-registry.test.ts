@@ -98,4 +98,16 @@ describe('StepCheckRegistry', () => {
     expect(handler).toHaveBeenCalledWith(scope, { target: 'TERM_ANALYSIS?term=T2' });
     expect(result).toEqual({ passed: true, sourceRef: 'TERM_ANALYSIS:T2' });
   });
+
+  it('uses parsed.kind instead of whitespace-only targets for default step kinds', async () => {
+    const registry = new StepCheckRegistry();
+    registry.registerKind('DOWNLOAD', vi.fn().mockResolvedValue(true));
+
+    const result = await registry.evaluate(scope, {
+      kind: 'DOWNLOAD',
+      target: '   ',
+    });
+
+    expect(result).toEqual({ passed: true, sourceRef: 'DOWNLOAD' });
+  });
 });

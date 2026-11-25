@@ -4,13 +4,16 @@ import type { DomainEventName, DomainEventPayloadMap } from './events.types';
 
 @Injectable()
 export class AppEvents extends EventEmitter {
-  emitAsync<K extends DomainEventName>(event: K, payload: DomainEventPayloadMap[K]): Promise<void>;
-  emitAsync(event: string, ...args: unknown[]): Promise<void>;
   async emitAsync(event: string, ...args: unknown[]): Promise<void> {
     const listeners = this.rawListeners(event);
     for (const listener of listeners) {
       await (listener as (...a: unknown[]) => Promise<void> | void)(...args);
     }
+  }
+
+  /** Emits a typed domain event declared in `DomainEvent` to async/sync listeners. */
+  emitDomain<K extends DomainEventName>(event: K, payload: DomainEventPayloadMap[K]): Promise<void> {
+    return this.emitAsync(event, payload);
   }
 
   /** Subscribes to a typed domain event emitted via `DomainEvent`. */

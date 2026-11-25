@@ -4,7 +4,7 @@ import { AppEvents } from './events.service';
 import { DomainEvent } from './events.types';
 
 describe('AppEvents', () => {
-  it('delivers typed domain payloads to onDomain listeners via emitAsync', async () => {
+  it('delivers typed domain payloads to onDomain listeners via emitDomain', async () => {
     const events = new AppEvents();
     const received: unknown[] = [];
 
@@ -12,7 +12,7 @@ describe('AppEvents', () => {
       received.push(payload);
     });
 
-    await events.emitAsync(DomainEvent.ANALYSIS_SAVED, {
+    await events.emitDomain(DomainEvent.ANALYSIS_SAVED, {
       adviserId: 3,
       schoolYearId: 9,
       analysisCode: AnalysisCode.TERM_ANALYSIS,

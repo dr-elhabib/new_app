@@ -9,6 +9,7 @@ import {
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 
+export type NonCheckStepKind = Exclude<CardStepKind, 'CHECK'>;
 export type StepCheckHandler = (scope: OwnerScope, params: { term?: Term }) => Promise<boolean>;
 export type StepKindHandler = (
   scope: OwnerScope,
@@ -20,7 +21,7 @@ export interface StepEvaluationResult {
   sourceRef: string | null;
 }
 
-function buildSourceRef(parsed: StepTarget, rawTarget: string | null): string {
+function buildSourceRef(parsed: StepTarget): string {
   switch (parsed.kind) {
     case 'CHECK':
       return parsed.term ? `${parsed.check}:${parsed.term}` : parsed.check;
@@ -29,7 +30,7 @@ function buildSourceRef(parsed: StepTarget, rawTarget: string | null): string {
     case 'SCREEN_LINK':
       return parsed.route;
     default:
-      return rawTarget ?? parsed.kind;
+      return parsed.text ?? parsed.kind;
   }
 }
 
@@ -40,13 +41,13 @@ function buildSourceRef(parsed: StepTarget, rawTarget: string | null): string {
 @Injectable()
 export class StepCheckRegistry {
   private readonly checks = new Map<StepCheck, StepCheckHandler>();
-  private readonly kinds = new Map<CardStepKind, StepKindHandler>();
+  private readonly kinds = new Map<NonCheckStepKind, StepKindHandler>();
 
   registerCheck(check: StepCheck, fn: StepCheckHandler): void {
     this.checks.set(check, fn);
   }
 
-  registerKind(kind: CardStepKind, fn: StepKindHandler): void {
+  registerKind(kind: NonCheckStepKind, fn: StepKindHandler): void {
     this.kinds.set(kind, fn);
   }
 
@@ -60,15 +61,14 @@ export class StepCheckRegistry {
     const parsed = parseStepTarget(kindResult.data, step.target);
     if (!parsed) return { passed: false, sourceRef: null };
 
-    const passed = await this.runHandler(scope, kindResult.data, parsed, step.target);
+    const passed = await this.runHandler(scope, parsed, step.target);
     if (!passed) return { passed: false, sourceRef: null };
 
-    return { passed: true, sourceRef: buildSourceRef(parsed, step.target) };
+    return { passed: true, sourceRef: buildSourceRef(parsed) };
   }
 
   private async runHandler(
     scope: OwnerScope,
-    kind: CardStepKind,
     parsed: StepTarget,
     rawTarget: string | null,
   ): Promise<boolean> {
@@ -78,7 +78,7 @@ export class StepCheckRegistry {
       return checkHandler(scope, { term: parsed.term });
     }
 
-    const kindHandler = this.kinds.get(kind);
+    const kindHandler = this.kinds.get(parsed.kind);
     if (!kindHandler) return false;
     return kindHandler(scope, { target: rawTarget });
   }

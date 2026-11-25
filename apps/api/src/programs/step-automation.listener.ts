@@ -11,7 +11,7 @@ import {
 } from '../common/events.types';
 import { StepCheckRegistry } from '../common/step-check-registry';
 import { UnitOfWork } from '../db/unit-of-work';
-import { TasksRepository } from './tasks.repository';
+import { TasksRepository, type SnapshotRow } from './tasks.repository';
 import { TasksService } from './tasks.service';
 
 /**
@@ -81,6 +81,7 @@ export class StepAutomationListener implements OnModuleInit {
       payload.schoolYearId,
     );
 
+    const checkCache = new Map<string, boolean>();
     const toClearIds: number[] = [];
     for (const step of autoCheckSteps) {
       const parsed = parseStepTarget('CHECK', step.target);
@@ -88,17 +89,21 @@ export class StepAutomationListener implements OnModuleInit {
         continue;
       }
       if ((parsed.term ?? Term.T1) !== payload.term) continue;
-      const result = await this.stepChecks.evaluate(scope, step);
-      if (!result.passed) {
+      const cacheKey = step.target ?? '';
+      let passed = checkCache.get(cacheKey);
+      if (passed === undefined) {
+        const result = await this.stepChecks.evaluate(scope, step);
+        passed = result.passed;
+        checkCache.set(cacheKey, passed);
+      }
+      if (!passed) {
         toClearIds.push(step.id);
       }
     }
 
     if (toClearIds.length > 0) {
       await this.uow.execute(async (tx) => {
-        for (const stepId of toClearIds) {
-          await this.tasksRepo.clearAutoStepDone(tx, stepId);
-        }
+        await this.tasksRepo.clearAutoStepsDone(tx, toClearIds);
       });
     }
 
@@ -125,9 +130,22 @@ export class StepAutomationListener implements OnModuleInit {
     );
     if (taskIds.length === 0) return;
 
+    const allSnaps = await this.tasksRepo.listSnapshotsByProgramItems(
+      this.tasksRepo.executor,
+      taskIds,
+    );
+    const snapsByTask = new Map<number, SnapshotRow[]>();
+    for (const snap of allSnaps) {
+      const list = snapsByTask.get(snap.programItemId);
+      if (list) {
+        list.push(snap);
+      } else {
+        snapsByTask.set(snap.programItemId, [snap]);
+      }
+    }
+
     const stepIdsToSuggest: number[] = [];
-    for (const taskId of taskIds) {
-      const snaps = await this.tasksRepo.listSnapshots(this.tasksRepo.executor, taskId);
+    for (const snaps of snapsByTask.values()) {
       const donePositions = new Set(snaps.filter((s) => s.doneOn !== null).map((s) => s.position));
       for (const step of snaps) {
         if (step.doneOn !== null || step.suggestedDone || step.kind !== 'SCREEN_LINK') continue;

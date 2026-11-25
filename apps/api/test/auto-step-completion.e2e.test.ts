@@ -1,4 +1,5 @@
 import type { Agent } from 'supertest';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppEvents } from '../src/common/events.service';
 import { DomainEvent } from '../src/common/events.types';
@@ -11,6 +12,7 @@ import {
   grades,
   professorAssignments,
   professors,
+  programItems,
   students,
 } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
@@ -525,5 +527,56 @@ describe('Auto Step Completion (AppEvents + StepAutomationListener)', () => {
       done: false,
       suggestedDone: true,
     });
+  });
+
+  it('8. caches grades.complete check during batch rollback and ignores archived IN_PROGRESS tasks', async () => {
+    const a = await adviser('SECONDARY');
+    const { studentId } = await seedClassAndStudent(a.id);
+
+    await a.agent.put('/api/grades/batch').send({
+      term: 'T1',
+      changes: [{ studentId, subjectCode: 'MATH', mark: 15, isAbsent: false }],
+    });
+
+    const t1 = await taskWith(a.agent, [
+      { titleAr: 'علامات 1', kind: 'CHECK', target: 'grades.complete?term=T1' },
+    ]);
+    const t2 = await taskWith(a.agent, [
+      { titleAr: 'علامات 2', kind: 'CHECK', target: 'grades.complete?term=T1' },
+    ]);
+    const archivedTask = await taskWith(a.agent, [
+      { titleAr: 'مؤرشفة', kind: 'CHECK', target: 'grades.complete?term=T1' },
+    ]);
+
+    await a.agent.post(`/api/tasks/${t1.taskId}/start`);
+    await a.agent.post(`/api/tasks/${t2.taskId}/start`);
+    await a.agent.post(`/api/tasks/${archivedTask.taskId}/start`);
+
+    await t.db
+      .update(programItems)
+      .set({ archivedAt: new Date() })
+      .where(eq(programItems.id, archivedTask.taskId));
+
+    const spy = vi.spyOn(t.app.get(StepCheckRegistry), 'evaluate');
+    try {
+      await a.agent.put('/api/grades/batch').send({
+        term: 'T1',
+        changes: [{ studentId, subjectCode: 'MATH', mark: null, isAbsent: false }],
+      });
+
+      // Rollback evaluates grades.complete?term=T1 once across t1 and t2 (cached),
+      // plus once per pending task in evaluatePendingTasks (1 + 2 = 3, vs 4 without cache).
+      expect(spy).toHaveBeenCalledTimes(3);
+
+      const t1View = await a.agent.get(`/api/tasks/${t1.taskId}`);
+      const t2View = await a.agent.get(`/api/tasks/${t2.taskId}`);
+      expect(t1View.body.steps[0].done).toBe(false);
+      expect(t2View.body.steps[0].done).toBe(false);
+
+      const archivedView = await a.agent.get(`/api/tasks/${archivedTask.taskId}`);
+      expect(archivedView.body.steps[0].done).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

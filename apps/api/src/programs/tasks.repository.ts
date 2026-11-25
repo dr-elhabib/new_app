@@ -71,6 +71,18 @@ export class TasksRepository {
       .orderBy(taskStepSnapshots.position);
   }
 
+  async listSnapshotsByProgramItems(
+    executor: Executor = this.db,
+    programItemIds: number[],
+  ): Promise<SnapshotRow[]> {
+    if (programItemIds.length === 0) return [];
+    return executor
+      .select()
+      .from(taskStepSnapshots)
+      .where(inArray(taskStepSnapshots.programItemId, programItemIds))
+      .orderBy(taskStepSnapshots.programItemId, taskStepSnapshots.position);
+  }
+
   async ownedFileExists(
     executor: Executor = this.db,
     fileId: number,
@@ -154,6 +166,7 @@ export class TasksRepository {
           eq(programItems.adviserId, adviserId),
           eq(programItems.schoolYearId, schoolYearId),
           eq(programItems.status, 'IN_PROGRESS'),
+          isNull(programItems.archivedAt),
           isNull(taskStepSnapshots.doneOn),
         ),
       );
@@ -193,6 +206,19 @@ export class TasksRepository {
     return updated.length > 0;
   }
 
+  async clearAutoStepsDone(executor: Executor = this.db, stepIds: number[]): Promise<void> {
+    if (stepIds.length === 0) return;
+    await executor
+      .update(taskStepSnapshots)
+      .set({
+        doneOn: null,
+        completionMode: 'MANUAL',
+        autoSourceRef: null,
+        suggestedDone: false,
+      })
+      .where(and(inArray(taskStepSnapshots.id, stepIds), eq(taskStepSnapshots.completionMode, 'AUTO')));
+  }
+
   async markStepSuggestedDone(executor: Executor = this.db, stepIds: number[]): Promise<void> {
     if (stepIds.length === 0) return;
     await executor
@@ -229,6 +255,7 @@ export class TasksRepository {
           eq(programItems.adviserId, adviserId),
           eq(programItems.schoolYearId, schoolYearId),
           eq(programItems.status, 'IN_PROGRESS'),
+          isNull(programItems.archivedAt),
           eq(taskStepSnapshots.kind, 'CHECK'),
           eq(taskStepSnapshots.completionMode, 'AUTO'),
           isNotNull(taskStepSnapshots.doneOn),

@@ -295,6 +295,10 @@ export class StudentsService {
         targetId: String(studentId),
       });
     });
+    await this.events.emitDomain(DomainEvent.STUDENTS_IMPORTED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+    });
     await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
       adviserId: scope.adviserId,
       schoolYearId: scope.yearId,

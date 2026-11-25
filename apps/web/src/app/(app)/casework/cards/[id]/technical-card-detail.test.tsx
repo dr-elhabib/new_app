@@ -198,4 +198,39 @@ describe('Adviser Technical Card Detail Page', () => {
     expect(sentBody.runMonth).toBe(11);
     expect(sentBody.runWeek).toBe(3);
   });
+
+  it('renders structured CardStepTargetPicker for adviser step editing and saves formatted target', async () => {
+    const user = userEvent.setup();
+    render(<AdviserCardPage />);
+
+    expect(await screen.findByDisplayValue('عقد جلسة إعلامية')).toBeInTheDocument();
+
+    const kindSelect = screen.getByLabelText('نوع الخطوة');
+    await user.selectOptions(kindSelect, 'OPEN_ANALYSIS');
+
+    const analysisSelect = screen.getByLabelText('التحليل المطلوب');
+    await user.selectOptions(analysisSelect, 'TERM_ANALYSIS');
+
+    const termSelect = screen.getByLabelText('الفصل الدراسي');
+    await user.selectOptions(termSelect, 'T2');
+
+    const saveBtn = screen.getAllByRole('button', { name: 'حفظ التعديلات' })[0]!;
+    await user.click(saveBtn);
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/cards/42',
+        expect.objectContaining({
+          method: 'PUT',
+        }),
+      );
+    });
+
+    const putCall = mockApiFetch.mock.calls.find(
+      (c) => c[0] === '/cards/42' && c[1]?.method === 'PUT',
+    );
+    const sentBody = JSON.parse(putCall![1].body);
+    expect(sentBody.steps[0].kind).toBe('OPEN_ANALYSIS');
+    expect(sentBody.steps[0].target).toBe('TERM_ANALYSIS?term=T2');
+  });
 });

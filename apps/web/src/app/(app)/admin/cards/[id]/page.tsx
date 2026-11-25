@@ -15,9 +15,11 @@ import {
   type ReferenceCardDto,
   SchoolType,
   type SchoolTypeOrAll,
+  STEP_KIND_OPTIONS,
   type TcCategoryDto,
   TimeType,
 } from '@oriachad/shared';
+import { CardStepTargetPicker } from '@/components/cards/CardStepTargetPicker';
 import { adminCardsService } from '@/services/admin-cards.service';
 import { adminDiagnosesService } from '@/services/admin-diagnoses.service';
 import { cardLookupsService } from '@/services/card-lookups.service';
@@ -86,15 +88,6 @@ function getNextCardCode(
   const nextNum = maxDbNum + 1;
   return `${prefix}-${String(nextNum).padStart(3, '0')}`;
 }
-
-const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
-  { value: 'MANUAL', label: 'إجراء يدوي (MANUAL)' },
-  { value: 'SCREEN_LINK', label: 'رابط شاشة داخلية (SCREEN_LINK)' },
-  { value: 'DOWNLOAD', label: 'تحميل ملف / استمارة (DOWNLOAD)' },
-  { value: 'OPEN_ANALYSIS', label: 'فتح التحليل (OPEN_ANALYSIS)' },
-  { value: 'CHECK', label: 'تحقق تلقائي (CHECK)' },
-  { value: 'LESSON_PLAN', label: 'مخطط حصة إعلامية (LESSON_PLAN)' },
-];
 
 const ALGERIAN_MONTHS = [
   { value: 9, label: 'سبتمبر (09)' },
@@ -334,6 +327,14 @@ export default function CardEditorPage() {
     const updated = [...steps];
     updated[index] = { ...updated[index]!, [field]: value };
     setSteps(updated);
+  };
+
+  const updateStepKind = (index: number, kind: CardStepKind) => {
+    setSteps((prev) =>
+      prev.map((s, i) =>
+        i === index ? { ...s, kind, target: s.kind === kind ? s.target : null } : s,
+      ),
+    );
   };
 
   const toggleDependency = (stepIndex: number, depPos: number) => {
@@ -1146,40 +1147,34 @@ export default function CardEditorPage() {
                               </div>
 
                               <div>
-                                <label className="text-[11px] font-bold block mb-1">
+                                <label
+                                  htmlFor={`step-kind-${step.position}`}
+                                  className="text-[11px] font-bold block mb-1"
+                                >
                                   نوع الإجراء:
                                 </label>
                                 <select
+                                  id={`step-kind-${step.position}`}
                                   value={step.kind}
                                   onChange={(e) =>
-                                    updateStepField(idx, 'kind', e.target.value as CardStepKind)
+                                    updateStepKind(idx, e.target.value as CardStepKind)
                                   }
                                   className="w-full border rounded-lg p-2 text-xs bg-background"
                                 >
-                                  {STEP_KINDS.map((k) => (
+                                  {STEP_KIND_OPTIONS.map((k) => (
                                     <option key={k.value} value={k.value}>
-                                      {k.label}
+                                      {k.labelAr}
                                     </option>
                                   ))}
                                 </select>
                               </div>
                             </div>
 
-                            {step.kind !== 'MANUAL' && (
-                              <div>
-                                <label className="text-[11px] font-bold block mb-1">
-                                  الهدف / المعرّف المستهدف (مسار الرابط، رمز التحليل، أو معرّف
-                                  الملف):
-                                </label>
-                                <input
-                                  type="text"
-                                  placeholder="مثال: /grades أو TERM_ANALYSIS?term=T1 أو template-form.pdf"
-                                  value={step.target ?? ''}
-                                  onChange={(e) => updateStepField(idx, 'target', e.target.value)}
-                                  className="w-full border rounded-lg p-2 text-xs bg-background font-mono"
-                                />
-                              </div>
-                            )}
+                            <CardStepTargetPicker
+                              kind={step.kind}
+                              value={step.target}
+                              onChange={(target) => updateStepField(idx, 'target', target)}
+                            />
 
                             {steps.length > 1 && (
                               <div className="pt-1">

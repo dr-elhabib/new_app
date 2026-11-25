@@ -11,24 +11,17 @@ import {
   type GeneralObjectiveDto,
   type HumanToolDto,
   type OfficialTextDto,
+  STEP_KIND_OPTIONS,
   type TechnicalCardDetail,
   type TcCategoryDto,
   TimeType,
 } from '@oriachad/shared';
+import { CardStepTargetPicker } from '@/components/cards/CardStepTargetPicker';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooNotebook, OdooSheet } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { technicalCardsService } from '@/services/technical-cards.service';
 import { originBadge } from '../origin-badge';
-
-const STEP_KINDS: Array<{ value: CardStepKind; label: string }> = [
-  { value: 'MANUAL', label: 'إجراء يدوي' },
-  { value: 'SCREEN_LINK', label: 'فتح شاشة' },
-  { value: 'DOWNLOAD', label: 'تحميل ملف' },
-  { value: 'OPEN_ANALYSIS', label: 'فتح التحليل' },
-  { value: 'CHECK', label: 'تحقق تلقائي' },
-  { value: 'LESSON_PLAN', label: 'مخطط حصة' },
-];
 
 const TIME_TYPE_CONFIG: Record<string, { label: string; cls: string }> = {
   PERMANENT: { label: 'دائم', cls: 'bg-blue-500/10 text-blue-800 border-blue-500/20' },
@@ -392,28 +385,28 @@ export default function AdviserCardPage() {
                     <select
                       aria-label="نوع الخطوة"
                       value={step.kind}
-                      onChange={(e) =>
-                        updateStep(idx, { kind: e.target.value as CardStepKind })
-                      }
+                      onChange={(e) => {
+                        const nextKind = e.target.value as CardStepKind;
+                        updateStep(idx, {
+                          kind: nextKind,
+                          target: nextKind === step.kind ? step.target : null,
+                        });
+                      }}
                       className="border border-input rounded-md p-2 text-xs bg-background shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                     >
-                      {STEP_KINDS.map((k) => (
+                      {STEP_KIND_OPTIONS.map((k) => (
                         <option key={k.value} value={k.value}>
-                          {k.label}
+                          {k.labelAr}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  {step.kind !== 'MANUAL' && (
-                    <input
-                      aria-label="مسار الرابط أو الملف"
-                      value={step.target ?? ''}
-                      onChange={(e) => updateStep(idx, { target: e.target.value })}
-                      placeholder="المسار أو الملف أو رمز التحليل..."
-                      className="w-full border border-input rounded-md p-2 text-xs bg-background font-mono shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                  )}
+                  <CardStepTargetPicker
+                    kind={step.kind}
+                    value={step.target}
+                    onChange={(target) => updateStep(idx, { target })}
+                  />
 
                   {steps.length > 1 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">

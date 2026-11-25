@@ -253,4 +253,39 @@ describe('Admin Reference Card Edit Page', () => {
     expect(screen.queryByRole('link', { name: 'الإدارة' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'البطاقات المرجعية' })).toHaveAttribute('href', '/admin/cards');
   });
+
+  it('uses structured CardStepTargetPicker when editing step kind and submits formatted target', async () => {
+    const user = userEvent.setup();
+    render(<CardEditorPage />);
+
+    expect(await screen.findByDisplayValue('الخطوة الأولى')).toBeInTheDocument();
+
+    const kindSelect = screen.getByLabelText(/نوع الإجراء/);
+    await user.selectOptions(kindSelect, 'CHECK');
+
+    const checkSelect = screen.getByLabelText('التحقق التلقائي');
+    await user.selectOptions(checkSelect, 'grades.complete');
+
+    const termSelect = screen.getByLabelText('الفصل الدراسي');
+    await user.selectOptions(termSelect, 'T1');
+
+    const saveBtn = screen.getAllByRole('button', { name: 'حفظ التعديلات' })[0]!;
+    await user.click(saveBtn);
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/admin/cards/10',
+        expect.objectContaining({
+          method: 'PUT',
+        }),
+      );
+    });
+
+    const putCall = mockApiFetch.mock.calls.find(
+      (c) => c[0] === '/admin/cards/10' && c[1]?.method === 'PUT',
+    );
+    const sentBody = JSON.parse(putCall![1].body);
+    expect(sentBody.steps[0].kind).toBe('CHECK');
+    expect(sentBody.steps[0].target).toBe('grades.complete?term=T1');
+  });
 });

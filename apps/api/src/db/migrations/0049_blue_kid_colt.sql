@@ -1,1 +1,1 @@
-ALTER TABLE "interviews" ADD COLUMN "with_parent" boolean DEFAULT false NOT NULL;
+ALTER TABLE "interviews" ADD COLUMN IF NOT EXISTS "with_parent" boolean DEFAULT false NOT NULL;

@@ -1,11 +1,40 @@
 'use client';
 
 import Link from 'next/link';
-import { type CardStepKind, parseStepTarget, type TaskStepView } from '@oriachad/shared';
+import {
+  type CardStepKind,
+  parseStepTarget,
+  STEP_CHECK_OPTIONS,
+  StepCompletionMode,
+  type TaskStepView,
+} from '@oriachad/shared';
 
 const ANALYSIS_ROUTES: Record<string, string> = {
   PAST_SCHOOLING: '/analyses/past-schooling',
 };
+
+const ANALYSIS_LABELS: Record<string, string> = {
+  PAST_SCHOOLING: 'تحليل الماضي الدراسي',
+};
+
+const TERM_LABELS: Record<string, string> = {
+  T1: 'الفصل الأول',
+  T2: 'الفصل الثاني',
+  T3: 'الفصل الثالث',
+};
+
+const CHECK_LABELS: Record<string, string> = Object.fromEntries(
+  STEP_CHECK_OPTIONS.map((o) => [o.value, o.labelAr]),
+);
+
+function formatAutoSourceRef(ref: string): string {
+  if (ref === 'DOWNLOAD') return 'تحميل الملف';
+  const [head, term] = ref.split(':');
+  const termSuffix = term && TERM_LABELS[term] ? ` (${TERM_LABELS[term]})` : '';
+  if (head && CHECK_LABELS[head]) return `${CHECK_LABELS[head]}${termSuffix}`;
+  if (head && ANALYSIS_LABELS[head]) return `${ANALYSIS_LABELS[head]}${termSuffix}`;
+  return ref;
+}
 
 /** Where a step's action leads, or null when the step is done by hand only. */
 function stepLink(step: TaskStepView): { href: string; label: string } | null {
@@ -31,6 +60,8 @@ export interface TaskStepsListProps {
   inProgress: boolean;
   onCompleteStep: (position: number) => void;
   onUndoStep: (position: number) => void;
+  onTrackDownload: (position: number) => void;
+  onConfirmSuggested: (position: number) => void;
 }
 
 export function TaskStepsList({
@@ -39,6 +70,8 @@ export function TaskStepsList({
   inProgress,
   onCompleteStep,
   onUndoStep,
+  onTrackDownload,
+  onConfirmSuggested,
 }: TaskStepsListProps) {
   return (
     <div className="space-y-3 pt-6">
@@ -53,13 +86,26 @@ export function TaskStepsList({
           {steps.map((step) => {
             const link = stepLink(step);
             const lessonTopic = lessonPlanText(step);
+            const isAutoDone = step.done && step.completionMode === StepCompletionMode.AUTO;
+            const trackableDownload =
+              step.kind === 'DOWNLOAD' && inProgress && !step.done && !step.blocked;
+            const showSuggestedBanner =
+              !step.done &&
+              step.suggestedDone &&
+              step.kind === 'SCREEN_LINK' &&
+              inProgress &&
+              !step.blocked;
+            const showFooter =
+              step.done &&
+              Boolean(step.doneOn || step.note || (isAutoDone && step.autoSourceRef));
+
             return (
               <li
                 key={step.position}
                 className="p-4 border border-border rounded-xl bg-muted/20 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span aria-hidden className="text-sm">
                       {step.done ? '✅' : step.blocked ? '🔒' : '⬜'}
                     </span>
@@ -70,6 +116,11 @@ export function TaskStepsList({
                     >
                       {step.position}. {step.titleAr}
                     </span>
+                    {isAutoDone && (
+                      <span className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
+                        ✓ أُنجزت تلقائيًا
+                      </span>
+                    )}
                     {step.blocked && (
                       <span className="text-[11px] text-muted-foreground bg-muted px-2 py-0.5 rounded">
                         مقفلة حتى إنجاز ما قبلها
@@ -82,18 +133,31 @@ export function TaskStepsList({
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    {link && (
-                      <Link
-                        href={link.href}
-                        className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-card px-2.5 text-xs font-medium hover:bg-muted transition-colors"
-                      >
-                        {link.label}
-                      </Link>
-                    )}
+                    {link &&
+                      (step.kind === 'DOWNLOAD' ? (
+                        <a
+                          href={link.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={
+                            trackableDownload ? () => onTrackDownload(step.position) : undefined
+                          }
+                          className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-card px-2.5 text-xs font-medium hover:bg-muted transition-colors"
+                        >
+                          {link.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={link.href}
+                          className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-card px-2.5 text-xs font-medium hover:bg-muted transition-colors"
+                        >
+                          {link.label}
+                        </Link>
+                      ))}
                     {step.kind === 'CHECK' ? (
-                      <span className="text-xs text-muted-foreground">
-                        {step.done ? '✓ تحقق تلقائي' : 'يُتحقق تلقائيًا'}
-                      </span>
+                      !step.done && (
+                        <span className="text-xs text-muted-foreground">يُتحقق تلقائيًا</span>
+                      )
                     ) : step.done ? (
                       inProgress && (
                         <button
@@ -118,10 +182,28 @@ export function TaskStepsList({
                     )}
                   </div>
                 </div>
-                {step.done && (step.doneOn || step.note) && (
+                {showSuggestedBanner && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900">
+                    <span>يبدو أنك أنجزت هذه الخطوة في الشاشة المرتبطة. هل تريد تأكيد الإنجاز؟</span>
+                    <button
+                      type="button"
+                      onClick={() => onConfirmSuggested(step.position)}
+                      className="inline-flex h-7 items-center justify-center rounded-md bg-amber-600 px-3 text-xs font-medium text-white hover:bg-amber-700 transition-colors"
+                    >
+                      تأكيد سريع
+                    </button>
+                  </div>
+                )}
+                {showFooter && (
                   <p className="text-[11px] text-muted-foreground pt-1 border-t border-border">
-                    أُنجزت بتاريخ: {step.doneOn} {step.note && `— ${step.note}`}{' '}
-                    {step.attachmentFileId && '· (مرفق متوفر)'}
+                    {step.doneOn && `أُنجزت بتاريخ: ${step.doneOn}`}
+                    {step.note && ` — ${step.note}`}
+                    {isAutoDone && step.autoSourceRef && (
+                      <span className="ms-2">
+                        · المصدر: {formatAutoSourceRef(step.autoSourceRef)}
+                      </span>
+                    )}
+                    {step.attachmentFileId && ' · (مرفق متوفر)'}
                   </p>
                 )}
               </li>

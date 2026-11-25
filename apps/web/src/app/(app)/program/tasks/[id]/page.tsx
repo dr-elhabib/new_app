@@ -167,6 +167,14 @@ export default function TaskPage() {
           inProgress={inProgress}
           onCompleteStep={(position) => setDoneFor(position)}
           onUndoStep={(position) => void runAction((t) => tasksService.undoStep(t, position))}
+          onTrackDownload={(position) =>
+            void runAction((t) => tasksService.trackDownload(t, position))
+          }
+          onConfirmSuggested={(position) =>
+            void runAction((t) =>
+              tasksService.completeStep(t, position, { doneOn: todayInAlgiers() }),
+            )
+          }
         />
       </OdooSheet>
 

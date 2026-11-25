@@ -18,6 +18,9 @@ export const tasksService = {
   undoStep: (id: number, position: number) =>
     apiFetch<TaskView>(`/tasks/${id}/steps/${position}/undo`, { method: 'POST' }),
 
+  trackDownload: (id: number, position: number) =>
+    apiFetch<TaskView>(`/tasks/${id}/steps/${position}/track-download`, { method: 'POST' }),
+
   complete: (id: number, input: TaskDoneInput) =>
     apiFetch<TaskView>(`/tasks/${id}/done`, { method: 'POST', body: JSON.stringify(input) }),
 };

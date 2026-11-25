@@ -22,8 +22,78 @@ export type CardStepKind = z.infer<typeof cardStepKindSchema>;
 /** Automatic checks a CHECK step can point at; the step ticks itself when it passes. */
 export const StepCheck = {
   GRADES_COMPLETE: 'grades.complete',
+  STUDENTS_IMPORTED: 'students.imported',
+  INTERVIEWS_LOGGED: 'interviews.logged',
+  GROUPS_CREATED: 'groups.created',
 } as const;
 export type StepCheck = (typeof StepCheck)[keyof typeof StepCheck];
+
+export interface StepKindOption {
+  value: CardStepKind;
+  labelAr: string;
+}
+
+/** Display catalog for card step kinds, shared by admin and adviser card editors. */
+export const STEP_KIND_OPTIONS: readonly StepKindOption[] = [
+  { value: 'MANUAL', labelAr: 'إجراء يدوي' },
+  { value: 'SCREEN_LINK', labelAr: 'فتح شاشة' },
+  { value: 'DOWNLOAD', labelAr: 'تحميل ملف / استمارة' },
+  { value: 'OPEN_ANALYSIS', labelAr: 'فتح التحليل' },
+  { value: 'CHECK', labelAr: 'تحقق تلقائي' },
+  { value: 'LESSON_PLAN', labelAr: 'مخطط حصة إعلامية' },
+] as const;
+
+export interface StepCheckOption {
+  value: StepCheck;
+  labelAr: string;
+  supportsTerm: boolean;
+}
+
+/** Display catalog for automatic CHECK targets and whether they accept a `?term=` parameter. */
+export const STEP_CHECK_OPTIONS: readonly StepCheckOption[] = [
+  {
+    value: StepCheck.GRADES_COMPLETE,
+    labelAr: 'اكتمال إدخال العلامات لجميع الأقسام',
+    supportsTerm: true,
+  },
+  {
+    value: StepCheck.STUDENTS_IMPORTED,
+    labelAr: 'استيراد قائمة التلاميذ',
+    supportsTerm: false,
+  },
+  {
+    value: StepCheck.INTERVIEWS_LOGGED,
+    labelAr: 'تسجيل مقابلات إرشادية منجزة',
+    supportsTerm: false,
+  },
+  {
+    value: StepCheck.GROUPS_CREATED,
+    labelAr: 'تشكيل أفواج المتابعة',
+    supportsTerm: false,
+  },
+] as const;
+
+export interface ScreenLinkOption {
+  value: string;
+  labelAr: string;
+}
+
+/** Display catalog for internal routes a SCREEN_LINK step can point to. */
+export const SCREEN_LINK_OPTIONS: readonly ScreenLinkOption[] = [
+  { value: '/data/students', labelAr: 'التلاميذ' },
+  { value: '/data/classes', labelAr: 'الأقسام' },
+  { value: '/data/professors', labelAr: 'الأساتذة' },
+  { value: '/data/grades', labelAr: 'النقاط' },
+  { value: '/data/grades/import', labelAr: 'استيراد النقاط' },
+  { value: '/casework/interviews', labelAr: 'المقابلات' },
+  { value: '/casework/follow-ups', labelAr: 'المتابعات' },
+  { value: '/casework/groups', labelAr: 'الأفواج' },
+  { value: '/casework/catalogue', labelAr: 'دليل التشخيص' },
+  { value: '/program/year', labelAr: 'البرنامج السنوي' },
+  { value: '/program/week', labelAr: 'البرنامج الأسبوعي' },
+  { value: '/planning/journal', labelAr: 'سجل النشاطات' },
+  { value: '/analyses', labelAr: 'مركز التوجيه والتحاليل' },
+] as const;
 
 /** A step target, parsed. MANUAL / DOWNLOAD / LESSON_PLAN keep free text. */
 export type StepTarget =

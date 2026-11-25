@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cardStepKindSchema,
   cardStepSchema,
   createCardSchema,
   formatStepTarget,
   parseStepTarget,
+  SCREEN_LINK_OPTIONS,
+  STEP_CHECK_OPTIONS,
+  STEP_KIND_OPTIONS,
   StepCheck,
   stepTargetSchema,
 } from './cards';
+import { StepCompletionMode, type TaskStepView } from './programs';
 
 const step = (kind: string, target: string | null) => ({
   position: 1,
@@ -42,6 +47,18 @@ describe('parseStepTarget', () => {
       kind: 'CHECK',
       check: 'grades.complete',
       term: 'T2',
+    });
+    expect(parseStepTarget('CHECK', 'students.imported')).toEqual({
+      kind: 'CHECK',
+      check: StepCheck.STUDENTS_IMPORTED,
+    });
+    expect(parseStepTarget('CHECK', 'interviews.logged')).toEqual({
+      kind: 'CHECK',
+      check: StepCheck.INTERVIEWS_LOGGED,
+    });
+    expect(parseStepTarget('CHECK', 'groups.created')).toEqual({
+      kind: 'CHECK',
+      check: StepCheck.GROUPS_CREATED,
     });
     expect(parseStepTarget('CHECK', 'grades.unknown')).toBeNull();
     expect(parseStepTarget('CHECK', null)).toBeNull();
@@ -117,5 +134,59 @@ describe('card step schemas', () => {
       runWeek: 5,
     });
     expect(badWeek.success).toBe(false);
+  });
+});
+
+describe('step target catalogs and TaskStepView contract', () => {
+  it('STEP_CHECK_OPTIONS covers every StepCheck with non-empty labelAr', () => {
+    const allChecks = Object.values(StepCheck);
+    expect(STEP_CHECK_OPTIONS.map((o) => o.value)).toEqual(expect.arrayContaining(allChecks));
+    expect(STEP_CHECK_OPTIONS.length).toBe(allChecks.length);
+    for (const option of STEP_CHECK_OPTIONS) {
+      expect(option.labelAr.trim().length).toBeGreaterThan(0);
+      expect(typeof option.supportsTerm).toBe('boolean');
+      expect(parseStepTarget('CHECK', option.value)).not.toBeNull();
+    }
+  });
+
+  it('SCREEN_LINK_OPTIONS contains valid routes with non-empty labelAr', () => {
+    expect(SCREEN_LINK_OPTIONS.length).toBeGreaterThan(0);
+    for (const option of SCREEN_LINK_OPTIONS) {
+      expect(option.labelAr.trim().length).toBeGreaterThan(0);
+      expect(parseStepTarget('SCREEN_LINK', option.value)).toEqual({
+        kind: 'SCREEN_LINK',
+        route: option.value,
+      });
+    }
+  });
+
+  it('STEP_KIND_OPTIONS covers every CardStepKind with non-empty labelAr', () => {
+    const allKinds = cardStepKindSchema.options;
+    expect(STEP_KIND_OPTIONS.map((o) => o.value)).toEqual(expect.arrayContaining(allKinds));
+    expect(STEP_KIND_OPTIONS.length).toBe(allKinds.length);
+    for (const option of STEP_KIND_OPTIONS) {
+      expect(option.labelAr.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('TaskStepView supports completionMode, autoSourceRef, and suggestedDone', () => {
+    const stepView: TaskStepView = {
+      position: 1,
+      titleAr: 'استيراد التلاميذ',
+      kind: 'CHECK',
+      target: StepCheck.STUDENTS_IMPORTED,
+      dependsOnPositions: [],
+      doneOn: '2026-11-25',
+      note: null,
+      attachmentFileId: null,
+      done: true,
+      blocked: false,
+      completionMode: StepCompletionMode.AUTO,
+      autoSourceRef: 'students.imported',
+      suggestedDone: false,
+    };
+    expect(stepView.completionMode).toBe('AUTO');
+    expect(stepView.autoSourceRef).toBe('students.imported');
+    expect(stepView.suggestedDone).toBe(false);
   });
 });

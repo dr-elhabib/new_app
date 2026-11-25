@@ -94,6 +94,12 @@ export const taskDoneSchema = z.object({
 });
 export type TaskDoneInput = z.infer<typeof taskDoneSchema>;
 
+export const StepCompletionMode = {
+  MANUAL: 'MANUAL',
+  AUTO: 'AUTO',
+} as const;
+export type StepCompletionMode = (typeof StepCompletionMode)[keyof typeof StepCompletionMode];
+
 export interface TaskStepView {
   position: number;
   titleAr: string;
@@ -106,6 +112,9 @@ export interface TaskStepView {
   done: boolean;
   /** A dependency is not done yet. */
   blocked: boolean;
+  completionMode: StepCompletionMode;
+  autoSourceRef: string | null;
+  suggestedDone: boolean;
 }
 
 export interface TaskView extends ProgramItemView {

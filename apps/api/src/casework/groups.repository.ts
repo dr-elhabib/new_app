@@ -10,6 +10,19 @@ import { ownedBy } from '../access/scope';
 export class GroupsRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
 
+  get executor(): Database {
+    return this.db;
+  }
+
+  async hasActiveGroup(executor: Executor = this.db, scope: OwnerScope): Promise<boolean> {
+    const [row] = await executor
+      .select({ id: guidanceGroups.id })
+      .from(guidanceGroups)
+      .where(and(ownedBy(guidanceGroups, scope), isNull(guidanceGroups.archivedAt)))
+      .limit(1);
+    return Boolean(row);
+  }
+
   async findOwnedById(
     executor: Executor = this.db,
     scope: OwnerScope,

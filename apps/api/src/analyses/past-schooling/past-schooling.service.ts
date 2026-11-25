@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AnalysisCode,
   AppError,
   calculatePastSchooling,
   ErrorCode,
@@ -19,7 +20,10 @@ import { SchoolYearService } from '../../access/school-year.service';
 import { DiagnosesService } from '../../casework/diagnoses.service';
 import { GroupsService } from '../../casework/groups.service';
 import { InterviewsService } from '../../casework/interviews.service';
+import { AppEvents } from '../../common/events.service';
+import { DomainEvent } from '../../common/events.types';
 import { UnitOfWork } from '../../db/unit-of-work';
+import { AnalysisCompletionsRepository } from '../analysis-completions.repository';
 import { RulesService } from '../rules.service';
 import { PastSchoolingRepository } from './past-schooling.repository';
 
@@ -50,6 +54,8 @@ export class PastSchoolingService {
     private readonly diagnoses: DiagnosesService,
     private readonly groups: GroupsService,
     private readonly interviews: InterviewsService,
+    private readonly completions: AnalysisCompletionsRepository,
+    private readonly events: AppEvents,
   ) {}
 
   async get(
@@ -201,9 +207,24 @@ export class PastSchoolingService {
     const calculated = calculatePastSchooling(input, resolved);
 
     const computedAt = new Date();
-    await this.repo.saveSnapshot(this.repo.executor, scope, computedAt, {
-      result: calculated,
-      resolved,
+    await this.uow.execute(async (tx) => {
+      await this.repo.saveSnapshot(tx, scope, computedAt, {
+        result: calculated,
+        resolved,
+      });
+      await this.completions.upsertCompletion(tx, scope, AnalysisCode.PAST_SCHOOLING, null);
+    });
+
+    await this.events.emitDomain(DomainEvent.ANALYSIS_SAVED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      analysisCode: AnalysisCode.PAST_SCHOOLING,
+      term: null,
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/analyses',
     });
 
     return {
@@ -238,6 +259,16 @@ export class PastSchoolingService {
       });
       await this.repo.setGroupDiagnosis(tx, id, proposal.diagnosisId);
       return id;
+    });
+    await this.events.emitDomain(DomainEvent.GROUP_CREATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      groupId,
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/casework/groups',
     });
     return this.groups.get(scope, groupId);
   }

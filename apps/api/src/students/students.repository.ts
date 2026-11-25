@@ -224,6 +224,22 @@ export class StudentsRepository {
     return row?.id ?? null;
   }
 
+  async hasEnrolledStudents(executor: Executor = this.db, scope: OwnerScope): Promise<boolean> {
+    const [row] = await executor
+      .select({ id: students.id })
+      .from(enrollments)
+      .innerJoin(students, eq(students.id, enrollments.studentId))
+      .where(
+        and(
+          eq(students.adviserId, scope.adviserId),
+          eq(enrollments.schoolYearId, scope.yearId),
+          eq(students.status, 'ACTIVE'),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
+  }
+
   async insertStudent(executor: Executor, values: typeof students.$inferInsert): Promise<StudentRow> {
     const [inserted] = await executor.insert(students).values(values).returning();
     return inserted!;

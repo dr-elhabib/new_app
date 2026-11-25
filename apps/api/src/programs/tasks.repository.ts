@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -199,5 +199,40 @@ export class TasksRepository {
       .update(taskStepSnapshots)
       .set({ suggestedDone: true })
       .where(and(inArray(taskStepSnapshots.id, stepIds), isNull(taskStepSnapshots.doneOn)));
+  }
+
+  async listInProgressAutoCheckSteps(
+    executor: Executor = this.db,
+    adviserId: number,
+    schoolYearId: number,
+  ): Promise<SnapshotRow[]> {
+    return executor
+      .select({
+        id: taskStepSnapshots.id,
+        programItemId: taskStepSnapshots.programItemId,
+        position: taskStepSnapshots.position,
+        titleAr: taskStepSnapshots.titleAr,
+        kind: taskStepSnapshots.kind,
+        target: taskStepSnapshots.target,
+        dependsOnPositions: taskStepSnapshots.dependsOnPositions,
+        doneOn: taskStepSnapshots.doneOn,
+        note: taskStepSnapshots.note,
+        attachmentFileId: taskStepSnapshots.attachmentFileId,
+        completionMode: taskStepSnapshots.completionMode,
+        autoSourceRef: taskStepSnapshots.autoSourceRef,
+        suggestedDone: taskStepSnapshots.suggestedDone,
+      })
+      .from(taskStepSnapshots)
+      .innerJoin(programItems, eq(programItems.id, taskStepSnapshots.programItemId))
+      .where(
+        and(
+          eq(programItems.adviserId, adviserId),
+          eq(programItems.schoolYearId, schoolYearId),
+          eq(programItems.status, 'IN_PROGRESS'),
+          eq(taskStepSnapshots.kind, 'CHECK'),
+          eq(taskStepSnapshots.completionMode, 'AUTO'),
+          isNotNull(taskStepSnapshots.doneOn),
+        ),
+      );
   }
 }

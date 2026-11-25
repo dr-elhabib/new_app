@@ -1,6 +1,9 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { parseStepTarget } from '@oriachad/shared';
 import { AccessModule } from '../access/access.module';
 import { CaseworkModule } from '../casework/casework.module';
+import { StepCheckRegistry } from '../common/step-check-registry';
+import { AnalysisCompletionsRepository } from './analysis-completions.repository';
 import { AnalysisCardsController } from './cards/analysis-cards.controller';
 import { AnalysisCardsRepository } from './cards/analysis-cards.repository';
 import { AnalysisCardsService } from './cards/analysis-cards.service';
@@ -15,6 +18,7 @@ import { RulesService } from './rules.service';
   imports: [AccessModule, CaseworkModule],
   controllers: [RulesController, PastSchoolingController, AnalysisCardsController],
   providers: [
+    AnalysisCompletionsRepository,
     RulesRepository,
     RulesService,
     PastSchoolingRepository,
@@ -22,6 +26,24 @@ import { RulesService } from './rules.service';
     AnalysisCardsRepository,
     AnalysisCardsService,
   ],
-  exports: [RulesService],
+  exports: [RulesService, AnalysisCompletionsRepository],
 })
-export class AnalysesModule {}
+export class AnalysesModule implements OnModuleInit {
+  constructor(
+    private readonly stepChecks: StepCheckRegistry,
+    private readonly completionsRepo: AnalysisCompletionsRepository,
+  ) {}
+
+  onModuleInit(): void {
+    this.stepChecks.registerKind('OPEN_ANALYSIS', async (scope, { target }) => {
+      const parsed = parseStepTarget('OPEN_ANALYSIS', target);
+      if (!parsed || parsed.kind !== 'OPEN_ANALYSIS') return false;
+      return this.completionsRepo.isCompleted(
+        this.completionsRepo.executor,
+        scope,
+        parsed.analysis,
+        parsed.term,
+      );
+    });
+  }
+}

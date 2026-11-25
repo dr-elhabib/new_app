@@ -1,5 +1,7 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { forwardRef, Module, type OnModuleInit } from '@nestjs/common';
+import { StepCheck } from '@oriachad/shared';
 import { AdminModule } from '../admin/admin.module';
+import { StepCheckRegistry } from '../common/step-check-registry';
 import { JobsModule } from '../jobs/jobs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AttendanceRepository } from './attendance.repository';
@@ -45,4 +47,19 @@ import { SupportsController } from './supports.controller';
     GroupsService,
   ],
 })
-export class CaseworkModule {}
+export class CaseworkModule implements OnModuleInit {
+  constructor(
+    private readonly stepChecks: StepCheckRegistry,
+    private readonly interviewsRepo: InterviewsRepository,
+    private readonly groupsRepo: GroupsRepository,
+  ) {}
+
+  onModuleInit(): void {
+    this.stepChecks.registerCheck(StepCheck.INTERVIEWS_LOGGED, (scope) =>
+      this.interviewsRepo.hasDoneInterview(this.interviewsRepo.executor, scope),
+    );
+    this.stepChecks.registerCheck(StepCheck.GROUPS_CREATED, (scope) =>
+      this.groupsRepo.hasActiveGroup(this.groupsRepo.executor, scope),
+    );
+  }
+}

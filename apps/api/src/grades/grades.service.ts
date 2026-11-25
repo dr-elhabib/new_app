@@ -11,6 +11,8 @@ import {
 } from '@oriachad/shared';
 import { assertClassesOwned, assertStudentsOwned } from '../access/owned-ids';
 import type { OwnerScope } from '../access/scope';
+import { AppEvents } from '../common/events.service';
+import { DomainEvent } from '../common/events.types';
 import type { Executor } from '../db/client';
 import { UnitOfWork } from '../db/unit-of-work';
 import { CurriculumService } from '../subjects/curriculum.service';
@@ -24,6 +26,7 @@ export class GradesService {
     private readonly repo: GradesRepository,
     private readonly lockService: LockService,
     private readonly curriculumService: CurriculumService,
+    private readonly events: AppEvents,
   ) {}
 
   async assertUnlocked(
@@ -156,6 +159,19 @@ export class GradesService {
         count++;
       }
     });
+
+    if (count > 0) {
+      await this.events.emitDomain(DomainEvent.GRADES_COMPLETENESS_CHANGED, {
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        term: input.term,
+      });
+      await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        route: '/data/grades',
+      });
+    }
 
     return { updated: count };
   }

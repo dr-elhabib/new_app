@@ -11,6 +11,8 @@ import {
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 import { AuditService } from '../common/audit.service';
+import { AppEvents } from '../common/events.service';
+import { DomainEvent } from '../common/events.types';
 import { UnitOfWork } from '../db/unit-of-work';
 import { StudentsRepository } from './students.repository';
 
@@ -20,7 +22,12 @@ export class StudentsService {
     private readonly uow: UnitOfWork,
     private readonly repo: StudentsRepository,
     private readonly audit: AuditService,
+    private readonly events: AppEvents,
   ) {}
+
+  hasEnrolledStudents(scope: OwnerScope): Promise<boolean> {
+    return this.repo.hasEnrolledStudents(this.repo.executor, scope);
+  }
 
   list(
     scope: OwnerScope,
@@ -47,7 +54,7 @@ export class StudentsService {
   async create(scope: OwnerScope, input: CreateStudentInput): Promise<StudentDetail> {
     const normalized = normalizeName(input.fullName);
 
-    return this.uow.execute(async (tx) => {
+    const detail = await this.uow.execute(async (tx) => {
       if (!(await this.repo.ownedClassExists(tx, scope, input.classId))) {
         throw new AppError(ErrorCode.NOT_FOUND);
       }
@@ -130,6 +137,17 @@ export class StudentsService {
 
       return (await this.repo.findDetailById(tx, scope, studentId))!;
     });
+
+    await this.events.emitDomain(DomainEvent.STUDENTS_IMPORTED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/data/students',
+    });
+    return detail;
   }
 
   async get(scope: OwnerScope, id: number): Promise<StudentDetail> {
@@ -191,7 +209,7 @@ export class StudentsService {
     if (input.repeatCount !== undefined) enrUpdates.repeatCount = input.repeatCount;
     if (input.repeating !== undefined) enrUpdates.repeating = input.repeating;
 
-    return this.uow.execute(async (tx) => {
+    const detail = await this.uow.execute(async (tx) => {
       if (Object.keys(updates).length > 0) {
         await this.repo.updateOwnedStudent(tx, scope, id, updates);
       }
@@ -200,6 +218,12 @@ export class StudentsService {
       }
       return (await this.repo.findDetailById(tx, scope, id))!;
     });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/data/students',
+    });
+    return detail;
   }
 
   async changeClass(scope: OwnerScope, studentId: number, classId: number) {
@@ -222,6 +246,12 @@ export class StudentsService {
       }
     });
 
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/data/students',
+    });
+
     return { ok: true };
   }
 
@@ -239,6 +269,11 @@ export class StudentsService {
         targetId: String(studentId),
         meta: JSON.stringify({ kind: input.kind, leftOn: input.leftOn }),
       });
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/data/students',
     });
     return { ok: true };
   }
@@ -259,6 +294,11 @@ export class StudentsService {
         targetType: 'student',
         targetId: String(studentId),
       });
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/data/students',
     });
     return { ok: true };
   }

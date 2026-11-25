@@ -20,6 +20,7 @@ import { assertGroupOwned, assertStudentsOwned } from '../access/owned-ids';
 import type { OwnerScope } from '../access/scope';
 import { AuditService } from '../common/audit.service';
 import { AppEvents } from '../common/events.service';
+import { DomainEvent } from '../common/events.types';
 import { UnitOfWork } from '../db/unit-of-work';
 import { AttendanceRepository } from './attendance.repository';
 import { DiagnosesService } from './diagnoses.service';
@@ -82,7 +83,7 @@ export class InterviewsService {
         ? resourceIdsFromSnapshot(diagnosisSnapshot)
         : EMPTY_SELECTED_RESOURCE_IDS);
 
-    return this.withAdviserLock(scope.adviserId, () =>
+    const view = await this.withAdviserLock(scope.adviserId, () =>
       this.uow.execute(async (tx) => {
         await this.interviewsRepo.lockAdviserSequence(tx, scope.adviserId);
         const nextNumber = await this.interviewsRepo.getNextNumber(tx, scope.adviserId, scope.yearId);
@@ -122,6 +123,14 @@ export class InterviewsService {
         return (await this.interviewsRepo.findViewById(tx, scope, inserted.id))!;
       }),
     );
+
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/casework/interviews',
+    });
+
+    return view;
   }
 
   async getById(scope: OwnerScope, id: number): Promise<InterviewView> {
@@ -208,6 +217,12 @@ export class InterviewsService {
       }
     });
 
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: existing.schoolYearId,
+      route: '/casework/interviews',
+    });
+
     return this.getById(scope, id);
   }
 
@@ -259,10 +274,15 @@ export class InterviewsService {
       }
     });
 
-    await this.events.emitAsync('interview.done', {
+    await this.events.emitDomain(DomainEvent.INTERVIEW_DONE, {
       interviewId: id,
       adviserId: scope.adviserId,
       schoolYearId: existing.schoolYearId,
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: existing.schoolYearId,
+      route: '/casework/interviews',
     });
 
     return this.getById(scope, id);
@@ -351,6 +371,11 @@ export class InterviewsService {
       conductedAt: new Date(),
       updatedAt: new Date(),
     });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: existing.schoolYearId,
+      route: '/casework/interviews',
+    });
     return this.getById(scope, id);
   }
 
@@ -372,6 +397,11 @@ export class InterviewsService {
         targetType: 'interview',
         targetId: String(id),
       });
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: existing.schoolYearId,
+      route: '/casework/interviews',
     });
     return this.getById(scope, id);
   }
@@ -432,10 +462,15 @@ export class InterviewsService {
     );
 
     if (wasInProgress) {
-      await this.events.emitAsync('interview.done', {
+      await this.events.emitDomain(DomainEvent.INTERVIEW_DONE, {
         interviewId: id,
         adviserId: scope.adviserId,
         schoolYearId: existing.schoolYearId,
+      });
+      await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+        adviserId: scope.adviserId,
+        schoolYearId: existing.schoolYearId,
+        route: '/casework/interviews',
       });
     }
 
@@ -524,6 +559,11 @@ export class InterviewsService {
         targetType: 'interview',
         targetId: String(id),
       });
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: existing.schoolYearId,
+      route: '/casework/interviews',
     });
     return this.getById(scope, id);
   }

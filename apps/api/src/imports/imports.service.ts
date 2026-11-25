@@ -8,12 +8,15 @@ import {
   normalizeArabic,
   parseClassCode,
   type SchoolType,
+  Term,
   UsageEvent,
 } from '@oriachad/shared';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { OwnerScope } from '../access/scope';
 import { AliasesService } from '../aliases/aliases.service';
+import { AppEvents } from '../common/events.service';
+import { DomainEvent } from '../common/events.types';
 import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
 import { UnitOfWork } from '../db/unit-of-work';
@@ -108,6 +111,7 @@ export class ImportsService {
     private readonly repo: ImportsRepository,
     private readonly aliases: AliasesService,
     private readonly registry: ImportRegistry,
+    private readonly events: AppEvents,
     private readonly usage?: UsageService,
   ) {}
 
@@ -262,7 +266,7 @@ export class ImportsService {
       .filter((i) => skipSet.has(i.row))
       .map((i) => ({ row: i.row, code: i.code, column: i.column }));
 
-    return await this.uow.execute(async (tx) => {
+    const result = await this.uow.execute(async (tx) => {
       const { committed } = await def.commit(commitRows, {
         scope,
         aliases: this.aliases,
@@ -287,6 +291,34 @@ export class ImportsService {
       });
       return { batchId: batch.id, committed };
     });
+
+    if (result.committed > 0) {
+      if (def.kind === 'STUDENTS') {
+        await this.events.emitDomain(DomainEvent.STUDENTS_IMPORTED, {
+          adviserId: scope.adviserId,
+          schoolYearId: scope.yearId,
+        });
+        await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+          adviserId: scope.adviserId,
+          schoolYearId: scope.yearId,
+          route: '/data/students',
+        });
+      } else if (def.kind === 'GRADES') {
+        const term = (parsedOptions as { term?: Term } | undefined)?.term ?? Term.T1;
+        await this.events.emitDomain(DomainEvent.GRADES_COMPLETENESS_CHANGED, {
+          adviserId: scope.adviserId,
+          schoolYearId: scope.yearId,
+          term,
+        });
+        await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+          adviserId: scope.adviserId,
+          schoolYearId: scope.yearId,
+          route: '/data/grades/import',
+        });
+      }
+    }
+
+    return result;
   }
 
   listBatches(scope: OwnerScope, kind?: string) {

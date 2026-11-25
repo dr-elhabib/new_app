@@ -1,4 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import { StepCheck } from '@oriachad/shared';
+import { StepCheckRegistry } from '../common/step-check-registry';
 import { ImportsModule } from '../imports/imports.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { type ApiImportDefinition, ImportRegistry } from '../imports/registry';
@@ -30,9 +32,14 @@ export class StudentsModule implements OnModuleInit {
   constructor(
     private readonly registry: ImportRegistry,
     private readonly studentImportDef: StudentImportDef,
+    private readonly stepChecks: StepCheckRegistry,
+    private readonly studentsService: StudentsService,
   ) {}
 
   onModuleInit(): void {
     this.registry.register(this.studentImportDef as unknown as ApiImportDefinition<unknown>);
+    this.stepChecks.registerCheck(StepCheck.STUDENTS_IMPORTED, (scope) =>
+      this.studentsService.hasEnrolledStudents(scope),
+    );
   }
 }

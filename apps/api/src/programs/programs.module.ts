@@ -5,6 +5,7 @@ import { GradesModule } from '../grades/grades.module';
 import { TasksController } from './tasks.controller';
 import { TasksRepository } from './tasks.repository';
 import { TasksService } from './tasks.service';
+import { StepAutomationListener } from './step-automation.listener';
 import { WeekProgramController } from './week-program.controller';
 import { WeekProgramRepository } from './week-program.repository';
 import { WeekProgramService } from './week-program.service';
@@ -20,6 +21,7 @@ import { YearProgramService } from './year-program.service';
     YearProgramService,
     TasksRepository,
     TasksService,
+    StepAutomationListener,
     WeekProgramRepository,
     WeekProgramService,
   ],

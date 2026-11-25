@@ -747,6 +747,15 @@ export class InterviewsRepository {
     return map;
   }
 
+  async hasDoneInterview(executor: Executor = this.db, scope: OwnerScope): Promise<boolean> {
+    const [row] = await executor
+      .select({ id: interviews.id })
+      .from(interviews)
+      .where(and(ownedBy(interviews, scope), eq(interviews.status, 'DONE'), isNull(interviews.archivedAt)))
+      .limit(1);
+    return Boolean(row);
+  }
+
   toView(
     row: InterviewRow,
     yearLabel: string,

@@ -10,6 +10,8 @@ import {
 } from '@oriachad/shared';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
+import { AppEvents } from '../common/events.service';
+import { DomainEvent } from '../common/events.types';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { UnitOfWork } from '../db/unit-of-work';
@@ -34,6 +36,7 @@ export class GroupsService {
     private readonly uow: UnitOfWork,
     private readonly groupsRepo: GroupsRepository,
     private readonly interviewsService: InterviewsService,
+    private readonly events: AppEvents,
   ) {}
 
   async list(
@@ -132,6 +135,16 @@ export class GroupsService {
       });
       await this.groupsRepo.addMembers(tx, inserted.id, studentIds);
       return inserted;
+    });
+    await this.events.emitDomain(DomainEvent.GROUP_CREATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      groupId: group.id,
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/casework/groups',
     });
     return this.get(scope, group.id);
   }
@@ -234,6 +247,11 @@ export class GroupsService {
     await this.uow.execute(async (tx) => {
       await this.groupsRepo.replaceMembers(tx, id, owned);
     });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/casework/groups',
+    });
     return this.get(scope, id);
   }
 
@@ -256,6 +274,11 @@ export class GroupsService {
     await this.groupsRepo.update(this.db, scope, id, {
       archivedAt: new Date(),
       updatedAt: new Date(),
+    });
+    await this.events.emitDomain(DomainEvent.SCREEN_MUTATED, {
+      adviserId: scope.adviserId,
+      schoolYearId: scope.yearId,
+      route: '/casework/groups',
     });
   }
 

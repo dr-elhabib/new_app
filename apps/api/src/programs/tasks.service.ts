@@ -11,11 +11,12 @@ import {
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 import { AppEvents } from '../common/events.service';
+import { StepCheckRegistry } from '../common/step-check-registry';
 import { UnitOfWork } from '../db/unit-of-work';
-import { LockService } from '../grades/lock.service';
-import { checkPasses } from './step-status';
 import { TasksRepository } from './tasks.repository';
 import { YearProgramService } from './year-program.service';
+
+const AUTO_EVALUABLE_KINDS = new Set(['CHECK', 'OPEN_ANALYSIS', 'SCREEN_LINK']);
 
 @Injectable()
 export class TasksService {
@@ -23,13 +24,15 @@ export class TasksService {
     private readonly uow: UnitOfWork,
     private readonly repo: TasksRepository,
     private readonly program: YearProgramService,
-    private readonly lock: LockService,
+    private readonly stepChecks: StepCheckRegistry,
     private readonly events: AppEvents,
   ) {}
 
   async get(scope: OwnerScope, id: number): Promise<TaskView> {
     const item = await this.program.findOwned(scope, id);
-    if (item.status !== 'PLANNED' && !scope.readOnly) await this.tickChecks(scope, id);
+    if (item.status !== 'PLANNED' && !scope.readOnly) {
+      await this.evaluateAutoSteps(scope, id);
+    }
     const [view] = await this.program.toViews([await this.program.findOwned(scope, id)]);
     const snaps = await this.repo.listSnapshots(this.repo.executor, id);
     const done = new Set(snaps.filter((s) => s.doneOn).map((s) => s.position));
@@ -49,6 +52,9 @@ export class TasksService {
           attachmentFileId: s.attachmentFileId,
           done: s.doneOn !== null,
           blocked: s.doneOn === null && !available.has(s.position),
+          completionMode: s.completionMode,
+          autoSourceRef: s.autoSourceRef,
+          suggestedDone: s.suggestedDone,
         }),
       ),
     };
@@ -111,6 +117,27 @@ export class TasksService {
     return this.get(scope, id);
   }
 
+  async trackDownload(scope: OwnerScope, id: number, position: number): Promise<TaskView> {
+    const item = await this.inProgress(scope, id);
+    const snaps = await this.repo.listSnapshots(this.repo.executor, item.id);
+    const step = snaps.find((s) => s.position === position);
+    if (!step) throw new AppError(ErrorCode.NOT_FOUND);
+    if (step.kind !== 'DOWNLOAD') throw new AppError(ErrorCode.CONFLICT);
+    const done = new Set(snaps.filter((s) => s.doneOn !== null).map((s) => s.position));
+    if (!step.dependsOnPositions.every((p) => done.has(p))) {
+      throw new AppError(ErrorCode.STEP_BLOCKED);
+    }
+    if (step.doneOn === null) {
+      await this.repo.markStepAutoDone(
+        this.repo.executor,
+        step.id,
+        todayInAlgiers(),
+        step.target ?? 'DOWNLOAD',
+      );
+    }
+    return this.get(scope, id);
+  }
+
   async done(scope: OwnerScope, id: number, input: TaskDoneInput): Promise<TaskView> {
     const item = await this.inProgress(scope, id);
     if (item.technicalCardId !== null) {
@@ -125,7 +152,7 @@ export class TasksService {
         });
       }
     }
-    await this.tickChecks(scope, id);
+    await this.evaluateAutoSteps(scope, id);
     const snaps = await this.repo.listSnapshots(this.repo.executor, id);
     if (snaps.length === 0 && !input.feedback) {
       throw new AppError(ErrorCode.VALIDATION, { field: 'feedback' });
@@ -166,17 +193,49 @@ export class TasksService {
     return item;
   }
 
-  /** CHECK steps whose condition now holds are ticked with today's Algeria date. */
-  private async tickChecks(scope: OwnerScope, itemId: number): Promise<void> {
-    const pending = await this.repo.listPendingCheckSteps(this.repo.executor, itemId);
-    for (const step of pending) {
-      if (await checkPasses(scope, step.target, { lock: this.lock })) {
-        await this.repo.markStepDone(this.repo.executor, step.id, {
-          doneOn: todayInAlgiers(),
-          note: null,
-          attachmentFileId: null,
-        });
+  /** Fixed-point evaluation of unblocked auto-evaluable steps, persisted in a Unit of Work. */
+  async evaluateAutoSteps(scope: OwnerScope, programItemId: number): Promise<void> {
+    const snaps = await this.repo.listSnapshots(this.repo.executor, programItemId);
+    if (!snaps.some((s) => s.doneOn === null && AUTO_EVALUABLE_KINDS.has(s.kind))) return;
+
+    const donePositions = new Set(snaps.filter((s) => s.doneOn !== null).map((s) => s.position));
+    const autoDone: Array<{ stepId: number; sourceRef: string }> = [];
+    const suggestedIds: number[] = [];
+
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const step of snaps) {
+        if (donePositions.has(step.position)) continue;
+        if (!step.dependsOnPositions.every((p) => donePositions.has(p))) continue;
+
+        if (step.kind === 'CHECK' || step.kind === 'OPEN_ANALYSIS') {
+          const result = await this.stepChecks.evaluate(scope, step);
+          if (result.passed && result.sourceRef) {
+            autoDone.push({ stepId: step.id, sourceRef: result.sourceRef });
+            donePositions.add(step.position);
+            changed = true;
+          }
+        } else if (step.kind === 'SCREEN_LINK' && !step.suggestedDone) {
+          const result = await this.stepChecks.evaluate(scope, step);
+          if (result.passed) {
+            suggestedIds.push(step.id);
+            step.suggestedDone = true;
+          }
+        }
       }
     }
+
+    if (autoDone.length === 0 && suggestedIds.length === 0) return;
+
+    await this.uow.execute(async (tx) => {
+      const today = todayInAlgiers();
+      for (const { stepId, sourceRef } of autoDone) {
+        await this.repo.markStepAutoDone(tx, stepId, today, sourceRef);
+      }
+      if (suggestedIds.length > 0) {
+        await this.repo.markStepSuggestedDone(tx, suggestedIds);
+      }
+    });
   }
 }

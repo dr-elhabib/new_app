@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import {
@@ -88,7 +88,10 @@ export class TasksRepository {
     stepId: number,
     values: { doneOn: string; note: string | null; attachmentFileId: number | null },
   ): Promise<void> {
-    await executor.update(taskStepSnapshots).set(values).where(eq(taskStepSnapshots.id, stepId));
+    await executor
+      .update(taskStepSnapshots)
+      .set({ ...values, suggestedDone: false })
+      .where(eq(taskStepSnapshots.id, stepId));
   }
 
   async undoStepDone(
@@ -98,7 +101,14 @@ export class TasksRepository {
   ): Promise<SnapshotRow | null> {
     const [row] = await executor
       .update(taskStepSnapshots)
-      .set({ doneOn: null, note: null, attachmentFileId: null })
+      .set({
+        doneOn: null,
+        note: null,
+        attachmentFileId: null,
+        completionMode: 'MANUAL',
+        autoSourceRef: null,
+        suggestedDone: false,
+      })
       .where(
         and(
           eq(taskStepSnapshots.programItemId, programItemId),
@@ -130,19 +140,64 @@ export class TasksRepository {
     };
   }
 
-  async listPendingCheckSteps(
+  async listInProgressWithPendingSteps(
     executor: Executor = this.db,
-    programItemId: number,
-  ): Promise<Array<{ id: number; target: string | null }>> {
-    return executor
-      .select({ id: taskStepSnapshots.id, target: taskStepSnapshots.target })
-      .from(taskStepSnapshots)
+    adviserId: number,
+    schoolYearId: number,
+  ): Promise<number[]> {
+    const rows = await executor
+      .selectDistinct({ id: programItems.id })
+      .from(programItems)
+      .innerJoin(taskStepSnapshots, eq(taskStepSnapshots.programItemId, programItems.id))
       .where(
         and(
-          eq(taskStepSnapshots.programItemId, programItemId),
-          eq(taskStepSnapshots.kind, 'CHECK'),
+          eq(programItems.adviserId, adviserId),
+          eq(programItems.schoolYearId, schoolYearId),
+          eq(programItems.status, 'IN_PROGRESS'),
           isNull(taskStepSnapshots.doneOn),
         ),
       );
+    return rows.map((r) => r.id);
+  }
+
+  async markStepAutoDone(
+    executor: Executor = this.db,
+    stepId: number,
+    doneOn: string,
+    sourceRef: string,
+  ): Promise<boolean> {
+    const updated = await executor
+      .update(taskStepSnapshots)
+      .set({
+        doneOn,
+        completionMode: 'AUTO',
+        autoSourceRef: sourceRef,
+        suggestedDone: false,
+      })
+      .where(and(eq(taskStepSnapshots.id, stepId), isNull(taskStepSnapshots.doneOn)))
+      .returning();
+    return updated.length > 0;
+  }
+
+  async clearAutoStepDone(executor: Executor = this.db, stepId: number): Promise<boolean> {
+    const updated = await executor
+      .update(taskStepSnapshots)
+      .set({
+        doneOn: null,
+        completionMode: 'MANUAL',
+        autoSourceRef: null,
+        suggestedDone: false,
+      })
+      .where(and(eq(taskStepSnapshots.id, stepId), eq(taskStepSnapshots.completionMode, 'AUTO')))
+      .returning();
+    return updated.length > 0;
+  }
+
+  async markStepSuggestedDone(executor: Executor = this.db, stepIds: number[]): Promise<void> {
+    if (stepIds.length === 0) return;
+    await executor
+      .update(taskStepSnapshots)
+      .set({ suggestedDone: true })
+      .where(and(inArray(taskStepSnapshots.id, stepIds), isNull(taskStepSnapshots.doneOn)));
   }
 }

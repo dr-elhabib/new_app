@@ -1,4 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import { StepCheckRegistry } from '../common/step-check-registry';
 import { ImportsModule } from '../imports/imports.module';
 import { type ApiImportDefinition, ImportRegistry } from '../imports/registry';
 import { StudentsModule } from '../students/students.module';
@@ -20,9 +21,15 @@ export class GradesModule implements OnModuleInit {
   constructor(
     private readonly registry: ImportRegistry,
     private readonly gradeImportDef: GradeImportDef,
+    private readonly stepChecks: StepCheckRegistry,
+    private readonly lock: LockService,
   ) {}
 
   onModuleInit(): void {
     this.registry.register(this.gradeImportDef as unknown as ApiImportDefinition<unknown, unknown>);
+    this.stepChecks.registerCheck('grades.complete', async (scope, { term }) => {
+      const { classes } = await this.lock.getCompleteness(scope, term ?? 'T1');
+      return classes.length > 0 && classes.every((c) => c.percent === 100);
+    });
   }
 }

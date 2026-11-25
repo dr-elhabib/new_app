@@ -1,8 +1,10 @@
 import path from 'node:path';
 import type { Agent } from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppEvents } from '../src/common/events.service';
+import { StepCheckRegistry } from '../src/common/step-check-registry';
 import { schoolYears } from '../src/db/schema/index';
+import { LockService } from '../src/grades/lock.service';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 
@@ -214,5 +216,133 @@ describe('Tasks (2.16)', () => {
 
     const res = await agent.post(`/api/tasks/${item.id}/done`).send({ doneOn: '2026-01-10' });
     expect(res.status).toBe(409);
+  });
+
+  it('CHECK blocked by dependsOnPositions does not auto-tick until prerequisite finishes, then cascades', async () => {
+    const spy = vi.spyOn(t.app.get(LockService), 'getCompleteness').mockResolvedValue({
+      locked: false,
+      classes: [{ classId: 1, classCode: '1AS1', subjectsComplete: 1, subjectsTotal: 1, percent: 100, missingSubjects: [] }],
+    });
+    try {
+      const agent = await adviser();
+      const { taskId } = await taskWith(agent, [
+        { titleAr: 'خطوة يدوية' },
+        { titleAr: 'اكتمال العلامات', kind: 'CHECK', target: 'grades.complete?term=T1', dependsOnPositions: [1] },
+      ]);
+      const started = await agent.post(`/api/tasks/${taskId}/start`);
+      expect(started.status).toBe(200);
+      // Step 2 condition is already true, but step 1 is not done yet -> must stay undone & blocked.
+      expect(started.body.steps[1]).toMatchObject({
+        position: 2,
+        done: false,
+        blocked: true,
+        completionMode: 'MANUAL',
+        autoSourceRef: null,
+        suggestedDone: false,
+      });
+
+      // Completing step 1 cascades to step 2 immediately.
+      const afterStep1 = await agent
+        .post(`/api/tasks/${taskId}/steps/1/done`)
+        .send({ doneOn: '2026-01-10' });
+      expect(afterStep1.status).toBe(200);
+      expect(afterStep1.body.steps[1]).toMatchObject({
+        position: 2,
+        done: true,
+        blocked: false,
+        completionMode: 'AUTO',
+        autoSourceRef: 'grades.complete:T1',
+        suggestedDone: false,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('start() evaluates already-satisfied CHECK and OPEN_ANALYSIS conditions immediately upon freezing steps', async () => {
+    const spy = vi.spyOn(t.app.get(LockService), 'getCompleteness').mockResolvedValue({
+      locked: false,
+      classes: [{ classId: 1, classCode: '1AS1', subjectsComplete: 1, subjectsTotal: 1, percent: 100, missingSubjects: [] }],
+    });
+    const registry = t.app.get(StepCheckRegistry);
+    registry.registerKind('OPEN_ANALYSIS', async () => true);
+    try {
+      const agent = await adviser();
+      const { taskId } = await taskWith(agent, [
+        { titleAr: 'اكتمال العلامات', kind: 'CHECK', target: 'grades.complete?term=T1' },
+        { titleAr: 'تحليل الفصل', kind: 'OPEN_ANALYSIS', target: 'TERM_ANALYSIS?term=T1', dependsOnPositions: [1] },
+      ]);
+      const started = await agent.post(`/api/tasks/${taskId}/start`);
+      expect(started.status).toBe(200);
+      expect(started.body.steps[0]).toMatchObject({
+        done: true,
+        completionMode: 'AUTO',
+        autoSourceRef: 'grades.complete:T1',
+      });
+      expect(started.body.steps[1]).toMatchObject({
+        done: true,
+        completionMode: 'AUTO',
+        autoSourceRef: 'TERM_ANALYSIS:T1',
+      });
+    } finally {
+      spy.mockRestore();
+      registry.registerKind('OPEN_ANALYSIS', async () => false);
+    }
+  });
+
+  it('POST /tasks/:id/steps/:position/track-download marks DOWNLOAD step AUTO, is idempotent, checks dependencies and ownership', async () => {
+    const a = await adviser();
+    const b = await adviser();
+    const { taskId } = await taskWith(a, [
+      { titleAr: 'تحضير' },
+      { titleAr: 'تحميل الاستمارة', kind: 'DOWNLOAD', target: 'form.pdf', dependsOnPositions: [1] },
+    ]);
+    await a.post(`/api/tasks/${taskId}/start`);
+
+    // Blocked by prerequisite step 1
+    const blocked = await a.post(`/api/tasks/${taskId}/steps/2/track-download`);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.code).toBe('STEP_BLOCKED');
+
+    // Complete prerequisite step 1
+    await a.post(`/api/tasks/${taskId}/steps/1/done`).send({ doneOn: '2026-01-10' });
+
+    // Track download marks step 2 AUTO
+    const tracked = await a.post(`/api/tasks/${taskId}/steps/2/track-download`);
+    expect(tracked.status).toBe(200);
+    expect(tracked.body.steps[1]).toMatchObject({
+      position: 2,
+      done: true,
+      completionMode: 'AUTO',
+      autoSourceRef: 'form.pdf',
+      suggestedDone: false,
+    });
+
+    // Idempotent on repeat calls
+    const repeat = await a.post(`/api/tasks/${taskId}/steps/2/track-download`);
+    expect(repeat.status).toBe(200);
+    expect(repeat.body.steps[1]).toMatchObject({
+      position: 2,
+      done: true,
+      doneOn: tracked.body.steps[1].doneOn,
+      completionMode: 'AUTO',
+      autoSourceRef: 'form.pdf',
+    });
+
+    // Undo resets completionMode, autoSourceRef, suggestedDone
+    const undone = await a.post(`/api/tasks/${taskId}/steps/2/undo`);
+    expect(undone.status).toBe(200);
+    expect(undone.body.steps[1]).toMatchObject({
+      position: 2,
+      done: false,
+      doneOn: null,
+      completionMode: 'MANUAL',
+      autoSourceRef: null,
+      suggestedDone: false,
+    });
+
+    // Another adviser's task -> 404
+    const other = await b.post(`/api/tasks/${taskId}/steps/2/track-download`);
+    expect(other.status).toBe(404);
   });
 });

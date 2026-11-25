@@ -50,6 +50,16 @@ export class TasksController {
     return this.tasks.stepUndo(scope, id, position);
   }
 
+  @Post(':id/steps/:position/track-download')
+  @HttpCode(HttpStatus.OK)
+  trackDownload(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('position', ParseIntPipe) position: number,
+  ): Promise<TaskView> {
+    return this.tasks.trackDownload(scope, id, position);
+  }
+
   @Post(':id/done')
   @HttpCode(HttpStatus.OK)
   done(

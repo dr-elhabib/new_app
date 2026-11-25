@@ -1,4 +1,15 @@
-import { boolean, index, integer, jsonb, pgTable, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  timestamp,
+  unique,
+  uniqueIndex,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import type {
   AnalysisCardDataset,
   AnalysisCode,
@@ -7,6 +18,7 @@ import type {
   ResolvedRule,
   RuleTarget,
   SchoolType,
+  Term,
 } from '@oriachad/shared';
 import { diagnoses } from './casework';
 import { timestamps } from './columns';
@@ -83,4 +95,29 @@ export const pastSchoolingSnapshots = pgTable(
     payload: jsonb('payload').$type<PastSchoolingSnapshotPayload>().notNull(),
   },
   (t) => [uniqueIndex('past_schooling_snapshots_adviser_year_uq').on(t.adviserId, t.schoolYearId)],
+);
+
+/**
+ * Unified per-adviser, per-school-year completion record for analyses (auto-step engine).
+ * `term` is nullable for year-level analyses (e.g., PAST_SCHOOLING) and set for term-scoped ones.
+ */
+export const analysisCompletions = pgTable(
+  'analysis_completions',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    analysisCode: varchar('analysis_code', { length: 40 }).$type<AnalysisCode>().notNull(),
+    term: varchar('term', { length: 10 }).$type<Term>(),
+    completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('analysis_completions_adviser_year_code_term_uq')
+      .on(t.adviserId, t.schoolYearId, t.analysisCode, t.term)
+      .nullsNotDistinct(),
+  ],
 );

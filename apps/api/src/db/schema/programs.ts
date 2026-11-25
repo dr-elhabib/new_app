@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
-import type { TaskStatus } from '@oriachad/shared';
+import type { StepCompletionMode, TaskStatus } from '@oriachad/shared';
 import { technicalCards } from './cards';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
@@ -74,6 +74,12 @@ export const taskStepSnapshots = pgTable(
     attachmentFileId: integer('attachment_file_id').references(() => files.id, {
       onDelete: 'set null',
     }),
+    completionMode: varchar('completion_mode', { length: 10 })
+      .$type<StepCompletionMode>()
+      .notNull()
+      .default('MANUAL'),
+    autoSourceRef: varchar('auto_source_ref', { length: 100 }),
+    suggestedDone: boolean('suggested_done').notNull().default(false),
   },
   (t) => [uniqueIndex('task_step_snapshots_item_pos').on(t.programItemId, t.position)],
 );

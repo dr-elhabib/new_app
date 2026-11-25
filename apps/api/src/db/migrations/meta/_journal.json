@@ -351,6 +351,13 @@
       "when": 1795612558031,
       "tag": "0049_blue_kid_colt",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795619285224,
+      "tag": "0050_blue_the_captain",
+      "breakpoints": true
     }
   ]
 }

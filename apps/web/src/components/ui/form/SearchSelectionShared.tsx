@@ -30,11 +30,11 @@ export function SearchBox({
   return (
     <div
       className={cn(
-        'flex items-center w-full rounded-xl border border-input bg-background px-3 shadow-2xs focus-within:ring-2 focus-within:ring-ring transition-colors',
+        'flex items-center gap-2.5 w-full rounded-xl border border-input bg-background px-3 shadow-2xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 transition-colors',
         heightClass,
       )}
     >
-      <Search className="h-4 w-4 text-muted-foreground/70 shrink-0 me-3 pointer-events-none" />
+      <Search className="h-4 w-4 text-muted-foreground/70 shrink-0 pointer-events-none" />
       <input
         ref={inputRef}
         type="text"
@@ -47,10 +47,10 @@ export function SearchBox({
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="flex-1 min-w-0 h-full bg-transparent border-0 p-0 ps-1.5 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0"
+        className="flex-1 min-w-0 h-full bg-transparent border-0 p-0 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0"
       />
       {isLoading ? (
-        <Loader2 className="h-3.5 w-3.5 text-muted-foreground animate-spin shrink-0 ms-1.5" />
+        <Loader2 className="h-3.5 w-3.5 text-muted-foreground animate-spin shrink-0" />
       ) : (
         value && (
           <button
@@ -60,7 +60,7 @@ export function SearchBox({
               onChange('');
               inputRef?.current?.focus();
             }}
-            className="h-5 w-5 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 ms-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-5 w-5 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-3.5 w-3.5" />
           </button>

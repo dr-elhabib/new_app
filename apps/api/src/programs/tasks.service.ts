@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AppError,
   ErrorCode,
@@ -9,22 +9,19 @@ import {
   type TaskView,
   todayInAlgiers,
 } from '@oriachad/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import { AppEvents } from '../common/events.service';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { files, programItems, taskStepSnapshots, technicalCardSteps } from '../db/schema/index';
+import { UnitOfWork } from '../db/unit-of-work';
 import { LockService } from '../grades/lock.service';
 import { checkPasses } from './step-status';
+import { TasksRepository } from './tasks.repository';
 import { YearProgramService } from './year-program.service';
-
-type SnapshotRow = typeof taskStepSnapshots.$inferSelect;
 
 @Injectable()
 export class TasksService {
   constructor(
-    @Inject(DB) private readonly db: Database,
+    private readonly uow: UnitOfWork,
+    private readonly repo: TasksRepository,
     private readonly program: YearProgramService,
     private readonly lock: LockService,
     private readonly events: AppEvents,
@@ -34,7 +31,7 @@ export class TasksService {
     const item = await this.program.findOwned(scope, id);
     if (item.status !== 'PLANNED' && !scope.readOnly) await this.tickChecks(scope, id);
     const [view] = await this.program.toViews([await this.program.findOwned(scope, id)]);
-    const snaps = await this.snapshots(id);
+    const snaps = await this.repo.listSnapshots(this.repo.executor, id);
     const done = new Set(snaps.filter((s) => s.doneOn).map((s) => s.position));
     const available = new Set(nextAvailableSteps(snaps, done));
     return {
@@ -63,38 +60,14 @@ export class TasksService {
     if (item.status !== 'PLANNED' && item.status !== 'PAUSED') {
       throw new AppError(ErrorCode.CONFLICT);
     }
-    await this.db.transaction(async (tx) => {
-      const existing = await tx
-        .select({ id: taskStepSnapshots.id })
-        .from(taskStepSnapshots)
-        .where(eq(taskStepSnapshots.programItemId, id))
-        .limit(1);
-      if (existing.length === 0 && item.technicalCardId !== null) {
-        const steps = await tx
-          .select()
-          .from(technicalCardSteps)
-          .where(eq(technicalCardSteps.technicalCardId, item.technicalCardId));
-        if (steps.length > 0) {
-          await tx.insert(taskStepSnapshots).values(
-            steps.map((s) => ({
-              programItemId: id,
-              position: s.position,
-              titleAr: s.titleAr,
-              kind: s.kind,
-              target: s.target,
-              dependsOnPositions: s.dependsOnPositions,
-            })),
-          );
-        }
+    await this.uow.execute(async (tx) => {
+      if (!(await this.repo.hasSnapshots(tx, id)) && item.technicalCardId !== null) {
+        await this.repo.freezeStepsFromCard(tx, id, item.technicalCardId);
       }
-      await tx
-        .update(programItems)
-        .set({
-          status: 'IN_PROGRESS',
-          startedAt: item.startedAt ?? new Date(),
-          updatedAt: sql`now()`,
-        })
-        .where(eq(programItems.id, id));
+      await this.repo.updateProgramItem(tx, id, {
+        status: 'IN_PROGRESS',
+        startedAt: item.startedAt ?? new Date(),
+      });
     });
     return this.get(scope, id);
   }
@@ -106,7 +79,7 @@ export class TasksService {
     input: StepDoneInput,
   ): Promise<TaskView> {
     const item = await this.inProgress(scope, id);
-    const snaps = await this.snapshots(item.id);
+    const snaps = await this.repo.listSnapshots(this.repo.executor, item.id);
     const step = snaps.find((s) => s.position === position);
     if (!step) throw new AppError(ErrorCode.NOT_FOUND);
     // A check ticks itself; it is never marked by hand.
@@ -116,57 +89,54 @@ export class TasksService {
       throw new AppError(ErrorCode.STEP_BLOCKED);
     }
     if (input.attachmentFileId) {
-      const [file] = await this.db
-        .select({ id: files.id })
-        .from(files)
-        .where(and(eq(files.id, input.attachmentFileId), eq(files.ownerUserId, scope.adviserId)));
-      if (!file) throw new AppError(ErrorCode.NOT_FOUND);
+      const exists = await this.repo.ownedFileExists(
+        this.repo.executor,
+        input.attachmentFileId,
+        scope.adviserId,
+      );
+      if (!exists) throw new AppError(ErrorCode.NOT_FOUND);
     }
-    await this.db
-      .update(taskStepSnapshots)
-      .set({
-        doneOn: input.doneOn,
-        note: input.note ?? null,
-        attachmentFileId: input.attachmentFileId ?? null,
-      })
-      .where(eq(taskStepSnapshots.id, step.id));
+    await this.repo.markStepDone(this.repo.executor, step.id, {
+      doneOn: input.doneOn,
+      note: input.note ?? null,
+      attachmentFileId: input.attachmentFileId ?? null,
+    });
     return this.get(scope, id);
   }
 
   async stepUndo(scope: OwnerScope, id: number, position: number): Promise<TaskView> {
     const item = await this.inProgress(scope, id);
-    const [row] = await this.db
-      .update(taskStepSnapshots)
-      .set({ doneOn: null, note: null, attachmentFileId: null })
-      .where(
-        and(
-          eq(taskStepSnapshots.programItemId, item.id),
-          eq(taskStepSnapshots.position, position),
-        ),
-      )
-      .returning();
+    const row = await this.repo.undoStepDone(this.repo.executor, item.id, position);
     if (!row) throw new AppError(ErrorCode.NOT_FOUND);
     return this.get(scope, id);
   }
 
   async done(scope: OwnerScope, id: number, input: TaskDoneInput): Promise<TaskView> {
     const item = await this.inProgress(scope, id);
+    if (item.technicalCardId !== null) {
+      const { isPermanent, endsOn } = await this.repo.getCardPermanentAndYearEnd(
+        this.repo.executor,
+        item.technicalCardId,
+        scope.yearId,
+      );
+      if (isPermanent && endsOn && todayInAlgiers() < endsOn) {
+        throw new AppError(ErrorCode.CONFLICT, {
+          message: 'لا يمكن إنهاء المهمة الدائمة قبل انتهاء الموسم الدراسي.',
+        });
+      }
+    }
     await this.tickChecks(scope, id);
-    const snaps = await this.snapshots(id);
+    const snaps = await this.repo.listSnapshots(this.repo.executor, id);
     if (snaps.length === 0 && !input.feedback) {
       throw new AppError(ErrorCode.VALIDATION, { field: 'feedback' });
     }
     if (snaps.some((s) => s.doneOn === null)) throw new AppError(ErrorCode.STEPS_PENDING);
-    await this.db
-      .update(programItems)
-      .set({
-        status: 'DONE',
-        doneAt: new Date(`${input.doneOn}T12:00:00+01:00`),
-        feedback: input.feedback ?? null,
-        statusReason: null,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(programItems.id, item.id));
+    await this.repo.updateProgramItem(this.repo.executor, item.id, {
+      status: 'DONE',
+      doneAt: new Date(`${input.doneOn}T12:00:00+01:00`),
+      feedback: input.feedback ?? null,
+      statusReason: null,
+    });
     await this.events.emitAsync('task.done', {
       programItemId: item.id,
       adviserId: item.adviserId,
@@ -178,10 +148,10 @@ export class TasksService {
   async reopen(scope: OwnerScope, id: number): Promise<TaskView> {
     const item = await this.program.findOwned(scope, id);
     if (item.status !== 'DONE') throw new AppError(ErrorCode.CONFLICT);
-    await this.db
-      .update(programItems)
-      .set({ status: 'IN_PROGRESS', doneAt: null, updatedAt: sql`now()` })
-      .where(eq(programItems.id, id));
+    await this.repo.updateProgramItem(this.repo.executor, id, {
+      status: 'IN_PROGRESS',
+      doneAt: null,
+    });
     await this.events.emitAsync('task.reopened', {
       programItemId: item.id,
       adviserId: item.adviserId,
@@ -196,32 +166,16 @@ export class TasksService {
     return item;
   }
 
-  private snapshots(itemId: number): Promise<SnapshotRow[]> {
-    return this.db
-      .select()
-      .from(taskStepSnapshots)
-      .where(eq(taskStepSnapshots.programItemId, itemId))
-      .orderBy(taskStepSnapshots.position);
-  }
-
   /** CHECK steps whose condition now holds are ticked with today's Algeria date. */
   private async tickChecks(scope: OwnerScope, itemId: number): Promise<void> {
-    const pending = await this.db
-      .select({ id: taskStepSnapshots.id, target: taskStepSnapshots.target })
-      .from(taskStepSnapshots)
-      .where(
-        and(
-          eq(taskStepSnapshots.programItemId, itemId),
-          eq(taskStepSnapshots.kind, 'CHECK'),
-          isNull(taskStepSnapshots.doneOn),
-        ),
-      );
+    const pending = await this.repo.listPendingCheckSteps(this.repo.executor, itemId);
     for (const step of pending) {
       if (await checkPasses(scope, step.target, { lock: this.lock })) {
-        await this.db
-          .update(taskStepSnapshots)
-          .set({ doneOn: todayInAlgiers() })
-          .where(eq(taskStepSnapshots.id, step.id));
+        await this.repo.markStepDone(this.repo.executor, step.id, {
+          doneOn: todayInAlgiers(),
+          note: null,
+          attachmentFileId: null,
+        });
       }
     }
   }

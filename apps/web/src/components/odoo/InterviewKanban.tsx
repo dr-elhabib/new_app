@@ -1,12 +1,13 @@
 'use client';
 
-import { Calendar, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Play, Radio, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import type { InterviewView } from '@oriachad/shared';
+import { isParentInterview, type InterviewView } from '@oriachad/shared';
 import { cn } from '@/lib/utils';
 
 export interface InterviewKanbanProps {
   items: InterviewView[];
+  onStart?: (id: number) => void;
   onCancel?: (id: number) => void;
   className?: string;
 }
@@ -38,6 +39,15 @@ const STAGES: PipelineStage[] = [
     filter: (item) => item.status === 'SCHEDULED',
   },
   {
+    id: 'in_progress',
+    label: 'جارية الآن',
+    description: 'قيد التنفيذ والتوثيق',
+    icon: Radio,
+    headerColor: 'border-t-sky-500',
+    dotColor: 'bg-sky-500',
+    filter: (item) => item.status === 'IN_PROGRESS',
+  },
+  {
     id: 'done',
     label: 'مقابلات منجزة',
     description: 'تم الإنجاز وتوثيق النتيجة',
@@ -57,12 +67,12 @@ const STAGES: PipelineStage[] = [
   },
 ];
 
-export function InterviewKanban({ items, onCancel, className }: InterviewKanbanProps) {
+export function InterviewKanban({ items, onStart, onCancel, className }: InterviewKanbanProps) {
   return (
     <div
       role="region"
       aria-label="لوحة مراحل المقابلات"
-      className={cn('grid grid-cols-1 md:grid-cols-3 gap-4 items-start', className)}
+      className={cn('grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start', className)}
     >
       {STAGES.map((stage) => {
         const stageItems = items.filter(stage.filter);
@@ -107,15 +117,24 @@ export function InterviewKanban({ items, onCancel, className }: InterviewKanbanP
                         >
                           {item.formattedNumber || `#${item.number}`}
                         </Link>
-                        <span
-                          className={`shrink-0 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                            item.kind === 'INDIVIDUAL'
-                              ? 'bg-blue-500/10 text-blue-700 border border-blue-500/20'
-                              : 'bg-purple-500/10 text-purple-700 border border-purple-500/20'
-                          }`}
-                        >
-                          {item.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}
-                        </span>
+                        {(() => {
+                          const parent = item.kind === 'INDIVIDUAL' && isParentInterview(item);
+                          const badgeClass =
+                            item.kind === 'GROUP'
+                              ? 'bg-purple-500/10 text-purple-700 border border-purple-500/20'
+                              : parent
+                                ? 'bg-amber-500/10 text-amber-800 border border-amber-500/20'
+                                : 'bg-blue-500/10 text-blue-700 border border-blue-500/20';
+                          const badgeLabel =
+                            item.kind === 'GROUP' ? 'جماعية' : parent ? 'مع الولي' : 'فردية';
+                          return (
+                            <span
+                              className={`shrink-0 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${badgeClass}`}
+                            >
+                              {badgeLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
 
                       <div className="mt-1.5 text-[11px] font-medium text-foreground">
@@ -153,6 +172,16 @@ export function InterviewKanban({ items, onCancel, className }: InterviewKanbanP
                             : new Date(item.createdAt).toLocaleDateString('ar-DZ')}
                       </span>
                       <div className="flex items-center gap-2">
+                        {item.status === 'SCHEDULED' && onStart && (
+                          <button
+                            type="button"
+                            onClick={() => onStart(item.id)}
+                            className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline cursor-pointer"
+                          >
+                            <Play className="size-2.5 fill-current" aria-hidden="true" />
+                            <span>بدء</span>
+                          </button>
+                        )}
                         <Link
                           href={`/casework/interviews/${item.id}`}
                           className="font-semibold text-primary hover:underline"

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AppError,
   type BatchGradeInput,
@@ -9,87 +9,63 @@ import {
   type GradeMatchItem,
   normalizeName,
 } from '@oriachad/shared';
-import { and, eq, inArray } from 'drizzle-orm';
-import type { OwnerScope } from '../access/scope';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import {
-  classes,
-  enrollments,
-  gradeMatches,
-  grades,
-  students,
-  subjects,
-  levels,
-  streams,
-} from '../db/schema/index';
-import { CurriculumService } from '../subjects/curriculum.service';
-import { LockService } from './lock.service';
 import { assertClassesOwned, assertStudentsOwned } from '../access/owned-ids';
+import type { OwnerScope } from '../access/scope';
+import type { Executor } from '../db/client';
+import { UnitOfWork } from '../db/unit-of-work';
+import { CurriculumService } from '../subjects/curriculum.service';
+import { GradesRepository } from './grades.repository';
+import { LockService } from './lock.service';
 
 @Injectable()
 export class GradesService {
   constructor(
-    @Inject(DB) private readonly db: Database,
+    private readonly uow: UnitOfWork,
+    private readonly repo: GradesRepository,
     private readonly lockService: LockService,
     private readonly curriculumService: CurriculumService,
   ) {}
 
-  async assertUnlocked(scope: OwnerScope, term: string, db: Database = this.db): Promise<void> {
-    const locked = await this.lockService.isLocked(scope, term, db);
-    if (locked) {
+  async assertUnlocked(
+    scope: OwnerScope,
+    term: string,
+    executor: Executor = this.repo.executor,
+  ): Promise<void> {
+    if (await this.lockService.isLocked(scope, term, executor)) {
       throw new AppError(ErrorCode.TERM_LOCKED);
     }
   }
 
   async saveMatches(scope: OwnerScope, items: GradeMatchItem[]): Promise<void> {
-    await assertStudentsOwned(this.db, scope.adviserId, items.map((i) => i.studentId));
-    for (const item of items) {
-      const normName = normalizeName(item.rawName);
-      await this.db
-        .insert(gradeMatches)
-        .values({
-          adviserId: scope.adviserId,
-          schoolYearId: scope.yearId,
-          rawNormalizedName: normName,
-          birthDate: item.birthDate,
-          studentId: item.studentId,
-        })
-        .onConflictDoUpdate({
-          target: [
-            gradeMatches.adviserId,
-            gradeMatches.schoolYearId,
-            gradeMatches.rawNormalizedName,
-            gradeMatches.birthDate,
-          ],
-          set: {
-            studentId: item.studentId,
-            updatedAt: new Date(),
-          },
-        });
-    }
+    await assertStudentsOwned(
+      this.repo.executor,
+      scope.adviserId,
+      items.map((i) => i.studentId),
+    );
+    await this.uow.execute(async (tx) => {
+      for (const item of items) {
+        await this.repo.upsertMatch(
+          tx,
+          scope,
+          normalizeName(item.rawName),
+          item.birthDate,
+          item.studentId,
+        );
+      }
+    });
   }
 
-  async getGrid(
-    scope: OwnerScope,
-    classId?: number,
-    term: string = 'T1',
-  ): Promise<GradeGrid> {
+  async getGrid(scope: OwnerScope, classId?: number, term = 'T1'): Promise<GradeGrid> {
     if (!classId) {
-      const dbSubjects = await this.db.select().from(subjects);
+      const dbSubjects = await this.repo.listAllSubjects(this.repo.executor);
       return {
         subjects: dbSubjects.map((s) => ({ code: s.code, nameAr: s.nameAr })),
         rows: [],
       };
     }
-    await assertClassesOwned(this.db, scope.adviserId, [classId]);
 
-    const [classRow] = await this.db
-      .select({ level: levels.code, stream: streams.code })
-      .from(classes)
-      .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
-      .where(eq(classes.id, classId));
+    await assertClassesOwned(this.repo.executor, scope.adviserId, [classId]);
+    const classRow = await this.repo.findClassLevelAndStream(this.repo.executor, classId);
 
     let gridSubjects: GradeGridSubject[];
     if (classRow) {
@@ -104,55 +80,32 @@ export class GradesService {
           coefficient: e.coefficient,
         }));
       } else {
-        const dbSubjects = await this.db.select().from(subjects);
+        const dbSubjects = await this.repo.listAllSubjects(this.repo.executor);
         gridSubjects = dbSubjects.map((s) => ({ code: s.code, nameAr: s.nameAr }));
       }
     } else {
-      const dbSubjects = await this.db.select().from(subjects);
+      const dbSubjects = await this.repo.listAllSubjects(this.repo.executor);
       gridSubjects = dbSubjects.map((s) => ({ code: s.code, nameAr: s.nameAr }));
     }
 
-    // Get active students enrolled in class
-    const enrolled = await this.db
-      .select({
-        studentId: students.id,
-        fullName: students.fullName,
-      })
-      .from(enrollments)
-      .innerJoin(students, eq(students.id, enrollments.studentId))
-      .where(
-        and(
-          eq(enrollments.classId, classId),
-          eq(enrollments.schoolYearId, scope.yearId),
-          eq(students.status, 'ACTIVE'),
-        ),
-      );
+    const enrolled = await this.repo.listActiveStudentsInClass(
+      this.repo.executor,
+      classId,
+      scope.yearId,
+    );
+    if (enrolled.length === 0) return { subjects: gridSubjects, rows: [] };
 
-    if (enrolled.length === 0) {
-      return { subjects: gridSubjects, rows: [] };
-    }
-
-    const studentIds = enrolled.map((s) => s.studentId);
-    const existingGrades = await this.db
-      .select()
-      .from(grades)
-      .where(
-        and(
-          eq(grades.adviserId, scope.adviserId),
-          eq(grades.schoolYearId, scope.yearId),
-          eq(grades.term, term),
-          inArray(grades.studentId, studentIds),
-        ),
-      );
+    const existingGrades = await this.repo.listGradesForStudents(
+      this.repo.executor,
+      scope,
+      term,
+      enrolled.map((s) => s.studentId),
+    );
 
     const gradesByStudent = new Map<number, Record<string, number | 'ABS' | null>>();
     for (const g of existingGrades) {
       const marksMap = gradesByStudent.get(g.studentId) ?? {};
-      if (g.isAbsent) {
-        marksMap[g.subjectCode] = 'ABS';
-      } else {
-        marksMap[g.subjectCode] = g.mark !== null ? Number(g.mark) : null;
-      }
+      marksMap[g.subjectCode] = g.isAbsent ? 'ABS' : g.mark !== null ? Number(g.mark) : null;
       gradesByStudent.set(g.studentId, marksMap);
     }
 
@@ -171,48 +124,35 @@ export class GradesService {
     userId?: number,
   ): Promise<{ updated: number }> {
     await this.assertUnlocked(scope, input.term);
-    await assertStudentsOwned(this.db, scope.adviserId, input.changes.map((c) => c.studentId));
+    await assertStudentsOwned(
+      this.repo.executor,
+      scope.adviserId,
+      input.changes.map((c) => c.studentId),
+    );
 
     let count = 0;
-    await this.db.transaction(async (tx) => {
+    await this.uow.execute(async (tx) => {
+      const classByStudent = await this.repo.findEnrollmentClassMap(
+        tx,
+        input.changes.map((c) => c.studentId),
+        scope.yearId,
+      );
+
       for (const ch of input.changes) {
-        // Find class for this student in this year
-        const [enr] = await tx
-          .select({ classId: enrollments.classId })
-          .from(enrollments)
-          .where(
-            and(
-              eq(enrollments.studentId, ch.studentId),
-              eq(enrollments.schoolYearId, scope.yearId),
-            ),
-          );
+        const classId = classByStudent.get(ch.studentId);
+        if (!classId) continue;
 
-        if (!enr) continue;
-
-        await tx
-          .insert(grades)
-          .values({
-            adviserId: scope.adviserId,
-            schoolYearId: scope.yearId,
-            term: input.term,
-            studentId: ch.studentId,
-            classId: enr.classId,
-            subjectCode: ch.subjectCode,
-            mark: ch.mark !== null ? String(ch.mark) : null,
-            isAbsent: ch.isAbsent,
-            updatedByUserId: userId ?? null,
-          })
-          .onConflictDoUpdate({
-            target: [grades.studentId, grades.schoolYearId, grades.term, grades.subjectCode],
-            set: {
-              mark: ch.mark !== null ? String(ch.mark) : null,
-              isAbsent: ch.isAbsent,
-              classId: enr.classId,
-              updatedByUserId: userId ?? null,
-              updatedAt: new Date(),
-            },
-          });
-
+        await this.repo.upsertGrade(tx, {
+          adviserId: scope.adviserId,
+          schoolYearId: scope.yearId,
+          term: input.term,
+          studentId: ch.studentId,
+          classId,
+          subjectCode: ch.subjectCode,
+          mark: ch.mark !== null ? String(ch.mark) : null,
+          isAbsent: ch.isAbsent,
+          updatedByUserId: userId ?? null,
+        });
         count++;
       }
     });

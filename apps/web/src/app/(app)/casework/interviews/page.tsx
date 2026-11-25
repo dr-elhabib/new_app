@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -15,15 +15,18 @@ import {
   Radio,
   Sparkles,
 } from 'lucide-react';
-import type { InterviewView } from '@oriachad/shared';
-import { isParentInterview } from '@oriachad/shared';
+import type { InterviewStatusCounts, InterviewView, SchoolYearDto } from '@oriachad/shared';
+import { formatInterviewNumber, isParentInterview } from '@oriachad/shared';
 import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
 import { InterviewKanban } from '@/components/odoo/InterviewKanban';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { escapeHtml } from '@/lib/escape-html';
+import { getSelectedYearId, useSession } from '@/lib/session';
 import { getInitials } from '@/lib/utils';
 import { useUrlParam } from '@/lib/use-url-param';
-import { interviewsService } from '@/services/interviews.service';
+import { interviewsService, type InterviewsListParams } from '@/services/interviews.service';
+import { schoolYearsService } from '@/services/school-years.service';
 import { InterviewFormModal } from './components/InterviewFormModal';
 
 const PAGE_SIZE = 25;
@@ -72,7 +75,12 @@ function resolveTargetName(item: InterviewView): string {
 
 export default function InterviewsListPage() {
   const router = useRouter();
+  const { session } = useSession();
+  const activeYearId = getSelectedYearId() ?? session?.currentYearId ?? null;
+  const [years, setYears] = useState<SchoolYearDto[]>([]);
   const [interviews, setInterviews] = useState<InterviewView[]>([]);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<InterviewStatusCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'SCHEDULED' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'>('ALL');
   const [quickFilter, setQuickFilter] = useState<'ALL' | 'INDIVIDUAL' | 'PARENT' | 'GROUP'>('ALL');
@@ -95,24 +103,70 @@ export default function InterviewsListPage() {
   const [cancelTarget, setCancelTarget] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  useEffect(() => {
+    let cancelled = false;
+    schoolYearsService
+      .listPublished()
+      .then((list) => {
+        if (!cancelled) setYears(list);
+      })
+      .catch(() => {
+        /* fallback: leave years empty; number formatting degrades to padded number */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activeYearLabel = useMemo(() => {
+    if (years.length === 0) return null;
+    const match = activeYearId !== null ? years.find((y) => y.id === activeYearId) : undefined;
+    return (match ?? years[0])?.label ?? null;
+  }, [years, activeYearId]);
+
   const nextFormattedNum = useMemo(() => {
     const maxNumber = interviews.reduce((max, item) => Math.max(max, item.number), 0);
-    return `${String(maxNumber + 1).padStart(3, '0')}-2026/2027`;
-  }, [interviews]);
+    const next = maxNumber + 1;
+    return activeYearLabel
+      ? formatInterviewNumber(activeYearLabel, next)
+      : String(next).padStart(3, '0');
+  }, [interviews, activeYearLabel]);
+
+  const buildListParams = useCallback(
+    (overrideLimit?: number): InterviewsListParams => {
+      const params: InterviewsListParams = {
+        page: overrideLimit ? 1 : page,
+        limit: overrideLimit ?? (currentView === 'kanban' || groupByStatus ? 100 : PAGE_SIZE),
+        sortBy: sortBy === 'number' ? 'number' : 'scheduledAt',
+        sortOrder: sortBy === 'oldest' ? 'asc' : 'desc',
+      };
+      if (statusFilter !== 'ALL') params.status = statusFilter;
+      if (quickFilter === 'GROUP') params.kind = 'GROUP';
+      else if (quickFilter === 'INDIVIDUAL') {
+        params.kind = 'INDIVIDUAL';
+        params.withParent = false;
+      } else if (quickFilter === 'PARENT') {
+        params.kind = 'INDIVIDUAL';
+        params.withParent = true;
+      }
+      if (search.trim()) params.q = search.trim();
+      return params;
+    },
+    [page, currentView, groupByStatus, sortBy, statusFilter, quickFilter, search],
+  );
 
   useEffect(() => {
     setLoading(true);
-    const params: Record<string, string | number | undefined> = {
-      limit: 100,
-      sortBy: sortBy === 'number' ? 'number' : 'scheduledAt',
-      sortOrder: sortBy === 'oldest' ? 'asc' : 'desc',
-    };
-    if (search.trim()) params.q = search.trim();
+    const params = buildListParams();
 
     const timer = setTimeout(() => {
       interviewsService
         .list(params)
-        .then((res) => setInterviews(res.items))
+        .then((res) => {
+          setInterviews(res.items);
+          setTotal(res.total);
+          if (res.counts) setCounts(res.counts);
+        })
         .catch((err: unknown) => {
           setMsg({
             type: 'err',
@@ -122,7 +176,7 @@ export default function InterviewsListPage() {
         .finally(() => setLoading(false));
     }, search.trim() ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [search, sortBy, refreshKey]);
+  }, [buildListParams, search, refreshKey]);
 
   const handleStartInterview = async (id: number) => {
     try {
@@ -151,41 +205,14 @@ export default function InterviewsListPage() {
     }
   };
 
-  const totalCount = interviews.length;
-  const inProgressCount = interviews.filter((i) => i.status === 'IN_PROGRESS').length;
-  const scheduledCount = interviews.filter((i) => i.status === 'SCHEDULED').length;
-  const doneCount = interviews.filter((i) => i.status === 'DONE').length;
-
-  const filteredInterviews = useMemo(() => {
-    return interviews.filter((item) => {
-      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-      const isParent = isParentInterview(item);
-      if (quickFilter === 'INDIVIDUAL' && (item.kind !== 'INDIVIDUAL' || isParent)) return false;
-      if (quickFilter === 'PARENT' && !isParent) return false;
-      if (quickFilter === 'GROUP' && item.kind !== 'GROUP') return false;
-      if (!search.trim()) return true;
-      const q = search.trim().toLowerCase();
-      return (
-        String(item.number).includes(q) ||
-        (item.formattedNumber ?? '').toLowerCase().includes(q) ||
-        (item.student?.fullName ?? '').toLowerCase().includes(q) ||
-        (item.group?.nameAr ?? '').toLowerCase().includes(q) ||
-        (item.student?.classCode ?? '').toLowerCase().includes(q) ||
-        (item.notes ?? '').toLowerCase().includes(q) ||
-        (item.diagnosisSnapshot?.titleAr ?? '').toLowerCase().includes(q)
-      );
-    });
-  }, [interviews, statusFilter, quickFilter, search]);
+  const totalCount = counts?.all ?? total;
+  const inProgressCount = counts?.inProgress ?? interviews.filter((i) => i.status === 'IN_PROGRESS').length;
+  const scheduledCount = counts?.scheduled ?? interviews.filter((i) => i.status === 'SCHEDULED').length;
+  const doneCount = counts?.done ?? interviews.filter((i) => i.status === 'DONE').length;
 
   useEffect(() => {
     setPage(1);
   }, [statusFilter, quickFilter, search, sortBy]);
-
-  const paginatedInterviews = useMemo(() => {
-    if (groupByStatus) return filteredInterviews;
-    const start = (page - 1) * PAGE_SIZE;
-    return filteredInterviews.slice(start, start + PAGE_SIZE);
-  }, [filteredInterviews, page, groupByStatus]);
 
   const groupedInterviews = useMemo<ListPageGroup<InterviewView>[] | undefined>(() => {
     if (!groupByStatus) return undefined;
@@ -200,17 +227,118 @@ export default function InterviewsListPage() {
       .map((st) => ({
         key: st,
         label: labels[st] ?? st,
-        items: filteredInterviews.filter((i) => i.status === st),
+        items: interviews.filter((i) => i.status === st),
       }))
       .filter((g) => g.items.length > 0);
-  }, [groupByStatus, filteredInterviews]);
+  }, [groupByStatus, interviews]);
+
+  const handleExportPrint = async () => {
+    try {
+      const res = await interviewsService.list(buildListParams(100));
+      const rows = res.items;
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) return;
+
+      const statusLabel: Record<string, string> = {
+        SCHEDULED: 'مبرمجة',
+        IN_PROGRESS: 'جارية الآن',
+        DONE: 'منجزة',
+        CANCELLED: 'ملغاة',
+      };
+      const outcomeLabel: Record<string, string> = {
+        RESOLVED: 'تم الحل',
+        CONTINUE: 'متابعة',
+        REFERRED: 'تحويل',
+      };
+
+      const rowsHtml = rows
+        .map((item) => {
+          const num =
+            item.formattedNumber ??
+            (activeYearLabel
+              ? formatInterviewNumber(activeYearLabel, item.number)
+              : String(item.number).padStart(3, '0'));
+          const kindLabel =
+            item.kind === 'GROUP'
+              ? 'جماعية'
+              : isParentInterview(item)
+                ? 'مع الولي'
+                : 'فردية';
+          const target = resolveTargetName(item);
+          const diag = item.diagnosisSnapshot?.titleAr ?? '—';
+          const dateStr = formatArabicDateTime(item.conductedAt || item.scheduledAt) || '—';
+          const status = statusLabel[item.status] ?? item.status;
+          const outcome = item.outcome ? outcomeLabel[item.outcome] ?? item.outcome : '—';
+          return `<tr>
+            <td>${escapeHtml(num)}</td>
+            <td>${escapeHtml(target)}</td>
+            <td>${escapeHtml(kindLabel)}</td>
+            <td>${escapeHtml(diag)}</td>
+            <td>${escapeHtml(dateStr)}</td>
+            <td>${escapeHtml(status)}</td>
+            <td>${escapeHtml(outcome)}</td>
+          </tr>`;
+        })
+        .join('');
+
+      printWindow.document.write(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>سجل المقابلات الإرشادية</title>
+  <style>
+    @page { size: A4 landscape; margin: 1.5cm; }
+    body { font-family: 'Tajawal', 'Arial', sans-serif; direction: rtl; color: #0f172a; margin: 0; }
+    .header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #1e435a; padding-bottom: 10px; margin-bottom: 16px; }
+    h1 { font-size: 18px; margin: 0; color: #1e435a; }
+    .meta { font-size: 12px; color: #475569; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; }
+    th { background: #f1f5f9; font-weight: bold; }
+    tr:nth-child(even) td { background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>سجل المقابلات الإرشادية ${activeYearLabel ? `(${escapeHtml(activeYearLabel)})` : ''}</h1>
+    <div class="meta">العدد: ${rows.length} مقابلة • تاريخ الطباعة: ${new Date().toLocaleDateString('ar-DZ')}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>الرقم</th>
+        <th>التلميذ / المجموعة</th>
+        <th>النوع</th>
+        <th>التشخيص</th>
+        <th>التاريخ</th>
+        <th>الحالة</th>
+        <th>النتيجة</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml || '<tr><td colspan="7" style="text-align:center">لا توجد مقابلات</td></tr>'}</tbody>
+  </table>
+</body>
+</html>`);
+      printWindow.document.close();
+      printWindow.print();
+    } catch (err: unknown) {
+      setMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'تعذّر إعداد سجل الطباعة.',
+      });
+    }
+  };
 
   const columns: ListPageColumn<InterviewView>[] = [
     {
       key: 'number',
       label: 'رقم المقابلة والعنوان',
       render: (item) => {
-        const formattedNum = item.formattedNumber ?? `${String(item.number).padStart(3, '0')}-2026/2027`;
+        const formattedNum =
+          item.formattedNumber ??
+          (activeYearLabel
+            ? formatInterviewNumber(activeYearLabel, item.number)
+            : String(item.number).padStart(3, '0'));
         const titleText =
           item.notes?.trim() ||
           (item.diagnosisSnapshot?.titleAr
@@ -404,8 +532,8 @@ export default function InterviewsListPage() {
           <>
             <button
               type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+              onClick={handleExportPrint}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors cursor-pointer"
             >
               <Download className="size-3.5 text-slate-500" />
               تصدير السجل
@@ -494,13 +622,17 @@ export default function InterviewsListPage() {
 
         {currentView === 'kanban' ? (
           <ListPage.Kanban loading={loading} loadingMessage="جاري تحميل المقابلات…">
-            <InterviewKanban items={filteredInterviews} onCancel={setCancelTarget} />
+            <InterviewKanban
+              items={interviews}
+              onStart={handleStartInterview}
+              onCancel={setCancelTarget}
+            />
           </ListPage.Kanban>
         ) : (
           <>
             <ListPage.Table
               columns={columns}
-              items={paginatedInterviews}
+              items={interviews}
               groups={groupedInterviews}
               getRowKey={(item) => item.id}
               loading={loading}
@@ -512,7 +644,7 @@ export default function InterviewsListPage() {
               <ListPage.Pagination
                 page={page}
                 limit={PAGE_SIZE}
-                total={filteredInterviews.length}
+                total={total}
                 onPageChange={setPage}
               />
             )}

@@ -162,4 +162,46 @@ describe('Year program (2.15)', () => {
     expect(res.status).toBe(404);
     expect((await b.get('/api/program/year')).body).toEqual([]);
   });
+
+  it('build with cardIds only adds selected owned cards', async () => {
+    const a = await adviser();
+    const b = await adviser();
+    const cardA1 = await ownCard(a, 'مختارة 1');
+    await ownCard(a, 'غير مختارة');
+    const foreignCard = await ownCard(b, 'بطاقة مستشار آخر');
+
+    const res = await a.post('/api/program/year/build').send({ cardIds: [cardA1, foreignCard] });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ created: 1, skipped: 0 });
+
+    const list = await a.get('/api/program/year');
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0].technicalCardId).toBe(cardA1);
+
+    // Unassign via removeCardIds and DELETE /items/:id
+    const cardA2 = await ownCard(a, 'مختارة 2');
+    await a.post('/api/program/year/build').send({ cardIds: [cardA2] });
+    const removed = await a
+      .post('/api/program/year/build')
+      .send({ cardIds: [], removeCardIds: [cardA1] });
+    expect(removed.status).toBe(200);
+    expect(removed.body).toEqual({ created: 0, skipped: 0, removed: 1 });
+
+    const remaining = (await a.get('/api/program/year')).body;
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].technicalCardId).toBe(cardA2);
+
+    // Deleting a DONE item is refused with 409; IN_PROGRESS/PLANNED succeeds with 204
+    await a.patch(`/api/program/year/items/${remaining[0].id}`).send({ status: 'IN_PROGRESS' });
+    expect((await b.delete(`/api/program/year/items/${remaining[0].id}`)).status).toBe(404);
+    expect((await a.delete(`/api/program/year/items/${remaining[0].id}`)).status).toBe(204);
+
+    const cardA3 = await ownCard(a, 'مكتملة');
+    await a.post('/api/program/year/build').send({ cardIds: [cardA3] });
+    const doneItem = (await a.get('/api/program/year')).body[0];
+    await a.post(`/api/tasks/${doneItem.id}/start`);
+    await a.post(`/api/tasks/${doneItem.id}/steps/1/done`).send({ doneOn: '2026-01-10' });
+    await a.post(`/api/tasks/${doneItem.id}/done`).send({ doneOn: '2026-01-10' });
+    expect((await a.delete(`/api/program/year/items/${doneItem.id}`)).status).toBe(409);
+  });
 });

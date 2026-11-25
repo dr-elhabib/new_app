@@ -6,7 +6,7 @@ export type InterviewDraft = Partial<InterviewConductInput> & {
   clientSubmissionId: string;
   /** Conduct this existing interview; absent = create a new one for `studentId`. */
   interviewId?: number;
-  studentId: number;
+  studentId?: number | null;
   savedAt: string;
   /** Owner of the draft: drafts of any other account are never listed or sent. */
   userId: number;

@@ -1,9 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AppError, ErrorCode, resolveCurrentYear, todayInAlgiers } from '@oriachad/shared';
-import { and, desc, eq, lt } from 'drizzle-orm';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { schoolYears } from '../db/schema/index';
+import { AccessRepository } from './access.repository';
 
 const CACHE_MS = 60_000;
 
@@ -11,7 +8,7 @@ const CACHE_MS = 60_000;
 export class SchoolYearService {
   private cache: { at: number; today: string; id: number | null } | null = null;
 
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(private readonly repo: AccessRepository) {}
 
   /** The school year that is current today in Algeria (cached for a minute). */
   async currentYearId(): Promise<number | null> {
@@ -19,13 +16,7 @@ export class SchoolYearService {
     if (this.cache && this.cache.today === today && Date.now() - this.cache.at < CACHE_MS) {
       return this.cache.id;
     }
-    const years = await this.db
-      .select({
-        id: schoolYears.id,
-        startsOn: schoolYears.startsOn,
-        published: schoolYears.published,
-      })
-      .from(schoolYears);
+    const years = await this.repo.listYearStarts(this.repo.executor);
     const id = resolveCurrentYear(years, today);
     this.cache = { at: Date.now(), today, id };
     return id;
@@ -36,34 +27,16 @@ export class SchoolYearService {
     const targetId = forYearId ?? (await this.currentYearId());
     if (!targetId) return null;
 
-    const [target] = await this.db
-      .select({ order: schoolYears.order })
-      .from(schoolYears)
-      .where(eq(schoolYears.id, targetId))
-      .limit(1);
+    const order = await this.repo.findYearOrder(this.repo.executor, targetId);
+    if (order === null) return null;
 
-    if (!target) return null;
-
-    const [prev] = await this.db
-      .select({ id: schoolYears.id })
-      .from(schoolYears)
-      .where(
-        and(
-          eq(schoolYears.published, true),
-          lt(schoolYears.order, target.order),
-        ),
-      )
-      .orderBy(desc(schoolYears.order))
-      .limit(1);
-
-    return prev ? prev.id : null;
+    return this.repo.findPreviousPublishedYearId(this.repo.executor, order);
   }
 
   /** Forget the cached current year (after the admin publishes a year; used by tests). */
   invalidate(): void {
     this.cache = null;
   }
-
 
   /**
    * The year a request works on: the `x-school-year` header, or the current
@@ -79,11 +52,7 @@ export class SchoolYearService {
     }
     const requested = Number(header);
     if (!Number.isInteger(requested) || requested <= 0) throw new AppError(ErrorCode.NOT_FOUND);
-    const [row] = await this.db
-      .select({ id: schoolYears.id, published: schoolYears.published })
-      .from(schoolYears)
-      .where(eq(schoolYears.id, requested))
-      .limit(1);
+    const row = await this.repo.findYearPublished(this.repo.executor, requested);
     if (!row || !row.published) throw new AppError(ErrorCode.NOT_FOUND);
     return { yearId: row.id, readOnly: row.id !== current };
   }

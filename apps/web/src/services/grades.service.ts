@@ -20,7 +20,7 @@ export const gradesService = {
     apiFetch<GradeGrid>(`/grades?classId=${classId}&term=${term}`),
 
   saveBatch: (input: BatchGradeInput) =>
-    apiFetch<{ updated: number }>('/grades/batch', { method: 'POST', body: JSON.stringify(input) }),
+    apiFetch<{ updated: number }>('/grades/batch', { method: 'PUT', body: JSON.stringify(input) }),
 
   /** How complete each class's grades are for a term, and whether the term is locked. */
   completeness: (params: GradeCompletenessParams) => {

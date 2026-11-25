@@ -1,19 +1,61 @@
 'use client';
 
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { FileText, Plus } from 'lucide-react';
+import { FileText, Plus, X } from 'lucide-react';
 import type { InterviewView } from '@oriachad/shared';
 import { formatClassCodeAr } from '@oriachad/shared';
+import { SearchSelection, type SearchSelectionOption } from '@/components/ui/form/search-selection';
+import { studentsService } from '@/services/students.service';
 
 interface InterviewBeneficiaryTabProps {
   interview: InterviewView;
   getInitials: (name?: string | null) => string;
+  onToggleAttendance?: (studentId: number) => void;
+  onAddParticipant?: (studentId: number) => Promise<void> | void;
 }
 
 export function InterviewBeneficiaryTab({
   interview,
   getInitials,
+  onToggleAttendance,
+  onAddParticipant,
 }: InterviewBeneficiaryTabProps) {
+  const isReadonly = interview.status === 'DONE' || interview.status === 'CANCELLED';
+  const [addingOpen, setAddingOpen] = useState(false);
+  const [selectedParticipantId, setSelectedParticipantId] = useState<number | null>(null);
+  const [addingBusy, setAddingBusy] = useState(false);
+
+  const handleStudentSearch = useCallback(
+    async (query: string): Promise<SearchSelectionOption<number>[]> => {
+      const existingIds = new Set<number>([
+        ...(interview.studentId ? [interview.studentId] : []),
+        ...(interview.attendance ?? []).map((a) => a.studentId),
+      ]);
+      const results = await studentsService.search(query.trim());
+      return results
+        .filter((s) => !existingIds.has(s.id))
+        .map((s) => ({
+          value: s.id,
+          label: s.fullName,
+          description: s.classCode ? formatClassCodeAr(s.classCode) : 'متمدرس',
+          raw: s.id,
+        }));
+    },
+    [interview.studentId, interview.attendance],
+  );
+
+  const handleConfirmAdd = async () => {
+    if (!selectedParticipantId || !onAddParticipant) return;
+    setAddingBusy(true);
+    try {
+      await onAddParticipant(selectedParticipantId);
+      setSelectedParticipantId(null);
+      setAddingOpen(false);
+    } finally {
+      setAddingBusy(false);
+    }
+  };
   return (
     <div className="p-6 space-y-4">
       {interview.student ? (
@@ -68,7 +110,7 @@ export function InterviewBeneficiaryTab({
               <span>بطاقة التلميذ</span>
             </Link>
             <Link
-              href={`/students/${interview.student.id}`}
+              href={`/data/students/${interview.student.id}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
             >
               <span>الملف المدرسي</span>
@@ -82,31 +124,101 @@ export function InterviewBeneficiaryTab({
       {/* Group Attendance if available */}
       {interview.attendance && interview.attendance.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-          <h4 className="text-xs font-bold text-slate-700">أعضاء الفوج الحاضرون ({interview.attendance.length})</h4>
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold text-slate-700">
+              أعضاء الفوج والمشاركون ({interview.attendance.filter((a) => a.present).length}/
+              {interview.attendance.length} حاضر)
+            </h4>
+            {!isReadonly && onToggleAttendance && (
+              <span className="text-[11px] text-slate-400">اضغط على الحالة لتغيير الحضور</span>
+            )}
+          </div>
           <div className="divide-y divide-slate-100">
             {interview.attendance.map((a) => (
               <div key={a.studentId} className="flex items-center justify-between py-2 text-xs">
                 <span className="font-semibold text-slate-800">{a.fullName ?? `#${a.studentId}`}</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-                  }`}
-                >
-                  {a.present ? 'حاضر' : 'غائب'}
-                </span>
+                {!isReadonly && onToggleAttendance ? (
+                  <button
+                    type="button"
+                    onClick={() => onToggleAttendance(a.studentId)}
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                      a.present
+                        ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                        : 'bg-red-100 text-red-800 hover:bg-red-200'
+                    }`}
+                  >
+                    {a.present ? 'حاضر' : 'غائب'}
+                  </button>
+                ) : (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      a.present ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {a.present ? 'حاضر' : 'غائب'}
+                  </span>
+                )}
               </div>
             ))}
           </div>
         </div>
       )}
 
-      <button
-        type="button"
-        className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/50 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-      >
-        <Plus className="size-3.5" />
-        <span>إضافة مشارك</span>
-      </button>
+      {!isReadonly && onAddParticipant && (
+        addingOpen ? (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">إضافة مشارك إلى المقابلة</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingOpen(false);
+                  setSelectedParticipantId(null);
+                }}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-md cursor-pointer"
+                aria-label="إغلاق"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+            <SearchSelection
+              value={selectedParticipantId ?? undefined}
+              onChange={(val) => setSelectedParticipantId(val !== null ? Number(val) : null)}
+              onSearch={handleStudentSearch}
+              placeholder="ابحث عن تلميذ لإضافته..."
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingOpen(false);
+                  setSelectedParticipantId(null);
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={!selectedParticipantId || addingBusy}
+                onClick={handleConfirmAdd}
+                className="rounded-xl bg-[#1E435A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#163345] disabled:opacity-50 cursor-pointer"
+              >
+                {addingBusy ? 'جاري الإضافة…' : 'إضافة'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddingOpen(true)}
+            className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/50 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>إضافة مشارك</span>
+          </button>
+        )
+      )}
     </div>
   );
 }

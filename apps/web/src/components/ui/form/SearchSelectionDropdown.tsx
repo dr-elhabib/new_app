@@ -1,6 +1,8 @@
 'use client';
 
+import { useCallback, useLayoutEffect, useState } from 'react';
 import type * as React from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -62,6 +64,7 @@ export function SearchSelectionDropdown<T>({
     highlightedOptionId,
     containerRef,
     triggerRef,
+    dropdownRef,
     inputRef,
     listboxRef,
     selectedValues,
@@ -83,6 +86,65 @@ export function SearchSelectionDropdown<T>({
     mode === 'single' && selectedValues[0] !== undefined
       ? resolveOption(selectedValues[0])
       : null;
+
+  const [portalLayout, setPortalLayout] = useState<{
+    host: Element;
+    style: React.CSSProperties;
+  } | null>(null);
+
+  const updatePosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger || typeof window === 'undefined') return;
+
+    const dialogHost = trigger.closest('[role="dialog"]');
+    const host = dialogHost ?? document.body;
+    const rect = trigger.getBoundingClientRect();
+
+    // Measure available space against the viewport so the dropdown can open downward over dialogs.
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const gap = 6;
+    const availableSpace = Math.max(160, (openUpward ? spaceAbove : spaceBelow) - gap - 8);
+
+    if (dialogHost) {
+      const hostBounds = dialogHost.getBoundingClientRect();
+      setPortalLayout({
+        host,
+        style: {
+          position: 'absolute',
+          left: rect.left - hostBounds.left,
+          width: rect.width,
+          maxHeight: availableSpace,
+          top: openUpward ? undefined : rect.bottom - hostBounds.top + gap,
+          bottom: openUpward ? hostBounds.bottom - rect.top + gap : undefined,
+        },
+      });
+    } else {
+      setPortalLayout({
+        host,
+        style: {
+          position: 'fixed',
+          left: rect.left,
+          width: rect.width,
+          maxHeight: availableSpace,
+          top: openUpward ? undefined : rect.bottom + gap,
+          bottom: openUpward ? window.innerHeight - rect.top + gap : undefined,
+        },
+      });
+    }
+  }, [triggerRef]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updatePosition();
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [isOpen, updatePosition]);
 
   return (
     <div
@@ -117,8 +179,8 @@ export function SearchSelectionDropdown<T>({
         className={cn(
           'flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-input bg-card px-3 py-1.5 text-xs shadow-xs transition-colors cursor-pointer select-none',
           !disabled && !readOnly && 'hover:border-slate-300 dark:hover:border-slate-700',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-within:ring-2 focus-within:ring-ring focus-within:border-ring',
-          isOpen && 'border-ring ring-2 ring-ring/20',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20',
+          isOpen && 'border-primary/60 ring-2 ring-primary/15',
           disabled && 'opacity-60 cursor-not-allowed bg-muted/40',
           readOnly && 'cursor-default border-dashed bg-muted/20 shadow-none',
         )}
@@ -229,10 +291,17 @@ export function SearchSelectionDropdown<T>({
         </div>
       </div>
 
-      {/* Dropdown Menu */}
-      {isOpen && (
-        <div className="absolute z-[1000] mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-foreground shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-95">
-          <div className="p-2 border-b border-border bg-slate-50 dark:bg-slate-900/60">
+      {/* Dropdown Menu (portaled to dialog or body to avoid overflow clipping) */}
+      {isOpen &&
+        portalLayout &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            dir="rtl"
+            style={portalLayout.style}
+            className="z-[1000] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-foreground shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-95"
+          >
+          <div className="p-2 border-b border-border bg-slate-50 dark:bg-slate-900/60 shrink-0">
             <SearchBox
               inputRef={inputRef}
               value={searchQuery}
@@ -260,7 +329,7 @@ export function SearchSelectionDropdown<T>({
             ref={listboxRef}
             role="listbox"
             aria-multiselectable={mode === 'multiple'}
-            className={cn('p-1.5 overflow-y-auto space-y-1', maxDropdownHeight)}
+            className={cn('p-1.5 overflow-y-auto space-y-1 min-h-0 flex-1', maxDropdownHeight)}
           >
             {isLoading && displayedOptions.length === 0 ? (
               <div className="p-2 space-y-1.5" aria-busy="true">
@@ -372,7 +441,7 @@ export function SearchSelectionDropdown<T>({
           </div>
 
           {mode === 'multiple' && displayedOptions.length > 0 && (
-            <div className="p-2 border-t border-border bg-slate-50 dark:bg-slate-800 flex items-center justify-between text-[11px]">
+            <div className="p-2 border-t border-border bg-slate-50 dark:bg-slate-800 flex items-center justify-between text-[11px] shrink-0">
               <button
                 type="button"
                 onClick={handleSelectAllFiltered}
@@ -391,7 +460,8 @@ export function SearchSelectionDropdown<T>({
               )}
             </div>
           )}
-        </div>
+        </div>,
+        portalLayout.host,
       )}
     </div>
   );

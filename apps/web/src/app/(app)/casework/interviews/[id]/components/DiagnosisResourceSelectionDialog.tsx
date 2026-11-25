@@ -27,6 +27,7 @@ export interface DiagnosisResourceSelectionDialogProps {
     category: ResourceCategoryType,
     selectedIds: string[],
     newlyCreatedItems: CatalogItem[],
+    selectedItems?: CatalogItem[],
   ) => void;
 }
 
@@ -230,7 +231,8 @@ export function DiagnosisResourceSelectionDialog({
   };
 
   const handleConfirmSave = () => {
-    onConfirm(category, selectedIds, newlyCreated);
+    const selectedItems = items.filter((item) => selectedIds.includes(String(item.id)));
+    onConfirm(category, selectedIds, newlyCreated, selectedItems);
     onClose();
   };
 

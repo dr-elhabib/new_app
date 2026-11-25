@@ -57,15 +57,14 @@ describe('Professors Page', () => {
       expect(screen.getByText('أحمد بن علي')).toBeInTheDocument();
     });
 
-    // Open row actions menu and click assignment
-    await user.click(screen.getByRole('button', { name: 'خيارات إضافية' }));
-    const assignBtn = await screen.findByText('تعديل الإسناد');
-    await user.click(assignBtn);
+    // Click primary action button "تعديل"
+    const editBtn = screen.getByRole('button', { name: 'تعديل' });
+    await user.click(editBtn);
 
-    expect(screen.getByText(/إسناد الأقسام للأستاذ/)).toBeInTheDocument();
+    expect(screen.getByText('تعديل بيانات الأستاذ')).toBeInTheDocument();
 
     // Click save
-    const saveBtn = screen.getByRole('button', { name: 'حفظ الإسناد' });
+    const saveBtn = screen.getByRole('button', { name: 'حفظ التعديلات' });
     await user.click(saveBtn);
 
     await waitFor(() => {
@@ -115,11 +114,10 @@ describe('Professors Page', () => {
       expect(screen.getByText('أحمد بن علي')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: 'خيارات إضافية' }));
-    const assignBtn = await screen.findByText('تعديل الإسناد');
-    await user.click(assignBtn);
+    const editBtn = screen.getByRole('button', { name: 'تعديل' });
+    await user.click(editBtn);
 
-    const saveBtn = screen.getByRole('button', { name: 'حفظ الإسناد' });
+    const saveBtn = screen.getByRole('button', { name: 'حفظ التعديلات' });
     await user.click(saveBtn);
 
     await waitFor(() => {

@@ -786,6 +786,46 @@ describe('Interviews (2.22)', () => {
       expect(replay.status).toBe(200);
       expect(replay.body.status).toBe('DONE');
     });
+
+    it('conduct persists durationSeconds and activityLogs, and end(openNewInterview) works on DONE interview', async () => {
+      const { user: adv, password: advPass } = await createUser(t.db, {
+        role: 'ADVISER',
+        status: 'ACTIVE',
+        establishmentId,
+      });
+      const agent = await loginAgent(t, adv.email, advPass);
+
+      const created = await agent.post('/api/interviews').send({
+        kind: 'INDIVIDUAL',
+        withParent: true,
+        notes: 'مقابلة أولية',
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.withParent).toBe(true);
+      const id = created.body.id;
+
+      const conducted = await agent.post(`/api/interviews/${id}/conduct`).send({
+        outcome: 'CONTINUE',
+        durationSeconds: 425,
+        activityLogs: [{ id: '1', text: 'فتح المورد', time: '02:15' }],
+      });
+      expect(conducted.status).toBe(200);
+      expect(conducted.body.status).toBe('DONE');
+      expect(conducted.body.durationSeconds).toBe(425);
+      expect(conducted.body.activityLogs).toHaveLength(1);
+
+      const ended = await agent.post(`/api/interviews/${id}/end`).send({ openNewInterview: true });
+      expect(ended.status).toBe(200);
+      expect(ended.body.next).toBeDefined();
+      expect(ended.body.next.status).toBe('SCHEDULED');
+      expect(ended.body.next.parentId).toBe(id);
+      expect(ended.body.next.withParent).toBe(true);
+
+      const listRes = await agent.get('/api/interviews?page=1&limit=25&withParent=true');
+      expect(listRes.status).toBe(200);
+      expect(listRes.body.total).toBe(2);
+      expect(listRes.body.counts).toMatchObject({ all: 2, done: 1, scheduled: 1 });
+    });
   });
 });
 

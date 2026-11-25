@@ -69,7 +69,7 @@ export function InterviewFormModal({
   nextFormattedNum,
   diagnosesCatalog,
   onSuccess,
-  onError,
+  onError: _onError,
 }: InterviewFormModalProps) {
   const isEditMode = Boolean(interview);
 
@@ -103,10 +103,12 @@ export function InterviewFormModal({
   const [followUps, setFollowUps] = useState<FollowUpRow[]>([]);
   const [followUpId, setFollowUpId] = useState<number | ''>('');
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Initialize or reset form state when open or interview changes
   useEffect(() => {
     if (!open) return;
+    setFormError(null);
 
     if (interview) {
       setKind(interview.kind);
@@ -343,12 +345,13 @@ export function InterviewFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (kind === 'INDIVIDUAL' && !studentId) {
-      onError?.('يرجى اختيار التلميذ أولاً.');
+      setFormError('يرجى اختيار التلميذ أولاً.');
       return;
     }
     if (kind === 'GROUP' && !groupId && !selectedClassId) {
-      onError?.('يرجى اختيار الفوج أو القسم أولاً.');
+      setFormError('يرجى اختيار الفوج أو القسم أولاً.');
       return;
     }
 
@@ -372,13 +375,12 @@ export function InterviewFormModal({
         ? new Date(`${scheduledDate}T${scheduledTime || '09:00'}`).toISOString()
         : null;
 
-      const notesToSave = withParent
-        ? (notes.trim() ? `${PARENT_INTERVIEW_PREFIX} ${notes.trim()}` : PARENT_INTERVIEW_PREFIX)
-        : notes.trim() || null;
+      const notesToSave = notes.trim() || null;
 
       if (isEditMode && interview) {
         const body: InterviewUpdateInput = {
           kind,
+          withParent: kind === 'INDIVIDUAL' ? withParent : false,
           studentId: kind === 'INDIVIDUAL' ? studentId : null,
           groupId: kind === 'GROUP' ? finalGroupId : null,
           studentIds: members,
@@ -394,6 +396,7 @@ export function InterviewFormModal({
       } else {
         const body: InterviewCreateRequest = {
           kind,
+          withParent: kind === 'INDIVIDUAL' ? withParent : false,
           studentId: kind === 'INDIVIDUAL' ? studentId! : undefined,
           groupId: kind === 'GROUP' ? (finalGroupId ?? undefined) : undefined,
           studentIds: members,
@@ -410,7 +413,9 @@ export function InterviewFormModal({
         onClose();
       }
     } catch (err: unknown) {
-      onError?.(err instanceof Error ? err.message : isEditMode ? 'فشل تعديل المقابلة.' : 'فشل إنشاء المقابلة.');
+      setFormError(
+        err instanceof Error ? err.message : isEditMode ? 'فشل تعديل المقابلة.' : 'فشل إنشاء المقابلة.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -456,6 +461,14 @@ export function InterviewFormModal({
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800"
+              >
+                {formError}
+              </div>
+            )}
             {/* 1. نوع المقابلة */}
             <div className="space-y-2">
               <label className="block text-xs font-bold text-slate-800">
@@ -658,7 +671,7 @@ export function InterviewFormModal({
                 </label>
                 <SearchSelection
                   mode="multiple"
-                  variant="pills"
+                  variant="dropdown"
                   value={selectedDiagnosisIds}
                   onChange={(val) => {
                     const ids = Array.isArray(val) ? val.map(Number) : [];

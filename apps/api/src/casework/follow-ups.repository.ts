@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
-import { followUps, interviews } from '../db/schema/index';
+import { diagnoses, followUps, interviews } from '../db/schema/index';
 import type { OwnerScope } from '../access/scope';
 import { ownedBy } from '../access/scope';
 
@@ -19,6 +19,18 @@ export class FollowUpsRepository {
       .select()
       .from(followUps)
       .where(and(ownedBy(followUps, scope), eq(followUps.id, id), isNull(followUps.archivedAt)));
+    return row ?? null;
+  }
+
+  async findAccessibleDiagnosis(
+    executor: Executor = this.db,
+    _scope: OwnerScope,
+    diagnosisId: number,
+  ) {
+    const [row] = await executor
+      .select({ id: diagnoses.id })
+      .from(diagnoses)
+      .where(and(eq(diagnoses.id, diagnosisId), isNull(diagnoses.archivedAt)));
     return row ?? null;
   }
 

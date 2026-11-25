@@ -344,6 +344,13 @@
       "when": 1795368343328,
       "tag": "0048_large_carnage",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795612558031,
+      "tag": "0049_blue_kid_colt",
+      "breakpoints": true
     }
   ]
 }

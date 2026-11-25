@@ -1,4 +1,4 @@
-import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   AccountStatus,
@@ -8,15 +8,12 @@ import {
   SubscriptionState,
   UserRole,
 } from '@oriachad/shared';
-import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { ACCESS_COOKIE } from '../auth/cookies';
 import { verifyAccessToken } from '../auth/tokens';
 import { loadEnv } from '../config/env';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { users } from '../db/schema/index';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { AccessRepository } from './access.repository';
 import {
   type AccessRequest,
   ALLOW_INACTIVE_KEY,
@@ -40,7 +37,7 @@ export class AuthGuard implements CanActivate {
 
   constructor(
     private readonly reflector: Reflector,
-    @Inject(DB) private readonly db: Database,
+    private readonly accessRepo: AccessRepository,
     private readonly years: SchoolYearService,
     private readonly subscriptions: SubscriptionsService,
   ) {}
@@ -55,7 +52,7 @@ export class AuthGuard implements CanActivate {
     if (typeof token !== 'string' || token === '') throw new AppError(ErrorCode.UNAUTHENTICATED);
     const { userId } = await verifyAccessToken(token, this.env);
 
-    const [user] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
+    const user = await this.accessRepo.findUserById(this.accessRepo.executor, userId);
     if (!user) throw new AppError(ErrorCode.UNAUTHENTICATED);
     if (user.status === AccountStatus.SUSPENDED) throw new AppError(ErrorCode.ACCOUNT_NOT_ACTIVE);
 

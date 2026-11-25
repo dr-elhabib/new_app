@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppEvents } from '../src/common/events.service';
+import { schoolYears } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 
@@ -191,5 +192,27 @@ describe('Tasks (2.16)', () => {
 
     // Someone else's task is 404 too.
     expect((await b.get(`/api/tasks/${taskId}`)).status).toBe(404);
+  });
+
+  it('refuses to finish a permanent task before the school year ends', async () => {
+    await t.db.update(schoolYears).set({ endsOn: '2099-06-30' });
+    const agent = await adviser();
+    const card = await agent.post('/api/cards').send({
+      titleAr: 'بطاقة دائمة',
+      category: 'OTHER',
+      timeType: 'PERMANENT',
+      isPermanent: true,
+      steps: [{ position: 1, titleAr: 'خطوة', kind: 'MANUAL', target: null, dependsOnPositions: [] }],
+    });
+    expect(card.status).toBe(201);
+    await agent.post('/api/program/year/build').send({ cardIds: [card.body.id] });
+    const item = (await agent.get('/api/program/year')).body.find(
+      (i: { technicalCardId: number }) => i.technicalCardId === card.body.id,
+    );
+    await agent.post(`/api/tasks/${item.id}/start`);
+    await agent.post(`/api/tasks/${item.id}/steps/1/done`).send({ doneOn: '2026-01-10' });
+
+    const res = await agent.post(`/api/tasks/${item.id}/done`).send({ doneOn: '2026-01-10' });
+    expect(res.status).toBe(409);
   });
 });

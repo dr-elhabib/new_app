@@ -73,6 +73,7 @@ export function useSearchSelection<T>({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const requestIdRef = useRef(0);
@@ -148,7 +149,12 @@ export function useSearchSelection<T>({
   useEffect(() => {
     if (variant !== 'dropdown' || !isOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        !dropdownRef.current?.contains(target)
+      ) {
         setIsOpen(false);
       }
     };
@@ -321,6 +327,7 @@ export function useSearchSelection<T>({
       isOpen && highlightedIndex >= 0 ? `${componentId}-opt-${highlightedIndex}` : undefined,
     containerRef,
     triggerRef,
+    dropdownRef,
     inputRef,
     listboxRef,
     selectedValues,

@@ -17,6 +17,8 @@ export interface WeekFillInput {
   breaks: Map<number, SchoolSlot[]>;
   /** Slots already used this week (manual or earlier fills); never overwritten. */
   taken: SchoolSlot[];
+  /** Optional adviser/professor unavailable slots to skip. */
+  blockedSlots?: SchoolSlot[];
 }
 
 export interface PlacedSlot {
@@ -38,7 +40,7 @@ const key = (s: SchoolSlot) => `${s.day}:${s.period}`;
  * no slot at all) left unplaced are returned in `unplaced`.
  */
 export function autoFill(input: WeekFillInput): { placed: PlacedSlot[]; unplaced: number[] } {
-  const used = new Set(input.taken.map(key));
+  const used = new Set([...input.taken, ...(input.blockedSlots ?? [])].map(key));
   const holidayDays = new Set(
     DAYS.filter((d) => input.dates[d] && isHoliday(input.dates[d]!, [...input.holidays])),
   );

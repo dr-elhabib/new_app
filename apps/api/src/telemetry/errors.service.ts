@@ -1,8 +1,5 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { desc } from 'drizzle-orm';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { errorEvents } from '../db/schema/index';
+import { Injectable, Logger } from '@nestjs/common';
+import { TelemetryRepository } from './telemetry.repository';
 
 export interface RecordErrorInput {
   source: 'api' | 'web';
@@ -20,7 +17,7 @@ export interface RecordErrorInput {
 export class ErrorsService {
   private readonly logger = new Logger('ErrorsService');
 
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(private readonly repo: TelemetryRepository) {}
 
   /**
    * Fire-and-forget error logging.
@@ -29,32 +26,25 @@ export class ErrorsService {
    */
   record(input: RecordErrorInput): void {
     Promise.resolve()
-      .then(async () => {
-        const truncatedMessage = input.message ? input.message.slice(0, 1000) : null;
-        const truncatedStack = input.stack ? input.stack.slice(0, 8000) : null;
-
-        await this.db.insert(errorEvents).values({
+      .then(() =>
+        this.repo.insertErrorEvent(this.repo.executor, {
           source: input.source,
           route: input.route?.slice(0, 200),
           method: input.method?.slice(0, 10),
           status: input.status,
           code: input.code?.slice(0, 40),
-          message: truncatedMessage,
-          stack: truncatedStack,
+          message: input.message ? input.message.slice(0, 1000) : null,
+          stack: input.stack ? input.stack.slice(0, 8000) : null,
           userId: input.userId ?? null,
           requestId: input.requestId?.slice(0, 36),
-        });
-      })
+        }),
+      )
       .catch((err) => {
         this.logger.warn(`Failed to record error event: ${err?.message ?? err}`);
       });
   }
 
-  async list(limit = 50) {
-    return this.db
-      .select()
-      .from(errorEvents)
-      .orderBy(desc(errorEvents.at))
-      .limit(Math.min(limit, 100));
+  list(limit = 50) {
+    return this.repo.listErrorEvents(this.repo.executor, limit);
   }
 }

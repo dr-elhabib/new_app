@@ -23,13 +23,13 @@ import {
   UserRole,
 } from '@oriachad/shared';
 import { CurrentUser, Roles } from '../access/decorators';
-import { DiagnosesService } from '../casework/diagnoses.service';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { AdminDiagnosesService } from './diagnoses.service';
 
 @Controller('admin')
 @Roles(UserRole.ADMIN)
 export class AdminDiagnosesController {
-  constructor(private readonly diagnosesService: DiagnosesService) {}
+  constructor(private readonly diagnosesService: AdminDiagnosesService) {}
 
   @Get('diagnoses')
   async list(
@@ -38,12 +38,12 @@ export class AdminDiagnosesController {
     @Query('sortBy') sortBy?: string,
     @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ): Promise<DiagnosisView[]> {
-    return this.diagnosesService.adminList({ q, category, sortBy, sortOrder });
+    return this.diagnosesService.list({ q, category, sortBy, sortOrder });
   }
 
   @Get('diagnoses/:id')
   async getById(@Param('id', ParseIntPipe) id: number): Promise<DiagnosisView> {
-    return this.diagnosesService.adminGetById(id);
+    return this.diagnosesService.getById(id);
   }
 
   @Post('diagnoses')
@@ -52,7 +52,7 @@ export class AdminDiagnosesController {
     @CurrentUser() user: AuthPrincipal,
     @Body(new ZodValidationPipe(createDiagnosisSchema)) body: CreateDiagnosisInput,
   ): Promise<DiagnosisView> {
-    return this.diagnosesService.adminCreate(body, user.userId);
+    return this.diagnosesService.create(body, user.userId);
   }
 
   @Put('diagnoses/:id')
@@ -61,7 +61,7 @@ export class AdminDiagnosesController {
     @CurrentUser() user: AuthPrincipal,
     @Body(new ZodValidationPipe(updateDiagnosisSchema)) body: UpdateDiagnosisInput,
   ): Promise<DiagnosisView> {
-    return this.diagnosesService.adminUpdate(id, body, user.userId);
+    return this.diagnosesService.update(id, body, user.userId);
   }
 
   @Post('diagnoses/:id/archive')
@@ -70,12 +70,12 @@ export class AdminDiagnosesController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: AuthPrincipal,
   ): Promise<void> {
-    await this.diagnosesService.adminArchive(id, user.userId);
+    await this.diagnosesService.archive(id, user.userId);
   }
 
   @Get('supports/suggestions')
   async listSuggestions(): Promise<AdviserSupportDto[]> {
-    return this.diagnosesService.adminListSuggestions();
+    return this.diagnosesService.listSuggestions();
   }
 
   @Post('supports/:id/accept')
@@ -85,7 +85,7 @@ export class AdminDiagnosesController {
     @CurrentUser() user: AuthPrincipal,
     @Body(new ZodValidationPipe(acceptSuggestionSchema)) body: AcceptSuggestionInput,
   ): Promise<void> {
-    await this.diagnosesService.adminAcceptSuggestion(id, body?.diagnosisId, user.userId);
+    await this.diagnosesService.acceptSuggestion(id, body?.diagnosisId, user.userId);
   }
 
   @Post('supports/:id/decline')
@@ -94,6 +94,6 @@ export class AdminDiagnosesController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: AuthPrincipal,
   ): Promise<void> {
-    await this.diagnosesService.adminDeclineSuggestion(id, user.userId);
+    await this.diagnosesService.declineSuggestion(id, user.userId);
   }
 }

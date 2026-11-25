@@ -4,6 +4,7 @@ import { JobsModule } from '../jobs/jobs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AttendanceRepository } from './attendance.repository';
 import { DiagnosesController } from './diagnoses.controller';
+import { DiagnosesRepository } from './diagnoses.repository';
 import { DiagnosesService } from './diagnoses.service';
 import { FollowUpsController } from './follow-ups.controller';
 import { FollowUpsJob } from './follow-ups.job';
@@ -25,6 +26,7 @@ import { SupportsController } from './supports.controller';
     InterviewsRepository,
     GroupsRepository,
     FollowUpsRepository,
+    DiagnosesRepository,
     DiagnosesService,
     InterviewsService,
     FollowUpsService,
@@ -36,6 +38,7 @@ import { SupportsController } from './supports.controller';
     InterviewsRepository,
     GroupsRepository,
     FollowUpsRepository,
+    DiagnosesRepository,
     DiagnosesService,
     InterviewsService,
     FollowUpsService,

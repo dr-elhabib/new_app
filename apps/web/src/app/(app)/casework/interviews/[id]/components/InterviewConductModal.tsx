@@ -28,6 +28,9 @@ export interface InterviewConductModalProps {
   defaultSupportCounselorIds?: string[];
   defaultRequiredProcedureIds?: string[];
   defaultDirectionShedIds?: string[];
+  initialNotes?: string;
+  initialConfidentialNotes?: string;
+  initialNextStep?: string;
   durationSeconds?: number;
   activityLogs?: InterviewActivityLogItem[];
   userId?: number;
@@ -43,6 +46,9 @@ export function InterviewConductModal({
   defaultSupportCounselorIds,
   defaultRequiredProcedureIds,
   defaultDirectionShedIds,
+  initialNotes,
+  initialConfidentialNotes,
+  initialNextStep,
   durationSeconds = 0,
   activityLogs = [],
   userId,
@@ -59,14 +65,20 @@ export function InterviewConductModal({
   const [confidential, setConfidential] = useState('');
   const [nextStep, setNextStep] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    setFormError(null);
     setOutcome('RESOLVED');
     setOpenNewInterview(false);
-    setNotes(interview.notes || '');
-    setConfidential(interview.confidentialNotes || '');
-    setNextStep(interview.nextStep || '');
+    setNotes(initialNotes !== undefined ? initialNotes : (interview.notes || ''));
+    setConfidential(
+      initialConfidentialNotes !== undefined
+        ? initialConfidentialNotes
+        : (interview.confidentialNotes || ''),
+    );
+    setNextStep(initialNextStep !== undefined ? initialNextStep : (interview.nextStep || ''));
     setSupportStudentIds(
       defaultSupportStudentIds ??
         (interview.selectedResourceIds?.supportStudentIds ?? []).map(String),
@@ -88,6 +100,9 @@ export function InterviewConductModal({
     interview.notes,
     interview.confidentialNotes,
     interview.nextStep,
+    initialNotes,
+    initialConfidentialNotes,
+    initialNextStep,
     defaultSupportStudentIds,
     defaultSupportCounselorIds,
     defaultRequiredProcedureIds,
@@ -98,6 +113,7 @@ export function InterviewConductModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     setSubmitting(true);
     try {
       const body: InterviewConductInput = {
@@ -114,6 +130,14 @@ export function InterviewConductModal({
         confidentialNotes: confidential.trim() || null,
         outcome,
         nextStep: nextStep.trim() || null,
+        ...(interview.attendance && interview.attendance.length > 0
+          ? {
+              attendance: interview.attendance.map((a) => ({
+                studentId: a.studentId,
+                present: a.present,
+              })),
+            }
+          : {}),
       };
 
       const updated = await interviewsService.conduct(interview.id, body);
@@ -121,8 +145,15 @@ export function InterviewConductModal({
       if (openNewInterview) {
         try {
           await interviewsService.end(interview.id, { openNewInterview: true });
-        } catch {
-          // ignore auto-clone secondary error
+        } catch (cloneErr: unknown) {
+          onSuccess(updated);
+          onClose();
+          onError?.(
+            cloneErr instanceof Error
+              ? `تم تسجيل الإنجاز لكن تعذّر برمجة مقابلة المتابعة: ${cloneErr.message}`
+              : 'تم تسجيل الإنجاز لكن تعذّر برمجة مقابلة المتابعة.',
+          );
+          return;
         }
       }
 
@@ -130,19 +161,27 @@ export function InterviewConductModal({
       onClose();
     } catch (err: unknown) {
       if (!navigator.onLine || err instanceof TypeError) {
-        if (userId && interview.studentId) {
+        if (userId && (interview.studentId || interview.id)) {
           try {
             const store = new OfflineCasework(userId);
             await store.saveDraft({
               conductedAt: new Date().toISOString(),
               tickedSupportKeys: [],
+              selectedResourceIds: {
+                supportStudentIds: supportStudentIds.map(Number),
+                supportCounselorIds: supportCounselorIds.map(Number),
+                requiredProcedureIds: requiredProcedureIds.map(Number),
+                directionShedIds: directionShedIds.map(Number),
+              },
+              durationSeconds,
+              activityLogs,
               notes: notes.trim() || null,
               confidentialNotes: confidential.trim() || null,
               outcome,
               nextStep: nextStep.trim() || null,
               clientSubmissionId: crypto.randomUUID(),
               interviewId: interview.id,
-              studentId: interview.studentId,
+              studentId: interview.studentId ?? undefined,
               savedAt: new Date().toISOString(),
               userId,
             });
@@ -155,7 +194,7 @@ export function InterviewConductModal({
           }
         }
       }
-      onError?.(err instanceof Error ? err.message : 'فشل تسجيل إنجاز المقابلة.');
+      setFormError(err instanceof Error ? err.message : 'فشل تسجيل إنجاز المقابلة.');
     } finally {
       setSubmitting(false);
     }
@@ -177,6 +216,14 @@ export function InterviewConductModal({
         </div>
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800"
+              >
+                {formError}
+              </div>
+            )}
             <OdooGroup title="تقييم المقابلة والنتيجة" colSpan={1}>
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">النتيجة والقرار المتخذ</label>

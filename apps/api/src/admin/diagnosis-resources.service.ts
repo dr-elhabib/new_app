@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AppError,
   type AuthPrincipal,
@@ -17,68 +17,50 @@ import {
   type UpdateSupportStudentInput,
   UserRole,
 } from '@oriachad/shared';
-import { and, eq, ilike, isNull, or } from 'drizzle-orm';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
+import { AuditService } from '../common/audit.service';
+import type { Executor } from '../db/client';
+import { UnitOfWork } from '../db/unit-of-work';
 import {
-  diagnoses,
-  diagnosisDirectionSheds,
-  diagnosisRequiredProcedures,
-  diagnosisSupportCounselors,
-  diagnosisSupportStudents,
-  directionSheds,
-  requiredProcedures,
-  supportCounselors,
-  supportStudents,
-} from '../db/schema/index';
+  type DiagnosisResourcesBundle,
+  DiagnosisResourcesRepository,
+} from './diagnosis-resources.repository';
 
 @Injectable()
 export class DiagnosisResourcesService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly repo: DiagnosisResourcesRepository,
+    private readonly audit: AuditService,
+  ) {}
+
+  private async audited<T>(
+    action: string,
+    targetType: string,
+    actorUserId: number | null,
+    fn: (tx: Executor) => Promise<{ id: number; result: T }>,
+  ): Promise<T> {
+    return this.uow.execute(async (tx) => {
+      const { id, result } = await fn(tx);
+      await this.audit.record(tx, {
+        actorUserId,
+        action,
+        targetType,
+        targetId: String(id),
+      });
+      return result;
+    });
+  }
 
   // ── Support Students ──────────────────────────────────────────────
 
-  async listSupportStudents(user?: AuthPrincipal, q?: string): Promise<SupportStudentDto[]> {
-    const conditions = [isNull(supportStudents.archivedAt)];
-
-    // Role-based filtering:
-    // If user is ADVISER: only see approved/published supports OR their own created private supports
-    if (user?.role === UserRole.ADVISER) {
-      const myId = user.adviserId ?? user.userId;
-      conditions.push(
-        or(
-          eq(supportStudents.isPublished, true),
-          eq(supportStudents.adviserId, myId),
-        )!,
-      );
-    }
-
-    if (q?.trim()) {
-      const qTerm = `%${q.trim()}%`;
-      conditions.push(
-        or(
-          ilike(supportStudents.nameAr, qTerm),
-          ilike(supportStudents.fileName, qTerm),
-          ilike(supportStudents.fileType, qTerm),
-        )!,
-      );
-    }
-    const rows = await this.db
-      .select()
-      .from(supportStudents)
-      .where(and(...conditions))
-      .orderBy(supportStudents.nameAr);
-    return rows.map((r) => this.toSupportStudentDto(r));
+  listSupportStudents(user?: AuthPrincipal, q?: string): Promise<SupportStudentDto[]> {
+    return this.repo.listSupportStudents(this.repo.executor, user, q);
   }
 
-  async createSupportStudent(user: AuthPrincipal, input: CreateSupportStudentInput): Promise<SupportStudentDto> {
+  createSupportStudent(user: AuthPrincipal, input: CreateSupportStudentInput): Promise<SupportStudentDto> {
     const isAdviser = user.role === UserRole.ADVISER;
-    const adviserId = isAdviser ? (user.adviserId ?? user.userId) : null;
-    const isPublished = !isAdviser; // Private for adviser pending admin publication; published immediately if admin
-
-    const [created] = await this.db
-      .insert(supportStudents)
-      .values({
+    return this.audited('SUPPORT_STUDENT_CREATED', 'support_student', user.userId, async (tx) => {
+      const row = await this.repo.insertSupportStudent(tx, {
         nameAr: input.nameAr,
         url: input.url ?? null,
         fileName: input.fileName ?? null,
@@ -89,59 +71,42 @@ export class DiagnosisResourcesService {
         sec2Title: input.sec2Title ?? null,
         sec2Desc: input.sec2Desc ?? null,
         notice: input.notice ?? null,
-        adviserId,
-        isPublished,
-      })
-      .returning();
-    return this.toSupportStudentDto(created!);
+        adviserId: isAdviser ? (user.adviserId ?? user.userId) : null,
+        isPublished: !isAdviser,
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async publishSupportStudent(id: number): Promise<SupportStudentDto> {
-    const [existing] = await this.db
-      .select()
-      .from(supportStudents)
-      .where(and(eq(supportStudents.id, id), isNull(supportStudents.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(supportStudents)
-      .set({
+    return this.audited('SUPPORT_STUDENT_PUBLISHED', 'support_student', null, async (tx) => {
+      const existing = await this.repo.findSupportStudentById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateSupportStudent(tx, id, {
         isPublished: true,
         updatedAt: new Date(),
-      })
-      .where(eq(supportStudents.id, id))
-      .returning();
-    return this.toSupportStudentDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async unpublishSupportStudent(id: number): Promise<SupportStudentDto> {
-    const [existing] = await this.db
-      .select()
-      .from(supportStudents)
-      .where(and(eq(supportStudents.id, id), isNull(supportStudents.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(supportStudents)
-      .set({
+    return this.audited('SUPPORT_STUDENT_UNPUBLISHED', 'support_student', null, async (tx) => {
+      const existing = await this.repo.findSupportStudentById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateSupportStudent(tx, id, {
         isPublished: false,
         updatedAt: new Date(),
-      })
-      .where(eq(supportStudents.id, id))
-      .returning();
-    return this.toSupportStudentDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async updateSupportStudent(id: number, input: UpdateSupportStudentInput): Promise<SupportStudentDto> {
-    const [existing] = await this.db
-      .select()
-      .from(supportStudents)
-      .where(and(eq(supportStudents.id, id), isNull(supportStudents.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(supportStudents)
-      .set({
+    return this.audited('SUPPORT_STUDENT_UPDATED', 'support_student', null, async (tx) => {
+      const existing = await this.repo.findSupportStudentById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateSupportStudent(tx, id, {
         nameAr: input.nameAr ?? existing.nameAr,
         url: input.url !== undefined ? input.url : existing.url,
         fileName: input.fileName !== undefined ? input.fileName : existing.fileName,
@@ -153,66 +118,33 @@ export class DiagnosisResourcesService {
         sec2Desc: input.sec2Desc !== undefined ? input.sec2Desc : existing.sec2Desc,
         notice: input.notice !== undefined ? input.notice : existing.notice,
         updatedAt: new Date(),
-      })
-      .where(eq(supportStudents.id, id))
-      .returning();
-    return this.toSupportStudentDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveSupportStudent(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select({ id: supportStudents.id })
-      .from(supportStudents)
-      .where(and(eq(supportStudents.id, id), isNull(supportStudents.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(supportStudents)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(supportStudents.id, id));
+    await this.audited('SUPPORT_STUDENT_ARCHIVED', 'support_student', null, async (tx) => {
+      const existing = await this.repo.findSupportStudentById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateSupportStudent(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── Support Counselors ────────────────────────────────────────────
 
-  async listSupportCounselors(user?: AuthPrincipal, q?: string): Promise<SupportCounselorDto[]> {
-    const conditions = [isNull(supportCounselors.archivedAt)];
-
-    if (user?.role === UserRole.ADVISER) {
-      const myId = user.adviserId ?? user.userId;
-      conditions.push(
-        or(
-          eq(supportCounselors.isPublished, true),
-          eq(supportCounselors.adviserId, myId),
-        )!,
-      );
-    }
-
-    if (q?.trim()) {
-      const qTerm = `%${q.trim()}%`;
-      conditions.push(
-        or(
-          ilike(supportCounselors.nameAr, qTerm),
-          ilike(supportCounselors.fileName, qTerm),
-          ilike(supportCounselors.fileType, qTerm),
-        )!,
-      );
-    }
-    const rows = await this.db
-      .select()
-      .from(supportCounselors)
-      .where(and(...conditions))
-      .orderBy(supportCounselors.nameAr);
-    return rows.map((r) => this.toSupportCounselorDto(r));
+  listSupportCounselors(user?: AuthPrincipal, q?: string): Promise<SupportCounselorDto[]> {
+    return this.repo.listSupportCounselors(this.repo.executor, user, q);
   }
 
-  async createSupportCounselor(user: AuthPrincipal, input: CreateSupportCounselorInput): Promise<SupportCounselorDto> {
+  createSupportCounselor(user: AuthPrincipal, input: CreateSupportCounselorInput): Promise<SupportCounselorDto> {
     const isAdviser = user.role === UserRole.ADVISER;
-    const adviserId = isAdviser ? (user.adviserId ?? user.userId) : null;
-    const isPublished = !isAdviser;
-
-    const [created] = await this.db
-      .insert(supportCounselors)
-      .values({
+    return this.audited('SUPPORT_COUNSELOR_CREATED', 'support_counselor', user.userId, async (tx) => {
+      const row = await this.repo.insertSupportCounselor(tx, {
         nameAr: input.nameAr,
         url: input.url ?? null,
         fileName: input.fileName ?? null,
@@ -223,59 +155,42 @@ export class DiagnosisResourcesService {
         sec2Title: input.sec2Title ?? null,
         sec2Desc: input.sec2Desc ?? null,
         notice: input.notice ?? null,
-        adviserId,
-        isPublished,
-      })
-      .returning();
-    return this.toSupportCounselorDto(created!);
+        adviserId: isAdviser ? (user.adviserId ?? user.userId) : null,
+        isPublished: !isAdviser,
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async publishSupportCounselor(id: number): Promise<SupportCounselorDto> {
-    const [existing] = await this.db
-      .select()
-      .from(supportCounselors)
-      .where(and(eq(supportCounselors.id, id), isNull(supportCounselors.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(supportCounselors)
-      .set({
+    return this.audited('SUPPORT_COUNSELOR_PUBLISHED', 'support_counselor', null, async (tx) => {
+      const existing = await this.repo.findSupportCounselorById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateSupportCounselor(tx, id, {
         isPublished: true,
         updatedAt: new Date(),
-      })
-      .where(eq(supportCounselors.id, id))
-      .returning();
-    return this.toSupportCounselorDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async unpublishSupportCounselor(id: number): Promise<SupportCounselorDto> {
-    const [existing] = await this.db
-      .select()
-      .from(supportCounselors)
-      .where(and(eq(supportCounselors.id, id), isNull(supportCounselors.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(supportCounselors)
-      .set({
+    return this.audited('SUPPORT_COUNSELOR_UNPUBLISHED', 'support_counselor', null, async (tx) => {
+      const existing = await this.repo.findSupportCounselorById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateSupportCounselor(tx, id, {
         isPublished: false,
         updatedAt: new Date(),
-      })
-      .where(eq(supportCounselors.id, id))
-      .returning();
-    return this.toSupportCounselorDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async updateSupportCounselor(id: number, input: UpdateSupportCounselorInput): Promise<SupportCounselorDto> {
-    const [existing] = await this.db
-      .select()
-      .from(supportCounselors)
-      .where(and(eq(supportCounselors.id, id), isNull(supportCounselors.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(supportCounselors)
-      .set({
+    return this.audited('SUPPORT_COUNSELOR_UPDATED', 'support_counselor', null, async (tx) => {
+      const existing = await this.repo.findSupportCounselorById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateSupportCounselor(tx, id, {
         nameAr: input.nameAr ?? existing.nameAr,
         url: input.url !== undefined ? input.url : existing.url,
         fileName: input.fileName !== undefined ? input.fileName : existing.fileName,
@@ -287,44 +202,32 @@ export class DiagnosisResourcesService {
         sec2Desc: input.sec2Desc !== undefined ? input.sec2Desc : existing.sec2Desc,
         notice: input.notice !== undefined ? input.notice : existing.notice,
         updatedAt: new Date(),
-      })
-      .where(eq(supportCounselors.id, id))
-      .returning();
-    return this.toSupportCounselorDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveSupportCounselor(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select({ id: supportCounselors.id })
-      .from(supportCounselors)
-      .where(and(eq(supportCounselors.id, id), isNull(supportCounselors.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(supportCounselors)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(supportCounselors.id, id));
+    await this.audited('SUPPORT_COUNSELOR_ARCHIVED', 'support_counselor', null, async (tx) => {
+      const existing = await this.repo.findSupportCounselorById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateSupportCounselor(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── Required Procedures ───────────────────────────────────────────
 
-  async listRequiredProcedures(q?: string): Promise<RequiredProcedureDto[]> {
-    const conditions = [isNull(requiredProcedures.archivedAt)];
-    if (q?.trim()) {
-      conditions.push(ilike(requiredProcedures.nameAr, `%${q.trim()}%`));
-    }
-    const rows = await this.db
-      .select()
-      .from(requiredProcedures)
-      .where(and(...conditions))
-      .orderBy(requiredProcedures.nameAr);
-    return rows.map((r) => this.toRequiredProcedureDto(r));
+  listRequiredProcedures(q?: string): Promise<RequiredProcedureDto[]> {
+    return this.repo.listRequiredProcedures(this.repo.executor, q);
   }
 
-  async createRequiredProcedure(input: CreateRequiredProcedureInput): Promise<RequiredProcedureDto> {
-    const [created] = await this.db
-      .insert(requiredProcedures)
-      .values({
+  createRequiredProcedure(input: CreateRequiredProcedureInput): Promise<RequiredProcedureDto> {
+    return this.audited('REQUIRED_PROCEDURE_CREATED', 'required_procedure', null, async (tx) => {
+      const row = await this.repo.insertRequiredProcedure(tx, {
         nameAr: input.nameAr,
         badge: input.badge ?? null,
         description: input.description ?? null,
@@ -333,21 +236,16 @@ export class DiagnosisResourcesService {
         registry: input.registry ?? null,
         steps: input.steps ?? [],
         notice: input.notice ?? null,
-      })
-      .returning();
-    return this.toRequiredProcedureDto(created!);
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateRequiredProcedure(id: number, input: UpdateRequiredProcedureInput): Promise<RequiredProcedureDto> {
-    const [existing] = await this.db
-      .select()
-      .from(requiredProcedures)
-      .where(and(eq(requiredProcedures.id, id), isNull(requiredProcedures.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(requiredProcedures)
-      .set({
+    return this.audited('REQUIRED_PROCEDURE_UPDATED', 'required_procedure', null, async (tx) => {
+      const existing = await this.repo.findRequiredProcedureById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateRequiredProcedure(tx, id, {
         nameAr: input.nameAr ?? existing.nameAr,
         badge: input.badge !== undefined ? input.badge : existing.badge,
         description: input.description !== undefined ? input.description : existing.description,
@@ -357,44 +255,32 @@ export class DiagnosisResourcesService {
         steps: input.steps !== undefined ? input.steps : existing.steps,
         notice: input.notice !== undefined ? input.notice : existing.notice,
         updatedAt: new Date(),
-      })
-      .where(eq(requiredProcedures.id, id))
-      .returning();
-    return this.toRequiredProcedureDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveRequiredProcedure(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select({ id: requiredProcedures.id })
-      .from(requiredProcedures)
-      .where(and(eq(requiredProcedures.id, id), isNull(requiredProcedures.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(requiredProcedures)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(requiredProcedures.id, id));
+    await this.audited('REQUIRED_PROCEDURE_ARCHIVED', 'required_procedure', null, async (tx) => {
+      const existing = await this.repo.findRequiredProcedureById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateRequiredProcedure(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── Direction Sheds ───────────────────────────────────────────────
 
-  async listDirectionSheds(q?: string): Promise<DirectionShedDto[]> {
-    const conditions = [isNull(directionSheds.archivedAt)];
-    if (q?.trim()) {
-      conditions.push(ilike(directionSheds.nameAr, `%${q.trim()}%`));
-    }
-    const rows = await this.db
-      .select()
-      .from(directionSheds)
-      .where(and(...conditions))
-      .orderBy(directionSheds.nameAr);
-    return rows.map((r) => this.toDirectionShedDto(r));
+  listDirectionSheds(q?: string): Promise<DirectionShedDto[]> {
+    return this.repo.listDirectionSheds(this.repo.executor, q);
   }
 
-  async createDirectionShed(input: CreateDirectionShedInput): Promise<DirectionShedDto> {
-    const [created] = await this.db
-      .insert(directionSheds)
-      .values({
+  createDirectionShed(input: CreateDirectionShedInput): Promise<DirectionShedDto> {
+    return this.audited('DIRECTION_SHED_CREATED', 'direction_shed', null, async (tx) => {
+      const row = await this.repo.insertDirectionShed(tx, {
         nameAr: input.nameAr,
         badge: input.badge ?? null,
         badgeSub: input.badgeSub ?? null,
@@ -405,21 +291,16 @@ export class DiagnosisResourcesService {
         axesTitle: input.axesTitle ?? null,
         axes: input.axes ?? [],
         tip: input.tip ?? null,
-      })
-      .returning();
-    return this.toDirectionShedDto(created!);
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateDirectionShed(id: number, input: UpdateDirectionShedInput): Promise<DirectionShedDto> {
-    const [existing] = await this.db
-      .select()
-      .from(directionSheds)
-      .where(and(eq(directionSheds.id, id), isNull(directionSheds.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(directionSheds)
-      .set({
+    return this.audited('DIRECTION_SHED_UPDATED', 'direction_shed', null, async (tx) => {
+      const existing = await this.repo.findDirectionShedById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateDirectionShed(tx, id, {
         nameAr: input.nameAr ?? existing.nameAr,
         badge: input.badge !== undefined ? input.badge : existing.badge,
         badgeSub: input.badgeSub !== undefined ? input.badgeSub : existing.badgeSub,
@@ -431,184 +312,83 @@ export class DiagnosisResourcesService {
         axes: input.axes !== undefined ? input.axes : existing.axes,
         tip: input.tip !== undefined ? input.tip : existing.tip,
         updatedAt: new Date(),
-      })
-      .where(eq(directionSheds.id, id))
-      .returning();
-    return this.toDirectionShedDto(updated!);
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveDirectionShed(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select({ id: directionSheds.id })
-      .from(directionSheds)
-      .where(and(eq(directionSheds.id, id), isNull(directionSheds.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(directionSheds)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(directionSheds.id, id));
+    await this.audited('DIRECTION_SHED_ARCHIVED', 'direction_shed', null, async (tx) => {
+      const existing = await this.repo.findDirectionShedById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateDirectionShed(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── Link resources to a diagnosis ─────────────────────────────────
 
-  async setDiagnosisSupportStudents(diagnosisId: number, ids: number[]): Promise<void> {
-    await this.assertDiagnosisExists(diagnosisId);
-    await this.db.delete(diagnosisSupportStudents).where(eq(diagnosisSupportStudents.diagnosisId, diagnosisId));
-    if (ids.length > 0) {
-      await this.db.insert(diagnosisSupportStudents).values(
-        ids.map((supportStudentId) => ({ diagnosisId, supportStudentId })),
-      );
-    }
+  private async setDiagnosisResource(
+    diagnosisId: number,
+    kind: string,
+    count: number,
+    replace: (tx: Executor) => Promise<void>,
+  ): Promise<void> {
+    await this.uow.execute(async (tx) => {
+      if (!(await this.repo.diagnosisExists(tx, diagnosisId))) throw new AppError(ErrorCode.NOT_FOUND);
+      await replace(tx);
+      await this.audit.record(tx, {
+        actorUserId: null,
+        action: 'DIAGNOSIS_RESOURCES_UPDATED',
+        targetType: 'diagnosis',
+        targetId: String(diagnosisId),
+        meta: JSON.stringify({ kind, count }),
+      });
+    });
   }
 
-  async setDiagnosisSupportCounselors(diagnosisId: number, ids: number[]): Promise<void> {
-    await this.assertDiagnosisExists(diagnosisId);
-    await this.db.delete(diagnosisSupportCounselors).where(eq(diagnosisSupportCounselors.diagnosisId, diagnosisId));
-    if (ids.length > 0) {
-      await this.db.insert(diagnosisSupportCounselors).values(
-        ids.map((supportCounselorId) => ({ diagnosisId, supportCounselorId })),
-      );
-    }
+  setDiagnosisSupportStudents(diagnosisId: number, ids: number[]): Promise<void> {
+    return this.setDiagnosisResource(diagnosisId, 'supportStudents', ids.length, (tx) =>
+      this.repo.replaceDiagnosisSupportStudents(tx, diagnosisId, ids),
+    );
   }
 
-  async setDiagnosisRequiredProcedures(diagnosisId: number, ids: number[]): Promise<void> {
-    await this.assertDiagnosisExists(diagnosisId);
-    await this.db.delete(diagnosisRequiredProcedures).where(eq(diagnosisRequiredProcedures.diagnosisId, diagnosisId));
-    if (ids.length > 0) {
-      await this.db.insert(diagnosisRequiredProcedures).values(
-        ids.map((requiredProcedureId) => ({ diagnosisId, requiredProcedureId })),
-      );
-    }
+  setDiagnosisSupportCounselors(diagnosisId: number, ids: number[]): Promise<void> {
+    return this.setDiagnosisResource(diagnosisId, 'supportCounselors', ids.length, (tx) =>
+      this.repo.replaceDiagnosisSupportCounselors(tx, diagnosisId, ids),
+    );
   }
 
-  async setDiagnosisDirectionSheds(diagnosisId: number, ids: number[]): Promise<void> {
-    await this.assertDiagnosisExists(diagnosisId);
-    await this.db.delete(diagnosisDirectionSheds).where(eq(diagnosisDirectionSheds.diagnosisId, diagnosisId));
-    if (ids.length > 0) {
-      await this.db.insert(diagnosisDirectionSheds).values(
-        ids.map((directionShedId) => ({ diagnosisId, directionShedId })),
-      );
-    }
+  setDiagnosisRequiredProcedures(diagnosisId: number, ids: number[]): Promise<void> {
+    return this.setDiagnosisResource(diagnosisId, 'requiredProcedures', ids.length, (tx) =>
+      this.repo.replaceDiagnosisRequiredProcedures(tx, diagnosisId, ids),
+    );
+  }
+
+  setDiagnosisDirectionSheds(diagnosisId: number, ids: number[]): Promise<void> {
+    return this.setDiagnosisResource(diagnosisId, 'directionSheds', ids.length, (tx) =>
+      this.repo.replaceDiagnosisDirectionSheds(tx, diagnosisId, ids),
+    );
   }
 
   // ── Load resources for a diagnosis (used by DiagnosesService) ─────
 
-  async getResourcesForDiagnosis(diagnosisId: number) {
-    const [stuRows, couRows, procRows, dirRows] = await Promise.all([
-      this.db
-        .select()
-        .from(diagnosisSupportStudents)
-        .innerJoin(supportStudents, eq(diagnosisSupportStudents.supportStudentId, supportStudents.id))
-        .where(and(eq(diagnosisSupportStudents.diagnosisId, diagnosisId), isNull(supportStudents.archivedAt))),
-      this.db
-        .select()
-        .from(diagnosisSupportCounselors)
-        .innerJoin(supportCounselors, eq(diagnosisSupportCounselors.supportCounselorId, supportCounselors.id))
-        .where(and(eq(diagnosisSupportCounselors.diagnosisId, diagnosisId), isNull(supportCounselors.archivedAt))),
-      this.db
-        .select()
-        .from(diagnosisRequiredProcedures)
-        .innerJoin(requiredProcedures, eq(diagnosisRequiredProcedures.requiredProcedureId, requiredProcedures.id))
-        .where(and(eq(diagnosisRequiredProcedures.diagnosisId, diagnosisId), isNull(requiredProcedures.archivedAt))),
-      this.db
-        .select()
-        .from(diagnosisDirectionSheds)
-        .innerJoin(directionSheds, eq(diagnosisDirectionSheds.directionShedId, directionSheds.id))
-        .where(and(eq(diagnosisDirectionSheds.diagnosisId, diagnosisId), isNull(directionSheds.archivedAt))),
-    ]);
-
-    return {
-      supportStudents: stuRows.map((r) => this.toSupportStudentDto(r.support_students)),
-      supportCounselors: couRows.map((r) => this.toSupportCounselorDto(r.support_counselors)),
-      requiredProcedures: procRows.map((r) => this.toRequiredProcedureDto(r.required_procedures)),
-      directionSheds: dirRows.map((r) => this.toDirectionShedDto(r.direction_sheds)),
-    };
+  async getResourcesForDiagnosis(diagnosisId: number): Promise<DiagnosisResourcesBundle> {
+    const map = await this.repo.getResourcesForDiagnoses(this.repo.executor, [diagnosisId]);
+    return (
+      map.get(diagnosisId) ?? {
+        supportStudents: [],
+        supportCounselors: [],
+        requiredProcedures: [],
+        directionSheds: [],
+      }
+    );
   }
 
-  async getResourcesForDiagnoses(diagnosisIds: number[]) {
-    if (diagnosisIds.length === 0) return new Map<number, Awaited<ReturnType<typeof this.getResourcesForDiagnosis>>>();
-
-    const result = new Map<number, Awaited<ReturnType<typeof this.getResourcesForDiagnosis>>>();
-    for (const id of diagnosisIds) {
-      result.set(id, await this.getResourcesForDiagnosis(id));
-    }
-    return result;
-  }
-
-  // ── Helpers ───────────────────────────────────────────────────────
-
-  private async assertDiagnosisExists(diagnosisId: number) {
-    const [row] = await this.db
-      .select({ id: diagnoses.id })
-      .from(diagnoses)
-      .where(and(eq(diagnoses.id, diagnosisId), isNull(diagnoses.archivedAt)));
-    if (!row) throw new AppError(ErrorCode.NOT_FOUND);
-  }
-
-  private toSupportStudentDto(r: typeof supportStudents.$inferSelect): SupportStudentDto {
-    return {
-      id: r.id,
-      nameAr: r.nameAr,
-      url: r.url,
-      fileName: r.fileName,
-      fileType: r.fileType,
-      description: r.description ?? null,
-      sec1Title: r.sec1Title ?? null,
-      sec1Desc: r.sec1Desc ?? null,
-      sec2Title: r.sec2Title ?? null,
-      sec2Desc: r.sec2Desc ?? null,
-      notice: r.notice ?? null,
-      adviserId: r.adviserId ?? null,
-      isPublished: r.isPublished ?? true,
-    };
-  }
-
-  private toSupportCounselorDto(r: typeof supportCounselors.$inferSelect): SupportCounselorDto {
-    return {
-      id: r.id,
-      nameAr: r.nameAr,
-      url: r.url,
-      fileName: r.fileName,
-      fileType: r.fileType,
-      description: r.description ?? null,
-      sec1Title: r.sec1Title ?? null,
-      sec1Desc: r.sec1Desc ?? null,
-      sec2Title: r.sec2Title ?? null,
-      sec2Desc: r.sec2Desc ?? null,
-      notice: r.notice ?? null,
-      adviserId: r.adviserId ?? null,
-      isPublished: r.isPublished ?? true,
-    };
-  }
-
-  private toRequiredProcedureDto(r: typeof requiredProcedures.$inferSelect): RequiredProcedureDto {
-    return {
-      id: r.id,
-      nameAr: r.nameAr,
-      badge: r.badge ?? null,
-      description: r.description ?? null,
-      party: r.party ?? null,
-      timing: r.timing ?? null,
-      registry: r.registry ?? null,
-      steps: (r.steps as string[]) ?? [],
-      notice: r.notice ?? null,
-    };
-  }
-
-  private toDirectionShedDto(r: typeof directionSheds.$inferSelect): DirectionShedDto {
-    return {
-      id: r.id,
-      nameAr: r.nameAr,
-      badge: r.badge ?? null,
-      badgeSub: r.badgeSub ?? null,
-      description: r.description ?? null,
-      goal: r.goal ?? null,
-      method: r.method ?? null,
-      tool: r.tool ?? null,
-      axesTitle: r.axesTitle ?? null,
-      axes: (r.axes as string[]) ?? [],
-      tip: r.tip ?? null,
-    };
+  getResourcesForDiagnoses(diagnosisIds: number[]): Promise<Map<number, DiagnosisResourcesBundle>> {
+    return this.repo.getResourcesForDiagnoses(this.repo.executor, diagnosisIds);
   }
 }

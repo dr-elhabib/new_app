@@ -1,10 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import {
   type FollowUpCloseInput,
   followUpCloseSchema,
   type FollowUpCreateInput,
   followUpCreateSchema,
   type FollowUpRow,
+  type FollowUpUpdateInput,
+  followUpUpdateSchema,
   type InterviewView,
   type TimelineEntry,
 } from '@oriachad/shared';
@@ -74,6 +76,16 @@ export class FollowUpsController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<InterviewView> {
     return this.followUps.newInterview(scope, id);
+  }
+
+  @Patch(':id')
+  @HttpCode(HttpStatus.OK)
+  update(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(followUpUpdateSchema)) body: FollowUpUpdateInput,
+  ): Promise<FollowUpRow> {
+    return this.followUps.update(scope, id, body);
   }
 
   @Post(':id/close')

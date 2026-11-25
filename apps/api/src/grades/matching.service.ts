@@ -1,10 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { type GradeImportRow, normalizeName } from '@oriachad/shared';
-import { and, eq } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { gradeMatches, students } from '../db/schema/index';
+import type { Executor } from '../db/client';
+import { GradesRepository } from './grades.repository';
 
 export type MatchResult =
   | { kind: 'EXACT'; studentId: number }
@@ -17,34 +15,17 @@ export type MatchResult =
 
 @Injectable()
 export class MatchingService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(private readonly repo: GradesRepository) {}
 
   async match(
     scope: OwnerScope,
     rows: Array<{ row: number; value: GradeImportRow }>,
-    db: Database = this.db,
+    executor: Executor = this.repo.executor,
   ): Promise<Map<number, MatchResult>> {
-    // 1. Fetch all active students for this adviser
-    const allStudents = await db
-      .select({
-        id: students.id,
-        fullName: students.fullName,
-        normalizedName: students.normalizedName,
-        birthDate: students.birthDate,
-      })
-      .from(students)
-      .where(and(eq(students.adviserId, scope.adviserId), eq(students.status, 'ACTIVE')));
-
-    // 2. Fetch grade_matches for scope.yearId
-    const rememberedMatches = await db
-      .select()
-      .from(gradeMatches)
-      .where(
-        and(
-          eq(gradeMatches.adviserId, scope.adviserId),
-          eq(gradeMatches.schoolYearId, scope.yearId),
-        ),
-      );
+    const [allStudents, rememberedMatches] = await Promise.all([
+      this.repo.listActiveStudentsForMatching(executor, scope.adviserId),
+      this.repo.listRememberedMatches(executor, scope),
+    ]);
 
     const resultMap = new Map<number, MatchResult>();
 

@@ -30,7 +30,17 @@ describe('menuFor', () => {
       menuFor('ADMIN', null)
         .filter((i) => i.available)
         .map((i) => i.key),
-    ).toEqual(['home', 'members', 'reference-cards', 'card-lookups', 'diagnoses', 'diagnosis-resources', 'school-years', 'help']);
+    ).toEqual([
+      'home',
+      'members',
+      'reference-cards',
+      'card-lookups',
+      'diagnoses',
+      'diagnosis-resources',
+      'school-years',
+      'audit-log',
+      'help',
+    ]);
     expect(
       menuFor('ADVISER', 'PRIMARY')
         .filter((i) => i.available)
@@ -74,6 +84,7 @@ describe('menuFor', () => {
     expect(href('ADVISER', 'orientation')).toBe('/analyses');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
+    expect(href('ADMIN', 'audit-log')).toBe('/admin/audit-log');
     expect(href('ADMIN', 'help')).toBe('/admin/help');
     expect(href('ADVISER', 'help')).toBe('/help');
   });

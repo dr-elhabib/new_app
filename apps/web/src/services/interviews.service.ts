@@ -3,6 +3,9 @@ import type {
   InterviewCreateRequest,
   InterviewEndRequest,
   InterviewExport,
+  InterviewKind,
+  InterviewsPage,
+  InterviewStatus,
   InterviewUpdateInput,
   InterviewView,
   SelectSupportsInput,
@@ -12,16 +15,15 @@ import { apiFetch } from '@/lib/api';
 import type { InterviewDraft } from '@/lib/offline-casework';
 
 export interface InterviewsListParams {
+  page?: number;
   limit?: number;
+  status?: InterviewStatus;
+  kind?: InterviewKind;
+  withParent?: boolean;
   sortBy?: 'number' | 'scheduledAt';
   sortOrder?: 'asc' | 'desc';
   q?: string;
   studentId?: number;
-}
-
-export interface InterviewsPage {
-  items: InterviewView[];
-  total: number;
 }
 
 export const interviewsService = {

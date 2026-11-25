@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AppError,
   checkRows,
@@ -10,16 +10,15 @@ import {
   type SchoolType,
   UsageEvent,
 } from '@oriachad/shared';
-import { and, desc, eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { OwnerScope } from '../access/scope';
 import { AliasesService } from '../aliases/aliases.service';
 import { loadEnv } from '../config/env';
 import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { establishments, files, importBatches, users } from '../db/schema/index';
+import { UnitOfWork } from '../db/unit-of-work';
 import { UsageService } from '../telemetry/usage.service';
+import { ImportsRepository } from './imports.repository';
 import { ImportRegistry } from './registry';
 import { readGrid } from './xlsx';
 
@@ -105,7 +104,8 @@ export class ImportsService {
   private readonly env = loadEnv();
 
   constructor(
-    @Inject(DB) private readonly db: Database,
+    private readonly uow: UnitOfWork,
+    private readonly repo: ImportsRepository,
     private readonly aliases: AliasesService,
     private readonly registry: ImportRegistry,
     private readonly usage?: UsageService,
@@ -262,7 +262,7 @@ export class ImportsService {
       .filter((i) => skipSet.has(i.row))
       .map((i) => ({ row: i.row, code: i.code, column: i.column }));
 
-    return await this.db.transaction(async (tx) => {
+    return await this.uow.execute(async (tx) => {
       const { committed } = await def.commit(commitRows, {
         scope,
         aliases: this.aliases,
@@ -270,19 +270,16 @@ export class ImportsService {
         tx: tx as Database,
       });
 
-      const [batch] = await tx
-        .insert(importBatches)
-        .values({
-          adviserId: scope.adviserId,
-          schoolYearId: scope.yearId,
-          kind,
-          fileId,
-          committedRows: committed,
-          skippedRows: skippedList,
-        })
-        .returning();
+      const batch = await this.repo.insertBatch(tx, {
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        kind,
+        fileId,
+        committedRows: committed,
+        skippedRows: skippedList,
+      });
 
-      if (!batch) throw new Error('Failed to record import batch');
+      if (!batch) throw new AppError(ErrorCode.UNKNOWN);
       this.usage?.record(UsageEvent.IMPORT_COMMITTED, scope.adviserId, {
         kind,
         fileId,
@@ -292,20 +289,8 @@ export class ImportsService {
     });
   }
 
-  async listBatches(scope: OwnerScope, kind?: string) {
-    const conditions = [
-      eq(importBatches.adviserId, scope.adviserId),
-      eq(importBatches.schoolYearId, scope.yearId),
-    ];
-    if (kind) {
-      conditions.push(eq(importBatches.kind, kind));
-    }
-
-    return this.db
-      .select()
-      .from(importBatches)
-      .where(and(...conditions))
-      .orderBy(desc(importBatches.createdAt));
+  listBatches(scope: OwnerScope, kind?: string) {
+    return this.repo.listBatches(this.repo.executor, scope, kind);
   }
 
   private async loadAndVerifyFile(
@@ -314,7 +299,7 @@ export class ImportsService {
     fileId: number,
     options?: unknown,
   ) {
-    const [file] = await this.db.select().from(files).where(eq(files.id, fileId)).limit(1);
+    const file = await this.repo.findFileById(this.repo.executor, fileId);
 
     if (!file || file.ownerUserId !== scope.adviserId || file.kind !== 'SPREADSHEET') {
       throw new AppError(ErrorCode.NOT_FOUND);
@@ -325,25 +310,10 @@ export class ImportsService {
     const grid = await readGrid(buffer);
     const def = this.registry.get(kind);
 
-    // Verify school type matches adviser establishment
-    const [user] = await this.db
-      .select({ schoolType: users.schoolType, establishmentId: users.establishmentId })
-      .from(users)
-      .where(eq(users.id, scope.adviserId))
-      .limit(1);
-
-    let expectedType: SchoolType | null = null;
-    if (user?.establishmentId) {
-      const [est] = await this.db
-        .select({ schoolType: establishments.schoolType })
-        .from(establishments)
-        .where(eq(establishments.id, user.establishmentId))
-        .limit(1);
-      expectedType = est?.schoolType ?? null;
-    }
-    if (!expectedType) {
-      expectedType = user?.schoolType ?? null;
-    }
+    const expectedType = await this.repo.findExpectedSchoolTypeForAdviser(
+      this.repo.executor,
+      scope.adviserId,
+    );
 
     const detectedType = detectFileSchoolType(grid, options);
     if (expectedType) {

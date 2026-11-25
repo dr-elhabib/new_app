@@ -2,6 +2,7 @@ import type {
   FollowUpCloseInput,
   FollowUpCreateRequest,
   FollowUpRow,
+  FollowUpUpdateInput,
   InterviewView,
   TimelineEntry,
 } from '@oriachad/shared';
@@ -48,6 +49,12 @@ export const followUpsService = {
   newInterview: (id: number) =>
     apiFetch<InterviewView>(`/follow-ups/${id}/interviews`, { method: 'POST' }),
 
+  update: (id: number, input: FollowUpUpdateInput) =>
+    apiFetch<FollowUpRow>(`/follow-ups/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+
   close: (id: number, input: FollowUpCloseInput) =>
     apiFetch<FollowUpRow>(`/follow-ups/${id}/close`, { method: 'POST', body: JSON.stringify(input) }),
+
+  remove: (id: number) =>
+    apiFetch<{ success: true }>(`/follow-ups/${id}`, { method: 'DELETE' }),
 };

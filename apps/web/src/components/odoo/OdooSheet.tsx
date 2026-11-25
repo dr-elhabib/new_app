@@ -39,6 +39,7 @@ export interface OdooSheetProps {
   headerActions?: ReactNode;
   ribbon?: OdooRibbonConfig;
   smartButtons?: SmartButton[];
+  smartButtonsLayout?: 'compact' | 'grid';
   stats?: ReactNode;
   tabs?: SheetTab[];
   defaultTab?: string;
@@ -54,6 +55,7 @@ export function OdooSheet({
   headerActions,
   ribbon,
   smartButtons = [],
+  smartButtonsLayout = 'compact',
   stats,
   tabs = [],
   defaultTab,
@@ -102,12 +104,15 @@ export function OdooSheet({
                         aria-current={isActive ? 'step' : undefined}
                         onClick={() => onStageChange?.(stage.id)}
                         className={cn(
-                          'odoo-stage text-xs',
+                          'odoo-stage text-xs font-semibold',
                           isActive && 'odoo-stage-active',
                           isDone && 'odoo-stage-done',
                           !isActive && !isDone && 'odoo-stage-todo',
                         )}
                       >
+                        {isActive && (
+                          <span className="size-1.5 rounded-full bg-white shrink-0" aria-hidden="true" />
+                        )}
                         <span>{stage.label}</span>
                       </button>
                     );
@@ -121,24 +126,42 @@ export function OdooSheet({
 
       {/* 2. Top Smart Stat Buttons Bar */}
       {(smartButtons.length > 0 || stats) && (
-        <div className="mb-6 flex flex-wrap items-center justify-end gap-2 border-b border-border/60 pb-4">
-          {stats}
+        <div
+          className={cn(
+            'mb-6 border-b border-border/60 pb-4',
+            smartButtonsLayout === 'grid'
+              ? 'grid grid-cols-1 sm:grid-cols-3 gap-3'
+              : 'flex flex-wrap items-center justify-end gap-2',
+          )}
+        >
+          {smartButtonsLayout !== 'grid' && stats}
           {smartButtons.map((btn) => {
             const Icon = btn.icon;
             const content = (
               <>
-                <Icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
-                <div className="flex flex-col text-start leading-tight">
-                  <span className="font-bold text-sm tabular-nums text-foreground">
+                <div
+                  className={cn(
+                    'flex shrink-0 items-center justify-center',
+                    smartButtonsLayout === 'grid'
+                      ? 'size-9 rounded-xl bg-muted/70 text-primary'
+                      : 'text-primary',
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-5 shrink-0" />
+                </div>
+                <div className="flex flex-col text-start leading-tight min-w-0">
+                  <span className="font-bold text-sm tabular-nums text-foreground truncate">
                     {btn.value}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">{btn.label}</span>
+                  <span className="text-[11px] text-muted-foreground truncate">{btn.label}</span>
                 </div>
               </>
             );
 
-            const containerClasses =
-              'inline-flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-1.5 shadow-2xs transition-colors hover:bg-muted/50 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+            const containerClasses = cn(
+              'inline-flex items-center gap-3 rounded-xl border border-border bg-card shadow-2xs transition-colors hover:bg-muted/40 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              smartButtonsLayout === 'grid' ? 'w-full px-3.5 py-2.5' : 'rounded-lg px-3 py-1.5 gap-2.5',
+            );
 
             return btn.href ? (
               <Link
@@ -161,6 +184,7 @@ export function OdooSheet({
               </button>
             );
           })}
+          {smartButtonsLayout === 'grid' && stats}
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -12,6 +13,8 @@ import {
 } from '@nestjs/common';
 import {
   type BuildProgramReport,
+  type BuildYearProgramInput,
+  buildYearProgramSchema,
   type CreateProgramItemInput,
   createProgramItemSchema,
   type ProgramItemView,
@@ -48,8 +51,11 @@ export class YearProgramController {
 
   @Post('build')
   @HttpCode(HttpStatus.OK)
-  build(@Scope() scope: OwnerScope): Promise<BuildProgramReport> {
-    return this.program.build(scope);
+  build(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(buildYearProgramSchema)) body: BuildYearProgramInput = {},
+  ): Promise<BuildProgramReport> {
+    return this.program.build(scope, body.cardIds, body.removeCardIds);
   }
 
   @Post('items')
@@ -68,5 +74,11 @@ export class YearProgramController {
     @Body(new ZodValidationPipe(updateProgramItemSchema)) body: UpdateProgramItemInput,
   ): Promise<ProgramItemView> {
     return this.program.update(scope, id, body);
+  }
+
+  @Delete('items/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Scope() scope: OwnerScope, @Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.program.remove(scope, id);
   }
 }

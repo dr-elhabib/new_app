@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AppError,
   type AudienceDto,
@@ -24,618 +24,325 @@ import {
   type UpdateSubObjectiveInput,
   type UpdateTcCategoryInput,
 } from '@oriachad/shared';
-import { and, eq, ilike, isNull, or } from 'drizzle-orm';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import {
-  audiences,
-  generalObjectives,
-  humanTools,
-  officialTextCategories,
-  officialTexts,
-  subObjectives,
-  tcCategories,
-} from '../db/schema/index';
+import { AuditService } from '../common/audit.service';
+import type { Executor } from '../db/client';
+import { UnitOfWork } from '../db/unit-of-work';
+import { CardLookupsRepository } from './card-lookups.repository';
 
 @Injectable()
 export class CardLookupsService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly repo: CardLookupsRepository,
+    private readonly audit: AuditService,
+  ) {}
+
+  private async audited<T>(
+    action: string,
+    targetType: string,
+    fn: (tx: Executor) => Promise<{ id: number; result: T }>,
+  ): Promise<T> {
+    return this.uow.execute(async (tx) => {
+      const { id, result } = await fn(tx);
+      await this.audit.record(tx, {
+        actorUserId: null,
+        action,
+        targetType,
+        targetId: String(id),
+      });
+      return result;
+    });
+  }
 
   // ── 1. TC Categories ────────────────────────────────────────────────
 
-  async listTcCategories(q?: string): Promise<TcCategoryDto[]> {
-    const conditions = [isNull(tcCategories.archivedAt)];
-    if (q?.trim()) {
-      const qTerm = `%${q.trim()}%`;
-      conditions.push(
-        or(
-          ilike(tcCategories.nameAr, qTerm),
-          ilike(tcCategories.code, qTerm),
-          ilike(tcCategories.nameEn, qTerm),
-        )!,
-      );
-    }
-    const rows = await this.db
-      .select()
-      .from(tcCategories)
-      .where(and(...conditions))
-      .orderBy(tcCategories.nameAr);
-    return rows.map((r) => ({
-      id: r.id,
-      nameAr: r.nameAr,
-      code: r.code,
-      nameEn: r.nameEn,
-      archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
-    }));
+  listTcCategories(q?: string): Promise<TcCategoryDto[]> {
+    return this.repo.listTcCategories(this.repo.executor, q);
   }
 
-  async createTcCategory(input: CreateTcCategoryInput): Promise<TcCategoryDto> {
-    const [created] = await this.db
-      .insert(tcCategories)
-      .values({
+  createTcCategory(input: CreateTcCategoryInput): Promise<TcCategoryDto> {
+    return this.audited('TC_CATEGORY_CREATED', 'tc_category', async (tx) => {
+      const row = await this.repo.insertTcCategory(tx, {
         nameAr: input.nameAr,
         code: input.code,
         nameEn: input.nameEn,
-      })
-      .returning();
-    return {
-      id: created!.id,
-      nameAr: created!.nameAr,
-      code: created!.code,
-      nameEn: created!.nameEn,
-      archivedAt: null,
-    };
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateTcCategory(id: number, input: UpdateTcCategoryInput): Promise<TcCategoryDto> {
-    const [existing] = await this.db
-      .select()
-      .from(tcCategories)
-      .where(and(eq(tcCategories.id, id), isNull(tcCategories.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(tcCategories)
-      .set({
+    return this.audited('TC_CATEGORY_UPDATED', 'tc_category', async (tx) => {
+      const existing = await this.repo.findTcCategoryById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateTcCategory(tx, id, {
         ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
         ...(input.code !== undefined ? { code: input.code } : {}),
         ...(input.nameEn !== undefined ? { nameEn: input.nameEn } : {}),
         updatedAt: new Date(),
-      })
-      .where(eq(tcCategories.id, id))
-      .returning();
-
-    return {
-      id: updated!.id,
-      nameAr: updated!.nameAr,
-      code: updated!.code,
-      nameEn: updated!.nameEn,
-      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
-    };
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveTcCategory(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select()
-      .from(tcCategories)
-      .where(and(eq(tcCategories.id, id), isNull(tcCategories.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(tcCategories)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(tcCategories.id, id));
+    await this.audited('TC_CATEGORY_ARCHIVED', 'tc_category', async (tx) => {
+      const existing = await this.repo.findTcCategoryById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateTcCategory(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── 2. Audiences ────────────────────────────────────────────────────
 
-  async listAudiences(q?: string): Promise<AudienceDto[]> {
-    const conditions = [isNull(audiences.archivedAt)];
-    if (q?.trim()) {
-      conditions.push(ilike(audiences.nameAr, `%${q.trim()}%`));
-    }
-    const rows = await this.db
-      .select()
-      .from(audiences)
-      .where(and(...conditions))
-      .orderBy(audiences.nameAr);
-    return rows.map((r) => ({
-      id: r.id,
-      nameAr: r.nameAr,
-      archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
-    }));
+  listAudiences(q?: string): Promise<AudienceDto[]> {
+    return this.repo.listAudiences(this.repo.executor, q);
   }
 
-  async createAudience(input: CreateAudienceInput): Promise<AudienceDto> {
-    const [created] = await this.db
-      .insert(audiences)
-      .values({
-        nameAr: input.nameAr,
-      })
-      .returning();
-    return {
-      id: created!.id,
-      nameAr: created!.nameAr,
-      archivedAt: null,
-    };
+  createAudience(input: CreateAudienceInput): Promise<AudienceDto> {
+    return this.audited('AUDIENCE_CREATED', 'audience', async (tx) => {
+      const row = await this.repo.insertAudience(tx, { nameAr: input.nameAr });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateAudience(id: number, input: UpdateAudienceInput): Promise<AudienceDto> {
-    const [existing] = await this.db
-      .select()
-      .from(audiences)
-      .where(and(eq(audiences.id, id), isNull(audiences.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(audiences)
-      .set({
+    return this.audited('AUDIENCE_UPDATED', 'audience', async (tx) => {
+      const existing = await this.repo.findAudienceById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateAudience(tx, id, {
         ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
         updatedAt: new Date(),
-      })
-      .where(eq(audiences.id, id))
-      .returning();
-
-    return {
-      id: updated!.id,
-      nameAr: updated!.nameAr,
-      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
-    };
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveAudience(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select()
-      .from(audiences)
-      .where(and(eq(audiences.id, id), isNull(audiences.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(audiences)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(audiences.id, id));
-  }
-
-  // ── 3. General Objectives ───────────────────────────────────────────
-
-  async listGeneralObjectives(q?: string): Promise<GeneralObjectiveDto[]> {
-    const [objs, subs] = await Promise.all([
-      this.db
-        .select()
-        .from(generalObjectives)
-        .where(isNull(generalObjectives.archivedAt))
-        .orderBy(generalObjectives.contentAr),
-      this.db
-        .select()
-        .from(subObjectives)
-        .where(isNull(subObjectives.archivedAt))
-        .orderBy(subObjectives.contentAr),
-    ]);
-
-    const subMap = new Map<number, SubObjectiveDto[]>();
-    for (const s of subs) {
-      const list = subMap.get(s.objectiveId) ?? [];
-      list.push({
-        id: s.id,
-        objectiveId: s.objectiveId,
-        contentAr: s.contentAr,
-        archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
+    await this.audited('AUDIENCE_ARCHIVED', 'audience', async (tx) => {
+      const existing = await this.repo.findAudienceById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateAudience(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
       });
-      subMap.set(s.objectiveId, list);
-    }
-
-    let result: GeneralObjectiveDto[] = objs.map((r) => ({
-      id: r.id,
-      contentAr: r.contentAr,
-      archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
-      subObjectives: subMap.get(r.id) ?? [],
-    }));
-
-    if (q?.trim()) {
-      const needle = q.trim();
-      result = result.filter(
-        (o) =>
-          o.contentAr.includes(needle) ||
-          (o.subObjectives && o.subObjectives.some((s) => s.contentAr.includes(needle))),
-      );
-    }
-
-    return result;
+      return { id, result: undefined };
+    });
   }
 
-  async createGeneralObjective(input: CreateGeneralObjectiveInput): Promise<GeneralObjectiveDto> {
-    const [created] = await this.db
-      .insert(generalObjectives)
-      .values({
-        contentAr: input.contentAr,
-      })
-      .returning();
-    return {
-      id: created!.id,
-      contentAr: created!.contentAr,
-      archivedAt: null,
-      subObjectives: [],
-    };
+  // ── 3. General Objectives & Sub-Objectives ──────────────────────────
+
+  listGeneralObjectives(q?: string): Promise<GeneralObjectiveDto[]> {
+    return this.repo.listGeneralObjectives(this.repo.executor, q);
+  }
+
+  createGeneralObjective(input: CreateGeneralObjectiveInput): Promise<GeneralObjectiveDto> {
+    return this.audited('GENERAL_OBJECTIVE_CREATED', 'general_objective', async (tx) => {
+      const row = await this.repo.insertGeneralObjective(tx, { contentAr: input.contentAr });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateGeneralObjective(
     id: number,
     input: UpdateGeneralObjectiveInput,
   ): Promise<GeneralObjectiveDto> {
-    const [existing] = await this.db
-      .select()
-      .from(generalObjectives)
-      .where(and(eq(generalObjectives.id, id), isNull(generalObjectives.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(generalObjectives)
-      .set({
+    return this.audited('GENERAL_OBJECTIVE_UPDATED', 'general_objective', async (tx) => {
+      const existing = await this.repo.findGeneralObjectiveById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateGeneralObjective(tx, id, {
         ...(input.contentAr !== undefined ? { contentAr: input.contentAr } : {}),
         updatedAt: new Date(),
-      })
-      .where(eq(generalObjectives.id, id))
-      .returning();
-
-    const subs = await this.db
-      .select()
-      .from(subObjectives)
-      .where(and(eq(subObjectives.objectiveId, id), isNull(subObjectives.archivedAt)))
-      .orderBy(subObjectives.contentAr);
-
-    return {
-      id: updated!.id,
-      contentAr: updated!.contentAr,
-      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
-      subObjectives: subs.map((s) => ({
-        id: s.id,
-        objectiveId: s.objectiveId,
-        contentAr: s.contentAr,
-        archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
-      })),
-    };
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveGeneralObjective(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select()
-      .from(generalObjectives)
-      .where(and(eq(generalObjectives.id, id), isNull(generalObjectives.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(generalObjectives)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(generalObjectives.id, id));
+    await this.audited('GENERAL_OBJECTIVE_ARCHIVED', 'general_objective', async (tx) => {
+      const existing = await this.repo.findGeneralObjectiveById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateGeneralObjective(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   async createSubObjective(
     objectiveId: number,
     input: CreateSubObjectiveInput,
   ): Promise<SubObjectiveDto> {
-    const [parent] = await this.db
-      .select()
-      .from(generalObjectives)
-      .where(and(eq(generalObjectives.id, objectiveId), isNull(generalObjectives.archivedAt)));
-    if (!parent) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [created] = await this.db
-      .insert(subObjectives)
-      .values({
+    return this.audited('SUB_OBJECTIVE_CREATED', 'sub_objective', async (tx) => {
+      const parent = await this.repo.findGeneralObjectiveById(tx, objectiveId);
+      if (!parent) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.insertSubObjective(tx, {
         objectiveId,
         contentAr: input.contentAr,
-      })
-      .returning();
-
-    return {
-      id: created!.id,
-      objectiveId: created!.objectiveId,
-      contentAr: created!.contentAr,
-      archivedAt: null,
-    };
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateSubObjective(
     id: number,
     input: UpdateSubObjectiveInput,
   ): Promise<SubObjectiveDto> {
-    const [existing] = await this.db
-      .select()
-      .from(subObjectives)
-      .where(and(eq(subObjectives.id, id), isNull(subObjectives.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(subObjectives)
-      .set({
+    return this.audited('SUB_OBJECTIVE_UPDATED', 'sub_objective', async (tx) => {
+      const existing = await this.repo.findSubObjectiveById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateSubObjective(tx, id, {
         ...(input.contentAr !== undefined ? { contentAr: input.contentAr } : {}),
         updatedAt: new Date(),
-      })
-      .where(eq(subObjectives.id, id))
-      .returning();
-
-    return {
-      id: updated!.id,
-      objectiveId: updated!.objectiveId,
-      contentAr: updated!.contentAr,
-      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
-    };
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveSubObjective(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select()
-      .from(subObjectives)
-      .where(and(eq(subObjectives.id, id), isNull(subObjectives.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(subObjectives)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(subObjectives.id, id));
+    await this.audited('SUB_OBJECTIVE_ARCHIVED', 'sub_objective', async (tx) => {
+      const existing = await this.repo.findSubObjectiveById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateSubObjective(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── 4. Human Tools ──────────────────────────────────────────────────
 
-  async listHumanTools(q?: string): Promise<HumanToolDto[]> {
-    const conditions = [isNull(humanTools.archivedAt)];
-    if (q?.trim()) {
-      const qTerm = `%${q.trim()}%`;
-      conditions.push(
-        or(
-          ilike(humanTools.firstName, qTerm),
-          ilike(humanTools.lastName, qTerm),
-          ilike(humanTools.address, qTerm),
-        )!,
-      );
-    }
-    const rows = await this.db
-      .select()
-      .from(humanTools)
-      .where(and(...conditions))
-      .orderBy(humanTools.lastName, humanTools.firstName);
-    return rows.map((r) => ({
-      id: r.id,
-      firstName: r.firstName,
-      lastName: r.lastName,
-      address: r.address,
-      archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
-    }));
+  listHumanTools(q?: string): Promise<HumanToolDto[]> {
+    return this.repo.listHumanTools(this.repo.executor, q);
   }
 
-  async createHumanTool(input: CreateHumanToolInput): Promise<HumanToolDto> {
-    const [created] = await this.db
-      .insert(humanTools)
-      .values({
+  createHumanTool(input: CreateHumanToolInput): Promise<HumanToolDto> {
+    return this.audited('HUMAN_TOOL_CREATED', 'human_tool', async (tx) => {
+      const row = await this.repo.insertHumanTool(tx, {
         firstName: input.firstName,
         lastName: input.lastName,
         address: input.address ?? null,
-      })
-      .returning();
-    return {
-      id: created!.id,
-      firstName: created!.firstName,
-      lastName: created!.lastName,
-      address: created!.address,
-      archivedAt: null,
-    };
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateHumanTool(id: number, input: UpdateHumanToolInput): Promise<HumanToolDto> {
-    const [existing] = await this.db
-      .select()
-      .from(humanTools)
-      .where(and(eq(humanTools.id, id), isNull(humanTools.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(humanTools)
-      .set({
+    return this.audited('HUMAN_TOOL_UPDATED', 'human_tool', async (tx) => {
+      const existing = await this.repo.findHumanToolById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateHumanTool(tx, id, {
         ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
         ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
         ...(input.address !== undefined ? { address: input.address } : {}),
         updatedAt: new Date(),
-      })
-      .where(eq(humanTools.id, id))
-      .returning();
-
-    return {
-      id: updated!.id,
-      firstName: updated!.firstName,
-      lastName: updated!.lastName,
-      address: updated!.address,
-      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
-    };
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveHumanTool(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select()
-      .from(humanTools)
-      .where(and(eq(humanTools.id, id), isNull(humanTools.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(humanTools)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(humanTools.id, id));
+    await this.audited('HUMAN_TOOL_ARCHIVED', 'human_tool', async (tx) => {
+      const existing = await this.repo.findHumanToolById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateHumanTool(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── 5. Official Text Categories ─────────────────────────────────────
 
-  async listOfficialTextCategories(): Promise<OfficialTextCategoryDto[]> {
-    const rows = await this.db
-      .select()
-      .from(officialTextCategories)
-      .where(isNull(officialTextCategories.archivedAt))
-      .orderBy(officialTextCategories.nameAr);
-    return rows.map((r) => ({
-      id: r.id,
-      nameAr: r.nameAr,
-      archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
-    }));
+  listOfficialTextCategories(): Promise<OfficialTextCategoryDto[]> {
+    return this.repo.listOfficialTextCategories(this.repo.executor);
   }
 
-  async createOfficialTextCategory(
+  createOfficialTextCategory(
     input: CreateOfficialTextCategoryInput,
   ): Promise<OfficialTextCategoryDto> {
-    const [created] = await this.db
-      .insert(officialTextCategories)
-      .values({
-        nameAr: input.nameAr,
-      })
-      .returning();
-    return {
-      id: created!.id,
-      nameAr: created!.nameAr,
-      archivedAt: null,
-    };
+    return this.audited('OFFICIAL_TEXT_CATEGORY_CREATED', 'official_text_category', async (tx) => {
+      const row = await this.repo.insertOfficialTextCategory(tx, { nameAr: input.nameAr });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateOfficialTextCategory(
     id: number,
     input: UpdateOfficialTextCategoryInput,
   ): Promise<OfficialTextCategoryDto> {
-    const [existing] = await this.db
-      .select()
-      .from(officialTextCategories)
-      .where(and(eq(officialTextCategories.id, id), isNull(officialTextCategories.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(officialTextCategories)
-      .set({
+    return this.audited('OFFICIAL_TEXT_CATEGORY_UPDATED', 'official_text_category', async (tx) => {
+      const existing = await this.repo.findOfficialTextCategoryById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateOfficialTextCategory(tx, id, {
         ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
         updatedAt: new Date(),
-      })
-      .where(eq(officialTextCategories.id, id))
-      .returning();
-
-    return {
-      id: updated!.id,
-      nameAr: updated!.nameAr,
-      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
-    };
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveOfficialTextCategory(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select()
-      .from(officialTextCategories)
-      .where(and(eq(officialTextCategories.id, id), isNull(officialTextCategories.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(officialTextCategories)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(officialTextCategories.id, id));
+    await this.audited('OFFICIAL_TEXT_CATEGORY_ARCHIVED', 'official_text_category', async (tx) => {
+      const existing = await this.repo.findOfficialTextCategoryById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateOfficialTextCategory(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 
   // ── 6. Official Texts ───────────────────────────────────────────────
 
-  async listOfficialTexts(q?: string): Promise<OfficialTextDto[]> {
-    const conditions = [isNull(officialTexts.archivedAt)];
-    if (q?.trim()) {
-      const qTerm = `%${q.trim()}%`;
-      conditions.push(
-        or(
-          ilike(officialTexts.number, qTerm),
-          ilike(officialTexts.titleAr, qTerm),
-          ilike(officialTextCategories.nameAr, qTerm),
-        )!,
-      );
-    }
-    const rows = await this.db
-      .select({
-        id: officialTexts.id,
-        number: officialTexts.number,
-        titleAr: officialTexts.titleAr,
-        date: officialTexts.date,
-        categoryId: officialTexts.categoryId,
-        archivedAt: officialTexts.archivedAt,
-        categoryNameAr: officialTextCategories.nameAr,
-      })
-      .from(officialTexts)
-      .leftJoin(
-        officialTextCategories,
-        eq(officialTexts.categoryId, officialTextCategories.id),
-      )
-      .where(and(...conditions))
-      .orderBy(officialTexts.titleAr);
-
-    return rows.map((r) => ({
-      id: r.id,
-      number: r.number,
-      titleAr: r.titleAr,
-      date: r.date,
-      categoryId: r.categoryId,
-      category: r.categoryNameAr
-        ? { id: r.categoryId, nameAr: r.categoryNameAr, archivedAt: null }
-        : undefined,
-      archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
-    }));
+  listOfficialTexts(q?: string): Promise<OfficialTextDto[]> {
+    return this.repo.listOfficialTexts(this.repo.executor, q);
   }
 
-  async createOfficialText(input: CreateOfficialTextInput): Promise<OfficialTextDto> {
-    const [created] = await this.db
-      .insert(officialTexts)
-      .values({
+  createOfficialText(input: CreateOfficialTextInput): Promise<OfficialTextDto> {
+    return this.audited('OFFICIAL_TEXT_CREATED', 'official_text', async (tx) => {
+      const row = await this.repo.insertOfficialText(tx, {
         number: input.number,
         titleAr: input.titleAr,
         date: input.date,
         categoryId: input.categoryId,
-      })
-      .returning();
-
-    return {
-      id: created!.id,
-      number: created!.number,
-      titleAr: created!.titleAr,
-      date: created!.date,
-      categoryId: created!.categoryId,
-      archivedAt: null,
-    };
+      });
+      return { id: row.id, result: row };
+    });
   }
 
   async updateOfficialText(id: number, input: UpdateOfficialTextInput): Promise<OfficialTextDto> {
-    const [existing] = await this.db
-      .select()
-      .from(officialTexts)
-      .where(and(eq(officialTexts.id, id), isNull(officialTexts.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    const [updated] = await this.db
-      .update(officialTexts)
-      .set({
+    return this.audited('OFFICIAL_TEXT_UPDATED', 'official_text', async (tx) => {
+      const existing = await this.repo.findOfficialTextById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateOfficialText(tx, id, {
         ...(input.number !== undefined ? { number: input.number } : {}),
         ...(input.titleAr !== undefined ? { titleAr: input.titleAr } : {}),
         ...(input.date !== undefined ? { date: input.date } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
         updatedAt: new Date(),
-      })
-      .where(eq(officialTexts.id, id))
-      .returning();
-
-    return {
-      id: updated!.id,
-      number: updated!.number,
-      titleAr: updated!.titleAr,
-      date: updated!.date,
-      categoryId: updated!.categoryId,
-      archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
-    };
+      });
+      return { id, result: row };
+    });
   }
 
   async archiveOfficialText(id: number): Promise<void> {
-    const [existing] = await this.db
-      .select()
-      .from(officialTexts)
-      .where(and(eq(officialTexts.id, id), isNull(officialTexts.archivedAt)));
-    if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
-
-    await this.db
-      .update(officialTexts)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(officialTexts.id, id));
+    await this.audited('OFFICIAL_TEXT_ARCHIVED', 'official_text', async (tx) => {
+      const existing = await this.repo.findOfficialTextById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateOfficialText(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
+    });
   }
 }

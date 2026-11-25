@@ -438,9 +438,7 @@ export default function CardEditorPage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border/80 pb-4">
         <div>
           <nav className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-            <Link href="/admin" className="hover:text-foreground transition-colors">
-              الإدارة
-            </Link>
+            <span>الإدارة</span>
             <span>/</span>
             <Link href="/admin/cards" className="hover:text-foreground transition-colors">
               البطاقات المرجعية

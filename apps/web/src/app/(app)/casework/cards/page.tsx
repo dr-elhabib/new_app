@@ -153,6 +153,24 @@ function CardsContent() {
       ),
     },
     {
+      key: 'runMonth',
+      label: 'شهر التنفيذ',
+      render: (card) => (
+        <span className="text-xs tabular-nums text-slate-600">
+          {card.runMonth ? `الشهر ${card.runMonth}` : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'runWeek',
+      label: 'أسبوع التنفيذ',
+      render: (card) => (
+        <span className="text-xs tabular-nums text-slate-600">
+          {card.runWeek ? `الأسبوع ${card.runWeek}` : '—'}
+        </span>
+      ),
+    },
+    {
       key: 'actions',
       label: 'الإجراءات',
       render: (card) => (

@@ -34,6 +34,11 @@ export function InterviewNotesTab({
   quickChips,
 }: InterviewNotesTabProps) {
   const isReadonly = interview.status === 'DONE' || interview.status === 'CANCELLED';
+  const hasUnsavedChanges =
+    !isReadonly &&
+    ((inlineNotes ?? '') !== (interview.notes ?? '') ||
+      (inlineConfidential ?? '') !== (interview.confidentialNotes ?? '') ||
+      (inlineNextStep ?? '') !== (interview.nextStep ?? ''));
 
   return (
     <div className="p-6 space-y-4">
@@ -44,8 +49,14 @@ export function InterviewNotesTab({
           <p className="text-xs text-slate-400">توثيق مجريات الجلسة والتوصيات والخطوات القادمة</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-xs font-semibold">
-            • جميع التغييرات محفوظة
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+              hasUnsavedChanges
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+            }`}
+          >
+            {hasUnsavedChanges ? '• توجد تغييرات غير محفوظة' : '• جميع التغييرات محفوظة'}
           </span>
           {!isReadonly && (
             <button
@@ -73,10 +84,12 @@ export function InterviewNotesTab({
             <button
               key={chip}
               type="button"
+              disabled={isReadonly}
               onClick={() => {
+                if (isReadonly) return;
                 setInlineNotes((prev) => (prev ? `${prev} • ${chip}` : chip));
               }}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               + {chip}
             </button>

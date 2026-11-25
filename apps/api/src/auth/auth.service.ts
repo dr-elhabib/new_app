@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AccountStatus,
   AppError,
@@ -10,17 +10,14 @@ import {
   UserRole,
 } from '@oriachad/shared';
 import argon2 from 'argon2';
-import { and, eq, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { SchoolYearService } from '../access/school-year.service';
+import { AuditService } from '../common/audit.service';
 import { loadEnv } from '../config/env';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { refreshTokens, users } from '../db/schema/index';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { UsageService } from '../telemetry/usage.service';
+import { AuthRepository, type AuthUserRow } from './auth.repository';
 import { newRefreshToken, sha256Hex, signAccessToken } from './tokens';
-
 
 /** A refresh token re-presented within this window was rotated by another tab, not stolen. */
 export const REFRESH_REUSE_GRACE_MS = 30_000;
@@ -31,9 +28,7 @@ export interface IssuedTokens {
   persistent: boolean;
 }
 
-type UserRow = typeof users.$inferSelect;
-
-export function toPublicUser(u: UserRow): PublicUser {
+export function toPublicUser(u: AuthUserRow): PublicUser {
   return {
     id: u.id,
     fullName: u.fullName,
@@ -59,23 +54,44 @@ export class AuthService {
   private readonly env = loadEnv();
 
   constructor(
-    @Inject(DB) private readonly db: Database,
+    private readonly repo: AuthRepository,
     private readonly years: SchoolYearService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly audit: AuditService,
     private readonly usage?: UsageService,
   ) {}
 
-
   async login(input: LoginInput): Promise<{ session: SessionInfo; tokens: IssuedTokens }> {
-    const [user] = await this.db.select().from(users).where(eq(users.email, input.email)).limit(1);
+    const user = await this.repo.findUserByEmail(this.repo.executor, input.email);
     if (!user) {
       await argon2.verify(await getDummyHash(), input.password);
+      await this.audit.record(undefined, {
+        actorUserId: null,
+        action: 'AUTH_LOGIN_FAILED',
+        meta: JSON.stringify({ reason: 'unknown_user' }),
+      });
       throw new AppError(ErrorCode.INVALID_CREDENTIALS);
     }
     if (!(await argon2.verify(user.passwordHash, input.password))) {
+      await this.audit.record(undefined, {
+        actorUserId: user.id,
+        action: 'AUTH_LOGIN_FAILED',
+        targetType: 'user',
+        targetId: String(user.id),
+        meta: JSON.stringify({ reason: 'invalid_password' }),
+      });
       throw new AppError(ErrorCode.INVALID_CREDENTIALS);
     }
-    if (user.status === AccountStatus.SUSPENDED) throw new AppError(ErrorCode.ACCOUNT_NOT_ACTIVE);
+    if (user.status === AccountStatus.SUSPENDED) {
+      await this.audit.record(undefined, {
+        actorUserId: user.id,
+        action: 'AUTH_LOGIN_FAILED',
+        targetType: 'user',
+        targetId: String(user.id),
+        meta: JSON.stringify({ reason: 'suspended' }),
+      });
+      throw new AppError(ErrorCode.ACCOUNT_NOT_ACTIVE);
+    }
 
     this.usage?.record(UsageEvent.SIGN_IN, user.id);
     const tokens = await this.issue(user, randomUUID(), input.rememberMe);
@@ -89,33 +105,37 @@ export class AuthService {
   async refresh(token: string | undefined): Promise<IssuedTokens | null> {
     if (!token) throw new AppError(ErrorCode.SESSION_EXPIRED);
     const now = new Date();
-    const [row] = await this.db
-      .select()
-      .from(refreshTokens)
-      .where(eq(refreshTokens.tokenHash, sha256Hex(token)))
-      .limit(1);
+    const row = await this.repo.findRefreshTokenByHash(this.repo.executor, sha256Hex(token));
     if (!row) throw new AppError(ErrorCode.SESSION_EXPIRED);
 
     if (row.revokedAt) {
       if (row.replacedAt && now.getTime() - row.replacedAt.getTime() < REFRESH_REUSE_GRACE_MS) {
         return null;
       }
-      await this.revokeFamily(row.familyId);
+      await this.repo.revokeFamily(this.repo.executor, row.familyId);
+      await this.audit.record(undefined, {
+        actorUserId: row.userId,
+        action: 'AUTH_REFRESH_REUSE_DETECTED',
+        targetType: 'user',
+        targetId: String(row.userId),
+      });
       throw new AppError(ErrorCode.SESSION_EXPIRED);
     }
     if (row.expiresAt <= now) throw new AppError(ErrorCode.SESSION_EXPIRED);
 
-    const [user] = await this.db.select().from(users).where(eq(users.id, row.userId)).limit(1);
+    const user = await this.repo.findUserById(this.repo.executor, row.userId);
     if (!user || user.status === AccountStatus.SUSPENDED) {
-      await this.revokeFamily(row.familyId);
+      await this.repo.revokeFamily(this.repo.executor, row.familyId);
+      await this.audit.record(undefined, {
+        actorUserId: row.userId,
+        action: 'AUTH_REFRESH_REUSE_DETECTED',
+        targetType: 'user',
+        targetId: String(row.userId),
+      });
       throw new AppError(ErrorCode.SESSION_EXPIRED);
     }
 
-    const rotated = await this.db
-      .update(refreshTokens)
-      .set({ revokedAt: now, replacedAt: now })
-      .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.revokedAt)))
-      .returning();
+    const rotated = await this.repo.rotateRefreshToken(this.repo.executor, row.id, now);
     if (rotated.length === 0) return null; // lost a race with another tab
 
     return this.issue(user, row.familyId, row.persistent);
@@ -123,38 +143,30 @@ export class AuthService {
 
   async logout(token: string | undefined): Promise<void> {
     if (!token) return;
-    const [row] = await this.db
-      .select({ familyId: refreshTokens.familyId })
-      .from(refreshTokens)
-      .where(eq(refreshTokens.tokenHash, sha256Hex(token)))
-      .limit(1);
-    if (row) await this.revokeFamily(row.familyId);
+    const row = await this.repo.findRefreshTokenByHash(this.repo.executor, sha256Hex(token));
+    if (row) await this.repo.revokeFamily(this.repo.executor, row.familyId);
   }
 
   async me(userId: number): Promise<SessionInfo> {
-    const [user] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
+    const user = await this.repo.findUserById(this.repo.executor, userId);
     if (!user) throw new AppError(ErrorCode.UNAUTHENTICATED);
     return this.sessionFor(user);
   }
 
   /** Revoke every live refresh token of a user (password reset, suspension). */
   async revokeAllForUser(userId: number): Promise<void> {
-    await this.db
-      .update(refreshTokens)
-      .set({ revokedAt: new Date() })
-      .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+    await this.repo.revokeAllForUser(this.repo.executor, userId);
+    await this.audit.record(undefined, {
+      actorUserId: userId,
+      action: 'AUTH_TOKENS_REVOKED',
+      targetType: 'user',
+      targetId: String(userId),
+    });
   }
 
-  private async revokeFamily(familyId: string): Promise<void> {
-    await this.db
-      .update(refreshTokens)
-      .set({ revokedAt: new Date() })
-      .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
-  }
-
-  async issue(user: UserRow, familyId: string, persistent: boolean): Promise<IssuedTokens> {
+  async issue(user: AuthUserRow, familyId: string, persistent: boolean): Promise<IssuedTokens> {
     const { token, hash } = newRefreshToken();
-    await this.db.insert(refreshTokens).values({
+    await this.repo.insertRefreshToken(this.repo.executor, {
       userId: user.id,
       tokenHash: hash,
       familyId,
@@ -168,7 +180,7 @@ export class AuthService {
     };
   }
 
-  async sessionFor(user: UserRow): Promise<SessionInfo> {
+  async sessionFor(user: AuthUserRow): Promise<SessionInfo> {
     const subscription =
       user.role === UserRole.ADVISER ? await this.subscriptions.statusOf(user.id) : null;
     return {
@@ -177,5 +189,4 @@ export class AuthService {
       subscription,
     };
   }
-
 }

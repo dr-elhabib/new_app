@@ -45,6 +45,7 @@ const GROUP_OF: Record<string, MenuGroup> = {
   diagnoses: 'admin',
   'diagnosis-resources': 'admin',
   'school-years': 'admin',
+  'audit-log': 'admin',
   settings: 'admin',
   statistics: 'admin',
   help: 'support',
@@ -113,6 +114,7 @@ const ADMIN_MENU: Entry[] = [
   ['diagnoses', 'دليل التشخيص'],
   ['diagnosis-resources', 'موارد التشخيص'],
   ['school-years', 'السنوات الدراسية'],
+  ['audit-log', 'سجل التدقيق'],
   ['help', 'المساعدة'],
   ['settings', 'الإعدادات'],
   ['statistics', 'الإحصائيات'],
@@ -144,6 +146,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     diagnoses: '/admin/diagnoses',
     'diagnosis-resources': '/admin/diagnosis-resources',
     'school-years': '/admin/school-years',
+    'audit-log': '/admin/audit-log',
     help: '/admin/help',
   },
 };

@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, ShieldAlert, Users } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { AccountStatus, type MemberRow, type SchoolType } from '@oriachad/shared';
 import { ListPage, type ListPageColumn } from '@/components/list-page';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
-import { adminMembersService } from '@/services/admin-members.service';
+import { adminMembersService, type MemberStatusFilter } from '@/services/admin-members.service';
 import { establishmentsService } from '@/services/establishments.service';
+import { getInitials } from '@/lib/utils';
+import { MemberDetailModal } from './components/MemberDetailModal';
 
 const STATUS_LABELS: Record<AccountStatus, string> = {
   PENDING: 'قيد المراجعة',
@@ -24,11 +27,19 @@ const SCHOOL_TYPE_LABELS: Record<SchoolType, string> = {
 const MEMBERS_PAGE_SIZE = 25;
 
 const STATUS_QUICK_FILTERS = [
+  { id: 'ALL', label: 'الكل' },
   { id: AccountStatus.PENDING, label: 'قيد المراجعة' },
   { id: AccountStatus.ACTIVE, label: 'مفعّل' },
   { id: AccountStatus.SUSPENDED, label: 'معلّق' },
   { id: AccountStatus.REJECTED, label: 'مرفوض' },
 ] as const;
+
+const STATUS_BADGE_CLASSES: Record<AccountStatus, string> = {
+  PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
+  ACTIVE: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  REJECTED: 'bg-rose-50 text-rose-800 border-rose-200',
+  SUSPENDED: 'bg-slate-100 text-slate-700 border-slate-300',
+};
 
 const MEMBERS_SORT_OPTIONS = [
   { value: 'createdAt:desc', label: 'الأحدث طلباً' },
@@ -37,10 +48,11 @@ const MEMBERS_SORT_OPTIONS = [
 ] as const;
 
 export default function AdminMembersPage() {
-  const [selectedStatus, setSelectedStatus] = useState<AccountStatus>(AccountStatus.PENDING);
+  const searchParams = useSearchParams();
+  const [selectedStatus, setSelectedStatus] = useState<MemberStatusFilter>('ALL');
   const [wilaya, setWilaya] = useState('');
   const [wilayas, setWilayas] = useState<string[]>([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const [sortBy, setSortBy] = useState<string>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [viewMode, setViewMode] = useState<OdooViewType>('list');
@@ -52,6 +64,9 @@ export default function AdminMembersPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Detail modal
+  const [detailUserId, setDetailUserId] = useState<number | null>(null);
 
   // Preview attestation modal
   const [previewFileId, setPreviewFileId] = useState<number | null>(null);
@@ -129,52 +144,21 @@ export default function AdminMembersPage() {
     }
   };
 
-  const handleSuspend = async (userId: number) => {
-    try {
-      await adminMembersService.suspend(userId);
-      loadMembers();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'فشل تعليق الحساب');
-    }
-  };
-
-  const handleReinstate = async (userId: number) => {
-    try {
-      await adminMembersService.reinstate(userId);
-      loadMembers();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'فشل إعادة التفعيل');
-    }
-  };
-
-  const activateOne = async (userId: number) => {
-    try {
-      await adminMembersService.activate({ userIds: [userId] });
-      loadMembers();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'فشل التفعيل');
-    }
-  };
-
-  const handleTogglePastYearEdit = async (userId: number, currentVal: boolean) => {
-    try {
-      await adminMembersService.setPastYearEdit(userId, { enabled: !currentVal });
-      loadMembers();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'فشل تحديث الصلاحية');
-    }
-  };
-
   const columns: ListPageColumn<MemberRow>[] = [
     {
       key: 'fullName',
       label: 'المستشار',
       sortable: true,
       render: (m) => (
-        <div>
-          <div className="font-semibold text-slate-900">{m.fullName}</div>
-          <div className="text-xs text-slate-500" dir="ltr">
-            {m.email} · {m.phone}
+        <div className="flex items-center gap-3">
+          <div className="size-9 rounded-xl bg-slate-100 border border-slate-200/70 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0">
+            {getInitials(m.fullName)}
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-slate-900 truncate">{m.fullName}</div>
+            <div className="text-xs text-slate-500 truncate" dir="ltr">
+              {m.email} · {m.phone}
+            </div>
           </div>
         </div>
       ),
@@ -200,6 +184,18 @@ export default function AdminMembersPage() {
       ),
     },
     {
+      key: 'status',
+      label: 'الحالة',
+      sortable: true,
+      render: (m) => (
+        <span
+          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_BADGE_CLASSES[m.status]}`}
+        >
+          {STATUS_LABELS[m.status]}
+        </span>
+      ),
+    },
+    {
       key: 'createdAt',
       label: 'تاريخ الطلب',
       sortable: true,
@@ -216,7 +212,10 @@ export default function AdminMembersPage() {
         m.attestationFileId ? (
           <button
             type="button"
-            onClick={() => setPreviewFileId(m.attestationFileId)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setPreviewFileId(m.attestationFileId);
+            }}
             className="text-xs font-medium text-blue-600 hover:underline"
           >
             معاينة الشهادة
@@ -230,20 +229,15 @@ export default function AdminMembersPage() {
       label: 'تعديل السنوات السابقة',
       render: (m) =>
         m.status === AccountStatus.ACTIVE ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleTogglePastYearEdit(m.id, Boolean(m.canEditPastYears));
-            }}
-            className={`px-2.5 py-1 text-xs rounded-full font-medium transition-colors ${
+          <span
+            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
               m.canEditPastYears
-                ? 'bg-blue-100 text-blue-800 hover:bg-blue-200 border border-blue-300'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-slate-100 text-slate-600 border-slate-200'
             }`}
           >
-            {m.canEditPastYears ? 'مفعّل (إيقاف)' : 'معطّل (تفعيل)'}
-          </button>
+            {m.canEditPastYears ? 'مفعّل' : 'معطّل'}
+          </span>
         ) : (
           <span className="text-xs text-slate-400">—</span>
         ),
@@ -251,47 +245,14 @@ export default function AdminMembersPage() {
     {
       key: 'actions',
       label: 'الإجراءات',
-      render: (m) => {
-        if (m.status === 'PENDING') {
-          return (
-            <ListPage.RowActions
-              primary={{
-                label: 'تفعيل',
-                tone: 'dark',
-                onClick: () => void activateOne(m.id),
-              }}
-              menuItems={[
-                {
-                  label: 'رفض الطلب',
-                  variant: 'danger',
-                  onClick: () => setRejectingUserId(m.id),
-                },
-              ]}
-            />
-          );
-        }
-        if (m.status === 'ACTIVE') {
-          return (
-            <ListPage.RowActions
-              primary={{
-                label: 'تعليق الحساب',
-                onClick: () => handleSuspend(m.id),
-              }}
-            />
-          );
-        }
-        if (m.status === 'SUSPENDED') {
-          return (
-            <ListPage.RowActions
-              primary={{
-                label: 'إعادة التفعيل',
-                onClick: () => handleReinstate(m.id),
-              }}
-            />
-          );
-        }
-        return <span className="text-xs text-slate-400">—</span>;
-      },
+      render: (m) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'عرض التفاصيل',
+            onClick: () => setDetailUserId(m.id),
+          }}
+        />
+      ),
     },
   ];
 
@@ -325,6 +286,8 @@ export default function AdminMembersPage() {
           value={total}
           loading={loading}
           tone="slate"
+          active={selectedStatus === 'ALL'}
+          onClick={() => setSelectedStatus('ALL')}
           icon={<Users className="size-4" />}
         />
         <ListPage.KpiCard
@@ -367,7 +330,7 @@ export default function AdminMembersPage() {
           searchPlaceholder="بحث باسم المستشار أو البريد أو المؤسسة…"
           quickFilters={STATUS_QUICK_FILTERS}
           activeQuickFilter={selectedStatus}
-          onQuickFilterChange={(id) => setSelectedStatus(id as AccountStatus)}
+          onQuickFilterChange={(id) => setSelectedStatus(id as MemberStatusFilter)}
           filtersSlot={
             wilayas.length > 0 ? (
               <select
@@ -405,7 +368,11 @@ export default function AdminMembersPage() {
             loadingMessage="جاري التحميل…"
             emptyMessage="لا توجد طلبات في هذه الفئة."
             renderCard={(m) => (
-              <div className="p-4 border border-slate-200/80 rounded-xl bg-white space-y-2 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setDetailUserId(m.id)}
+                className="w-full text-start p-4 border border-slate-200/80 rounded-xl bg-white space-y-2 shadow-2xs hover:border-slate-300 transition-colors cursor-pointer"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-bold text-slate-900 text-sm">{m.fullName}</div>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
@@ -414,7 +381,7 @@ export default function AdminMembersPage() {
                 </div>
                 <div className="text-xs text-slate-500">{m.establishmentName || 'غير محدد'} · {m.wilaya}</div>
                 <div className="text-xs text-slate-400" dir="ltr">{m.email}</div>
-              </div>
+              </button>
             )}
           />
         ) : (
@@ -431,6 +398,7 @@ export default function AdminMembersPage() {
               setSortBy(col);
               setSortOrder(dir);
             }}
+            onRowClick={(m) => setDetailUserId(m.id)}
             selectedIds={selectedStatus === AccountStatus.PENDING ? selectedIds : undefined}
             onSelectChange={
               selectedStatus === AccountStatus.PENDING
@@ -450,7 +418,7 @@ export default function AdminMembersPage() {
 
       {/* Attestation Preview Modal */}
       {previewFileId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
           <div className="w-full max-w-4xl h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <h2 className="text-base font-bold text-foreground">معاينة شهادة العمل</h2>
@@ -465,7 +433,7 @@ export default function AdminMembersPage() {
             </div>
             <div className="flex-1 overflow-hidden p-3 min-h-0">
               <iframe
-                src={`/api/files/${previewFileId}`}
+                src={`/api/files/${previewFileId}?inline=1`}
                 className="h-full w-full rounded-xl border border-border bg-background"
                 title="معاينة الشهادة"
               />
@@ -476,7 +444,7 @@ export default function AdminMembersPage() {
 
       {/* Reject Reason Modal */}
       {rejectingUserId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
           <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
               <div>
@@ -538,6 +506,14 @@ export default function AdminMembersPage() {
           </div>
         </div>
       )}
+      <MemberDetailModal
+        open={detailUserId !== null}
+        userId={detailUserId}
+        onClose={() => setDetailUserId(null)}
+        onPreviewAttestation={(fileId) => setPreviewFileId(fileId)}
+        onRejectRequest={(userId) => setRejectingUserId(userId)}
+        onActionSuccess={loadMembers}
+      />
     </ListPage>
   );
 }

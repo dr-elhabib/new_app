@@ -1,10 +1,8 @@
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { todayInAlgiers } from '@oriachad/shared';
-import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { auditLog, interviews, schoolYears, students } from '../db/schema/index';
+import { UnitOfWork } from '../db/unit-of-work';
 import { JobsService } from '../jobs/jobs.service';
+import { PurgeRepository } from './purge.repository';
 
 const QUEUE = 'students.purge';
 
@@ -29,7 +27,8 @@ export function purgeAfter(leftOn: string, years: Year[]): string | null {
 @Injectable()
 export class PurgeJob implements OnModuleInit {
   constructor(
-    @Inject(DB) private readonly db: Database,
+    private readonly uow: UnitOfWork,
+    private readonly repo: PurgeRepository,
     private readonly jobs: JobsService,
   ) {}
 
@@ -41,16 +40,10 @@ export class PurgeJob implements OnModuleInit {
   }
 
   async runOnce(today = todayInAlgiers()): Promise<{ students: number; interviews: number }> {
-    const years = await this.db
-      .select({ startsOn: schoolYears.startsOn, endsOn: schoolYears.endsOn })
-      .from(schoolYears)
-      .where(eq(schoolYears.published, true))
-      .orderBy(asc(schoolYears.order));
-
-    const candidates = await this.db
-      .select({ id: students.id, adviserId: students.adviserId, leftOn: students.leftOn })
-      .from(students)
-      .where(and(isNotNull(students.leftOn), isNull(students.sensitivePurgedAt)));
+    const [years, candidates] = await Promise.all([
+      this.repo.listPublishedYears(this.repo.executor),
+      this.repo.listPurgeCandidates(this.repo.executor),
+    ]);
 
     const due = new Map<number, number[]>();
     for (const c of candidates) {
@@ -62,26 +55,18 @@ export class PurgeJob implements OnModuleInit {
 
     const total = { students: 0, interviews: 0 };
     for (const [adviserId, ids] of due) {
-      await this.db.transaction(async (tx) => {
-        await tx
-          .update(students)
-          .set({ specialNeeds: null, healthNotes: null, isOrphan: null, sensitivePurgedAt: new Date() })
-          .where(inArray(students.id, ids));
-        const cleared = await tx
-          .update(interviews)
-          .set({ confidentialNotes: null })
-          .where(and(inArray(interviews.studentId, ids), isNotNull(interviews.confidentialNotes)))
-          .returning();
+      await this.uow.execute(async (tx) => {
+        const clearedCount = await this.repo.clearSensitiveStudentData(tx, ids);
         // Counts only: no names or ids of students in the audit trail.
-        await tx.insert(auditLog).values({
+        await this.repo.recordAudit(tx, {
           actorUserId: null,
           action: 'SENSITIVE_DATA_PURGED',
           targetType: 'ADVISER',
           targetId: String(adviserId),
-          meta: JSON.stringify({ students: ids.length, interviews: cleared.length }),
+          meta: JSON.stringify({ students: ids.length, interviews: clearedCount }),
         });
         total.students += ids.length;
-        total.interviews += cleared.length;
+        total.interviews += clearedCount;
       });
     }
     return total;

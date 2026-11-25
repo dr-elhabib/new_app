@@ -35,52 +35,20 @@ export function InterviewInfoCards({ interview, onOpenEdit }: InterviewInfoCards
         )}
       </div>
 
-      {/* Card 2: Diagnosis & Manifestations */}
-      {(() => {
-        const manifestationItems =
-          interview.diagnosisSnapshot?.items && interview.diagnosisSnapshot.items.length > 0
-            ? interview.diagnosisSnapshot.items.map((i) => i.titleAr)
-            : interview.diagnosisSnapshot?.titleAr
-              ? interview.diagnosisSnapshot.titleAr
-                  .split(' • ')
-                  .map((s) => s.trim())
-                  .filter(Boolean)
-              : [];
-
-        return (
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-slate-400">التشخيص والمظاهر</span>
-              <Stethoscope className="size-4 text-purple-600" />
-            </div>
-            {interview.diagnosisSnapshot?.categoryAr && (
-              <span className="inline-block text-[10px] text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded-md border border-purple-100">
-                {interview.diagnosisSnapshot.categoryAr}
-              </span>
-            )}
-            {manifestationItems.length > 1 ? (
-              <div className="flex flex-wrap gap-1 pt-0.5">
-                {manifestationItems.map((title, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold bg-purple-50/70 text-slate-800 px-2 py-0.5 rounded-md border border-purple-100"
-                  >
-                    <span className="size-1 rounded-full bg-purple-500 shrink-0" />
-                    <span>{title}</span>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <div
-                className="text-xs font-bold text-slate-800 truncate"
-                title={interview.diagnosisSnapshot?.titleAr}
-              >
-                {interview.diagnosisSnapshot?.titleAr || '— بلا تشخيص —'}
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      {/* Card 2: Diagnosis */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5 shadow-xs">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold text-slate-400">التشخيص</span>
+          <Stethoscope className="size-4 text-purple-600" />
+        </div>
+        {interview.diagnosisSnapshot?.categoryAr ? (
+          <span className="inline-block text-xs text-purple-700 font-bold bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-100">
+            {interview.diagnosisSnapshot.categoryAr}
+          </span>
+        ) : (
+          <div className="text-xs font-bold text-slate-800">— بلا تشخيص —</div>
+        )}
+      </div>
 
       {/* Card 3: Kind */}
       <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1 shadow-xs">

@@ -1,14 +1,17 @@
 import type {
   AccountStatus,
   ActivateMembersInput,
+  MemberDetailView,
   MemberRow,
   RejectMemberInput,
   SetPastYearEditInput,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
+export type MemberStatusFilter = AccountStatus | 'ALL';
+
 export interface MembersListParams {
-  status: AccountStatus;
+  status?: MemberStatusFilter;
   page?: number;
   pageSize?: number;
   wilaya?: string;
@@ -25,7 +28,8 @@ export interface MembersPage {
 /** Admin review of adviser accounts: activation, rejection, suspension, past-year edits. */
 export const adminMembersService = {
   list: (params: MembersListParams) => {
-    const sp = new URLSearchParams({ status: params.status });
+    const sp = new URLSearchParams();
+    if (params.status && params.status !== 'ALL') sp.set('status', params.status);
     sp.set('page', String(params.page ?? 1));
     sp.set('pageSize', String(params.pageSize ?? 50));
     if (params.wilaya) sp.set('wilaya', params.wilaya);
@@ -56,4 +60,6 @@ export const adminMembersService = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+
+  getById: (userId: number) => apiFetch<MemberDetailView>(`/admin/members/${userId}`),
 };

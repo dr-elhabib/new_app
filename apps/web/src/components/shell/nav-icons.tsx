@@ -18,6 +18,7 @@ import {
   NotebookText,
   School,
   Settings,
+  ShieldCheck,
   Stethoscope,
   UserCog,
   Users,
@@ -49,6 +50,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   diagnoses: Stethoscope,
   'diagnosis-resources': BookOpen,
   'school-years': CalendarClock,
+  'audit-log': ShieldCheck,
   settings: Settings,
   statistics: ChartNoAxesColumn,
 };

@@ -5,15 +5,11 @@ import {
   BookOpen,
   User,
   Compass,
-  ArrowUpLeft,
-  X,
   Save,
   SlidersHorizontal,
   Eye,
   Edit3,
   Sparkles,
-  FileText,
-  Globe,
   ClipboardList,
   ChevronDown,
   ChevronUp,
@@ -27,6 +23,8 @@ import type {
   DiagnosisView,
 } from '@oriachad/shared';
 import type { PreviewResourceItem } from './ResourcePreviewModal';
+import { getResourceSubtitle, isPdfResource } from './resource-guidance';
+import { SupportCategoryCard, type SupportCategoryTheme } from './SupportCategoryCard';
 
 interface InterviewSupportsTabProps {
   interview: InterviewView;
@@ -42,10 +40,10 @@ interface InterviewSupportsTabProps {
   onToggleSupportCounselor: (id: number) => void;
   onToggleRequiredProcedure: (id: number) => void;
   onToggleDirectionShed: (id: number) => void;
-  onOpenStudentSupportsDialog: () => void;
-  onOpenCounselorSupportsDialog?: () => void;
-  onOpenProcedureSupportsDialog?: () => void;
-  onOpenDirectionSupportsDialog?: () => void;
+  onOpenStudentSupportsDialog: (manifestationId?: number) => void;
+  onOpenCounselorSupportsDialog?: (manifestationId?: number) => void;
+  onOpenProcedureSupportsDialog?: (manifestationId?: number) => void;
+  onOpenDirectionSupportsDialog?: (manifestationId?: number) => void;
   onRemoveSupportStudent?: (id: number) => void;
   onRemoveSupportCounselor?: (id: number) => void;
   onRemoveRequiredProcedure?: (id: number) => void;
@@ -59,35 +57,6 @@ interface InterviewSupportsTabProps {
   diagnosesCatalog?: DiagnosisView[];
 }
 
-const isPdfResource = (fileType?: string | null, url?: string | null) => {
-  if (fileType?.toUpperCase() === 'PDF') return true;
-  if (url && url.toLowerCase().endsWith('.pdf')) return true;
-  return false;
-};
-
-const getResourceSubtitle = (
-  name: string,
-  isPdf: boolean,
-  fallbackFileName?: string | null,
-) => {
-  if (fallbackFileName) return fallbackFileName;
-  if (name.includes('وقت') || name.includes('مراجعة')) {
-    return 'جدول أسبوعي قابل للطباعة لتنظيم ساعات المراجعة المنزلية';
-  }
-  if (name.includes('أسلوب') || name.includes('تعلم') || name.includes('تمرين')) {
-    return 'استبيان تفاعلي سريع يساعد التلميذ على اكتشاف نمط تعلمه المفضل';
-  }
-  if (name.includes('دليل') || name.includes('إرشادية') || name.includes('معدل')) {
-    return 'مرجع منهجي للمستشار يتضمن محاور الحوار والأسئلة التشخيصية';
-  }
-  if (name.includes('تحليل') || name.includes('نتائج') || name.includes('مواد')) {
-    return 'عرض تحليلي لمعدلات القسم ومقارنة أداء التلميذ في المواد الأساسية';
-  }
-  return isPdf
-    ? 'وثيقة مرجعية قابلة للمعاينة والطباعة'
-    : 'رابط ومورد تفاعلي معتمد في الجلسة الإرشادية';
-};
-
 interface ManifestationGroupItem {
   id: number;
   titleAr: string;
@@ -97,6 +66,65 @@ interface ManifestationGroupItem {
   requiredProcedures: RequiredProcedureDto[];
   directionSheds: DirectionShedDto[];
 }
+
+const THEMES: Record<'student' | 'counselor' | 'procedure' | 'direction', SupportCategoryTheme> = {
+  student: {
+    border: 'border-blue-200/80',
+    headerBorder: 'border-blue-100',
+    badgeBg: 'bg-blue-50 border-blue-200 text-blue-700',
+    addBtnColor: 'text-blue-600',
+    hoverBorder: 'hover:border-blue-400',
+    hoverBg: 'hover:bg-blue-50/20',
+    hoverText: 'group-hover:text-blue-900',
+    iconBg: 'bg-blue-50 border-blue-100 text-blue-500',
+    urlText: 'text-blue-600',
+    checkedBorder: 'border-blue-300 bg-blue-50/30',
+    checkboxColor: 'text-blue-600 focus:ring-blue-500',
+    tagBg: 'bg-blue-50 text-blue-700 border-blue-200',
+  },
+  counselor: {
+    border: 'border-purple-200/80',
+    headerBorder: 'border-purple-100',
+    badgeBg: 'bg-purple-50 border-purple-200 text-purple-700',
+    addBtnColor: 'text-purple-600',
+    hoverBorder: 'hover:border-purple-400',
+    hoverBg: 'hover:bg-purple-50/20',
+    hoverText: 'group-hover:text-purple-900',
+    iconBg: 'bg-purple-50 border-purple-100 text-purple-500',
+    urlText: 'text-purple-600',
+    checkedBorder: 'border-purple-300 bg-purple-50/30',
+    checkboxColor: 'text-purple-600 focus:ring-purple-500',
+    tagBg: 'bg-purple-50 text-purple-700 border-purple-200',
+  },
+  procedure: {
+    border: 'border-amber-200/80',
+    headerBorder: 'border-amber-100',
+    badgeBg: 'bg-amber-50 border-amber-200 text-amber-700',
+    addBtnColor: 'text-amber-600',
+    hoverBorder: 'hover:border-amber-400',
+    hoverBg: 'hover:bg-amber-50/20',
+    hoverText: 'group-hover:text-amber-900',
+    iconBg: 'bg-amber-50 border-amber-100 text-amber-600',
+    urlText: 'text-amber-600',
+    checkedBorder: 'border-amber-300 bg-amber-50/30',
+    checkboxColor: 'text-amber-600 focus:ring-amber-500',
+    tagBg: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  direction: {
+    border: 'border-emerald-200/80',
+    headerBorder: 'border-emerald-100',
+    badgeBg: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+    addBtnColor: 'text-emerald-600',
+    hoverBorder: 'hover:border-emerald-400',
+    hoverBg: 'hover:bg-emerald-50/20',
+    hoverText: 'group-hover:text-emerald-900',
+    iconBg: 'bg-emerald-50 border-emerald-100 text-emerald-600',
+    urlText: 'text-emerald-600',
+    checkedBorder: 'border-emerald-300 bg-emerald-50/30',
+    checkboxColor: 'text-emerald-600 focus:ring-emerald-500',
+    tagBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  },
+};
 
 export function InterviewSupportsTab({
   interview,
@@ -128,58 +156,59 @@ export function InterviewSupportsTab({
   onPreviewResource,
   diagnosesCatalog,
 }: InterviewSupportsTabProps) {
-  // Map of collapsed state for each manifestation (defaults to true: collapsed)
   const [collapsedMap, setCollapsedMap] = useState<Record<number | string, boolean>>({});
+  const isReadonly = interview.status === 'DONE' || interview.status === 'CANCELLED';
 
-  // Compute structured list of manifestations with their admin-configured resources
   const manifestationList = useMemo<ManifestationGroupItem[]>(() => {
+    const allowedStudentIds = new Set(allAvailableSupportStudents.map((s) => s.id));
+    const allowedCounselorIds = new Set(availableSupportCounselors.map((c) => c.id));
+    const allowedProcIds = new Set(
+      (availableRequiredProcedures ?? interview.diagnosisSnapshot?.requiredProcedures ?? []).map((p) => p.id),
+    );
+    const allowedDirIds = new Set(
+      (availableDirectionSheds ?? interview.diagnosisSnapshot?.directionSheds ?? []).map((d) => d.id),
+    );
+
     if (interview.diagnosisSnapshot?.items && interview.diagnosisSnapshot.items.length > 0) {
       return interview.diagnosisSnapshot.items.map((item) => {
         const fromCatalog = diagnosesCatalog?.find((d) => d.id === item.id);
-        const students =
-          item.supportStudents && item.supportStudents.length > 0
-            ? item.supportStudents
-            : fromCatalog?.supportStudents && fromCatalog.supportStudents.length > 0
-              ? fromCatalog.supportStudents
-              : interview.diagnosisSnapshot?.items?.length === 1
-                ? allAvailableSupportStudents
-                : [];
-
-        const counselors =
-          item.supportCounselors && item.supportCounselors.length > 0
-            ? item.supportCounselors
-            : fromCatalog?.supportCounselors && fromCatalog.supportCounselors.length > 0
-              ? fromCatalog.supportCounselors
-              : interview.diagnosisSnapshot?.items?.length === 1
-                ? availableSupportCounselors
-                : [];
-
-        const procedures =
-          item.requiredProcedures && item.requiredProcedures.length > 0
-            ? item.requiredProcedures
-            : fromCatalog?.requiredProcedures && fromCatalog.requiredProcedures.length > 0
-              ? fromCatalog.requiredProcedures
-              : interview.diagnosisSnapshot?.items?.length === 1
-                ? (availableRequiredProcedures ?? interview.diagnosisSnapshot?.requiredProcedures ?? [])
-                : [];
-
-        const directions =
-          item.directionSheds && item.directionSheds.length > 0
-            ? item.directionSheds
-            : fromCatalog?.directionSheds && fromCatalog.directionSheds.length > 0
-              ? fromCatalog.directionSheds
-              : interview.diagnosisSnapshot?.items?.length === 1
-                ? (availableDirectionSheds ?? interview.diagnosisSnapshot?.directionSheds ?? [])
-                : [];
-
+        const isSingle = interview.diagnosisSnapshot?.items?.length === 1;
         return {
           id: item.id,
           titleAr: item.titleAr,
           categoryAr: item.categoryAr || interview.diagnosisSnapshot?.categoryAr || 'التحصيل الدراسي',
-          supportStudents: students,
-          supportCounselors: counselors,
-          requiredProcedures: procedures,
-          directionSheds: directions,
+          supportStudents: (item.supportStudents && item.supportStudents.length > 0
+            ? item.supportStudents
+            : fromCatalog?.supportStudents && fromCatalog.supportStudents.length > 0
+              ? fromCatalog.supportStudents
+              : isSingle
+                ? allAvailableSupportStudents
+                : []
+          ).filter((s) => allowedStudentIds.has(s.id)),
+          supportCounselors: (item.supportCounselors && item.supportCounselors.length > 0
+            ? item.supportCounselors
+            : fromCatalog?.supportCounselors && fromCatalog.supportCounselors.length > 0
+              ? fromCatalog.supportCounselors
+              : isSingle
+                ? availableSupportCounselors
+                : []
+          ).filter((c) => allowedCounselorIds.has(c.id)),
+          requiredProcedures: (item.requiredProcedures && item.requiredProcedures.length > 0
+            ? item.requiredProcedures
+            : fromCatalog?.requiredProcedures && fromCatalog.requiredProcedures.length > 0
+              ? fromCatalog.requiredProcedures
+              : isSingle
+                ? (availableRequiredProcedures ?? interview.diagnosisSnapshot?.requiredProcedures ?? [])
+                : []
+          ).filter((p) => allowedProcIds.has(p.id)),
+          directionSheds: (item.directionSheds && item.directionSheds.length > 0
+            ? item.directionSheds
+            : fromCatalog?.directionSheds && fromCatalog.directionSheds.length > 0
+              ? fromCatalog.directionSheds
+              : isSingle
+                ? (availableDirectionSheds ?? interview.diagnosisSnapshot?.directionSheds ?? [])
+                : []
+          ).filter((d) => allowedDirIds.has(d.id)),
         };
       });
     }
@@ -208,729 +237,210 @@ export function InterviewSupportsTab({
     availableDirectionSheds,
   ]);
 
-  // Check if a manifestation is collapsed (default: TRUE in active view, expanded in edit/prep view)
-  const isManifestationCollapsed = (id: number | string) => {
-    if (collapsedMap[id] !== undefined) {
-      return collapsedMap[id];
-    }
-    return activeDisplayMode === 'ACTIVE';
-  };
+  const isManifestationCollapsed = (id: number | string) =>
+    collapsedMap[id] !== undefined ? collapsedMap[id] : activeDisplayMode === 'ACTIVE';
 
   const toggleManifestation = (id: number | string) => {
-    setCollapsedMap((prev) => ({
-      ...prev,
-      [id]: !isManifestationCollapsed(id),
-    }));
+    setCollapsedMap((prev) => ({ ...prev, [id]: !isManifestationCollapsed(id) }));
   };
 
-  const collapseAll = () => {
+  const setAllCollapsed = (collapsed: boolean) => {
     const next: Record<number | string, boolean> = {};
     manifestationList.forEach((m) => {
-      next[m.id] = true;
+      next[m.id] = collapsed;
     });
     setCollapsedMap(next);
   };
 
-  const expandAll = () => {
-    const next: Record<number | string, boolean> = {};
-    manifestationList.forEach((m) => {
-      next[m.id] = false;
-    });
-    setCollapsedMap(next);
-  };
-
-  // Identify any extra resources in the interview not listed under any manifestation
-  const assignedStudentIds = new Set(manifestationList.flatMap((m) => m.supportStudents.map((s) => s.id)));
-  const assignedCounselorIds = new Set(manifestationList.flatMap((m) => m.supportCounselors.map((c) => c.id)));
-  const assignedProcedureIds = new Set(manifestationList.flatMap((m) => m.requiredProcedures.map((p) => p.id)));
-  const assignedDirectionIds = new Set(manifestationList.flatMap((m) => m.directionSheds.map((d) => d.id)));
-
-  const extraStudents = allAvailableSupportStudents.filter((s) => !assignedStudentIds.has(s.id));
-  const extraCounselors = availableSupportCounselors.filter((c) => !assignedCounselorIds.has(c.id));
-  const extraProcedures = (availableRequiredProcedures ?? interview.diagnosisSnapshot?.requiredProcedures ?? []).filter(
-    (p) => !assignedProcedureIds.has(p.id),
-  );
-  const extraDirections = (availableDirectionSheds ?? interview.diagnosisSnapshot?.directionSheds ?? []).filter(
-    (d) => !assignedDirectionIds.has(d.id),
-  );
-  const hasExtraResources =
-    extraStudents.length > 0 ||
-    extraCounselors.length > 0 ||
-    extraProcedures.length > 0 ||
-    extraDirections.length > 0;
-
-  // Render the 4 categories for a manifestation
   const renderResourceCategories = (
     students: SupportStudentDto[],
     counselors: SupportCounselorDto[],
     procedures: RequiredProcedureDto[],
     directions: DirectionShedDto[],
-  ) => {
-    const isStudentChecked = (id: number) =>
-      tabSupportStudentIds.length > 0 ? tabSupportStudentIds.includes(String(id)) : true;
-    const isCounselorChecked = (id: number) =>
-      tabSupportCounselorIds.length > 0 ? tabSupportCounselorIds.includes(String(id)) : true;
-    const isProcedureChecked = (id: number) =>
-      tabRequiredProcedureIds.length > 0 ? tabRequiredProcedureIds.includes(String(id)) : true;
-    const isDirectionChecked = (id: number) =>
-      tabDirectionShedIds.length > 0 ? tabDirectionShedIds.includes(String(id)) : true;
+    manifestationId?: number,
+  ) => (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50/50 rounded-b-2xl border-t border-slate-100">
+      <SupportCategoryCard
+        title="سندات التلميذ"
+        icon={<BookOpen className="size-4 text-blue-600" />}
+        theme={THEMES.student}
+        activeDisplayMode={activeDisplayMode}
+        activeHeaderHint="موارد قابلة للفتح"
+        emptyActiveText="لا توجد سندات تلميذ محددة للعرض في هذا المظهر."
+        emptyPrepText="لا توجد سندات تلميذ مدرجة افتراضياً لهذا المظهر."
+        supportsUrl
+        isReadonly={isReadonly}
+        selectedIds={tabSupportStudentIds}
+        onToggle={onToggleSupportStudent}
+        onRemove={onRemoveSupportStudent}
+        onAdd={() => onOpenStudentSupportsDialog(manifestationId)}
+        items={students.map((s) => ({
+          id: s.id,
+          nameAr: s.nameAr,
+          subtitle: getResourceSubtitle(s.nameAr, isPdfResource(s.fileType, s.url), s.fileName, s.description),
+          url: s.url,
+          fileType: s.fileType,
+          badgeText: s.fileType,
+        }))}
+        onPreview={(id) => {
+          const s = students.find((x) => x.id === id);
+          if (!s) return;
+          if (onPreviewResource) {
+            onPreviewResource({
+              id: s.id,
+              nameAr: s.nameAr,
+              url: s.url,
+              fileName: s.fileName,
+              fileType: s.fileType,
+              category: 'student',
+              description: s.description,
+              sec1Title: s.sec1Title,
+              sec1Desc: s.sec1Desc,
+              sec2Title: s.sec2Title,
+              sec2Desc: s.sec2Desc,
+              notice: s.notice,
+            });
+          } else if (s.url) {
+            window.open(s.url, '_blank', 'noopener,noreferrer');
+          }
+        }}
+      />
 
-    const activeGroupStudents = students.filter((s) => isStudentChecked(s.id));
-    const activeGroupCounselors = counselors.filter((c) => isCounselorChecked(c.id));
-    const activeGroupProcedures = procedures.filter((p) => isProcedureChecked(p.id));
-    const activeGroupDirections = directions.filter((d) => isDirectionChecked(d.id));
+      <SupportCategoryCard
+        title="سندات المستشار"
+        icon={<User className="size-4 text-purple-600" />}
+        theme={THEMES.counselor}
+        activeDisplayMode={activeDisplayMode}
+        activeHeaderHint="موارد قابلة للفتح"
+        emptyActiveText="لا توجد سندات مستشار محددة للعرض في هذا المظهر."
+        emptyPrepText="لا توجد سندات مستشار مدرجة افتراضياً لهذا المظهر."
+        supportsUrl
+        isReadonly={isReadonly}
+        selectedIds={tabSupportCounselorIds}
+        onToggle={onToggleSupportCounselor}
+        onRemove={onRemoveSupportCounselor}
+        onAdd={() => (onOpenCounselorSupportsDialog || onOpenStudentSupportsDialog)(manifestationId)}
+        items={counselors.map((c) => ({
+          id: c.id,
+          nameAr: c.nameAr,
+          subtitle: getResourceSubtitle(c.nameAr, isPdfResource(c.fileType, c.url), c.fileName, c.description),
+          url: c.url,
+          fileType: c.fileType,
+          badgeText: c.fileType,
+        }))}
+        onPreview={(id) => {
+          const c = counselors.find((x) => x.id === id);
+          if (!c) return;
+          if (onPreviewResource) {
+            onPreviewResource({
+              id: c.id,
+              nameAr: c.nameAr,
+              url: c.url,
+              fileName: c.fileName,
+              fileType: c.fileType,
+              category: 'counselor',
+              description: c.description,
+              sec1Title: c.sec1Title,
+              sec1Desc: c.sec1Desc,
+              sec2Title: c.sec2Title,
+              sec2Desc: c.sec2Desc,
+              notice: c.notice,
+            });
+          } else if (c.url) {
+            window.open(c.url, '_blank', 'noopener,noreferrer');
+          }
+        }}
+      />
 
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50/50 rounded-b-2xl border-t border-slate-100">
-        {/* 1. سندات التلميذ */}
-        <div className="rounded-2xl border border-blue-200/80 bg-white p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between border-b border-blue-100 pb-2.5">
-            <div className="flex items-center gap-2">
-              <BookOpen className="size-4 text-blue-600" />
-              <h4 className="text-xs font-bold text-slate-900">سندات التلميذ</h4>
-              <span className="rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2 py-0.5 text-[10px] font-bold">
-                {activeDisplayMode === 'ACTIVE'
-                  ? `(${activeGroupStudents.length} محدد)`
-                  : `(${students.length} متاح)`}
-              </span>
-            </div>
-            {activeDisplayMode === 'ACTIVE' ? (
-              <span className="text-[11px] font-medium text-slate-400">موارد قابلة للفتح</span>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenStudentSupportsDialog}
-                className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
-              >
-                + إضافة
-              </button>
-            )}
-          </div>
+      <SupportCategoryCard
+        title="الإجراءات المطلوبة"
+        icon={<ClipboardList className="size-4 text-amber-600" />}
+        theme={THEMES.procedure}
+        activeDisplayMode={activeDisplayMode}
+        activeHeaderHint="قائمة مرجعية"
+        emptyActiveText="لا توجد إجراءات محددة للعرض في هذا المظهر."
+        emptyPrepText="لا توجد إجراءات مدرجة افتراضياً لهذا المظهر."
+        isReadonly={isReadonly}
+        selectedIds={tabRequiredProcedureIds}
+        onToggle={onToggleRequiredProcedure}
+        onRemove={onRemoveRequiredProcedure}
+        onAdd={() => (onOpenProcedureSupportsDialog || onOpenStudentSupportsDialog)(manifestationId)}
+        items={procedures.map((p) => ({
+          id: p.id,
+          nameAr: p.nameAr,
+          subtitle: p.description || (p.timing ? `التوقيت: ${p.timing}` : 'إجراء إداري وتربوي معتمد'),
+          badgeText: p.badge,
+        }))}
+        onPreview={(id) => {
+          const p = procedures.find((x) => x.id === id);
+          if (!p || !onPreviewResource) return;
+          onPreviewResource({
+            id: p.id,
+            nameAr: p.nameAr,
+            category: 'procedure',
+            badge: p.badge,
+            description: p.description,
+            party: p.party,
+            timing: p.timing,
+            registry: p.registry,
+            steps: p.steps,
+            notice: p.notice,
+          });
+        }}
+      />
 
-          <div className="space-y-2.5">
-            {activeDisplayMode === 'ACTIVE' ? (
-              activeGroupStudents.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  لا توجد سندات تلميذ محددة للعرض في هذا المظهر.
-                </div>
-              ) : (
-                activeGroupStudents.map((s) => {
-                  const isPdf = isPdfResource(s.fileType, s.url);
-                  const subtitle = getResourceSubtitle(s.nameAr, isPdf, s.fileName);
-                  return (
-                    <button
-                      type="button"
-                      key={s.id}
-                      onClick={() => {
-                        if (onPreviewResource) {
-                          onPreviewResource({
-                            id: s.id,
-                            nameAr: s.nameAr,
-                            url: s.url,
-                            fileName: s.fileName,
-                            fileType: s.fileType,
-                            category: 'student',
-                            description: s.description,
-                            sec1Title: s.sec1Title,
-                            sec1Desc: s.sec1Desc,
-                            sec2Title: s.sec2Title,
-                            sec2Desc: s.sec2Desc,
-                            notice: s.notice,
-                          });
-                        } else if (s.url) {
-                          window.open(s.url, '_blank', 'noopener,noreferrer');
-                        }
-                      }}
-                      className={`w-full text-start group flex items-center justify-between p-3 rounded-2xl border transition-colors ${
-                        s.url
-                          ? 'border-slate-200/90 hover:border-blue-400 bg-white hover:bg-blue-50/20 cursor-pointer shadow-2xs'
-                          : 'border-slate-200 bg-white cursor-default'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div
-                          className={`size-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                            isPdf
-                              ? 'bg-rose-50 border-rose-100 text-rose-500'
-                              : 'bg-blue-50 border-blue-100 text-blue-500'
-                          }`}
-                        >
-                          {isPdf ? <FileText className="size-5" /> : <Globe className="size-5" />}
-                        </div>
-                        <div className="space-y-0.5 min-w-0 flex-1">
-                          <h5 className="text-xs font-bold text-slate-900 group-hover:text-blue-900 transition-colors truncate">
-                            {s.nameAr}
-                          </h5>
-                          <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>
-                          {s.url && (
-                            <div
-                              className="text-[10px] text-blue-600 font-medium flex items-center gap-1 mt-1 truncate"
-                              dir="ltr"
-                            >
-                              <span className="font-semibold">{isPdf ? 'فتح الملف' : 'الانتقال للصفحة'}</span>
-                              <ArrowUpLeft className="size-3 shrink-0" />
-                              <span className="text-slate-400 truncate">{s.url}</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="shrink-0 ms-2">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                            isPdf
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-blue-50 text-blue-700 border-blue-200'
-                          }`}
-                        >
-                          {s.fileType || (isPdf ? 'PDF' : 'صفحة تفاعلية')}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })
-              )
-            ) : students.length === 0 ? (
-              <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                لا توجد سندات تلميذ مدرجة افتراضياً لهذا المظهر.
-              </div>
-            ) : (
-              students.map((s) => {
-                const isChecked = isStudentChecked(s.id);
-                const isPdf = isPdfResource(s.fileType, s.url);
-                return (
-                  <label
-                    key={s.id}
-                    className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                      isChecked
-                        ? 'border-blue-300 bg-blue-50/30'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
-                            isPdf
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-blue-50 text-blue-700 border-blue-200'
-                          }`}
-                        >
-                          {s.fileType || (isPdf ? 'PDF' : 'صفحة')}
-                        </span>
-                        <span className="font-semibold text-slate-800 group-hover:text-blue-900 transition-colors">
-                          {s.nameAr}
-                        </span>
-                      </div>
-                      {s.url && (
-                        <span className="text-[10px] text-slate-400 font-mono block truncate" dir="ltr">
-                          {s.url}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 ms-2">
-                      {onRemoveSupportStudent &&
-                        interview.status !== 'DONE' &&
-                        interview.status !== 'CANCELLED' && (
-                          <button
-                            type="button"
-                            title="إزالة من القائمة"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              onRemoveSupportStudent(s.id);
-                            }}
-                            className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        )}
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => onToggleSupportStudent(s.id)}
-                        className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                      />
-                    </div>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* 2. سندات المستشار */}
-        <div className="rounded-2xl border border-purple-200/80 bg-white p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between border-b border-purple-100 pb-2.5">
-            <div className="flex items-center gap-2">
-              <User className="size-4 text-purple-600" />
-              <h4 className="text-xs font-bold text-slate-900">سندات المستشار</h4>
-              <span className="rounded-full bg-purple-50 border border-purple-200 text-purple-700 px-2 py-0.5 text-[10px] font-bold">
-                {activeDisplayMode === 'ACTIVE'
-                  ? `(${activeGroupCounselors.length} محدد)`
-                  : `(${counselors.length} متاح)`}
-              </span>
-            </div>
-            {activeDisplayMode === 'ACTIVE' ? (
-              <span className="text-[11px] font-medium text-slate-400">موارد قابلة للفتح</span>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenCounselorSupportsDialog || onOpenStudentSupportsDialog}
-                className="text-xs font-bold text-purple-600 hover:underline cursor-pointer"
-              >
-                + إضافة
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2.5">
-            {activeDisplayMode === 'ACTIVE' ? (
-              activeGroupCounselors.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  لا توجد سندات مستشار محددة للعرض في هذا المظهر.
-                </div>
-              ) : (
-                activeGroupCounselors.map((c) => {
-                  const isPdf = isPdfResource(c.fileType, c.url);
-                  const subtitle = getResourceSubtitle(c.nameAr, isPdf, c.fileName);
-                  return (
-                    <button
-                      type="button"
-                      key={c.id}
-                      onClick={() => {
-                        if (onPreviewResource) {
-                          onPreviewResource({
-                            id: c.id,
-                            nameAr: c.nameAr,
-                            url: c.url,
-                            fileName: c.fileName,
-                            fileType: c.fileType,
-                            category: 'counselor',
-                            description: c.description,
-                            sec1Title: c.sec1Title,
-                            sec1Desc: c.sec1Desc,
-                            sec2Title: c.sec2Title,
-                            sec2Desc: c.sec2Desc,
-                            notice: c.notice,
-                          });
-                        } else if (c.url) {
-                          window.open(c.url, '_blank', 'noopener,noreferrer');
-                        }
-                      }}
-                      className={`w-full text-start group flex items-center justify-between p-3 rounded-2xl border transition-colors ${
-                        c.url
-                          ? 'border-slate-200/90 hover:border-purple-400 bg-white hover:bg-purple-50/20 cursor-pointer shadow-2xs'
-                          : 'border-slate-200 bg-white cursor-default'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div
-                          className={`size-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                            isPdf
-                              ? 'bg-rose-50 border-rose-100 text-rose-500'
-                              : 'bg-purple-50 border-purple-100 text-purple-500'
-                          }`}
-                        >
-                          {isPdf ? <FileText className="size-5" /> : <Globe className="size-5" />}
-                        </div>
-                        <div className="space-y-0.5 min-w-0 flex-1">
-                          <h5 className="text-xs font-bold text-slate-900 group-hover:text-purple-900 transition-colors truncate">
-                            {c.nameAr}
-                          </h5>
-                          <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>
-                          {c.url && (
-                            <div
-                              className="text-[10px] text-purple-600 font-medium flex items-center gap-1 mt-1 truncate"
-                              dir="ltr"
-                            >
-                              <span className="font-semibold">{isPdf ? 'فتح الملف' : 'الانتقال للصفحة'}</span>
-                              <ArrowUpLeft className="size-3 shrink-0" />
-                              <span className="text-slate-400 truncate">{c.url}</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="shrink-0 ms-2">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                            isPdf
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-purple-50 text-purple-700 border-purple-200'
-                          }`}
-                        >
-                          {c.fileType || (isPdf ? 'PDF' : 'صفحة')}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })
-              )
-            ) : counselors.length === 0 ? (
-              <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                لا توجد سندات مستشار مدرجة افتراضياً لهذا المظهر.
-              </div>
-            ) : (
-              counselors.map((c) => {
-                const isChecked = isCounselorChecked(c.id);
-                const isPdf = isPdfResource(c.fileType, c.url);
-                return (
-                  <label
-                    key={c.id}
-                    className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                      isChecked
-                        ? 'border-purple-300 bg-purple-50/30'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
-                            isPdf
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-purple-50 text-purple-700 border-purple-200'
-                          }`}
-                        >
-                          {c.fileType || (isPdf ? 'PDF' : 'صفحة')}
-                        </span>
-                        <span className="font-semibold text-slate-800 group-hover:text-purple-900 transition-colors">
-                          {c.nameAr}
-                        </span>
-                      </div>
-                      {c.url && (
-                        <span className="text-[10px] text-slate-400 font-mono block truncate" dir="ltr">
-                          {c.url}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 ms-2">
-                      {onRemoveSupportCounselor &&
-                        interview.status !== 'DONE' &&
-                        interview.status !== 'CANCELLED' && (
-                          <button
-                            type="button"
-                            title="إزالة من القائمة"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              onRemoveSupportCounselor(c.id);
-                            }}
-                            className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        )}
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => onToggleSupportCounselor(c.id)}
-                        className="size-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
-                      />
-                    </div>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* 3. الإجراءات المطلوبة */}
-        <div className="rounded-2xl border border-amber-200/80 bg-white p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between border-b border-amber-100 pb-2.5">
-            <div className="flex items-center gap-2">
-              <ClipboardList className="size-4 text-amber-600" />
-              <h4 className="text-xs font-bold text-slate-900">الإجراءات المطلوبة</h4>
-              <span className="rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-2 py-0.5 text-[10px] font-bold">
-                {activeDisplayMode === 'ACTIVE'
-                  ? `(${activeGroupProcedures.length} محدد)`
-                  : `(${procedures.length} متاح)`}
-              </span>
-            </div>
-            {activeDisplayMode === 'ACTIVE' ? (
-              <span className="text-[11px] font-medium text-slate-400">قائمة مرجعية</span>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenProcedureSupportsDialog || onOpenStudentSupportsDialog}
-                className="text-xs font-bold text-amber-600 hover:underline cursor-pointer"
-              >
-                + إضافة
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2.5">
-            {activeDisplayMode === 'ACTIVE' ? (
-              activeGroupProcedures.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  لا توجد إجراءات محددة للعرض في هذا المظهر.
-                </div>
-              ) : (
-                activeGroupProcedures.map((p) => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    onClick={() => {
-                      if (onPreviewResource) {
-                        onPreviewResource({
-                          id: p.id,
-                          nameAr: p.nameAr,
-                          category: 'procedure',
-                          badge: p.badge,
-                          party: p.party,
-                          timing: p.timing,
-                          registry: p.registry,
-                          steps: p.steps,
-                          notice: p.notice,
-                        });
-                      }
-                    }}
-                    className="w-full text-start group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-amber-400 bg-white hover:bg-amber-50/20 cursor-pointer transition-colors shadow-2xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="size-10 rounded-xl flex items-center justify-center shrink-0 border bg-amber-50 border-amber-100 text-amber-600">
-                        <ClipboardList className="size-5" />
-                      </div>
-                      <div className="space-y-0.5 min-w-0 flex-1">
-                        <h5 className="text-xs font-bold text-slate-900 group-hover:text-amber-900 transition-colors truncate">
-                          {p.nameAr}
-                        </h5>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {p.timing ? `التوقيت: ${p.timing}` : 'إجراء إداري وتربوي معتمد'}
-                        </p>
-                      </div>
-                    </div>
-                    {p.badge && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0 ms-2">
-                        {p.badge}
-                      </span>
-                    )}
-                  </button>
-                ))
-              )
-            ) : procedures.length === 0 ? (
-              <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                لا توجد إجراءات مدرجة افتراضياً لهذا المظهر.
-              </div>
-            ) : (
-              procedures.map((p) => {
-                const isChecked = isProcedureChecked(p.id);
-                return (
-                  <label
-                    key={p.id}
-                    className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                      isChecked
-                        ? 'border-amber-300 bg-amber-50/30'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {p.badge && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            {p.badge}
-                          </span>
-                        )}
-                        <span className="font-semibold text-slate-800 group-hover:text-amber-900 transition-colors">
-                          {p.nameAr}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 ms-2">
-                      {onRemoveRequiredProcedure &&
-                        interview.status !== 'DONE' &&
-                        interview.status !== 'CANCELLED' && (
-                          <button
-                            type="button"
-                            title="إزالة من القائمة"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              onRemoveRequiredProcedure(p.id);
-                            }}
-                            className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        )}
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => onToggleRequiredProcedure(p.id)}
-                        className="size-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
-                      />
-                    </div>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* 4. التوجيهات الإرشادية */}
-        <div className="rounded-2xl border border-emerald-200/80 bg-white p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between border-b border-emerald-100 pb-2.5">
-            <div className="flex items-center gap-2">
-              <Compass className="size-4 text-emerald-600" />
-              <h4 className="text-xs font-bold text-slate-900">التوجيهات الإرشادية</h4>
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 text-[10px] font-bold">
-                {activeDisplayMode === 'ACTIVE'
-                  ? `(${activeGroupDirections.length} محدد)`
-                  : `(${directions.length} متاح)`}
-              </span>
-            </div>
-            {activeDisplayMode === 'ACTIVE' ? (
-              <span className="text-[11px] font-medium text-slate-400">قائمة مرجعية</span>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenDirectionSupportsDialog || onOpenStudentSupportsDialog}
-                className="text-xs font-bold text-emerald-600 hover:underline cursor-pointer"
-              >
-                + إضافة
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2.5">
-            {activeDisplayMode === 'ACTIVE' ? (
-              activeGroupDirections.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  لا توجد توجيهات محددة للعرض في هذا المظهر.
-                </div>
-              ) : (
-                activeGroupDirections.map((d) => (
-                  <button
-                    type="button"
-                    key={d.id}
-                    onClick={() => {
-                      if (onPreviewResource) {
-                        onPreviewResource({
-                          id: d.id,
-                          nameAr: d.nameAr,
-                          category: 'direction',
-                          badge: d.badge,
-                          badgeSub: d.badgeSub,
-                          goal: d.goal,
-                          method: d.method,
-                          tool: d.tool,
-                          axesTitle: d.axesTitle,
-                          axes: d.axes,
-                          tip: d.tip,
-                        });
-                      }
-                    }}
-                    className="w-full text-start group flex items-center justify-between p-3 rounded-2xl border border-slate-200/90 hover:border-emerald-400 bg-white hover:bg-emerald-50/20 cursor-pointer transition-colors shadow-2xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="size-10 rounded-xl flex items-center justify-center shrink-0 border bg-emerald-50 border-emerald-100 text-emerald-600">
-                        <Compass className="size-5" />
-                      </div>
-                      <div className="space-y-0.5 min-w-0 flex-1">
-                        <h5 className="text-xs font-bold text-slate-900 group-hover:text-emerald-900 transition-colors truncate">
-                          {d.nameAr}
-                        </h5>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {d.goal ? `الهدف: ${d.goal}` : 'إرشاد منهجي وتوجيه نفسي وتربوي'}
-                        </p>
-                      </div>
-                    </div>
-                    {d.badge && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0 ms-2">
-                        {d.badge}
-                      </span>
-                    )}
-                  </button>
-                ))
-              )
-            ) : directions.length === 0 ? (
-              <div className="py-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                لا توجد توجيهات إرشادية مدرجة افتراضياً لهذا المظهر.
-              </div>
-            ) : (
-              directions.map((d) => {
-                const isChecked = isDirectionChecked(d.id);
-                return (
-                  <label
-                    key={d.id}
-                    className={`group flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                      isChecked
-                        ? 'border-emerald-300 bg-emerald-50/30'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {d.badge && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            {d.badge}
-                          </span>
-                        )}
-                        <span className="font-semibold text-slate-800 group-hover:text-emerald-900 transition-colors">
-                          {d.nameAr}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 ms-2">
-                      {onRemoveDirectionShed &&
-                        interview.status !== 'DONE' &&
-                        interview.status !== 'CANCELLED' && (
-                          <button
-                            type="button"
-                            title="إزالة من القائمة"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              onRemoveDirectionShed(d.id);
-                            }}
-                            className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        )}
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => onToggleDirectionShed(d.id)}
-                        className="size-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                      />
-                    </div>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
+      <SupportCategoryCard
+        title="التوجيهات الإرشادية"
+        icon={<Compass className="size-4 text-emerald-600" />}
+        theme={THEMES.direction}
+        activeDisplayMode={activeDisplayMode}
+        activeHeaderHint="قائمة مرجعية"
+        emptyActiveText="لا توجد توجيهات محددة للعرض في هذا المظهر."
+        emptyPrepText="لا توجد توجيهات إرشادية مدرجة افتراضياً لهذا المظهر."
+        isReadonly={isReadonly}
+        selectedIds={tabDirectionShedIds}
+        onToggle={onToggleDirectionShed}
+        onRemove={onRemoveDirectionShed}
+        onAdd={() => (onOpenDirectionSupportsDialog || onOpenStudentSupportsDialog)(manifestationId)}
+        items={directions.map((d) => ({
+          id: d.id,
+          nameAr: d.nameAr,
+          subtitle: d.description || d.badgeSub || (d.goal ? `الهدف: ${d.goal}` : 'إرشاد منهجي وتوجيه نفسي وتربوي'),
+          badgeText: d.badge,
+        }))}
+        onPreview={(id) => {
+          const d = directions.find((x) => x.id === id);
+          if (!d || !onPreviewResource) return;
+          onPreviewResource({
+            id: d.id,
+            nameAr: d.nameAr,
+            category: 'direction',
+            badge: d.badge,
+            badgeSub: d.badgeSub,
+            description: d.description,
+            goal: d.goal,
+            method: d.method,
+            tool: d.tool,
+            axesTitle: d.axesTitle,
+            axes: d.axes,
+            tip: d.tip,
+          });
+        }}
+      />
+    </div>
+  );
 
   return (
     <div className="p-6 space-y-5">
       {interview.diagnosisSnapshot ? (
         <>
-          {/* Top Diagnostic Banner */}
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-purple-50/70 via-purple-50/40 to-white border border-purple-100 shadow-2xs">
-            {/* Right: Diagnosis Title & Category */}
-            <div className="space-y-1 flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-semibold text-slate-500">التشخيص (المجال):</span>
-                <span className="text-xs font-bold text-purple-700 bg-purple-100/90 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5 border border-purple-200/70">
-                  <Sparkles className="size-3 text-purple-600" />
-                  <span>
-                    {interview.diagnosisSnapshot.categoryAr || 'التحصيل الدراسي'}
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            {/* Left: Mode Switcher, Save & Accordion Controls */}
-            <div className="flex items-center gap-2 flex-wrap shrink-0 sm:self-center">
+          <div className="flex flex-wrap items-center justify-end gap-2 p-4 rounded-2xl bg-gradient-to-r from-purple-50/70 via-purple-50/40 to-white border border-purple-100 shadow-2xs">
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
               {manifestationList.length > 1 && (
                 <div className="flex items-center gap-1 border border-slate-200 rounded-xl p-0.5 bg-slate-50 text-[11px] font-bold text-slate-600">
                   <button
                     type="button"
-                    onClick={collapseAll}
+                    onClick={() => setAllCollapsed(true)}
                     className="px-2 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
                   >
                     طي الكل
@@ -938,7 +448,7 @@ export function InterviewSupportsTab({
                   <span className="text-slate-300">|</span>
                   <button
                     type="button"
-                    onClick={expandAll}
+                    onClick={() => setAllCollapsed(false)}
                     className="px-2 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
                   >
                     توسيع الكل
@@ -975,28 +485,24 @@ export function InterviewSupportsTab({
                     <Eye className="size-3.5 text-slate-600" />
                     <span>وضع العرض</span>
                   </button>
-                  {interview.status !== 'DONE' &&
-                    interview.status !== 'CANCELLED' && (
-                      <button
-                        type="button"
-                        onClick={onSaveSupports}
-                        disabled={savingSupports}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E435A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#163345] transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
-                      >
-                        <Save className="size-3.5" />
-                        <span>
-                          {savingSupports
-                            ? 'جاري الحفظ…'
-                            : `حفظ السندات المختارة (${totalSelectedSupports})`}
-                        </span>
-                      </button>
-                    )}
+                  {!isReadonly && (
+                    <button
+                      type="button"
+                      onClick={onSaveSupports}
+                      disabled={savingSupports}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E435A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#163345] transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+                    >
+                      <Save className="size-3.5" />
+                      <span>
+                        {savingSupports ? 'جاري الحفظ…' : `حفظ السندات المختارة (${totalSelectedSupports})`}
+                      </span>
+                    </button>
+                  )}
                 </>
               )}
             </div>
           </div>
 
-          {/* List of Manifestation Sections (Collapsible / Collapsed by default) */}
           <div className="space-y-4">
             {manifestationList.map((m, index) => {
               const collapsed = isManifestationCollapsed(m.id);
@@ -1006,20 +512,11 @@ export function InterviewSupportsTab({
                 m.requiredProcedures.length +
                 m.directionSheds.length;
 
-              const isStudentActive = (id: number) =>
-                tabSupportStudentIds.length > 0 ? tabSupportStudentIds.includes(String(id)) : true;
-              const isCounselorActive = (id: number) =>
-                tabSupportCounselorIds.length > 0 ? tabSupportCounselorIds.includes(String(id)) : true;
-              const isProcedureActive = (id: number) =>
-                tabRequiredProcedureIds.length > 0 ? tabRequiredProcedureIds.includes(String(id)) : true;
-              const isDirectionActive = (id: number) =>
-                tabDirectionShedIds.length > 0 ? tabDirectionShedIds.includes(String(id)) : true;
-
               const activeInThisGroup =
-                m.supportStudents.filter((s) => isStudentActive(s.id)).length +
-                m.supportCounselors.filter((c) => isCounselorActive(c.id)).length +
-                m.requiredProcedures.filter((p) => isProcedureActive(p.id)).length +
-                m.directionSheds.filter((d) => isDirectionActive(d.id)).length;
+                m.supportStudents.filter((s) => tabSupportStudentIds.includes(String(s.id))).length +
+                m.supportCounselors.filter((c) => tabSupportCounselorIds.includes(String(c.id))).length +
+                m.requiredProcedures.filter((p) => tabRequiredProcedureIds.includes(String(p.id))).length +
+                m.directionSheds.filter((d) => tabDirectionShedIds.includes(String(d.id))).length;
 
               return (
                 <div
@@ -1030,7 +527,6 @@ export function InterviewSupportsTab({
                       : 'border-purple-200 bg-white ring-1 ring-purple-100'
                   }`}
                 >
-                  {/* Collapsible Header */}
                   <button
                     type="button"
                     onClick={() => toggleManifestation(m.id)}
@@ -1075,62 +571,22 @@ export function InterviewSupportsTab({
                       </div>
 
                       <div className="p-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50 transition-colors">
-                        {collapsed ? (
-                          <ChevronDown className="size-5" />
-                        ) : (
-                          <ChevronUp className="size-5 text-purple-700" />
-                        )}
+                        {collapsed ? <ChevronDown className="size-5" /> : <ChevronUp className="size-5 text-purple-700" />}
                       </div>
                     </div>
                   </button>
 
-                  {/* Body with 4 resource categories when expanded */}
                   {!collapsed &&
                     renderResourceCategories(
                       m.supportStudents,
                       m.supportCounselors,
                       m.requiredProcedures,
                       m.directionSheds,
+                      m.id,
                     )}
                 </div>
               );
             })}
-
-            {/* Extra user-added resources not belonging to any of the selected manifestations */}
-            {hasExtraResources && (
-              <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleManifestation('extra-resources')}
-                  className="w-full text-start flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50/70 transition-colors select-none"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="size-8 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-700 font-bold text-xs">
-                      +
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">سندات ومراجع إضافية مخصصة</h4>
-                      <p className="text-xs text-slate-500">
-                        سندات إضافية تم اختيارها يدوياً للمقابلة
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold border border-slate-200">
-                      {extraStudents.length + extraCounselors.length + extraProcedures.length + extraDirections.length} موارد إضافية
-                    </span>
-                    {isManifestationCollapsed('extra-resources') ? (
-                      <ChevronDown className="size-5 text-slate-400" />
-                    ) : (
-                      <ChevronUp className="size-5 text-slate-600" />
-                    )}
-                  </div>
-                </button>
-
-                {!isManifestationCollapsed('extra-resources') &&
-                  renderResourceCategories(extraStudents, extraCounselors, extraProcedures, extraDirections)}
-              </div>
-            )}
           </div>
         </>
       ) : (

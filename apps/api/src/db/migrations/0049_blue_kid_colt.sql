@@ -1,0 +1,1 @@
+ALTER TABLE "interviews" ADD COLUMN "with_parent" boolean DEFAULT false NOT NULL;

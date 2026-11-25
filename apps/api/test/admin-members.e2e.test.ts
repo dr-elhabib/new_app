@@ -272,4 +272,58 @@ describe('admin members queue', () => {
       .where(and(eq(auditLog.targetId, String(adviser.id)), eq(auditLog.action, 'MEMBER_PAST_YEAR_EDIT_DISABLED')));
     expect(audit2).toBeDefined();
   });
+
+  it('admin fetches full member details including establishment, and gets 404 for unknown id', async () => {
+    const { user: adminUser, password: adminPass } = await createUser(t.db, {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
+    const admin = await loginAgent(t, adminUser.email, adminPass);
+
+    const { user: adviser } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'REJECTED',
+      establishmentId,
+      email: 'detail.adviser@test.local',
+    });
+
+    const res = await admin
+      .get(`/api/admin/members/${adviser.id}`)
+      .set('x-oriachad', '1');
+
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(adviser.id);
+    expect(res.body.email).toBe('detail.adviser@test.local');
+    expect(res.body.establishment).not.toBeNull();
+    expect(res.body.establishment.id).toBe(establishmentId);
+    expect(res.body.passwordHash).toBeUndefined();
+
+    const notFound = await admin
+      .get('/api/admin/members/999999')
+      .set('x-oriachad', '1');
+    expect(notFound.status).toBe(404);
+  });
+
+  it('admin lists all adviser statuses by default and when status=ALL', async () => {
+    const { user: adminUser, password: adminPass } = await createUser(t.db, {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
+    const admin = await loginAgent(t, adminUser.email, adminPass);
+
+    await createUser(t.db, { status: 'PENDING', establishmentId, email: 'all.pending@test.local' });
+    await createUser(t.db, { status: 'ACTIVE', establishmentId, email: 'all.active@test.local' });
+    await createUser(t.db, { status: 'REJECTED', establishmentId, email: 'all.rejected@test.local' });
+
+    const defaultRes = await admin.get('/api/admin/members').set('x-oriachad', '1');
+    expect(defaultRes.status).toBe(200);
+    expect(defaultRes.body.total).toBe(3);
+
+    const allRes = await admin
+      .get('/api/admin/members')
+      .query({ status: 'ALL' })
+      .set('x-oriachad', '1');
+    expect(allRes.status).toBe(200);
+    expect(allRes.body.total).toBe(3);
+  });
 });

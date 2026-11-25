@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AccountStatus, SchoolType } from '../domain/enums';
+import { AccountStatus, SchoolType, UserRole } from '../domain/enums';
 
 export interface MemberRow {
   id: number;
@@ -15,8 +15,33 @@ export interface MemberRow {
   canEditPastYears: boolean;
 }
 
+export interface MemberEstablishmentView {
+  id: number;
+  name: string;
+  wilaya: string;
+  commune: string;
+  ministryCode: string | null;
+  schoolType: SchoolType;
+}
+
+export interface MemberSubscriptionView {
+  id: number;
+  plan: string;
+  startsOn: string;
+  endsOn: string;
+}
+
+export interface MemberDetailView extends MemberRow {
+  role: UserRole;
+  emailVerifiedAt: string | null;
+  rejectionReason: string | null;
+  updatedAt: string;
+  establishment: MemberEstablishmentView | null;
+  subscription: MemberSubscriptionView | null;
+}
+
 export const membersFilterSchema = z.object({
-  status: z.nativeEnum(AccountStatus).optional().default(AccountStatus.PENDING),
+  status: z.union([z.nativeEnum(AccountStatus), z.literal('ALL')]).optional(),
   wilaya: z.string().optional(),
   schoolType: z.nativeEnum(SchoolType).optional(),
   q: z.string().optional(),
@@ -41,3 +66,31 @@ export const setPastYearEditSchema = z.object({
   enabled: z.boolean(),
 });
 export type SetPastYearEditInput = z.infer<typeof setPastYearEditSchema>;
+
+export const auditLogFilterSchema = z.object({
+  action: z.string().optional(),
+  targetType: z.string().optional(),
+  actorUserId: z.coerce.number().int().positive().optional(),
+  q: z.string().optional(),
+  page: z.coerce.number().int().positive().optional().default(1),
+  pageSize: z.coerce.number().int().positive().max(100).optional().default(25),
+});
+export type AuditLogFilterInput = z.infer<typeof auditLogFilterSchema>;
+export type AuditLogFilterRequest = z.input<typeof auditLogFilterSchema>;
+
+export interface AuditLogEntryView {
+  id: number;
+  actorUserId: number | null;
+  actorName: string | null;
+  actorEmail: string | null;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  meta: string | null;
+  at: string;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogEntryView[];
+  total: number;
+}

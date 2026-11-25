@@ -73,4 +73,17 @@ describe('autoFill', () => {
     expect(r.placed).toEqual([{ day: 1, period: 4, programItemId: 1, classId: 10 }]);
     expect(r.unplaced).toEqual([2, 3]);
   });
+
+  it('skips adviser blockedSlots', () => {
+    const r = autoFill({
+      week: 3,
+      dates: DATES,
+      holidays: [],
+      items: [item(1)],
+      breaks: new Map(),
+      taken: [],
+      blockedSlots: [{ day: 0, period: 1 }, { day: 0, period: 2 }],
+    });
+    expect(r.placed).toEqual([{ day: 0, period: 3, programItemId: 1, classId: null }]);
+  });
 });

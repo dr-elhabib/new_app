@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   ALLOWED_MIME_BY_KIND,
   AppError,
@@ -9,17 +9,15 @@ import {
   UsageEvent,
   UserRole,
 } from '@oriachad/shared';
-import { eq } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { loadEnv } from '../config/env';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { files } from '../db/schema/index';
+import { AuditService } from '../common/audit.service';
 import { UsageService } from '../telemetry/usage.service';
+import { type FileDbRow, FilesRepository } from './files.repository';
 import { resolveMime } from './sniff';
 
 export interface FileUploadInput {
@@ -32,14 +30,11 @@ export class FilesService {
   private readonly env = loadEnv();
 
   constructor(
-    @Inject(DB) private readonly db: Database,
+    private readonly repo: FilesRepository,
+    private readonly audit: AuditService,
     private readonly usage?: UsageService,
   ) {}
 
-  /**
-   * Save an uploaded file after validating its sniffed MIME type and size limit.
-   * Path on disk: STORAGE_DIR/YYYY/MM/<uuid> (the original name is never part of the path).
-   */
   async save(owner: AuthPrincipal, kind: FileKind, upload: FileUploadInput): Promise<StoredFile> {
     if (upload.buffer.length > this.env.MAX_UPLOAD_BYTES) {
       throw new AppError(ErrorCode.UPLOAD_TOO_LARGE);
@@ -55,66 +50,55 @@ export class FilesService {
     const now = new Date();
     const year = String(now.getFullYear());
     const month = String(now.getMonth() + 1).padStart(2, '0');
-    const filename = randomUUID();
-    const storagePath = path.join(year, month, filename);
+    const storagePath = path.join(year, month, randomUUID());
     const fullPath = path.resolve(this.env.STORAGE_DIR, storagePath);
 
     await mkdir(path.dirname(fullPath), { recursive: true });
     await writeFile(fullPath, upload.buffer);
 
-    const [row] = await this.db
-      .insert(files)
-      .values({
-        ownerUserId: owner.userId,
-        kind,
-        mime,
-        sizeBytes: upload.buffer.length,
-        sha256,
-        storagePath,
-        originalName: upload.originalName,
-      })
-      .returning();
-
-    if (!row) {
-      throw new Error('Failed to insert file record');
-    }
+    const row = await this.repo.insert(this.repo.executor, {
+      ownerUserId: owner.userId,
+      kind,
+      mime,
+      sizeBytes: upload.buffer.length,
+      sha256,
+      storagePath,
+      originalName: upload.originalName,
+    });
+    if (!row) throw new AppError(ErrorCode.UNKNOWN);
 
     this.usage?.record(UsageEvent.FILE_UPLOADED, owner.userId, { kind, fileId: row.id });
-
     return this.toStoredFile(row);
   }
 
-  /**
-   * Open a file stream.
-   * Access rule: the owner can open their files, an admin only ATTESTATION files, anyone else gets NOT_FOUND.
-   */
   async open(
     principal: AuthPrincipal,
     id: number,
   ): Promise<{ meta: StoredFile; stream: Readable }> {
-    const [row] = await this.db.select().from(files).where(eq(files.id, id)).limit(1);
-    if (!row) {
-      throw new AppError(ErrorCode.NOT_FOUND);
-    }
+    const row = await this.repo.findById(this.repo.executor, id);
+    if (!row) throw new AppError(ErrorCode.NOT_FOUND);
 
     const isOwner = row.ownerUserId === principal.userId;
     const isAdminAttestation = principal.role === UserRole.ADMIN && row.kind === 'ATTESTATION';
-    if (!isOwner && !isAdminAttestation) {
-      throw new AppError(ErrorCode.NOT_FOUND);
-    }
+    if (!isOwner && !isAdminAttestation) throw new AppError(ErrorCode.NOT_FOUND);
 
     const fullPath = path.resolve(this.env.STORAGE_DIR, row.storagePath);
-    if (!existsSync(fullPath)) {
-      throw new AppError(ErrorCode.NOT_FOUND);
+    if (!existsSync(fullPath)) throw new AppError(ErrorCode.NOT_FOUND);
+
+    if (isAdminAttestation && !isOwner) {
+      await this.audit.record(this.repo.executor, {
+        actorUserId: principal.userId,
+        action: 'ATTESTATION_ACCESSED',
+        targetType: 'file',
+        targetId: String(row.id),
+        meta: JSON.stringify({ ownerUserId: row.ownerUserId }),
+      });
     }
 
-    return {
-      meta: this.toStoredFile(row),
-      stream: createReadStream(fullPath),
-    };
+    return { meta: this.toStoredFile(row), stream: createReadStream(fullPath) };
   }
 
-  private toStoredFile(row: typeof files.$inferSelect): StoredFile {
+  private toStoredFile(row: FileDbRow): StoredFile {
     return {
       id: row.id,
       kind: row.kind,

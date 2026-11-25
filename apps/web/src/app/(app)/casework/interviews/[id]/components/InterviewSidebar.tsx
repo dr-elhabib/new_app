@@ -4,9 +4,6 @@ import Link from 'next/link';
 import {
   FolderOpen,
   Activity,
-  Play,
-  Pause,
-  RotateCcw,
 } from 'lucide-react';
 import type { InterviewView, FollowUpRow } from '@oriachad/shared';
 import { formatClassCodeAr } from '@oriachad/shared';
@@ -14,10 +11,6 @@ import { formatClassCodeAr } from '@oriachad/shared';
 interface InterviewSidebarProps {
   interview: InterviewView;
   linkedFollowUp: FollowUpRow | null;
-  timerRunning: boolean;
-  timerFormatted: string;
-  onToggleTimer: () => void;
-  onResetTimer: () => void;
   studentSupportsCount: number;
   counselorSupportsCount: number;
   proceduresCount: number;
@@ -35,10 +28,6 @@ interface InterviewSidebarProps {
 export function InterviewSidebar({
   interview,
   linkedFollowUp,
-  timerRunning,
-  timerFormatted,
-  onToggleTimer,
-  onResetTimer,
   studentSupportsCount,
   counselorSupportsCount,
   proceduresCount,
@@ -112,36 +101,6 @@ export function InterviewSidebar({
           <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
             <Activity className="size-4 text-emerald-600" />
             <span>ملخص الجلسة المباشر</span>
-          </div>
-          <span className={`text-[10px] font-bold ${timerRunning ? 'text-emerald-600' : 'text-slate-400'}`}>
-            {timerRunning ? 'قيد التسجيل' : 'متوقف مؤقتاً'}
-          </span>
-        </div>
-
-        {/* Big Timer Display */}
-        <div className="flex items-center justify-between bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-          <div className="font-mono text-2xl font-black text-slate-900 tracking-wider">
-            {timerFormatted}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onToggleTimer}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer ${
-                timerRunning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#1E435A] hover:bg-[#163345]'
-              }`}
-            >
-              {timerRunning ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
-              <span>{timerRunning ? 'إيقاف' : 'تشغيل'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onResetTimer}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
-              title="إعادة ضبط الموقت"
-            >
-              <RotateCcw className="size-3.5" />
-            </button>
           </div>
         </div>
 

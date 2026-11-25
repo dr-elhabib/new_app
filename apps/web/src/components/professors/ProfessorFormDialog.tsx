@@ -151,6 +151,16 @@ export function ProfessorFormDialog({
     }
   };
 
+  const formatPersistError = (err: unknown, fallback: string): string => {
+    const errorObj = err as { code?: string; details?: { classId?: number } };
+    if (errorObj?.code === 'CONFLICT') {
+      const conflictClassId = errorObj?.details?.classId;
+      const cls = classesList.find((c) => c.id === conflictClassId);
+      return `القسم ${cls ? formatClassCodeAr(cls.code) : conflictClassId} مسند بالفعل لأستاذ آخر في نفس المادة لهذا الموسم.`;
+    }
+    return err instanceof Error ? err.message : fallback;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -165,7 +175,7 @@ export function ProfessorFormDialog({
       onSuccess();
       onOpenChange(false);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'فشل حفظ بيانات الأستاذ');
+      setErrorMsg(formatPersistError(err, 'فشل حفظ بيانات الأستاذ'));
     } finally {
       setSubmitting(false);
     }
@@ -190,7 +200,7 @@ export function ProfessorFormDialog({
       setSelectedClassIds([]);
       setTimeout(() => fullNameRef.current?.focus(), 0);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'فشل إضافة الأستاذ');
+      setErrorMsg(formatPersistError(err, 'فشل إضافة الأستاذ'));
     } finally {
       setSubmitting(false);
     }

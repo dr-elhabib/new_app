@@ -417,6 +417,28 @@ export default function AdminReferenceCardsPage() {
       },
     },
     {
+      key: 'runMonth',
+      label: 'شهر التنفيذ',
+      headerClassName: 'text-center w-24',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) => (
+        <span className="text-xs tabular-nums text-slate-600">
+          {card.runMonth ? `الشهر ${card.runMonth}` : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'runWeek',
+      label: 'أسبوع التنفيذ',
+      headerClassName: 'text-center w-24',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (card) => (
+        <span className="text-xs tabular-nums text-slate-600">
+          {card.runWeek ? `الأسبوع ${card.runWeek}` : '—'}
+        </span>
+      ),
+    },
+    {
       key: 'publishedVersion',
       label: 'حالة النشر والإصدار',
       headerClassName: 'text-center w-36',

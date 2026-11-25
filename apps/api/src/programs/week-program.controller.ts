@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   type AutoFillReport,
+  type CopyWeekReport,
   type PutWeekSlotInput,
   putWeekSlotSchema,
   type WeekSlotView,
@@ -55,6 +56,15 @@ export class WeekProgramController {
     @Param('week', ParseIntPipe) week: number,
   ): Promise<AutoFillReport> {
     return this.weeks.autoFill(scope, week);
+  }
+
+  @Post(':week/copy-previous')
+  @HttpCode(HttpStatus.OK)
+  copyPrevious(
+    @Scope() scope: OwnerScope,
+    @Param('week', ParseIntPipe) week: number,
+  ): Promise<CopyWeekReport> {
+    return this.weeks.copyPrevious(scope, week);
   }
 
   @Put(':week/slots/:day/:period')

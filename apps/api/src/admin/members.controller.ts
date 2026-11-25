@@ -12,6 +12,7 @@ import {
   type ActivateMembersInput,
   activateMembersSchema,
   type AuthPrincipal,
+  type MemberDetailView,
   type MemberRow,
   type MembersFilterInput,
   membersFilterSchema,
@@ -35,6 +36,11 @@ export class MembersController {
     @Query(new ZodValidationPipe(membersFilterSchema)) filter: MembersFilterInput,
   ): Promise<{ items: MemberRow[]; total: number }> {
     return this.members.list(filter);
+  }
+
+  @Get(':id')
+  getDetail(@Param('id', ParseIntPipe) id: number): Promise<MemberDetailView> {
+    return this.members.getDetail(id);
   }
 
   @Post('activate')

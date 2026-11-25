@@ -46,7 +46,15 @@ describe('files (uploads and owner-scoped downloads)', () => {
     const dl = await agent.get(`/api/files/${res.body.id}`);
     expect(dl.status).toBe(200);
     expect(dl.headers['content-type']).toBe('application/pdf');
+    expect(dl.headers['content-disposition']).toMatch(/^attachment;/);
     expect(dl.headers['content-disposition']).toContain('tiny.pdf');
+
+    // Inline preview
+    const preview = await agent.get(`/api/files/${res.body.id}?inline=1`);
+    expect(preview.status).toBe(200);
+    expect(preview.headers['content-type']).toBe('application/pdf');
+    expect(preview.headers['content-disposition']).toMatch(/^inline;/);
+    expect(preview.headers['content-disposition']).toContain('tiny.pdf');
   });
 
   it('fake.pdf → UPLOAD_TYPE_NOT_ALLOWED', async () => {

@@ -5,6 +5,7 @@ import {
   type FollowUpCloseInput,
   type FollowUpCreateInput,
   type FollowUpRow,
+  type FollowUpUpdateInput,
   type InterviewView,
   type TimelineEntry,
   todayInAlgiers,
@@ -155,6 +156,7 @@ export class FollowUpsService {
         studentName: students.fullName,
         groupName: guidanceGroups.nameAr,
         diagnosisTitle: diagnoses.titleAr,
+        diagnosisCategory: diagnoses.categoryAr,
       })
       .from(followUps)
       .leftJoin(students, eq(students.id, followUps.studentId))
@@ -196,7 +198,7 @@ export class FollowUpsService {
         .where(and(...scopeConditions)),
     ]);
 
-    const items = rows.map(({ fu, studentName, groupName, diagnosisTitle }) => ({
+    const items = rows.map(({ fu, studentName, groupName, diagnosisTitle, diagnosisCategory }) => ({
       id: fu.id,
       number: fu.number,
       kind: fu.kind,
@@ -206,6 +208,7 @@ export class FollowUpsService {
       groupName: groupName ?? null,
       diagnosisId: fu.diagnosisId,
       diagnosisTitle: diagnosisTitle ?? null,
+      diagnosisCategory: diagnosisCategory ?? null,
       titleAr: fu.titleAr,
       description: fu.description,
       resourceUrl: fu.resourceUrl,
@@ -256,6 +259,30 @@ export class FollowUpsService {
       { kind: 'INDIVIDUAL', studentId: fu.studentId, diagnosisId: fu.diagnosisId },
       { followUpId: fu.id },
     );
+  }
+
+  async update(scope: OwnerScope, id: number, input: FollowUpUpdateInput): Promise<FollowUpRow> {
+    await this.findOwned(scope, id);
+
+    if (typeof input.diagnosisId === 'number') {
+      const diag = await this.followUpsRepo.findAccessibleDiagnosis(
+        this.db,
+        scope,
+        input.diagnosisId,
+      );
+      if (!diag) throw new AppError(ErrorCode.NOT_FOUND, { field: 'diagnosisId' });
+    }
+
+    const patch: Partial<typeof followUps.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+    if (input.titleAr !== undefined) patch.titleAr = input.titleAr.trim();
+    if (input.description !== undefined) patch.description = input.description;
+    if (input.diagnosisId !== undefined) patch.diagnosisId = input.diagnosisId;
+    if (input.resourceUrl !== undefined) patch.resourceUrl = input.resourceUrl;
+
+    await this.followUpsRepo.update(this.db, scope, id, patch);
+    return (await this.rows(scope, id))[0]!;
   }
 
   async close(scope: OwnerScope, id: number, input: FollowUpCloseInput): Promise<FollowUpRow> {
@@ -375,6 +402,7 @@ export class FollowUpsService {
         studentName: students.fullName,
         groupName: guidanceGroups.nameAr,
         diagnosisTitle: diagnoses.titleAr,
+        diagnosisCategory: diagnoses.categoryAr,
       })
       .from(followUps)
       .leftJoin(students, eq(students.id, followUps.studentId))
@@ -388,7 +416,7 @@ export class FollowUpsService {
         ),
       )
       .orderBy(desc(followUps.lastActivityOn), desc(followUps.id));
-    return rows.map(({ fu, studentName, groupName, diagnosisTitle }) => ({
+    return rows.map(({ fu, studentName, groupName, diagnosisTitle, diagnosisCategory }) => ({
       id: fu.id,
       number: fu.number,
       kind: fu.kind,
@@ -398,6 +426,7 @@ export class FollowUpsService {
       groupName: groupName ?? null,
       diagnosisId: fu.diagnosisId,
       diagnosisTitle: diagnosisTitle ?? null,
+      diagnosisCategory: diagnosisCategory ?? null,
       titleAr: fu.titleAr,
       description: fu.description,
       resourceUrl: fu.resourceUrl,

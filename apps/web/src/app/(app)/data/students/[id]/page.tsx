@@ -1,28 +1,49 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { type ReactNode, use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Award, Calendar, GraduationCap } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Award,
+  Briefcase,
+  Calendar,
+  Check,
+  Copy,
+  GraduationCap,
+  HeartPulse,
+  Home,
+  Mail,
+  Pencil,
+  Phone,
+  ShieldAlert,
+  User,
+  UserX,
+} from 'lucide-react';
 import {
   type ClassRow,
   type InterviewView,
   type StudentDetail,
-  type UpdateStudentInput,
   formatClassCodeAr,
   formatLevelAr,
 } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
 import { Chatter, type ChatterActivity } from '@/components/odoo/Chatter';
 import { type ScheduledActivityPayload } from '@/components/odoo/ActivitySchedulerDialog';
 import {
-  OdooBooleanToggle,
   OdooImageUploader,
-  OdooMany2ManyTags,
   OdooStatButton,
   OdooStatusbar,
-  type TagItem,
 } from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
 import { StudentFormDialog } from '@/components/students/StudentFormDialog';
@@ -30,20 +51,86 @@ import { classesService } from '@/services/classes.service';
 import { interviewsService } from '@/services/interviews.service';
 import { studentsService } from '@/services/students.service';
 
-function parseTags(str?: string | null): TagItem[] {
-  if (!str) return [];
-  return str
-    .split(/[,،]/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((label, idx) => ({
-      id: `${label}-${idx}`,
-      label,
-    }));
+function formatSchoolingSystemAr(system?: string | null): string {
+  if (system === 'HALF_BOARD') return 'نصف داخلي';
+  if (system === 'BOARDING') return 'داخلي';
+  return 'خارجي';
 }
 
-function stringifyTags(tags: TagItem[]): string {
-  return tags.map((t) => t.label.trim()).filter(Boolean).join('، ');
+function formatOrphanStatusAr(student: StudentDetail): string {
+  if (student.isFatherOrphan && student.isMotherOrphan) return 'يتيم الأبوين';
+  if (student.isFatherOrphan) return 'يتيم الأب';
+  if (student.isMotherOrphan) return 'يتيم الأم';
+  if (student.isOrphan) return 'يتيم';
+  return 'غير يتيم';
+}
+
+function computeAgeYears(birthDate?: string | null): number | null {
+  if (!birthDate) return null;
+  const parsed = new Date(birthDate);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - parsed.getFullYear();
+  const m = today.getMonth() - parsed.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < parsed.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 && age < 120 ? age : null;
+}
+
+function formatBirthDateDisplay(birthDate?: string | null): string {
+  if (!birthDate) return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthDate);
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  return birthDate;
+}
+
+function InfoTile({
+  label,
+  value,
+  icon,
+  dir,
+  copyValue,
+}: {
+  label: string;
+  value: ReactNode;
+  icon?: ReactNode;
+  dir?: 'ltr' | 'rtl';
+  copyValue?: string | null;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    if (!copyValue || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(copyValue);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="group flex h-full flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 transition-colors hover:border-slate-300 dark:border-border/80 dark:bg-card/80">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          {icon}
+          <span>{label}</span>
+        </span>
+        {copyValue && (
+          <button
+            type="button"
+            onClick={handleCopy}
+            title="نسخ"
+            aria-label={`نسخ ${label}`}
+            className="rounded-md p-1 text-muted-foreground/70 opacity-70 transition-colors hover:bg-muted hover:text-foreground group-hover:opacity-100"
+          >
+            {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+          </button>
+        )}
+      </div>
+      <div className="mt-1.5 text-[13px] sm:text-sm font-bold text-foreground break-words" dir={dir}>
+        {value}
+      </div>
+    </div>
+  );
 }
 
 export default function StudentDetailPage({
@@ -66,11 +153,6 @@ export default function StudentDetailPage({
   // Feedback messages
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Sensitive data form state
-  const [specialNeedsTags, setSpecialNeedsTags] = useState<TagItem[]>([]);
-  const [healthNotesTags, setHealthNotesTags] = useState<TagItem[]>([]);
-  const [isOrphan, setIsOrphan] = useState<boolean | null>(null);
-  const [savingSensitive, setSavingSensitive] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   // Sync avatar from localStorage
@@ -138,9 +220,6 @@ export default function StudentDetailPage({
         setStudent(stdData);
         setClassesList(clsData);
         setInterviews(intData);
-        setSpecialNeedsTags(parseTags(stdData.specialNeeds));
-        setHealthNotesTags(parseTags(stdData.healthNotes));
-        setIsOrphan(stdData.isOrphan);
       })
       .catch((err: unknown) => {
         setMsg({
@@ -154,32 +233,6 @@ export default function StudentDetailPage({
   useEffect(() => {
     loadData();
   }, [studentId]);
-
-  // Save sensitive data
-  const handleSaveSensitive = async () => {
-    setSavingSensitive(true);
-    setMsg(null);
-    try {
-      const payload: UpdateStudentInput = {
-        specialNeeds: stringifyTags(specialNeedsTags) || null,
-        healthNotes: stringifyTags(healthNotesTags) || null,
-        isOrphan,
-      };
-      const updated = await studentsService.update(studentId, payload);
-      setStudent(updated);
-      setSpecialNeedsTags(parseTags(updated.specialNeeds));
-      setHealthNotesTags(parseTags(updated.healthNotes));
-      setIsOrphan(updated.isOrphan);
-      setMsg({ type: 'ok', text: 'تم حفظ البيانات الحساسة بنجاح.' });
-    } catch (err: unknown) {
-      setMsg({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'فشل حفظ البيانات الحساسة.',
-      });
-    } finally {
-      setSavingSensitive(false);
-    }
-  };
 
   // Change class
   const handleChangeClass = async () => {
@@ -243,7 +296,30 @@ export default function StudentDetailPage({
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-muted-foreground text-sm">جاري تحميل بيانات التلميذ…</div>
+      <div className="space-y-4" aria-busy="true">
+        <span className="sr-only">جاري تحميل بيانات التلميذ…</span>
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-8 w-28 rounded-lg" />
+        </div>
+        <div className="flex flex-col gap-4 lg:flex-row items-start">
+          <div className="flex-1 w-full rounded-2xl border border-border bg-card p-6 space-y-6">
+            <div className="flex items-center gap-4 border-b border-border pb-4">
+              <Skeleton className="h-16 w-16 rounded-xl shrink-0" />
+              <div className="space-y-2 flex-1">
+                <Skeleton className="h-6 w-52" />
+                <Skeleton className="h-4 w-72" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="h-18 rounded-xl" />
+              ))}
+            </div>
+          </div>
+          <Skeleton className="w-full lg:w-80 h-72 rounded-2xl" />
+        </div>
+      </div>
     );
   }
 
@@ -266,6 +342,7 @@ export default function StudentDetailPage({
       date: item.conductedAt ?? item.scheduledAt ?? item.createdAt,
       title: `مقابلة رقم ${item.formattedNumber ?? item.number}`,
       content: item.notes?.trim() || item.diagnosisSnapshot?.titleAr || 'مقابلة إرشادية',
+      href: `/casework/interviews/${item.id}`,
       type: 'interview' as const,
     })),
   ];
@@ -292,8 +369,46 @@ export default function StudentDetailPage({
           { label: 'التلاميذ', href: '/data/students' },
           { label: student.fullName },
         ]}
+        secondaryActions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setTargetClassId(student.classId || '');
+                setChangeClassModalOpen(true);
+              }}
+              className="h-9 gap-1.5 rounded-lg text-xs font-medium"
+            >
+              <ArrowLeftRight className="size-3.5 text-muted-foreground" />
+              <span>تغيير القسم</span>
+            </Button>
+
+            {student.status === 'ACTIVE' ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setRemoveModalOpen(true)}
+                className="h-9 gap-1.5 rounded-lg border-rose-200 bg-rose-50/40 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              >
+                <UserX className="size-3.5" />
+                <span>شطب / تحويل</span>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled={restoring}
+                onClick={handleRestore}
+                className="h-9 rounded-lg bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                {restoring ? 'جاري الإدماج…' : 'إعادة إدماج'}
+              </Button>
+            )}
+          </div>
+        }
         primaryAction={{
           label: 'تعديل البيانات',
+          icon: <Pencil className="size-3.5" />,
           onClick: () => {
             setEditDialogOpen(true);
           },
@@ -331,48 +446,41 @@ export default function StudentDetailPage({
             }
             statusBadge={
               <OdooStatusbar
+                aria-label="حالة التلميذ"
                 stages={[
-                  { value: 'ACTIVE', label: 'نشط' },
-                  { value: 'TRANSFERRED', label: 'محول' },
-                  { value: 'REMOVED', label: 'مشطوب' },
+                  { value: 'ACTIVE', label: 'نشط', tone: 'success' },
+                  { value: 'TRANSFERRED', label: 'محول', tone: 'info' },
+                  { value: 'REMOVED', label: 'مشطوب', tone: 'danger' },
                 ]}
                 currentValue={student.status}
                 readOnly
               />
             }
+            smartButtonsLayout="grid"
             headerActions={
-              <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setTargetClassId(student.classId || '');
-                    setChangeClassModalOpen(true);
-                  }}
-                  className="h-7 text-xs"
-                >
-                  تغيير القسم
-                </Button>
-
-                {student.status === 'ACTIVE' ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setRemoveModalOpen(true)}
-                    className="h-7 text-xs text-destructive hover:bg-destructive/10"
-                  >
-                    شطب / تحويل
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    disabled={restoring}
-                    onClick={handleRestore}
-                    className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
-                    {restoring ? 'جاري الإدماج…' : 'إعادة إدماج'}
-                  </Button>
-                )}
+              <div className="flex items-center gap-3.5 min-w-0">
+                <OdooImageUploader
+                  src={avatarUrl}
+                  alt={student.fullName}
+                  size={56}
+                  onChange={handleAvatarChange}
+                  onDelete={handleAvatarDelete}
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-bold text-foreground truncate">
+                      {student.fullName}
+                    </h1>
+                    <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+                      #{student.id}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                    {student.classCode ? formatClassCodeAr(student.classCode) : 'غير مسجل بقسم'}
+                    {' • '}
+                    {formatSchoolingSystemAr(student.schoolingSystem)}
+                  </p>
+                </div>
               </div>
             }
             stats={
@@ -385,18 +493,18 @@ export default function StudentDetailPage({
             }
             smartButtons={[
               {
-                id: 'cards',
-                icon: Award,
-                value: 'البطاقة الفنية',
-                label: 'التوجيه والإرشاد',
-                href: `/casework/cards?studentId=${studentId}`,
-              },
-              {
                 id: 'grades',
                 icon: GraduationCap,
                 value: student.classCode ? formatClassCodeAr(student.classCode) : 'القسم',
                 label: 'مصفوفة النقاط',
                 href: student.classId ? `/data/grades?classId=${student.classId}` : '/data/grades',
+              },
+              {
+                id: 'cards',
+                icon: Award,
+                value: 'البطاقة الفنية',
+                label: 'التوجيه والإرشاد',
+                href: `/casework/cards?studentId=${studentId}`,
               },
             ]}
             tabs={[
@@ -404,81 +512,44 @@ export default function StudentDetailPage({
                 id: 'general',
                 label: 'المعلومات العامة والمدنية',
                 content: (
-                  <div className="space-y-6">
-                    <div className="flex items-center gap-4 border-b pb-4">
-                      <OdooImageUploader
-                        src={avatarUrl}
-                        alt={student.fullName}
-                        size={64}
-                        onChange={handleAvatarChange}
-                        onDelete={handleAvatarDelete}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <h1 className="text-xl font-bold text-foreground">{student.fullName}</h1>
-                      </div>
-                    </div>
-
-                    <OdooGroup title="المعلومات المدنية">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">اللقب</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.lastName || '—'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">الاسم</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.firstName || '—'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">القسم الحالي</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.classCode ? formatClassCodeAr(student.classCode) : 'غير مسجل بقسم'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">تاريخ الميلاد</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.birthDate}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">مكان الازدياد</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.placeOfBirth || '—'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">الجنس</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.sex === 'M' ? 'ذكر' : 'أنثى'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">صفة التلميذ</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.repeating ? 'معيد' : 'جديد'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">نظام التمدرس</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.schoolingSystem === 'HALF_BOARD'
-                              ? 'نصف داخلي'
-                              : student.schoolingSystem === 'BOARDING'
-                                ? 'داخلي'
-                                : 'خارجي'}
-                          </span>
-                        </div>
+                  <div className="space-y-5">
+                    <OdooGroup title="المعلومات المدنية والتمدرس">
+                      <div className="col-span-full grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs">
+                        <InfoTile label="اللقب" value={student.lastName || '—'} />
+                        <InfoTile label="الاسم" value={student.firstName || '—'} />
+                        <InfoTile
+                          label="القسم الحالي"
+                          value={student.classCode ? formatClassCodeAr(student.classCode) : 'غير مسجل بقسم'}
+                        />
+                        <InfoTile
+                          label="تاريخ الميلاد"
+                          value={
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span dir="ltr" className="tabular-nums whitespace-nowrap">
+                                {formatBirthDateDisplay(student.birthDate)}
+                              </span>
+                              {computeAgeYears(student.birthDate) !== null && (
+                                <span className="shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground dark:border-border dark:bg-muted">
+                                  {computeAgeYears(student.birthDate)} سنة
+                                </span>
+                              )}
+                            </div>
+                          }
+                        />
+                        <InfoTile label="مكان الازدياد" value={student.placeOfBirth || '—'} />
+                        <InfoTile label="الجنس" value={student.sex === 'M' ? 'ذكر' : 'أنثى'} />
+                        <InfoTile label="صفة التلميذ" value={student.repeating ? 'معيد' : 'جديد'} />
+                        <InfoTile
+                          label="نظام التمدرس"
+                          value={formatSchoolingSystemAr(student.schoolingSystem)}
+                        />
                       </div>
                     </OdooGroup>
 
                     <OdooSeparator />
 
                     {student.leftOn && (
-                      <div className="p-3 bg-amber-50 rounded-lg text-xs text-amber-800 border border-amber-200">
+                      <div className="p-3 bg-amber-50 rounded-xl text-xs text-amber-800 border border-amber-200">
                         تاريخ المغادرة / التحويل: <span className="font-semibold">{student.leftOn}</span>
                       </div>
                     )}
@@ -489,72 +560,104 @@ export default function StudentDetailPage({
                 id: 'social',
                 label: 'البيانات العائلية والاجتماعية',
                 content: (
-                  <div className="space-y-6">
-                    <OdooGroup title="معلومات الولي والتواصل">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">اسم الولي الكامل</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.tutorName || '—'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">هاتف الولي</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block" dir="ltr">
-                            {student.tutorPhone || '—'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">البريد الإلكتروني للولي</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.tutorEmail || '—'}
-                          </span>
-                        </div>
-                      </div>
-                    </OdooGroup>
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-foreground">
+                        معلومات الولي والوضعية الاجتماعية
+                      </h3>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditDialogOpen(true)}
+                        className="h-8 gap-1.5 rounded-lg text-xs font-medium"
+                      >
+                        <Pencil className="size-3.5 text-muted-foreground" />
+                        <span>تحديث البيانات العائلية</span>
+                      </Button>
+                    </div>
 
-                    <OdooGroup title="المهن والوضعية العائلية والاجتماعية">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">مهنة الأب</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.fatherProfession || '—'}
-                          </span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
+                        <div className="flex items-center gap-2 border-b border-border/60 pb-2.5 text-xs font-bold text-foreground">
+                          <User className="size-4 text-muted-foreground" />
+                          <span>معلومات الولي الشرعي</span>
                         </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">مهنة الأم</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.motherProfession || '—'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">صفة اليتم</span>
-                          <span className="text-sm font-bold text-foreground mt-0.5 block">
-                            {student.isFatherOrphan && student.isMotherOrphan
-                              ? 'يتيم الأبوين'
-                              : student.isFatherOrphan
-                                ? 'يتيم الأب'
-                                : student.isMotherOrphan
-                                  ? 'يتيم الأم'
-                                  : student.isOrphan
-                                    ? 'يتيم'
-                                    : 'غير يتيم'}
-                          </span>
-                        </div>
-                        <div className="rounded-lg border border-border bg-card p-3">
-                          <span className="text-muted-foreground block text-[11px]">الحالة الاجتماعية</span>
-                          <span className="text-sm font-bold mt-0.5 block">
-                            {student.isNeedy ? (
-                              <span className="inline-block px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-semibold">
-                                فئة معوزة
-                              </span>
-                            ) : (
-                              <span className="text-foreground">عادية</span>
-                            )}
-                          </span>
-                        </div>
+                        <dl className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground">اسم الولي</dt>
+                            <dd className="font-bold text-foreground">{student.tutorName || '—'}</dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground flex items-center gap-1">
+                              <Phone className="size-3" />
+                              <span>رقم الهاتف</span>
+                            </dt>
+                            <dd className="font-bold text-foreground tabular-nums" dir="ltr">
+                              {student.tutorPhone ? (
+                                <a href={`tel:${student.tutorPhone}`} className="hover:underline">
+                                  {student.tutorPhone}
+                                </a>
+                              ) : (
+                                '—'
+                              )}
+                            </dd>
+                          </div>
+                          {student.tutorEmail && (
+                            <div className="flex items-center justify-between gap-3">
+                              <dt className="text-muted-foreground flex items-center gap-1">
+                                <Mail className="size-3" />
+                                <span>البريد الإلكتروني</span>
+                              </dt>
+                              <dd className="font-bold text-foreground truncate" dir="ltr">
+                                <a href={`mailto:${student.tutorEmail}`} className="hover:underline">
+                                  {student.tutorEmail}
+                                </a>
+                              </dd>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground flex items-center gap-1">
+                              <Briefcase className="size-3" />
+                              <span>مهنة الأب</span>
+                            </dt>
+                            <dd className="font-bold text-foreground">{student.fatherProfession || '—'}</dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground flex items-center gap-1">
+                              <Briefcase className="size-3" />
+                              <span>مهنة الأم</span>
+                            </dt>
+                            <dd className="font-bold text-foreground">{student.motherProfession || '—'}</dd>
+                          </div>
+                        </dl>
                       </div>
-                    </OdooGroup>
+
+                      <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
+                        <div className="flex items-center gap-2 border-b border-border/60 pb-2.5 text-xs font-bold text-foreground">
+                          <Home className="size-4 text-muted-foreground" />
+                          <span>الوضعية الاجتماعية</span>
+                        </div>
+                        <dl className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground">صفة اليتم</dt>
+                            <dd className="font-bold text-foreground">{formatOrphanStatusAr(student)}</dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground">الحالة الاجتماعية</dt>
+                            <dd className="font-bold">
+                              {student.isNeedy ? (
+                                <span className="inline-block px-2 py-0.5 rounded-md text-xs bg-amber-50 text-amber-700 font-semibold border border-amber-200/80">
+                                  فئة معوزة
+                                </span>
+                              ) : (
+                                <span className="text-foreground">عادية</span>
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
+                      </div>
+                    </div>
                   </div>
                 ),
               },
@@ -562,51 +665,65 @@ export default function StudentDetailPage({
                 id: 'academic',
                 label: 'المسار الدراسي والتسجيلات',
                 content: (
-                  <div className="space-y-3">
-                    <div className="overflow-x-auto rounded-lg border border-border">
-                      <table className="w-full text-right text-xs">
-                        <thead className="bg-muted/50 text-muted-foreground border-b border-border">
-                          <tr>
-                            <th className="py-2.5 px-4 font-semibold">السنة الدراسية</th>
-                            <th className="py-2.5 px-4 font-semibold">القسم</th>
-                            <th className="py-2.5 px-4 font-semibold">الصفة</th>
-                            <th className="py-2.5 px-4 font-semibold">نظام التمدرس</th>
-                            <th className="py-2.5 px-4 font-semibold">المسؤولية</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {student.enrollments && student.enrollments.length > 0 ? (
-                            student.enrollments.map((enr) => (
-                              <tr key={enr.id} className="hover:bg-muted/20">
-                                <td className="py-2.5 px-4 font-medium text-foreground">{enr.yearName}</td>
-                                <td className="py-2.5 px-4 font-mono">{enr.classCode}</td>
-                                <td className="py-2.5 px-4">{enr.repeating ? 'معيد' : 'جديد'}</td>
-                                <td className="py-2.5 px-4">
-                                  {enr.schoolingSystem === 'HALF_BOARD'
-                                    ? 'نصف داخلي'
-                                    : enr.schoolingSystem === 'BOARDING'
-                                      ? 'داخلي'
-                                      : 'خارجي'}
-                                </td>
-                                <td className="py-2.5 px-4">
-                                  {enr.isClassLeader ? (
-                                    <span className="text-primary font-medium">مسؤول (دال)</span>
-                                  ) : (
-                                    '—'
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-bold text-foreground">
+                      السجل الأكاديمي والتسجيلات السنوية
+                    </h3>
+                    {student.enrollments && student.enrollments.length > 0 ? (
+                      <div className="relative ps-6 space-y-3 before:absolute before:inset-y-3 before:start-2.5 before:w-px before:bg-border">
+                        {student.enrollments.map((enr, idx) => (
+                          <div key={enr.id} className="relative">
+                            <span
+                              className={`absolute -start-[18px] top-5 size-2.5 rounded-full ring-4 ring-card ${
+                                idx === 0 ? 'bg-emerald-600' : 'bg-slate-300'
+                              }`}
+                            />
+                            <div className="rounded-xl border border-border/80 bg-card p-4 transition-colors hover:border-border">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-bold text-foreground tabular-nums">
+                                    {enr.yearName}
+                                  </span>
+                                  {idx === 0 && (
+                                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                      الموسم الحالي
+                                    </span>
                                   )}
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            <tr>
-                              <td colSpan={5} className="py-4 text-center text-muted-foreground">
-                                لا توجد تسجيلات سابقة
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {enr.isClassLeader && (
+                                    <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                                      <Award className="size-3" />
+                                      <span>مسؤول (دال)</span>
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                      enr.repeating
+                                        ? 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                    }`}
+                                  >
+                                    {enr.repeating ? 'معيد' : 'جديد'}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="mt-1.5 text-sm font-bold text-foreground">
+                                {formatClassCodeAr(enr.classCode)}
+                              </div>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                صفة التلميذ: {enr.repeating ? 'معيد' : 'جديد'} • نظام التمدرس:{' '}
+                                {formatSchoolingSystemAr(enr.schoolingSystem)}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+                        لا توجد تسجيلات سابقة لهذا التلميذ
+                      </div>
+                    )}
                   </div>
                 ),
               },
@@ -614,46 +731,44 @@ export default function StudentDetailPage({
                 id: 'guidance',
                 label: 'المتابعة النفسية والتربوية',
                 content: (
-                  <div className="space-y-4 max-w-xl">
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium text-foreground">
-                        احتياجات خاصة / إعاقة
-                      </label>
-                      <OdooMany2ManyTags
-                        tags={specialNeedsTags}
-                        onChange={setSpecialNeedsTags}
-                        placeholder="أضف وسماً (مثل: إعاقة بصرية، صعوبة حركة…)"
-                      />
-                    </div>
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-bold text-foreground">
+                      الملف الصحي والتوجيه التربوي
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="rounded-xl border border-border/80 bg-card p-4 space-y-2">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                          <HeartPulse className="size-3.5 text-emerald-600" />
+                          <span>الحالة الصحية</span>
+                        </div>
+                        <p className="text-sm font-bold text-foreground">
+                          {student.healthNotes || 'سليم — لا توجد أمراض مزمنة'}
+                        </p>
+                      </div>
 
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium text-foreground">
-                        ملاحظات صحية / مرض مزمن
-                      </label>
-                      <OdooMany2ManyTags
-                        tags={healthNotesTags}
-                        onChange={setHealthNotesTags}
-                        placeholder="أضف وسماً (مثل: ربو، حساسية مفرطة…)"
-                      />
-                    </div>
+                      <div className="rounded-xl border border-border/80 bg-card p-4 space-y-2">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                          <ShieldAlert className="size-3.5 text-amber-600" />
+                          <span>الاحتياجات الخاصة</span>
+                        </div>
+                        <p className="text-sm font-bold text-foreground">
+                          {student.specialNeeds || 'لا توجد احتياجات خاصة مسجلة'}
+                        </p>
+                      </div>
 
-                    <div className="pt-2">
-                      <OdooBooleanToggle
-                        id="student-is-orphan"
-                        label="وضعية اليتم (يتيم الأب أو الأم أو كلاهما)"
-                        checked={Boolean(isOrphan)}
-                        onChange={(val) => setIsOrphan(val)}
-                      />
+                      <div className="rounded-xl border border-border/80 bg-card p-4 space-y-2">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                          <User className="size-3.5 text-sky-600" />
+                          <span>الوضعية العائلية</span>
+                        </div>
+                        <p className="text-sm font-bold text-foreground">
+                          {formatOrphanStatusAr(student)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {student.isNeedy ? 'فئة معوزة' : 'وضعية اجتماعية عادية'}
+                        </p>
+                      </div>
                     </div>
-
-                    <Button
-                      size="sm"
-                      onClick={handleSaveSensitive}
-                      disabled={savingSensitive}
-                      className="mt-4 text-xs"
-                    >
-                      {savingSensitive ? 'جاري الحفظ…' : 'حفظ بيانات المتابعة'}
-                    </Button>
                   </div>
                 ),
               },
@@ -672,145 +787,125 @@ export default function StudentDetailPage({
       </div>
 
       {/* Change Class Modal */}
-      {changeClassModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <div>
-                <h3 className="text-base font-bold text-foreground">تغيير قسم التلميذ</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  نقل التلميذ إلى قسم آخر داخل المؤسسة.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setChangeClassModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
-                title="إغلاق"
-              >
-                ✕
-              </button>
-            </div>
+      <Dialog open={changeClassModalOpen} onOpenChange={setChangeClassModalOpen}>
+        <DialogContent className="max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>تغيير قسم التلميذ</DialogTitle>
+            <DialogDescription>نقل التلميذ إلى قسم آخر داخل المؤسسة.</DialogDescription>
+          </DialogHeader>
 
-            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-foreground">
-                  القسم الجديد <span className="text-destructive">*</span>
-                </label>
-                <select
-                  value={targetClassId}
-                  onChange={(e) => setTargetClassId(Number(e.target.value))}
-                  className="w-full text-sm rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none shadow-xs"
-                >
-                  <option value="">اختر القسم الجديد…</option>
-                  {classesList.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {formatClassCodeAr(cls.code)} ({formatLevelAr(cls.level)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setChangeClassModalOpen(false)}
-                disabled={changingClass}
-              >
-                إلغاء
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleChangeClass}
-                disabled={changingClass || !targetClassId}
-              >
-                {changingClass ? 'جاري النقل…' : 'تأكيد النقل'}
-              </Button>
-            </div>
+          <div className="space-y-2 py-2">
+            <label htmlFor="target-class-select" className="block text-xs font-semibold text-foreground">
+              القسم الجديد <span className="text-destructive">*</span>
+            </label>
+            <select
+              id="target-class-select"
+              value={targetClassId}
+              onChange={(e) => setTargetClassId(Number(e.target.value))}
+              className="w-full text-sm rounded-xl border border-input bg-background p-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none shadow-xs"
+            >
+              <option value="">اختر القسم الجديد…</option>
+              {classesList.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {formatClassCodeAr(cls.code)} ({formatLevelAr(cls.level)})
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setChangeClassModalOpen(false)}
+              disabled={changingClass}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleChangeClass}
+              disabled={changingClass || !targetClassId}
+            >
+              {changingClass ? 'جاري النقل…' : 'تأكيد النقل'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Remove / Transfer Modal */}
-      {removeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <div>
-                <h3 className="text-base font-bold text-foreground">تسجيل مغادرة أو شطب التلميذ</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  تسجيل انتقال التلميذ إلى مؤسسة أخرى أو شطبه من السجلات.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRemoveModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
-                title="إغلاق"
-              >
-                ✕
-              </button>
-            </div>
+      <Dialog open={removeModalOpen} onOpenChange={setRemoveModalOpen}>
+        <DialogContent className="max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>تسجيل مغادرة أو شطب التلميذ</DialogTitle>
+            <DialogDescription>
+              تسجيل انتقال التلميذ إلى مؤسسة أخرى أو شطبه من السجلات.
+            </DialogDescription>
+          </DialogHeader>
 
-            <div className="px-6 py-6 space-y-4 overflow-y-auto flex-1 min-h-0 text-xs">
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-foreground">نوع العملية</label>
-                <div className="flex flex-col sm:flex-row gap-3 bg-muted/20 p-3 rounded-xl border border-border">
-                  <label className="flex items-center gap-2 cursor-pointer text-foreground">
-                    <input
-                      type="radio"
-                      name="removeKind"
-                      checked={removeKind === 'TRANSFERRED'}
-                      onChange={() => setRemoveKind('TRANSFERRED')}
-                    />
-                    <span>تحويل إلى مؤسسة أخرى</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer text-foreground">
-                    <input
-                      type="radio"
-                      name="removeKind"
-                      checked={removeKind === 'REMOVED'}
-                      onChange={() => setRemoveKind('REMOVED')}
-                    />
-                    <span>شطب نهائي من المؤسسة</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-foreground">تاريخ العملية</label>
-                <input
-                  type="date"
-                  value={leftOn}
-                  onChange={(e) => setLeftOn(e.target.value)}
-                  className="w-full text-xs rounded-lg border border-input bg-background p-2.5 text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none shadow-xs"
-                />
+          <div className="space-y-4 py-2 text-xs">
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-foreground">نوع العملية</label>
+              <div className="flex flex-col sm:flex-row gap-3 bg-muted/20 p-3 rounded-xl border border-border">
+                <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                  <input
+                    type="radio"
+                    name="removeKind"
+                    checked={removeKind === 'TRANSFERRED'}
+                    onChange={() => setRemoveKind('TRANSFERRED')}
+                  />
+                  <span>تحويل إلى مؤسسة أخرى</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                  <input
+                    type="radio"
+                    name="removeKind"
+                    checked={removeKind === 'REMOVED'}
+                    onChange={() => setRemoveKind('REMOVED')}
+                  />
+                  <span>شطب نهائي من المؤسسة</span>
+                </label>
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setRemoveModalOpen(false)}
-                disabled={removing}
-              >
-                إلغاء
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleRemove}
-                disabled={removing}
-              >
-                {removing ? 'جاري الحفظ…' : 'تأكيد العملية'}
-              </Button>
+            <div className="space-y-1.5">
+              <label htmlFor="remove-left-on" className="block text-xs font-semibold text-foreground">
+                تاريخ العملية
+              </label>
+              <input
+                id="remove-left-on"
+                type="date"
+                value={leftOn}
+                onChange={(e) => setLeftOn(e.target.value)}
+                className="w-full text-xs rounded-xl border border-input bg-background p-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none shadow-xs"
+              />
             </div>
           </div>
-        </div>
-      )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRemoveModalOpen(false)}
+              disabled={removing}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={handleRemove}
+              disabled={removing}
+            >
+              {removing ? 'جاري الحفظ…' : 'تأكيد العملية'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <StudentFormDialog
         open={editDialogOpen}

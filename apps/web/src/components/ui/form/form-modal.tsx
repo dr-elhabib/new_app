@@ -66,7 +66,7 @@ export function FormModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn('flex max-h-[92vh] w-full flex-col gap-0 p-0 rounded-2xl overflow-hidden', sizeClass[size], className)}
+        className={cn('flex max-h-[92vh] w-full flex-col gap-0 p-0 rounded-2xl overflow-visible', sizeClass[size], className)}
       >
         {/* Sticky header */}
         <div className="flex items-start justify-between gap-3 border-b border-border/80 px-6 py-4">
@@ -104,7 +104,7 @@ export function FormModal({
           </div>
 
           {/* Sticky footer */}
-          <div className="flex items-center justify-between gap-2 border-t border-border/80 bg-surface-raised px-6 py-3.5">
+          <div className="flex items-center justify-between gap-2 rounded-b-2xl border-t border-border/80 bg-surface-raised px-6 py-3.5">
             <span className="text-xs text-muted-foreground">
               <span className="text-destructive font-bold">*</span> حقول إجبارية
             </span>

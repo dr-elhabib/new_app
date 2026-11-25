@@ -173,9 +173,18 @@ export class GroupsService {
   async get(scope: OwnerScope, id: number): Promise<GroupView> {
     const group = await this.findOwned(scope, id);
     const members = await this.db
-      .select({ studentId: students.id, fullName: students.fullName })
+      .select({
+        studentId: students.id,
+        fullName: students.fullName,
+        classCode: classes.code,
+      })
       .from(guidanceGroupMembers)
       .innerJoin(students, eq(students.id, guidanceGroupMembers.studentId))
+      .leftJoin(
+        enrollments,
+        and(eq(enrollments.studentId, students.id), eq(enrollments.schoolYearId, scope.yearId)),
+      )
+      .leftJoin(classes, eq(classes.id, enrollments.classId))
       .where(eq(guidanceGroupMembers.groupId, id))
       .orderBy(asc(students.fullName));
     const sessionRows = await this.db

@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, FileText, FolderClosed, Plus, Radio, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileText, FolderClosed, Plus, Radio, Users } from 'lucide-react';
 import type { FollowUpRow } from '@oriachad/shared';
 import { ListPage, type ListPageColumn } from '@/components/list-page';
 import { KanbanPipeline } from '@/components/odoo/KanbanPipeline';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { useUrlParam } from '@/lib/use-url-param';
+import { getInitials } from '@/lib/utils';
 import { followUpsService } from '@/services/follow-ups.service';
-import { FollowUpCreateModal } from './components/FollowUpCreateModal';
+import { FollowUpFormModal } from '@/components/follow-ups/FollowUpFormModal';
 
 const PAGE_SIZE = 25;
 
@@ -18,6 +20,21 @@ const STATUS_AR: Record<FollowUpRow['status'], string> = {
   OPEN: 'مفتوحة',
   RESOLVED: 'محلولة',
   REFERRED: 'محالة',
+};
+
+const STATUS_STYLE: Record<FollowUpRow['status'], { badge: string; dot: string }> = {
+  OPEN: {
+    badge: 'border-sky-200 bg-sky-50 text-sky-700',
+    dot: 'bg-sky-500',
+  },
+  RESOLVED: {
+    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    dot: 'bg-emerald-500',
+  },
+  REFERRED: {
+    badge: 'border-violet-200 bg-violet-50 text-violet-700',
+    dot: 'bg-violet-500',
+  },
 };
 
 const KIND_AR: Record<string, string> = { INDIVIDUAL: 'فردية', GROUP: 'جماعية' };
@@ -55,6 +72,8 @@ export default function FollowUpsPage() {
   const [page, setPage] = useState(1);
 
   const [newModalOpen, setNewModalOpen] = useState(false);
+  const [editingRow, setEditingRow] = useState<FollowUpRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [stats, setStats] = useState({ total: 0, closed: 0 });
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -99,6 +118,19 @@ export default function FollowUpsPage() {
     router.push(`/casework/follow-ups/${createdId}`);
   };
 
+  const handleDeleteFollowUp = async () => {
+    if (deleteTarget === null) return;
+    try {
+      await followUpsService.remove(deleteTarget);
+      setMsg({ type: 'ok', text: 'تم إلغاء المتابعة بنجاح.' });
+      setRefreshKey((k) => k + 1);
+    } catch (err: unknown) {
+      setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشل إلغاء المتابعة.' });
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
   const handleViewChange = (v: OdooViewType) => {
     setCurrentView(v);
     setViewParam(v);
@@ -119,27 +151,29 @@ export default function FollowUpsPage() {
       key: 'number',
       label: 'المتابعة',
       sortable: true,
+      cellClassName: 'whitespace-nowrap',
       render: (r) => (
-        <div>
-          <Link
-            href={`/casework/follow-ups/${r.id}`}
-            className="font-bold text-sm text-slate-900 hover:text-blue-600 transition-colors block"
-          >
-            المتابعة رقم {r.number}
-          </Link>
-          <span className="text-xs text-slate-500">
-            {r.kind === 'GROUP' ? r.groupName : r.studentName}
+        <Link
+          href={`/casework/follow-ups/${r.id}`}
+          className="group inline-flex items-center gap-2 font-bold text-sm text-slate-900 hover:text-blue-600 transition-colors"
+        >
+          <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-500 tabular-nums group-hover:border-blue-200 group-hover:text-blue-600 transition-colors">
+            #{r.number}
           </span>
-        </div>
+          <span>المتابعة رقم {r.number}</span>
+        </Link>
       ),
     },
     {
       key: 'kind',
       label: 'النوع',
+      cellClassName: 'whitespace-nowrap',
       render: (r) => (
         <span
-          className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
-            r.kind === 'GROUP' ? 'bg-violet-100 text-violet-800' : 'bg-blue-100 text-blue-800'
+          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+            r.kind === 'GROUP'
+              ? 'border-violet-200 bg-violet-50 text-violet-700'
+              : 'border-blue-200 bg-blue-50 text-blue-700'
           }`}
         >
           {KIND_AR[r.kind]}
@@ -149,64 +183,114 @@ export default function FollowUpsPage() {
     {
       key: 'studentName',
       label: 'التلميذ / المجموعة',
+      cellClassName: 'whitespace-nowrap',
       render: (r) =>
         r.kind === 'GROUP' ? (
-          <span className="text-xs font-medium text-slate-800">{r.groupName ?? '—'}</span>
+          <Link
+            href={r.groupId ? `/casework/groups/${r.groupId}` : '/casework/groups'}
+            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 hover:text-blue-600 transition-colors"
+          >
+            <span className="flex size-6 items-center justify-center rounded-full bg-violet-50 border border-violet-100 text-violet-700 shrink-0">
+              <Users className="size-3.5" />
+            </span>
+            <span>{r.groupName ?? '—'}</span>
+          </Link>
         ) : (
           <Link
             href={`/data/students/${r.studentId}`}
-            className="text-xs font-medium text-slate-800 hover:underline"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 hover:text-blue-600 transition-colors"
           >
-            {r.studentName ?? '—'}
+            <span className="flex size-6 items-center justify-center rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 shrink-0">
+              {getInitials(r.studentName ?? '', false)}
+            </span>
+            <span>{r.studentName ?? '—'}</span>
           </Link>
         ),
     },
     {
       key: 'diagnosisTitle',
       label: 'التشخيص',
-      render: (r) => <span className="text-xs text-slate-500">{r.diagnosisTitle ?? '—'}</span>,
+      render: (r) =>
+        r.diagnosisCategory || r.diagnosisTitle ? (
+          <div className="flex items-center gap-2 max-w-[260px]" title={r.diagnosisTitle ?? undefined}>
+            {r.diagnosisCategory && (
+              <span className="shrink-0 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                {r.diagnosisCategory}
+              </span>
+            )}
+            {r.diagnosisTitle && (
+              <span className="truncate text-xs text-slate-600">{r.diagnosisTitle}</span>
+            )}
+          </div>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        ),
     },
     {
       key: 'status',
       label: 'الحالة',
       sortable: true,
-      render: (r) => (
-        <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-            {STATUS_AR[r.status]}
-          </span>
-          {r.stale && (
-            <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-bold text-amber-800">
-              متوقفة
+      cellClassName: 'whitespace-nowrap',
+      render: (r) => {
+        const st = STATUS_STYLE[r.status];
+        return (
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${st.badge}`}
+            >
+              <span className={`size-1.5 rounded-full ${st.dot}`} aria-hidden="true" />
+              <span>{STATUS_AR[r.status]}</span>
             </span>
-          )}
-        </div>
-      ),
+            {r.stale && (
+              <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-bold text-amber-800">
+                متوقفة
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'openedOn',
       label: 'تاريخ الفتح',
       sortable: true,
-      render: (r) => <span className="text-xs text-slate-500 tabular-nums">{r.openedOn}</span>,
+      cellClassName: 'whitespace-nowrap',
+      render: (r) => (
+        <span dir="ltr" className="inline-block text-xs text-slate-500 tabular-nums">
+          {r.openedOn}
+        </span>
+      ),
     },
     {
       key: 'lastActivityOn',
       label: 'آخر نشاط',
       sortable: true,
+      cellClassName: 'whitespace-nowrap',
       render: (r) => (
-        <span className="text-xs text-slate-500 tabular-nums">{r.lastActivityOn || '—'}</span>
+        <span dir="ltr" className="inline-block text-xs text-slate-500 tabular-nums">
+          {r.lastActivityOn || '—'}
+        </span>
       ),
     },
     {
       key: 'actions',
       label: 'الإجراءات',
+      cellClassName: 'whitespace-nowrap',
       render: (r) => (
         <ListPage.RowActions
           primary={{
-            label: 'عرض السجل',
+            label: 'عرض',
             href: `/casework/follow-ups/${r.id}`,
             icon: <FileText className="size-3 text-slate-400" />,
           }}
+          menuItems={[
+            { label: 'تعديل المتابعة', onClick: () => setEditingRow(r) },
+            {
+              label: 'إلغاء المتابعة',
+              variant: 'danger' as const,
+              onClick: () => setDeleteTarget(r.id),
+            },
+          ]}
         />
       ),
     },
@@ -330,10 +414,33 @@ export default function FollowUpsPage() {
         )}
       </ListPage.Card>
 
-      <FollowUpCreateModal
-        open={newModalOpen}
-        onClose={() => setNewModalOpen(false)}
-        onSuccess={handleFollowUpCreated}
+      <OdooConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        variant="danger"
+        title="تأكيد إلغاء المتابعة"
+        description="هل أنت متأكد من رغبتك في إلغاء هذه المتابعة؟"
+        confirmLabel="تأكيد الإلغاء"
+        onConfirm={handleDeleteFollowUp}
+      />
+
+      <FollowUpFormModal
+        open={newModalOpen || editingRow !== null}
+        followUp={editingRow}
+        onClose={() => {
+          setNewModalOpen(false);
+          setEditingRow(null);
+        }}
+        onSuccess={(row) => {
+          if (editingRow) {
+            setMsg({ type: 'ok', text: 'تم تحديث المتابعة بنجاح.' });
+            setRefreshKey((k) => k + 1);
+          } else {
+            handleFollowUpCreated(row.id);
+          }
+        }}
         onError={(text) => setMsg({ type: 'err', text })}
       />
     </ListPage>

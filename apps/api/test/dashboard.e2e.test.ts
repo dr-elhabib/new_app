@@ -181,6 +181,69 @@ describe('Today home and setup wizard (2.19, 2.20)', () => {
     expect(res.body.overdueTasks.map((i: { id: number }) => i.id)).toContain(late.body.id);
   });
 
+  it('includes tasks matched by runMonth and runWeek in tasksThisWeek', async () => {
+    const { agent } = await adviser();
+    const today = todayInAlgiers();
+    const runMonth = Number(today.slice(5, 7));
+    const runWeek = Math.min(4, Math.ceil(Number(today.slice(8, 10)) / 7));
+
+    const card = await agent.post('/api/cards').send({
+      titleAr: 'مهمة شهرية أسبوعية',
+      category: 'OTHER',
+      runMonth,
+      runWeek,
+      steps: [{ position: 1, titleAr: 'خطوة', kind: 'MANUAL', target: null, dependsOnPositions: [] }],
+    });
+    expect(card.status).toBe(201);
+    await agent.post('/api/program/year/build').send({ cardIds: [card.body.id] });
+
+    const res = await agent.get('/api/dashboard/today');
+    expect(
+      res.body.tasksThisWeek.some(
+        (i: { technicalCardId: number | null; runMonth?: number | null; runWeek?: number | null }) =>
+          i.technicalCardId === card.body.id && i.runMonth === runMonth && i.runWeek === runWeek,
+      ),
+    ).toBe(true);
+
+    // Also include a task from a distant date when placed into this week's week_slots.
+    const distant = await agent
+      .post('/api/program/year/items')
+      .send({ titleAr: 'مهمة منقولة لهذا الأسبوع', plannedStart: '2026-01-01', plannedEnd: '2026-01-02' });
+    expect(distant.status).toBe(201);
+    const [year] = await t.db.select().from(schoolYears).where(eq(schoolYears.id, currentId));
+    const currentWeek = Math.max(1, schoolWeekOf(today, year!.startsOn));
+    await agent
+      .put(`/api/program/week/${currentWeek}/slots/0/1`)
+      .send({ programItemId: distant.body.id });
+
+    const resWithSlot = await agent.get('/api/dashboard/today');
+    expect(resWithSlot.body.tasksThisWeek.map((i: { id: number }) => i.id)).toContain(
+      distant.body.id,
+    );
+
+    // Permanent cards span the whole school year and are always in tasksThisWeek.
+    const permCard = await agent.post('/api/cards').send({
+      titleAr: 'إجراء مقابلات إرشادية دائمة',
+      category: 'OTHER',
+      timeType: 'PERMANENT',
+      isPermanent: true,
+      steps: [{ position: 1, titleAr: 'خطوة', kind: 'MANUAL', target: null, dependsOnPositions: [] }],
+    });
+    expect(permCard.status).toBe(201);
+    await agent.post('/api/program/year/build').send({ cardIds: [permCard.body.id] });
+
+    const resPerm = await agent.get('/api/dashboard/today');
+    const permTask = resPerm.body.tasksThisWeek.find(
+      (i: { technicalCardId: number | null }) => i.technicalCardId === permCard.body.id,
+    );
+    expect(permTask).toMatchObject({
+      isPermanent: true,
+      plannedStart: year!.startsOn,
+      plannedEnd: year!.endsOn,
+      overdue: false,
+    });
+  });
+
   it('lists stale follow-ups only', async () => {
     const { agent, id } = await adviser();
     const [student] = await t.db

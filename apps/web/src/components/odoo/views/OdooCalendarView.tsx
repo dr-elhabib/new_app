@@ -46,6 +46,13 @@ const MONTH_NAMES = [
   'ديسمبر',
 ];
 
+function toLocalIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export const OdooCalendarView: React.FC<OdooCalendarViewProps> = ({
   events,
   view = 'month',
@@ -118,8 +125,7 @@ export const OdooCalendarView: React.FC<OdooCalendarViewProps> = ({
   for (let i = dayOffset - 1; i >= 0; i--) {
     const d = prevMonthDays - i;
     const prevDate = new Date(year, month - 1, d);
-    const dateStr = prevDate.toISOString().split('T')[0] ?? '';
-    calendarDays.push({ dayNumber: d, dateStr, isCurrentMonth: false });
+    calendarDays.push({ dayNumber: d, dateStr: toLocalIso(prevDate), isCurrentMonth: false });
   }
 
   // Current month days
@@ -134,9 +140,28 @@ export const OdooCalendarView: React.FC<OdooCalendarViewProps> = ({
   const remainingCells = (7 - (calendarDays.length % 7)) % 7;
   for (let d = 1; d <= remainingCells; d++) {
     const nextDate = new Date(year, month + 1, d);
-    const dateStr = nextDate.toISOString().split('T')[0] ?? '';
-    calendarDays.push({ dayNumber: d, dateStr, isCurrentMonth: false });
+    calendarDays.push({ dayNumber: d, dateStr: toLocalIso(nextDate), isCurrentMonth: false });
   }
+
+  const visibleDays = React.useMemo(() => {
+    if (activeView === 'day') {
+      const targetIso = toLocalIso(activeDate);
+      return calendarDays.filter((c) => c.dateStr === targetIso);
+    }
+    if (activeView === 'week') {
+      const satOffset = (activeDate.getDay() + 1) % 7;
+      const startOfWeek = new Date(year, month, activeDate.getDate() - satOffset);
+      return Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), startOfWeek.getDate() + i);
+        return {
+          dayNumber: d.getDate(),
+          dateStr: toLocalIso(d),
+          isCurrentMonth: d.getMonth() === month,
+        };
+      });
+    }
+    return calendarDays;
+  }, [activeView, activeDate, calendarDays, month, year]);
 
   const getEventsForDate = (dateStr: string) => {
     return events.filter((ev) => ev.start.startsWith(dateStr));
@@ -207,17 +232,24 @@ export const OdooCalendarView: React.FC<OdooCalendarViewProps> = ({
       </div>
 
       {/* Weekday Labels Grid */}
-      <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-center text-xs font-medium text-muted-foreground py-2">
-        {WEEKDAYS.map((day) => (
-          <div key={day} className="truncate">
-            {day}
-          </div>
-        ))}
-      </div>
+      {activeView !== 'day' && (
+        <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-center text-xs font-medium text-muted-foreground py-2">
+          {WEEKDAYS.map((day) => (
+            <div key={day} className="truncate">
+              {day}
+            </div>
+          ))}
+        </div>
+      )}
 
-      {/* Month Days Grid */}
-      <div className="grid grid-cols-7 divide-x divide-y divide-border/60">
-        {calendarDays.map((cell, idx) => {
+      {/* Days Grid */}
+      <div
+        className={cn(
+          'grid divide-x divide-y divide-border/60',
+          activeView === 'day' ? 'grid-cols-1' : 'grid-cols-7',
+        )}
+      >
+        {visibleDays.map((cell, idx) => {
           const dayEvents = getEventsForDate(cell.dateStr);
 
           return (

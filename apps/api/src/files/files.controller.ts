@@ -72,14 +72,16 @@ export class FilesController {
   async download(
     @CurrentUser() principal: AuthPrincipal,
     @Param('id', ParseIntPipe) id: number,
+    @Query('inline') inline: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
     const { meta, stream } = await this.filesService.open(principal, id);
     const encodedName = encodeURIComponent(meta.originalName);
+    const disposition = inline === '1' || inline === 'true' ? 'inline' : 'attachment';
 
     res.setHeader('Content-Type', meta.mime);
     res.setHeader('Content-Length', meta.sizeBytes);
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodedName}`);
+    res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodedName}`);
 
     stream.pipe(res);
   }

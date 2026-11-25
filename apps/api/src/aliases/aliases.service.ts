@@ -1,9 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AppError, ErrorCode, normalizeArabic } from '@oriachad/shared';
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
-import type { Database } from '../db/client';
-import { DB } from '../db/db.module';
-import { labelAliases } from '../db/schema/index';
+import { AuditService } from '../common/audit.service';
+import type { Executor } from '../db/client';
+import { UnitOfWork } from '../db/unit-of-work';
+import { AliasesRepository } from './aliases.repository';
 
 export interface CreateAliasInput {
   kind: string;
@@ -13,47 +13,35 @@ export interface CreateAliasInput {
 
 @Injectable()
 export class AliasesService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly repo: AliasesRepository,
+    private readonly audit: AuditService,
+  ) {}
 
-  /**
-   * Resolve a raw label against the adviser's own aliases first, then global aliases.
-   */
   async resolve(
     adviserId: number,
     kind: string,
     raw: string,
-    db: Database = this.db,
+    executor: Executor = this.repo.executor,
   ): Promise<string | null> {
-    const norm = normalizeArabic(raw);
-    const rows = await db
-      .select()
-      .from(labelAliases)
-      .where(
-        and(
-          eq(labelAliases.kind, kind),
-          eq(labelAliases.rawNormalized, norm),
-          or(eq(labelAliases.adviserId, adviserId), isNull(labelAliases.adviserId)),
-        ),
-      );
-
+    const rows = await this.repo.findMatchingAliases(
+      executor,
+      adviserId,
+      kind,
+      normalizeArabic(raw),
+    );
     const personal = rows.find((r) => r.adviserId === adviserId);
     if (personal) return personal.canonical;
-
     const global = rows.find((r) => r.adviserId === null);
-    if (global) return global.canonical;
-
-    return null;
+    return global ? global.canonical : null;
   }
 
-  /**
-   * Resolve multiple raw labels in a single query.
-   * Adviser-specific aliases take precedence over global ones.
-   */
   async resolveMany(
     adviserId: number,
     kind: string,
     raws: string[],
-    db: Database = this.db,
+    executor: Executor = this.repo.executor,
   ): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     if (raws.length === 0) return result;
@@ -66,19 +54,13 @@ export class AliasesService {
       normMap.set(norm, list);
     }
 
-    const uniqueNorms = Array.from(normMap.keys());
-    const rows = await db
-      .select()
-      .from(labelAliases)
-      .where(
-        and(
-          eq(labelAliases.kind, kind),
-          inArray(labelAliases.rawNormalized, uniqueNorms),
-          or(eq(labelAliases.adviserId, adviserId), isNull(labelAliases.adviserId)),
-        ),
-      );
+    const rows = await this.repo.findMatchingAliasesBatch(
+      executor,
+      adviserId,
+      kind,
+      Array.from(normMap.keys()),
+    );
 
-    // Group rows by rawNormalized
     const byNorm = new Map<string, typeof rows>();
     for (const row of rows) {
       const list = byNorm.get(row.rawNormalized) ?? [];
@@ -88,12 +70,11 @@ export class AliasesService {
 
     for (const [norm, rawList] of normMap.entries()) {
       const candidates = byNorm.get(norm) ?? [];
-      const personal = candidates.find((c) => c.adviserId === adviserId);
-      const chosen = personal ?? candidates.find((c) => c.adviserId === null);
+      const chosen =
+        candidates.find((c) => c.adviserId === adviserId) ??
+        candidates.find((c) => c.adviserId === null);
       if (chosen) {
-        for (const raw of rawList) {
-          result.set(raw, chosen.canonical);
-        }
+        for (const raw of rawList) result.set(raw, chosen.canonical);
       }
     }
 
@@ -102,19 +83,14 @@ export class AliasesService {
 
   async create(adviserId: number | null, input: CreateAliasInput) {
     const rawNormalized = normalizeArabic(input.raw);
-
     try {
-      const [row] = await this.db
-        .insert(labelAliases)
-        .values({
-          kind: input.kind,
-          rawNormalized,
-          canonical: input.canonical.trim(),
-          adviserId,
-        })
-        .returning();
-
-      if (!row) throw new Error('Alias insert failed');
+      const row = await this.repo.insert(this.repo.executor, {
+        kind: input.kind,
+        rawNormalized,
+        canonical: input.canonical.trim(),
+        adviserId,
+      });
+      if (!row) throw new AppError(ErrorCode.UNKNOWN);
       return row;
     } catch (err: unknown) {
       const errorObj = err as { code?: string; message?: string } | null;
@@ -129,85 +105,44 @@ export class AliasesService {
     }
   }
 
-  async list(adviserId: number, kind?: string) {
-    const conditions = [or(eq(labelAliases.adviserId, adviserId), isNull(labelAliases.adviserId))];
-    if (kind) {
-      conditions.push(eq(labelAliases.kind, kind));
-    }
-
-    return this.db
-      .select()
-      .from(labelAliases)
-      .where(and(...conditions))
-      .orderBy(desc(labelAliases.createdAt));
+  list(adviserId: number, kind?: string) {
+    return this.repo.listForAdviser(this.repo.executor, adviserId, kind);
   }
 
-  async listAdmin(kind?: string) {
-    const conditions = [];
-    if (kind) {
-      conditions.push(eq(labelAliases.kind, kind));
-    }
-    return this.db
-      .select()
-      .from(labelAliases)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(labelAliases.createdAt));
+  listAdmin(kind?: string) {
+    return this.repo.listAdmin(this.repo.executor, kind);
   }
 
   async delete(adviserId: number, id: number): Promise<void> {
-    const [target] = await this.db
-      .select()
-      .from(labelAliases)
-      .where(eq(labelAliases.id, id))
-      .limit(1);
-
-    if (!target || target.adviserId !== adviserId) {
-      throw new AppError(ErrorCode.NOT_FOUND);
-    }
-
-    await this.db.delete(labelAliases).where(eq(labelAliases.id, id));
+    const target = await this.repo.findById(this.repo.executor, id);
+    if (!target || target.adviserId !== adviserId) throw new AppError(ErrorCode.NOT_FOUND);
+    await this.repo.deleteById(this.repo.executor, id);
   }
 
-  /**
-   * Promote an adviser's alias to global (adviserId = null).
-   * Idempotent: updates existing global canonical or inserts if absent.
-   */
   async promote(id: number): Promise<void> {
-    const [source] = await this.db
-      .select()
-      .from(labelAliases)
-      .where(eq(labelAliases.id, id))
-      .limit(1);
+    await this.uow.execute(async (tx) => {
+      const source = await this.repo.findById(tx, id);
+      if (!source) throw new AppError(ErrorCode.NOT_FOUND);
 
-    if (!source) {
-      throw new AppError(ErrorCode.NOT_FOUND);
-    }
+      const existingGlobal = await this.repo.findGlobal(tx, source.kind, source.rawNormalized);
+      if (existingGlobal) {
+        await this.repo.updateCanonical(tx, existingGlobal.id, source.canonical);
+      } else {
+        await this.repo.insert(tx, {
+          kind: source.kind,
+          rawNormalized: source.rawNormalized,
+          canonical: source.canonical,
+          adviserId: null,
+        });
+      }
 
-    // Check if global already exists
-    const [existingGlobal] = await this.db
-      .select()
-      .from(labelAliases)
-      .where(
-        and(
-          eq(labelAliases.kind, source.kind),
-          eq(labelAliases.rawNormalized, source.rawNormalized),
-          isNull(labelAliases.adviserId),
-        ),
-      )
-      .limit(1);
-
-    if (existingGlobal) {
-      await this.db
-        .update(labelAliases)
-        .set({ canonical: source.canonical })
-        .where(eq(labelAliases.id, existingGlobal.id));
-    } else {
-      await this.db.insert(labelAliases).values({
-        kind: source.kind,
-        rawNormalized: source.rawNormalized,
-        canonical: source.canonical,
-        adviserId: null,
+      await this.audit.record(tx, {
+        actorUserId: null,
+        action: 'ALIAS_PROMOTED',
+        targetType: 'label_alias',
+        targetId: String(id),
+        meta: JSON.stringify({ kind: source.kind }),
       });
-    }
+    });
   }
 }

@@ -137,6 +137,7 @@ export const EMPTY_SELECTED_RESOURCE_IDS: SelectedResourceIds = {
 
 export const interviewCreateSchema = z.object({
   kind: interviewKindEnum.default('INDIVIDUAL'),
+  withParent: z.boolean().optional(),
   studentId: z.number().int().positive().nullable().optional(),
   groupId: z.number().int().positive().nullable().optional(),
   studentIds: z.array(z.number().int().positive()).optional(),
@@ -163,9 +164,11 @@ export type InterviewActivityLogItem = z.infer<typeof interviewActivityLogItemSc
 
 export const interviewUpdateSchema = z.object({
   kind: interviewKindEnum.optional(),
+  withParent: z.boolean().optional(),
   studentId: z.number().int().positive().nullable().optional(),
   groupId: z.number().int().positive().nullable().optional(),
   studentIds: z.array(z.number().int().positive()).optional(),
+  attendance: z.array(interviewAttendanceItemSchema).optional(),
   scheduledAt: z.string().datetime().nullable().optional(),
   diagnosisId: z.number().int().positive().nullable().optional(),
   diagnosisIds: z.array(z.number().int().positive()).optional(),
@@ -269,6 +272,20 @@ export interface InterviewView {
   updatedAt: string;
 }
 
+export interface InterviewStatusCounts {
+  all: number;
+  scheduled: number;
+  inProgress: number;
+  done: number;
+  cancelled: number;
+}
+
+export interface InterviewsPage {
+  items: InterviewView[];
+  total: number;
+  counts?: InterviewStatusCounts;
+}
+
 export type InterviewExport = Omit<InterviewView, 'confidentialNotes'>;
 
 
@@ -301,6 +318,14 @@ export const followUpCloseSchema = z.object({
 });
 export type FollowUpCloseInput = z.infer<typeof followUpCloseSchema>;
 
+export const followUpUpdateSchema = z.object({
+  diagnosisId: z.number().int().positive().nullable().optional(),
+  titleAr: z.string().trim().min(1).max(255).optional(),
+  description: z.string().trim().max(4000).nullable().optional(),
+  resourceUrl: z.string().url().nullable().optional(),
+});
+export type FollowUpUpdateInput = z.infer<typeof followUpUpdateSchema>;
+
 export type FollowUpStatus = 'OPEN' | 'RESOLVED' | 'REFERRED';
 
 export interface FollowUpRow {
@@ -313,6 +338,7 @@ export interface FollowUpRow {
   groupName: string | null;
   diagnosisId: number | null;
   diagnosisTitle: string | null;
+  diagnosisCategory?: string | null;
   titleAr: string;
   description: string | null;
   resourceUrl: string | null;
@@ -370,7 +396,7 @@ export interface GroupRow {
 
 export interface GroupView extends GroupRow {
   diagnosisId: number | null;
-  members: Array<{ studentId: number; fullName: string }>;
+  members: Array<{ studentId: number; fullName: string; classCode?: string | null }>;
   sessions: Array<{
     interviewId: number;
     number: number;

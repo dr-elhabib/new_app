@@ -244,4 +244,13 @@ describe('Admin Reference Card Edit Page', () => {
     await user.selectOptions(categorySelect, '2');
     expect(codeInput.value).toBe('TCES-003');
   });
+
+  it('renders الإدارة breadcrumb without a broken /admin link', async () => {
+    render(<CardEditorPage />);
+
+    expect(await screen.findByDisplayValue('بطاقة التوجيه المدرسي')).toBeInTheDocument();
+    expect(screen.getByText('الإدارة')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'الإدارة' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'البطاقات المرجعية' })).toHaveAttribute('href', '/admin/cards');
+  });
 });

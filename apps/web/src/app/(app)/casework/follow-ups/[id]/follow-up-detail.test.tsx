@@ -21,6 +21,8 @@ const mockFollowUp = {
   number: 1,
   studentId: 10,
   studentName: 'أمين بن يحيى',
+  diagnosisId: 5,
+  diagnosisTitle: 'صعوبة استيعاب',
   titleAr: 'المتابعة رقم 1',
   status: 'OPEN',
   openedOn: '2024-10-01',
@@ -58,6 +60,12 @@ describe('Follow-up Detail Record Page', () => {
       }
       if (url === '/follow-ups/1/close') {
         return { success: true };
+      }
+      if (url === '/follow-ups/1') {
+        return {
+          ...mockFollowUp,
+          titleAr: 'متابعة محدثة',
+        };
       }
       return {};
     });
@@ -106,6 +114,34 @@ describe('Follow-up Detail Record Page', () => {
         '/follow-ups/1/close',
         expect.objectContaining({
           method: 'POST',
+        }),
+      );
+    });
+  });
+
+  it('opens edit dialog and submits PATCH /follow-ups/:id', async () => {
+    const user = userEvent.setup();
+    render(<FollowUpDetailPage />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'المتابعة رقم 1' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'تعديل' }));
+
+    expect(screen.getByRole('heading', { name: 'تعديل المتابعة رقم 1' })).toBeInTheDocument();
+    const titleInput = screen.getByLabelText(/عنوان المتابعة/);
+    await user.clear(titleInput);
+    await user.type(titleInput, 'متابعة محدثة');
+
+    await user.click(screen.getByRole('button', { name: 'حفظ التعديلات' }));
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/follow-ups/1',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: expect.stringContaining('متابعة محدثة'),
         }),
       );
     });

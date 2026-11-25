@@ -50,6 +50,7 @@ export type CreateProgramItemInput = z.infer<typeof createProgramItemSchema>;
 export interface ProgramItemView {
   id: number;
   technicalCardId: number | null;
+  categoryCode: string | null;
   titleAr: string;
   classIds: number[];
   plannedStart: string;
@@ -59,6 +60,9 @@ export interface ProgramItemView {
   startedAt: string | null;
   doneAt: string | null;
   overdue: boolean;
+  isPermanent?: boolean;
+  runMonth?: number | null;
+  runWeek?: number | null;
   /** Steps done / total: the task's own steps once started, else the card's (done = 0).*/
   progress: { done: number; total: number };
 }
@@ -66,7 +70,14 @@ export interface ProgramItemView {
 export interface BuildProgramReport {
   created: number;
   skipped: number;
+  removed?: number;
 }
+
+export const buildYearProgramSchema = z.object({
+  cardIds: z.array(z.number().int().positive()).optional(),
+  removeCardIds: z.array(z.number().int().positive()).optional(),
+});
+export type BuildYearProgramInput = z.infer<typeof buildYearProgramSchema>;
 
 // --- Tasks (2.16) ---
 
@@ -132,6 +143,7 @@ export interface WeekSlotView {
   day: number;
   period: number;
   programItemId: number | null;
+  programItemStatus?: TaskStatus | null;
   classId: number | null;
   titleAr: string;
   note: string | null;
@@ -150,4 +162,9 @@ export interface WeekView {
 export interface AutoFillReport {
   placed: number;
   unplaced: Array<{ programItemId: number; titleAr: string }>;
+}
+
+export interface CopyWeekReport {
+  copied: number;
+  skipped: number;
 }

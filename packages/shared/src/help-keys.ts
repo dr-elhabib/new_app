@@ -41,6 +41,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/admin/diagnosis-resources': 'admin.diagnosis-resources',
   '/admin/diagnoses/[id]/rules': 'admin.diagnoses.rules',
   '/admin/help': 'admin.help',
+  '/admin/audit-log': 'admin.audit-log',
 };
 
 /** Pages without help: the placeholder and the print-layout demo. Print sub-pages are skipped by path. */

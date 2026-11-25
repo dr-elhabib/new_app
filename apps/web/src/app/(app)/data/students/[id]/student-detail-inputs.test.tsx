@@ -100,7 +100,7 @@ describe('Student Detail Inputs Integration (Odoo Primitives)', () => {
     expect(avatarImg).toHaveAttribute('src', 'data:image/png;base64,mockAvatar');
   });
 
-  it('renders OdooBooleanToggle and OdooMany2ManyTags in guidance tab and saves changes', async () => {
+  it('renders read-only health, special needs, and family status cards in guidance tab', async () => {
     const user = userEvent.setup();
     const { default: StudentDetailPage } = await import('./page');
 
@@ -116,31 +116,9 @@ describe('Student Detail Inputs Integration (Odoo Primitives)', () => {
     const guidanceTab = screen.getByRole('tab', { name: /المتابعة النفسية/ });
     await user.click(guidanceTab);
 
-    // Verify OdooBooleanToggle for orphan status
-    const orphanSwitch = screen.getByRole('switch', { name: /وضعية اليتم/ });
-    expect(orphanSwitch).toBeInTheDocument();
-    expect(orphanSwitch).toHaveAttribute('aria-checked', 'false');
-
-    // Toggle orphan status to true
-    await user.click(orphanSwitch);
-    expect(orphanSwitch).toHaveAttribute('aria-checked', 'true');
-
-    // Verify OdooMany2ManyTags tags are rendered
-    expect(screen.getByText('إعاقة سمعية')).toBeInTheDocument();
-    expect(screen.getByText('صعوبة حركة')).toBeInTheDocument();
-    expect(screen.getByText('حساسية')).toBeInTheDocument();
-    expect(screen.getByText('ربو')).toBeInTheDocument();
-
-    // Save changes
-    const saveBtn = screen.getByRole('button', { name: 'حفظ بيانات المتابعة' });
-    await user.click(saveBtn);
-
-    expect(apiFetchMock).toHaveBeenCalledWith(
-      '/students/42',
-      expect.objectContaining({
-        method: 'PATCH',
-        body: expect.stringContaining('"isOrphan":true'),
-      }),
-    );
+    expect(screen.getByText('إعاقة سمعية، صعوبة حركة')).toBeInTheDocument();
+    expect(screen.getByText('حساسية، ربو')).toBeInTheDocument();
+    expect(screen.getByText('غير يتيم')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'حفظ بيانات المتابعة' })).not.toBeInTheDocument();
   });
 });

@@ -189,6 +189,7 @@ export const interviews = pgTable(
       .$type<InterviewKind>()
       .notNull()
       .default('INDIVIDUAL'),
+    withParent: boolean('with_parent').notNull().default(false),
     studentId: integer('student_id').references(() => students.id, {
       onDelete: 'set null',
     }),

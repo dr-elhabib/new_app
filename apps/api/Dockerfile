@@ -5,7 +5,7 @@ WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm --filter @oriachad/api... build \
- && pnpm deploy --filter @oriachad/api --prod /out \
+ && pnpm deploy --filter @oriachad/api --prod --legacy /out \
  && cp -r apps/api/dist /out/dist \
  && cp -r apps/api/src/db/migrations /out/dist/db/migrations
 

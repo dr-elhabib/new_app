@@ -12,7 +12,7 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN pnpm install --frozen-lockfile \
  && pnpm --filter @oriachad/api... build \
  && pnpm --filter @oriachad/web... build \
- && pnpm deploy --filter @oriachad/api --prod /out/api \
+ && pnpm deploy --filter @oriachad/api --prod --legacy /out/api \
  && cp -r apps/api/dist /out/api/dist \
  && cp -r apps/api/src/db/migrations /out/api/dist/db/migrations
 

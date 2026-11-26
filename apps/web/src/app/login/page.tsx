@@ -3,7 +3,7 @@
 import { ErrorCode, errorMessageAr } from '@oriachad/shared';
 import { AlertCircle, Loader2, Mail } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useRef, useState } from 'react';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { PasswordInput } from '@/components/auth/password-input';
@@ -14,7 +14,6 @@ import { ApiClientError } from '@/lib/api';
 import { authService } from '@/services/auth.service';
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(
     params.get('expired') === '1' ? errorMessageAr(ErrorCode.SESSION_EXPIRED) : null,
@@ -37,7 +36,7 @@ function LoginForm() {
         password: String(form.get('password') ?? ''),
         rememberMe: form.get('rememberMe') === 'on',
       });
-      router.replace(session.user.status === 'ACTIVE' ? '/' : '/pending');
+      window.location.assign(session.user.status === 'ACTIVE' ? '/' : '/pending');
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : errorMessageAr(ErrorCode.UNKNOWN));
     } finally {

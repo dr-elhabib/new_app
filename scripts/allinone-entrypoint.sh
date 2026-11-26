@@ -10,8 +10,8 @@ PGDATA="${PGDATA:-/data/pgdata}"
 # unless the caller explicitly provided a localhost/127.0.0.1 URL.
 export DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}"
 
-mkdir -p "$PGDATA" /data/storage /run/postgresql
-chown -R postgres:postgres "$PGDATA" /run/postgresql
+mkdir -p "$PGDATA" /data/storage /data/logs /run/postgresql
+chown -R postgres:postgres "$PGDATA" /data/logs /run/postgresql
 
 FIRST_INIT=0
 if [ ! -s "$PGDATA/PG_VERSION" ]; then
@@ -19,7 +19,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
   su-exec postgres initdb -D "$PGDATA" --auth-local=trust --auth-host=scram-sha-256
 fi
 
-su-exec postgres pg_ctl -D "$PGDATA" -l /data/postgres.log -o "-k /run/postgresql -p 5432" start
+su-exec postgres pg_ctl -D "$PGDATA" -l /data/logs/postgres.log -o "-k /run/postgresql -p 5432" start
 
 until pg_isready -h 127.0.0.1 -p 5432 >/dev/null 2>&1; do
   sleep 0.5

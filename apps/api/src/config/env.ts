@@ -29,6 +29,7 @@ const envSchema = z
     JWT_REFRESH_SECRET: z.string().min(16),
     ACCESS_TOKEN_TTL: z.coerce.number().int().positive().default(900),
     REFRESH_TOKEN_TTL: z.coerce.number().int().positive().default(2_592_000),
+    COOKIE_SECURE: boolFromString.optional(),
 
     STORAGE_DIR: z.string().default('./storage'),
     MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(10_485_760),

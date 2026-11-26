@@ -8,10 +8,10 @@ export const SESSION_COOKIE = 'oa_s';
 
 const REFRESH_PATH = '/api/auth';
 
-type CookieEnv = Pick<Env, 'NODE_ENV' | 'ACCESS_TOKEN_TTL' | 'REFRESH_TOKEN_TTL'>;
+type CookieEnv = Pick<Env, 'NODE_ENV' | 'COOKIE_SECURE' | 'ACCESS_TOKEN_TTL' | 'REFRESH_TOKEN_TTL'>;
 
 function base(env: CookieEnv): CookieOptions {
-  return { httpOnly: true, secure: env.NODE_ENV === 'production' };
+  return { httpOnly: true, secure: env.COOKIE_SECURE ?? env.NODE_ENV === 'production' };
 }
 
 export function setSessionCookies(

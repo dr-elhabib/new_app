@@ -379,7 +379,7 @@ export function DiagnosisFormDialog({
             <span
               className={`size-5 rounded-full text-[11px] font-bold inline-flex items-center justify-center ${
                 activeTab === 'basic'
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-slate-100 text-slate-600'
               }`}
             >
@@ -403,7 +403,7 @@ export function DiagnosisFormDialog({
             <span
               className={`size-5 rounded-full text-[11px] font-bold inline-flex items-center justify-center ${
                 activeTab === 'resources'
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-slate-100 text-slate-600'
               }`}
             >
@@ -654,7 +654,7 @@ export function DiagnosisFormDialog({
               <button
                 type="submit"
                 disabled={saving || isMissingRequired}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-45 transition-colors shadow-xs"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-45 transition-colors shadow-xs"
               >
                 <Check className="size-3.5" aria-hidden="true" />
                 <span>

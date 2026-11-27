@@ -212,7 +212,7 @@ export default function AdminMembersPage() {
           <span
             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
               m.canEditPastYears
-                ? 'bg-slate-900 text-white border-slate-900'
+                ? 'bg-primary text-primary-foreground border-primary'
                 : 'bg-slate-100 text-slate-600 border-slate-200'
             }`}
           >

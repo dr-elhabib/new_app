@@ -53,7 +53,7 @@ export function YearProgramToolbar({
                 onClick={() => onCategoryChange(cat.code)}
                 className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors border ${
                   active
-                    ? 'bg-slate-900 text-white border-slate-900'
+                    ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground'
                 }`}
               >
@@ -71,7 +71,7 @@ export function YearProgramToolbar({
           onClick={onToggleGroupByTerm}
           className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
             groupByTerm
-              ? 'bg-slate-900 text-white border-slate-900'
+              ? 'bg-primary text-primary-foreground border-primary'
               : 'bg-background text-foreground border-border hover:bg-muted'
           }`}
         >
@@ -91,7 +91,7 @@ export function YearProgramToolbar({
             onClick={() => onViewChange('timeline')}
             className={`inline-flex h-9 items-center gap-1.5 px-3 font-medium transition-colors ${
               view === 'timeline'
-                ? 'bg-slate-900 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:bg-muted'
             }`}
           >
@@ -105,7 +105,7 @@ export function YearProgramToolbar({
             onClick={() => onViewChange('list')}
             className={`inline-flex h-9 items-center gap-1.5 px-3 font-medium transition-colors ${
               view === 'list'
-                ? 'bg-slate-900 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:bg-muted'
             }`}
           >

@@ -486,7 +486,7 @@ export default function CardEditorPage() {
               if (form) form.requestSubmit();
             }}
             disabled={saving}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground px-4 text-xs font-bold hover:bg-slate-800 transition-colors shadow-xs disabled:opacity-50"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary text-primary-foreground px-4 text-xs font-bold hover:bg-primary/90 transition-colors shadow-xs disabled:opacity-50"
           >
             <Check className="size-4" />
             <span>{saving ? 'جاري الحفظ…' : isNew ? 'إنشاء البطاقة' : 'حفظ التعديلات'}</span>
@@ -509,7 +509,7 @@ export default function CardEditorPage() {
       {/* Main 2-Column Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column (Sticky Live Preview & Progress Checklist) */}
-        <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-4 order-last lg:order-first">
+        <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-4 order-last">
           {/* Card 1: Live Preview */}
           <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground border-b border-border/60 pb-3">
@@ -681,27 +681,6 @@ export default function CardEditorPage() {
                 <span className="text-[10px] text-muted-foreground font-medium">اختياري</span>
               </div>
             </div>
-
-            <div className="pt-2 space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const form = document.getElementById('card-form') as HTMLFormElement | null;
-                  if (form) form.requestSubmit();
-                }}
-                disabled={saving}
-                className="w-full h-10 rounded-xl bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs disabled:opacity-50"
-              >
-                <Check className="size-4" />
-                <span>{saving ? 'جاري الحفظ…' : isNew ? 'إنشاء البطاقة' : 'حفظ التعديلات'}</span>
-              </button>
-              <Link
-                href="/admin/cards"
-                className="w-full h-9 rounded-xl border border-input text-foreground hover:bg-muted text-xs font-medium transition flex items-center justify-center"
-              >
-                إلغاء
-              </Link>
-            </div>
           </div>
         </div>
 
@@ -833,7 +812,7 @@ export default function CardEditorPage() {
                       onClick={() => setTimeType(TimeType.TEMPORARY)}
                       className={`h-8 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                         timeType === TimeType.TEMPORARY
-                          ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
@@ -845,7 +824,7 @@ export default function CardEditorPage() {
                       onClick={() => setTimeType(TimeType.PERMANENT)}
                       className={`h-8 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                         timeType === TimeType.PERMANENT
-                          ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
@@ -882,7 +861,7 @@ export default function CardEditorPage() {
                       }}
                       className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
                         audience === SchoolType.SECONDARY
-                          ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
@@ -896,7 +875,7 @@ export default function CardEditorPage() {
                       }}
                       className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
                         audience === SchoolType.MIDDLE
-                          ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
@@ -910,7 +889,7 @@ export default function CardEditorPage() {
                       }}
                       className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
                         audience === 'ALL'
-                          ? 'bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground shadow-xs'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
@@ -1080,7 +1059,7 @@ export default function CardEditorPage() {
                           <button
                             type="button"
                             onClick={addStep}
-                            className="px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 transition shadow-xs"
+                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold flex items-center gap-1.5 transition shadow-xs"
                           >
                             + إضافة الخطوة الأولى
                           </button>

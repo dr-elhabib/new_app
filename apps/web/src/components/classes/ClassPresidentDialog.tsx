@@ -243,7 +243,7 @@ export function ClassPresidentDialog({
             size="sm"
             disabled={loading || saving || students.length === 0}
             onClick={handleSave}
-            className="gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
+            className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <span>{saving ? 'جاري الحفظ…' : 'حفظ التعيين'}</span>
           </Button>

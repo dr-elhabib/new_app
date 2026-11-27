@@ -346,7 +346,7 @@ export default function EstablishmentSettingsPage() {
           type="button"
           onClick={() => saveButtonRef.current?.click()}
           disabled={savingProfile}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 transition-colors shrink-0"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-xs font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-50 transition-colors shrink-0"
         >
           <Save className="size-4" aria-hidden="true" />
           <span>{savingProfile ? 'جاري الحفظ…' : 'حفظ بيانات المؤسسة'}</span>
@@ -389,7 +389,7 @@ export default function EstablishmentSettingsPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="h-4 w-1 rounded-full bg-slate-900" aria-hidden="true" />
+                <span className="h-4 w-1 rounded-full bg-primary" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-foreground">البيانات الأساسية</h3>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
@@ -450,7 +450,7 @@ export default function EstablishmentSettingsPage() {
                       onClick={() => setRegime(opt.value)}
                       className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
                         active
-                          ? 'bg-slate-900 text-white shadow-xs'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
                       }`}
                     >
@@ -467,7 +467,7 @@ export default function EstablishmentSettingsPage() {
           {/* Contact & Address */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <span className="h-4 w-1 rounded-full bg-slate-900" aria-hidden="true" />
+              <span className="h-4 w-1 rounded-full bg-primary" aria-hidden="true" />
               <h3 className="text-sm font-bold text-foreground">بيانات الاتصال والعنوان</h3>
             </div>
 
@@ -524,7 +524,7 @@ export default function EstablishmentSettingsPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="h-4 w-1 rounded-full bg-slate-900" aria-hidden="true" />
+                <span className="h-4 w-1 rounded-full bg-primary" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-foreground">الشعار الرسمي للمطبوعات</h3>
               </div>
               <span className="text-[11px] text-muted-foreground">
@@ -618,7 +618,7 @@ export default function EstablishmentSettingsPage() {
             <button
               type="button"
               onClick={openCreateStaffModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               <UserPlus className="size-3.5" aria-hidden="true" />
               <span>+ إضافة موظف</span>
@@ -645,7 +645,7 @@ export default function EstablishmentSettingsPage() {
                 <button
                   type="button"
                   onClick={openCreateStaffModal}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
                 >
                   <UserPlus className="size-3.5" aria-hidden="true" />
                   <span>إضافة موظف</span>

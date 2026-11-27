@@ -15,7 +15,7 @@ export interface SwitchProps {
 }
 
 const onToneClasses: Record<NonNullable<SwitchProps['tone']>, string> = {
-  brand: 'bg-slate-900 border-slate-900 dark:bg-primary dark:border-primary',
+  brand: 'bg-primary border-primary',
   amber: 'bg-amber-500 border-amber-500 dark:bg-amber-500 dark:border-amber-500',
 };
 

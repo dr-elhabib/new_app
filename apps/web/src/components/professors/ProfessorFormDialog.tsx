@@ -209,7 +209,7 @@ export function ProfessorFormDialog({
   // Live identity banner matching StudentFormDialog
   const identityHeader = (
     <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-linear-to-b from-slate-50/80 to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900/60 dark:to-card">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white shadow-xs ring-2 ring-white dark:bg-primary dark:text-primary-foreground dark:ring-slate-800">
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-xs ring-2 ring-white dark:ring-slate-800">
         {previewInitials}
       </div>
       <div className="min-w-0 flex-1">

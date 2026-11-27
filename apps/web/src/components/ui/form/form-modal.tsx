@@ -132,7 +132,7 @@ export function FormModal({
               <Button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl px-5 text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-sm"
+                className="rounded-xl px-5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm"
               >
                 {submitting ? (
                   <>

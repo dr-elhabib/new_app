@@ -268,7 +268,7 @@ export function DiagnosisCatalogueTab({
     <button
       type="button"
       onClick={onCreate}
-      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
     >
       + تشخيص رسمي جديد
     </button>

@@ -83,7 +83,7 @@ export function SearchSelectionPills<T>({
                 className={cn(
                   'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   activeCategory === 'ASSIGNED'
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs dark:bg-primary dark:text-primary-foreground dark:border-primary'
+                    ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                     : 'bg-background text-muted-foreground border-input/80 hover:bg-muted/60 hover:text-foreground',
                 )}
               >
@@ -153,7 +153,7 @@ export function SearchSelectionPills<T>({
                     'group inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors shadow-xs select-none active:scale-[0.98]',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                     selected
-                      ? 'bg-slate-900 text-white border-slate-900 dark:bg-primary dark:text-primary-foreground dark:border-primary'
+                      ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-background text-foreground border-border hover:bg-muted/60 hover:border-border/80 dark:bg-card',
                     opt.disabled && 'opacity-50 cursor-not-allowed',
                   )}

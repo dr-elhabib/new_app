@@ -116,7 +116,7 @@ export default function ProfilePage() {
           type="button"
           onClick={() => void saveAccount()}
           disabled={savingAccount}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 transition-colors shrink-0"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-xs font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-50 transition-colors shrink-0"
         >
           <Save className="size-4" aria-hidden="true" />
           <span>{savingAccount ? 'جاري الحفظ…' : 'حفظ الملف الشخصي'}</span>

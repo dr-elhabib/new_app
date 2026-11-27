@@ -188,7 +188,7 @@ export function ClassBreakSlotsDialog({
             size="sm"
             disabled={loading || saving}
             onClick={handleSave}
-            className="gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
+            className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Save className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{saving ? 'جاري الحفظ…' : 'حفظ فترات الراحة'}</span>

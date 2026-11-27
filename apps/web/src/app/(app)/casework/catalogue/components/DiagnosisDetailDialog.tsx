@@ -1,228 +1,239 @@
 'use client';
 
-import { useState } from 'react';
-import { BookOpen, Plus } from 'lucide-react';
-import type { DiagnosisView, MergedSupportItem } from '@oriachad/shared';
-import { OdooGroup } from '@/components/odoo/layout';
+import {
+  ClipboardCheck,
+  Compass,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  Layers,
+  Stethoscope,
+  UserRound,
+  X,
+} from 'lucide-react';
+import type { DiagnosisView } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { supportsService } from '@/services/supports.service';
 
 export interface DiagnosisDetailDialogProps {
   diagnosis: DiagnosisView | null;
   onClose: () => void;
-  onAddSupport: () => void;
-  onSuggested: () => void;
-  onError?: (message: string) => void;
 }
 
-export function DiagnosisDetailDialog({
-  diagnosis,
-  onClose,
-  onAddSupport,
-  onSuggested,
-  onError,
-}: DiagnosisDetailDialogProps) {
-  const [suggestingId, setSuggestingId] = useState<number | null>(null);
+interface ResourceLinkItem {
+  id: number;
+  nameAr: string;
+  url?: string | null;
+}
 
-  const handleSuggest = async (supportId: number) => {
-    setSuggestingId(supportId);
-    try {
-      await supportsService.suggest(supportId);
-      onSuggested();
-    } catch (err: unknown) {
-      onError?.(err instanceof Error ? err.message : 'فشل إرسال المقترح.');
-    } finally {
-      setSuggestingId(null);
-    }
-  };
+export function DiagnosisDetailDialog({ diagnosis, onClose }: DiagnosisDetailDialogProps) {
+  const linkSections: {
+    title: string;
+    items: ResourceLinkItem[];
+    icon: React.ReactNode;
+    badgeClass: string;
+  }[] = diagnosis
+    ? [
+        {
+          title: 'دعامات التلميذ',
+          items: diagnosis.supportStudents ?? [],
+          icon: <GraduationCap className="size-4" aria-hidden="true" />,
+          badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+        },
+        {
+          title: 'دعامات المستشار',
+          items: diagnosis.supportCounselors ?? [],
+          icon: <UserRound className="size-4" aria-hidden="true" />,
+          badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        },
+      ]
+    : [];
+
+  const listSections: {
+    title: string;
+    items: { id: number; nameAr: string }[];
+    icon: React.ReactNode;
+    badgeClass: string;
+  }[] = diagnosis
+    ? [
+        {
+          title: 'الإجراءات المطلوبة',
+          items: diagnosis.requiredProcedures ?? [],
+          icon: <ClipboardCheck className="size-4" aria-hidden="true" />,
+          badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+        },
+        {
+          title: 'التوجيهات',
+          items: diagnosis.directionSheds ?? [],
+          icon: <Compass className="size-4" aria-hidden="true" />,
+          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        },
+      ]
+    : [];
+
+  const hasAnyResources =
+    linkSections.some((s) => s.items.length > 0) ||
+    listSections.some((s) => s.items.length > 0);
 
   return (
     <Dialog open={diagnosis !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-[95vw] sm:max-w-3xl p-0 overflow-hidden flex flex-col max-h-[90vh]">
+      <DialogContent className="max-w-[95vw] sm:max-w-3xl p-0 overflow-hidden flex flex-col max-h-[90vh] gap-0 text-start [&>button]:hidden">
         {diagnosis && (
           <>
-            <DialogHeader className="px-6 py-4 border-b border-border bg-muted/20 shrink-0">
-              <div className="pe-6 space-y-1.5">
-                <span className="inline-block text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
-                  {diagnosis.categoryAr}
-                </span>
-                <DialogTitle className="text-xl font-bold text-foreground">
-                  {diagnosis.titleAr}
-                </DialogTitle>
+            <DialogHeader className="px-6 py-4 border-b border-slate-100 bg-slate-50/80 flex-row items-start justify-between gap-4 space-y-0 shrink-0">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="size-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5">
+                  <Stethoscope className="size-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 space-y-1.5 text-start">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 font-semibold">
+                      {diagnosis.categoryAr}
+                    </span>
+                    <span className="inline-flex items-center text-[11px] font-mono px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500 tabular-nums">
+                      v{diagnosis.version}
+                    </span>
+                  </div>
+                  <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+                    {diagnosis.titleAr}
+                  </DialogTitle>
+                  <DialogDescription className="sr-only">
+                    تفاصيل التشخيص والموارد والدعامات الملحقة.
+                  </DialogDescription>
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="إغلاق"
+                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200/60 transition-colors shrink-0"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
             </DialogHeader>
 
-            <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1 min-h-0">
+            <div className="px-6 py-5 space-y-6 overflow-y-auto flex-1 min-h-0 bg-white">
               {diagnosis.descriptionAr && (
-                <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-muted-foreground">الوصف التشخيصي:</h4>
-                  <p className="text-sm bg-muted/40 p-3 rounded-xl leading-relaxed">
+                <section className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
+                  <h4 className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                    <FileText className="size-3.5 text-slate-400" aria-hidden="true" />
+                    <span>الوصف التشخيصي</span>
+                  </h4>
+                  <p className="text-sm leading-relaxed text-slate-700">
                     {diagnosis.descriptionAr}
                   </p>
-                </div>
+                </section>
               )}
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                    <BookOpen className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                    <span>أساليب وإجراءات الدعم التربوي المتاحة:</span>
+              {hasAnyResources ? (
+                <section className="space-y-3">
+                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span className="size-7 rounded-lg bg-slate-100 text-slate-700 inline-flex items-center justify-center">
+                      <Layers className="size-4" aria-hidden="true" />
+                    </span>
+                    <span>الموارد والدعامات الملحقة</span>
                   </h4>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={onAddSupport}
-                    className="h-8 text-xs gap-1 bg-primary/10 text-primary hover:bg-primary/20"
-                  >
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>إضافة دعم خاص بي</span>
-                  </Button>
-                </div>
 
-                {diagnosis.supports.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-3 text-center rounded-xl border border-dashed border-border">
-                    لا توجد أساليب دعم مسجلة لهذا التشخيص بعد.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {diagnosis.supports.map((sup: MergedSupportItem) => (
-                      <div
-                        key={sup.key}
-                        className={`p-3 rounded-xl border text-sm space-y-1 ${
-                          sup.origin === 'MINE'
-                            ? 'border-primary/40 bg-primary/5'
-                            : 'border-border bg-card'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-foreground">{sup.titleAr}</span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {sup.origin === 'MINE' ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary text-primary-foreground font-semibold">
-                                خاص بي
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {linkSections.map(
+                      (section) =>
+                        section.items.length > 0 && (
+                          <div
+                            key={section.title}
+                            className="rounded-xl border border-slate-200 bg-slate-50/40 p-3.5 space-y-2.5"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`size-7 rounded-lg border inline-flex items-center justify-center ${section.badgeClass}`}
+                              >
+                                {section.icon}
                               </span>
-                            ) : (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                                رسمي
-                              </span>
-                            )}
+                              <h5 className="text-xs font-bold text-slate-800">
+                                {section.title} ({section.items.length})
+                              </h5>
+                            </div>
 
-                            {sup.origin === 'MINE' && sup.id && (
-                              <>
-                                {sup.suggestionStatus === 'PENDING' ? (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-800 border border-amber-500/20">
-                                    قيد مراجعة الإدارة
+                            <div className="space-y-1.5">
+                              {section.items.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white text-xs"
+                                >
+                                  <span className="font-semibold text-slate-800 truncate">
+                                    {item.nameAr}
                                   </span>
-                                ) : sup.suggestionStatus === 'ACCEPTED' ? (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-800 border border-emerald-500/20">
-                                    معتمد رسمياً
-                                  </span>
-                                ) : sup.suggestionStatus === 'DECLINED' ? (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/10 text-destructive border border-destructive/20">
-                                    مرفوض
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={suggestingId === sup.id}
-                                    onClick={() => handleSuggest(sup.id!)}
-                                    className="text-[11px] text-primary hover:underline font-medium disabled:opacity-50"
-                                  >
-                                    {suggestingId === sup.id ? 'جاري الإرسال…' : 'اقتراح على الإدارة'}
-                                  </button>
-                                )}
-                              </>
-                            )}
+                                  {item.url && (
+                                    <a
+                                      href={item.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1 text-primary hover:underline font-semibold text-[11px] shrink-0"
+                                    >
+                                      <span>معاينة الوثيقة</span>
+                                      <ExternalLink className="size-3" aria-hidden="true" />
+                                    </a>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">{sup.bodyAr}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                        ),
+                    )}
 
-              {(diagnosis.supportStudents?.length ?? 0) > 0 && (
-                <OdooGroup title={`دعامات التلميذ (${diagnosis.supportStudents.length})`}>
-                  <div className="space-y-1.5 col-span-2">
-                    {diagnosis.supportStudents.map((ss) => (
-                      <div
-                        key={ss.id}
-                        className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card text-xs"
-                      >
-                        <span className="font-semibold text-foreground">{ss.nameAr}</span>
-                        {ss.url && (
-                          <a
-                            href={ss.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-primary hover:underline font-medium text-[11px]"
+                    {listSections.map(
+                      (section) =>
+                        section.items.length > 0 && (
+                          <div
+                            key={section.title}
+                            className="rounded-xl border border-slate-200 bg-slate-50/40 p-3.5 space-y-2.5"
                           >
-                            معاينة الوثيقة
-                          </a>
-                        )}
-                      </div>
-                    ))}
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`size-7 rounded-lg border inline-flex items-center justify-center ${section.badgeClass}`}
+                              >
+                                {section.icon}
+                              </span>
+                              <h5 className="text-xs font-bold text-slate-800">
+                                {section.title} ({section.items.length})
+                              </h5>
+                            </div>
+
+                            <ul className="space-y-1.5">
+                              {section.items.map((item) => (
+                                <li
+                                  key={item.id}
+                                  className="flex items-start gap-2 p-2 rounded-lg border border-slate-200/70 bg-white text-xs text-slate-700"
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="size-1.5 rounded-full bg-slate-400 mt-1.5 shrink-0"
+                                  />
+                                  <span className="leading-relaxed">{item.nameAr}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ),
+                    )}
                   </div>
-                </OdooGroup>
-              )}
-
-              {(diagnosis.supportCounselors?.length ?? 0) > 0 && (
-                <OdooGroup title={`دعامات المستشار (${diagnosis.supportCounselors.length})`}>
-                  <div className="space-y-1.5 col-span-2">
-                    {diagnosis.supportCounselors.map((sc) => (
-                      <div
-                        key={sc.id}
-                        className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card text-xs"
-                      >
-                        <span className="font-semibold text-foreground">{sc.nameAr}</span>
-                        {sc.url && (
-                          <a
-                            href={sc.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-primary hover:underline font-medium text-[11px]"
-                          >
-                            معاينة الوثيقة
-                          </a>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </OdooGroup>
-              )}
-
-              {(diagnosis.requiredProcedures?.length ?? 0) > 0 && (
-                <OdooGroup title={`الإجراءات المطلوبة (${diagnosis.requiredProcedures.length})`}>
-                  <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground col-span-2">
-                    {diagnosis.requiredProcedures.map((rp) => (
-                      <li key={rp.id}>{rp.nameAr}</li>
-                    ))}
-                  </ul>
-                </OdooGroup>
-              )}
-
-              {(diagnosis.directionSheds?.length ?? 0) > 0 && (
-                <OdooGroup title={`التوجيهات (${diagnosis.directionSheds.length})`}>
-                  <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground col-span-2">
-                    {diagnosis.directionSheds.map((ds) => (
-                      <li key={ds.id}>{ds.nameAr}</li>
-                    ))}
-                  </ul>
-                </OdooGroup>
+                </section>
+              ) : (
+                <div className="text-xs text-slate-500 py-6 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/40">
+                  لا توجد موارد أو دعامات ملحقة لهذا التشخيص حالياً.
+                </div>
               )}
             </div>
 
-            <DialogFooter className="mt-0 px-6 py-3.5 border-t border-border bg-muted/20 sm:justify-between items-center shrink-0">
-              <span className="text-xs font-mono text-muted-foreground">
+            <DialogFooter className="mt-0 px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 sm:justify-between items-center shrink-0">
+              <span className="text-xs font-mono text-slate-500 tabular-nums">
                 الإصدار: v{diagnosis.version}
               </span>
               <Button type="button" variant="outline" size="sm" onClick={onClose}>

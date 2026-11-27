@@ -450,7 +450,7 @@ export function MemberDetailModal({
                     </dl>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
                       <div
-                        className="h-full rounded-full bg-slate-900 transition-[width]"
+                        className="h-full rounded-full bg-primary transition-[width]"
                         style={{ width: `${subStats.progressPct}%` }}
                       />
                     </div>

@@ -29,7 +29,7 @@ export function YearProgramHeader({ year, onBuild }: YearProgramHeaderProps) {
         <button
           type="button"
           onClick={onBuild}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors shadow-xs"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
         >
           <Layers className="h-3.5 w-3.5" aria-hidden />
           <span>بناء من البطاقات</span>

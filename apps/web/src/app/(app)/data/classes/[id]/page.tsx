@@ -123,7 +123,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
           <div className="flex items-center gap-2">
             <Link
               href={`/data/students?classId=${cls.id}`}
-              className="inline-flex h-9 items-center justify-center rounded-xl bg-slate-900 text-white px-3.5 text-xs font-semibold hover:bg-slate-800 transition-colors gap-1.5 shadow-xs"
+              className="inline-flex h-9 items-center justify-center rounded-xl bg-primary text-primary-foreground px-3.5 text-xs font-semibold hover:bg-primary/90 transition-colors gap-1.5 shadow-xs"
             >
               <Users className="w-3.5 h-3.5" aria-hidden="true" />
               <span>عرض تلاميذ القسم ({cls.headcount})</span>
@@ -165,7 +165,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
       <div className="bg-card rounded-2xl border border-border shadow-xs p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs">
               <GraduationCap className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
@@ -297,7 +297,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
 
           {/* Head Teacher Highlight */}
           <div className="rounded-xl border border-border bg-muted/25 p-4 flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
+            <div className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shrink-0">
               {cls.headTeacher ? (
                 getInitials(cls.headTeacher.fullName)
               ) : (

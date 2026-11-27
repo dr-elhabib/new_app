@@ -16,7 +16,7 @@ export interface ToggleCardProps {
 }
 
 const onToneCard: Record<NonNullable<ToggleCardProps['tone']>, string> = {
-  brand: 'border-slate-900/40 bg-slate-900/[0.03] dark:border-primary/50 dark:bg-primary/10 shadow-xs',
+  brand: 'border-primary/40 bg-primary/[0.03] dark:border-primary/50 dark:bg-primary/10 shadow-xs',
   amber: 'border-amber-500/50 bg-amber-500/[0.05] dark:border-amber-500/40 dark:bg-amber-950/20 shadow-xs',
 };
 

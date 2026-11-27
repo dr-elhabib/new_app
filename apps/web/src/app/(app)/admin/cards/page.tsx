@@ -546,7 +546,7 @@ export default function AdminReferenceCardsPage() {
 
             <Link
               href="/admin/cards/new"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-primary dark:text-primary-foreground hover:bg-slate-800 text-xs font-bold transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-slate-800 text-xs font-bold transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="size-4" />
               <span>بطاقة مرجعية جديدة</span>
@@ -740,7 +740,7 @@ export default function AdminReferenceCardsPage() {
                             setPublishNote('');
                             setPublishReport(null);
                           }}
-                          className="px-3 py-1 rounded-lg bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold transition-colors"
+                          className="px-3 py-1 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold transition-colors"
                         >
                           نشر
                         </button>

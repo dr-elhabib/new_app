@@ -132,7 +132,7 @@ export function ResourceFormDialog({
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden text-start [&>button]:hidden">
         <DialogHeader className="px-6 py-4 border-b border-slate-100 bg-slate-50/80 flex-row items-center justify-between space-y-0 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="size-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <div className="size-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
               {isEditing ? (
                 <Pencil className="size-4" aria-hidden="true" />
               ) : (
@@ -247,7 +247,7 @@ export function ResourceFormDialog({
               <button
                 type="submit"
                 disabled={saving || !nameAr.trim()}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-45 transition-colors shadow-xs"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-45 transition-colors shadow-xs"
               >
                 <Check className="size-3.5" aria-hidden="true" />
                 <span>{saving ? 'جاري الحفظ…' : isEditing ? 'حفظ التعديلات' : 'إنشاء المورد'}</span>

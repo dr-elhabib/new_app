@@ -256,7 +256,7 @@ export default function AdminDiagnosesPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 transition-colors shadow-xs"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
           >
             <Plus className="size-4" aria-hidden="true" />
             <span>تشخيص رسمي جديد</span>

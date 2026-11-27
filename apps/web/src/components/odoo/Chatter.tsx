@@ -173,7 +173,7 @@ export function Chatter({
               className={cn(
                 'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors',
                 filterType === tab.id
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >

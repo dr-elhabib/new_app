@@ -138,7 +138,7 @@ export function GroupAttendanceTable({
             <span
               aria-hidden="true"
               className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                showInterviews ? 'bg-slate-900' : 'bg-slate-300'
+                showInterviews ? 'bg-primary' : 'bg-slate-300'
               }`}
             >
               <span
@@ -170,7 +170,7 @@ export function GroupAttendanceTable({
           <button
             type="button"
             onClick={onNewSession}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer shrink-0"
           >
             <Plus className="size-3.5" />
             <span>برمجة المقابلة الأولى</span>
@@ -185,7 +185,7 @@ export function GroupAttendanceTable({
           <button
             type="button"
             onClick={onEditMembers}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
           >
             <Plus className="size-3.5" />
             <span>إضافة تلاميذ</span>

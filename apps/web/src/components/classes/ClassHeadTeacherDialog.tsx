@@ -190,7 +190,7 @@ export function ClassHeadTeacherDialog({
               </p>
               <Link
                 href="/data/professors"
-                className="inline-flex h-9 items-center justify-center rounded-xl bg-slate-900 text-white px-4 text-xs font-semibold hover:bg-slate-800 transition-colors gap-1.5"
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-primary text-primary-foreground px-4 text-xs font-semibold hover:bg-primary/90 transition-colors gap-1.5"
               >
                 <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>الانتقال إلى صفحة الأساتذة</span>
@@ -283,7 +283,7 @@ export function ClassHeadTeacherDialog({
             size="sm"
             disabled={loading || saving || professors.length === 0}
             onClick={handleSave}
-            className="gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
+            className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <span>{saving ? 'جاري الحفظ…' : 'حفظ التعيين'}</span>
           </Button>

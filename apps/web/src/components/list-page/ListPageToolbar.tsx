@@ -123,7 +123,7 @@ export function ListPageToolbar({
                     'inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-150',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
                     active
-                      ? 'bg-[#1E293B] text-white shadow-xs'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
                       : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900',
                   )}
                 >
@@ -132,7 +132,7 @@ export function ListPageToolbar({
                     <span
                       className={cn(
                         'rounded-md px-1.5 py-0.2 text-[10px] tabular-nums',
-                        active ? 'bg-white/15 text-white' : 'bg-white text-slate-500',
+                        active ? 'bg-primary-foreground/15 text-primary-foreground' : 'bg-white text-slate-500',
                       )}
                     >
                       {tab.count}

@@ -241,7 +241,6 @@ describe('Reference Cards Editor & Publishing (2.12)', () => {
       titleAr: 'تشخيص صعوبة',
       descriptionAr: 'وصف',
       supports: [],
-      legalProcedures: [],
       directions: [],
     });
 

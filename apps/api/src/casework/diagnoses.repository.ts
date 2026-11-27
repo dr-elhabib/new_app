@@ -254,13 +254,12 @@ export class DiagnosesRepository {
 
     return {
       id: diag.id,
+      categoryId: diag.categoryId ?? null,
       categoryAr: diag.categoryAr,
       titleAr: diag.titleAr,
       descriptionAr: diag.descriptionAr,
       version: diag.version,
       supports: [...officialSupports, ...mineSupports],
-      legalProcedures: diag.legalProcedures ?? [],
-      directions: diag.directions ?? [],
       supportStudents: resources?.supportStudents ?? [],
       supportCounselors: resources?.supportCounselors ?? [],
       requiredProcedures: resources?.requiredProcedures ?? [],

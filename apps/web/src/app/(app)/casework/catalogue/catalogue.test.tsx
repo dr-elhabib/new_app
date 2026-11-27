@@ -27,8 +27,6 @@ const mockDiagnoses = [
     descriptionAr: 'صعوبة خاصة في القراءة',
     version: 1,
     supports: [],
-    legalProcedures: [],
-    directions: [],
     supportStudents: [
       { id: 10, nameAr: 'بطاقة القراءة للتلميذ', url: 'https://example.com/read.pdf' },
     ],

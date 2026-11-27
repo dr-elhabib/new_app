@@ -338,7 +338,6 @@ describe('Adviser Technical Cards (2.13, 2.14)', () => {
       titleAr: 'تشخيص صعوبة',
       descriptionAr: 'وصف',
       supports: [],
-      legalProcedures: [],
       directions: [],
     });
 
@@ -491,7 +490,6 @@ describe('Adviser Technical Cards (2.13, 2.14)', () => {
       titleAr: 'صعوبة الفهم القرائي',
       descriptionAr: 'وصف الصعوبة',
       supports: [],
-      legalProcedures: [],
       directions: [],
     });
 

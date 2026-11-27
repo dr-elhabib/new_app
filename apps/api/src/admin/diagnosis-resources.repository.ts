@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type AuthPrincipal,
+  type DiagnosisCategoryDto,
   type DirectionShedDto,
   type RequiredProcedureDto,
   type SupportCounselorDto,
@@ -12,6 +13,7 @@ import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import {
   diagnoses,
+  diagnosisCategories,
   diagnosisDirectionSheds,
   diagnosisRequiredProcedures,
   diagnosisSupportCounselors,
@@ -35,6 +37,60 @@ export class DiagnosisResourcesRepository {
 
   get executor(): Database {
     return this.db;
+  }
+
+  // ── Diagnosis Categories ──────────────────────────────────────────
+
+  async listDiagnosisCategories(
+    executor: Executor = this.db,
+    q?: string,
+  ): Promise<DiagnosisCategoryDto[]> {
+    const conditions = [isNull(diagnosisCategories.archivedAt)];
+    if (q?.trim()) {
+      const qTerm = `%${q.trim()}%`;
+      conditions.push(ilike(diagnosisCategories.nameAr, qTerm));
+    }
+    const rows = await executor
+      .select()
+      .from(diagnosisCategories)
+      .where(and(...conditions))
+      .orderBy(diagnosisCategories.nameAr);
+    return rows.map(toDiagnosisCategoryDto);
+  }
+
+  async findDiagnosisCategoryById(executor: Executor = this.db, id: number) {
+    const [row] = await executor
+      .select()
+      .from(diagnosisCategories)
+      .where(and(eq(diagnosisCategories.id, id), isNull(diagnosisCategories.archivedAt)));
+    return row ?? null;
+  }
+
+  async insertDiagnosisCategory(
+    executor: Executor = this.db,
+    values: typeof diagnosisCategories.$inferInsert,
+  ): Promise<DiagnosisCategoryDto> {
+    const [created] = await executor.insert(diagnosisCategories).values(values).returning();
+    return toDiagnosisCategoryDto(created!);
+  }
+
+  async updateDiagnosisCategory(
+    executor: Executor = this.db,
+    id: number,
+    values: Partial<typeof diagnosisCategories.$inferInsert>,
+  ): Promise<DiagnosisCategoryDto> {
+    const [updated] = await executor
+      .update(diagnosisCategories)
+      .set(values)
+      .where(eq(diagnosisCategories.id, id))
+      .returning();
+    if (values.nameAr) {
+      await executor
+        .update(diagnoses)
+        .set({ categoryAr: values.nameAr })
+        .where(eq(diagnoses.categoryId, id));
+    }
+    return toDiagnosisCategoryDto(updated!);
   }
 
   // ── Support Students ──────────────────────────────────────────────
@@ -447,5 +503,13 @@ function toDirectionShedDto(r: typeof directionSheds.$inferSelect): DirectionShe
     axesTitle: r.axesTitle ?? null,
     axes: (r.axes as string[]) ?? [],
     tip: r.tip ?? null,
+  };
+}
+
+function toDiagnosisCategoryDto(r: typeof diagnosisCategories.$inferSelect): DiagnosisCategoryDto {
+  return {
+    id: r.id,
+    nameAr: r.nameAr,
+    description: r.description ?? null,
   };
 }

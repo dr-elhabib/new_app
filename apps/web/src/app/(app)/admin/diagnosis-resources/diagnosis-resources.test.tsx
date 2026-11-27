@@ -31,6 +31,9 @@ const mockRequiredProcedures = [
 const mockDirectionSheds = [
   { id: 4, nameAr: 'فحص الأرطفونيا (تقويم النطق)' },
 ];
+const mockDiagnosisCategories = [
+  { id: 5, nameAr: 'صعوبات التعلم', description: 'فئة صعوبات التعلم' },
+];
 
 describe('Admin Diagnosis Resources Page', () => {
   beforeEach(() => {
@@ -40,6 +43,7 @@ describe('Admin Diagnosis Resources Page', () => {
       if (url === '/admin/support-counselors') return mockSupportCounselors;
       if (url === '/admin/required-procedures') return mockRequiredProcedures;
       if (url === '/admin/direction-sheds') return mockDirectionSheds;
+      if (url === '/admin/diagnosis-categories') return mockDiagnosisCategories;
       if (url.includes('/archive')) return { success: true };
       return {};
     });
@@ -53,6 +57,7 @@ describe('Admin Diagnosis Resources Page', () => {
     expect(screen.getAllByText(/دعامات المستشار/)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/الإجراءات المطلوبة/)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/التوجيهات/)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/فئات التشخيص/)[0]).toBeInTheDocument();
 
     expect(await screen.findByText('بطاقة التنظيم الذاتي للتلميذ')).toBeInTheDocument();
   });
@@ -62,9 +67,12 @@ describe('Admin Diagnosis Resources Page', () => {
     render(<AdminDiagnosisResourcesPage />);
 
     await screen.findByText('بطاقة التنظيم الذاتي للتلميذ');
-    const archiveBtn = screen.getAllByTitle('أرشفة')[0];
-    expect(archiveBtn).toBeDefined();
-    await user.click(archiveBtn!);
+    const moreBtn = screen.getAllByRole('button', { name: 'خيارات إضافية' })[0];
+    expect(moreBtn).toBeDefined();
+    await user.click(moreBtn!);
+
+    const archiveBtn = await screen.findByText('أرشفة');
+    await user.click(archiveBtn);
 
     expect(screen.getByText('هل أنت متأكد من رغبتك في أرشفة هذا المورد؟')).toBeInTheDocument();
     const confirmBtn = screen.getByRole('button', { name: 'تأكيد الأرشفة' });

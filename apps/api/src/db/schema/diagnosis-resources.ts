@@ -83,6 +83,14 @@ export const directionSheds = pgTable('direction_sheds', {
   ...timestamps,
 });
 
+export const diagnosisCategories = pgTable('diagnosis_categories', {
+  id: serial('id').primaryKey(),
+  nameAr: varchar('name_ar', { length: 100 }).notNull(),
+  description: text('description'),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  ...timestamps,
+});
+
 // ── Join tables (many-to-many with diagnoses) ───────────────────────
 
 export const diagnosisSupportStudents = pgTable(

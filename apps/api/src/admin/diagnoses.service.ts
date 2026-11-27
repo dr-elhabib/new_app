@@ -17,6 +17,7 @@ import {
 import type { Database } from '../db/client';
 import { UnitOfWork } from '../db/unit-of-work';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DiagnosisResourcesRepository } from './diagnosis-resources.repository';
 import { DiagnosisResourcesService } from './diagnosis-resources.service';
 
 @Injectable()
@@ -26,6 +27,7 @@ export class AdminDiagnosesService {
     private readonly diagnosesRepo: DiagnosesRepository,
     private readonly notifications: NotificationsService,
     private readonly resourcesService: DiagnosisResourcesService,
+    private readonly resourcesRepo: DiagnosisResourcesRepository,
   ) {}
 
   async list(filters?: DiagnosisListFilters): Promise<DiagnosisView[]> {
@@ -44,13 +46,21 @@ export class AdminDiagnosesService {
 
   async create(input: CreateDiagnosisInput, actorUserId?: number): Promise<DiagnosisView> {
     const created = await this.uow.execute(async (tx) => {
+      let categoryId = input.categoryId ?? null;
+      let categoryAr = input.categoryAr;
+      if (categoryId !== null) {
+        const cat = await this.resourcesRepo.findDiagnosisCategoryById(tx, categoryId);
+        if (!cat) throw new AppError(ErrorCode.NOT_FOUND);
+        categoryId = cat.id;
+        categoryAr = cat.nameAr;
+      }
+
       const row = await this.diagnosesRepo.insertDiagnosis(tx, {
-        categoryAr: input.categoryAr,
+        categoryId,
+        categoryAr,
         titleAr: input.titleAr,
         descriptionAr: input.descriptionAr ?? null,
         supports: input.supports ?? [],
-        legalProcedures: input.legalProcedures ?? [],
-        directions: input.directions ?? [],
         version: 1,
       });
 
@@ -77,15 +87,27 @@ export class AdminDiagnosesService {
       const existing = await this.diagnosesRepo.findDiagnosisById(tx, id);
       if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
 
+      let categoryId = existing.categoryId ?? null;
+      let categoryAr = input.categoryAr ?? existing.categoryAr;
+      if (input.categoryId !== undefined) {
+        if (input.categoryId === null) {
+          categoryId = null;
+        } else {
+          const cat = await this.resourcesRepo.findDiagnosisCategoryById(tx, input.categoryId);
+          if (!cat) throw new AppError(ErrorCode.NOT_FOUND);
+          categoryId = cat.id;
+          categoryAr = cat.nameAr;
+        }
+      }
+
       const newVersion = existing.version + 1;
       const row = await this.diagnosesRepo.updateDiagnosis(tx, id, {
-        categoryAr: input.categoryAr ?? existing.categoryAr,
+        categoryId,
+        categoryAr,
         titleAr: input.titleAr ?? existing.titleAr,
         descriptionAr:
           input.descriptionAr !== undefined ? input.descriptionAr : existing.descriptionAr,
         supports: input.supports ?? existing.supports,
-        legalProcedures: input.legalProcedures ?? existing.legalProcedures,
-        directions: input.directions ?? existing.directions,
         version: newVersion,
         updatedAt: new Date(),
       });

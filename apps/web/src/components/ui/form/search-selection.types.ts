@@ -52,6 +52,8 @@ export interface SearchSelectionProps<T = unknown, M extends SearchSelectionMode
   clearable?: boolean;
   debounceMs?: number;
   maxDropdownHeight?: string;
+  dropdownPlacement?: 'auto' | 'top' | 'bottom';
+  hideTags?: boolean;
   maxVisibleTags?: number;
   className?: string;
   categories?: Array<SearchSelectionCategory<T>>;

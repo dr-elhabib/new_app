@@ -46,6 +46,8 @@ export function SearchSelection<T = unknown, M extends SearchSelectionMode = 'si
   clearable = true,
   debounceMs = 280,
   maxDropdownHeight = 'max-h-60',
+  dropdownPlacement = 'auto',
+  hideTags = false,
   maxVisibleTags = 3,
   className,
   categories,
@@ -109,6 +111,8 @@ export function SearchSelection<T = unknown, M extends SearchSelectionMode = 'si
       readOnly={readOnly}
       clearable={clearable}
       maxDropdownHeight={maxDropdownHeight}
+      dropdownPlacement={dropdownPlacement}
+      hideTags={hideTags}
       className={className}
       categories={categories}
       renderOption={renderOption}

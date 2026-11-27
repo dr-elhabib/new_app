@@ -1,13 +1,16 @@
 import type {
+  CreateDiagnosisCategoryInput,
   CreateDirectionShedInput,
   CreateRequiredProcedureInput,
   CreateSupportCounselorInput,
   CreateSupportStudentInput,
+  DiagnosisCategoryDto,
   DiagnosisResourceIdsInput,
   DirectionShedDto,
   RequiredProcedureDto,
   SupportCounselorDto,
   SupportStudentDto,
+  UpdateDiagnosisCategoryInput,
   UpdateDirectionShedInput,
   UpdateRequiredProcedureInput,
   UpdateSupportCounselorInput,
@@ -140,4 +143,25 @@ export const diagnosisResourcesService = {
       method: 'PUT',
       body: JSON.stringify(input),
     }),
+
+  // ── Diagnosis Categories CRUD ─────────────────────────────────────
+  listCategories: (q?: string) =>
+    apiFetch<DiagnosisCategoryDto[]>(
+      `/admin/diagnosis-categories${q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`,
+    ),
+
+  createCategory: (input: CreateDiagnosisCategoryInput) =>
+    apiFetch<DiagnosisCategoryDto>('/admin/diagnosis-categories', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateCategory: (id: number, input: UpdateDiagnosisCategoryInput) =>
+    apiFetch<DiagnosisCategoryDto>(`/admin/diagnosis-categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+
+  archiveCategory: (id: number) =>
+    apiFetch<void>(`/admin/diagnosis-categories/${id}/archive`, { method: 'POST' }),
 };

@@ -42,8 +42,6 @@ describe('Diagnosis Catalogue & Private Supports (2.21)', () => {
           bodyAr: 'استخدام خط كبير ومسافات واضحة',
         },
       ],
-      legalProcedures: ['إشعار ولي الأمر', 'تقرير المتابعة'],
-      directions: ['توجيه نحو الأرطفوني'],
     });
     expect(diagRes.status).toBe(201);
     const diagId = diagRes.body.id;

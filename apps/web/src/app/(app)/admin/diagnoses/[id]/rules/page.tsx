@@ -1,437 +1,432 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
-  type AnalysisRuleInput,
+  Archive,
+  ArrowRight,
+  ChevronDown,
+  Filter,
+  GitBranch,
+  GraduationCap,
+  Pencil,
+  Plus,
+  RotateCcw,
+  UserRound,
+  Users,
+} from 'lucide-react';
+import {
   type AnalysisRuleView,
-  type Condition,
   type DiagnosisView,
   RULE_TARGET_AR,
   type RuleTarget,
 } from '@oriachad/shared';
-import { ConditionEditor } from '@/components/analyses/ConditionEditor';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
+import {
+  ListPage,
+  type ListPageAlertMessage,
+  type ListPageColumn,
+} from '@/components/list-page';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { toast } from '@/components/ui/use-toast';
 import { adminDiagnosesService } from '@/services/admin-diagnoses.service';
 import { analysisRulesService } from '@/services/analysis-rules.service';
+import {
+  RULE_ANALYSES,
+  RULE_SCHOOL_TYPES,
+  RuleFormDialog,
+} from './components/RuleFormDialog';
 
-const ANALYSES = [{ value: 'PAST_SCHOOLING', label: 'الماضي الدراسي' }];
-const SCHOOL_TYPES = [
-  { value: 'ALL', label: 'كل الأطوار' },
-  { value: 'MIDDLE', label: 'المتوسط' },
-  { value: 'SECONDARY', label: 'الثانوي' },
-] as const;
-
-const emptyDraft = (diagnosisId: number): AnalysisRuleInput => ({
-  analysis: 'PAST_SCHOOLING',
-  schoolType: 'ALL',
-  target: 'STUDENT',
-  combine: 'OR',
-  conditions: [
-    {
-      metric: { kind: 'SUBJECT_AVERAGE', subject: 'MATH' },
-      min: { value: 10, inclusive: false },
-      max: { value: 14, inclusive: true },
-    },
-  ],
-  diagnosisId,
-  proposeGroup: true,
-});
+const PAGE_SIZE = 20;
 
 /** "متى يُقترح هذا التشخيص": the analysis rules that lead to one diagnosis (2.26). */
 export default function DiagnosisRulesPage() {
   const { id } = useParams<{ id: string }>();
   const diagnosisId = Number(id);
+
   const [diagnosis, setDiagnosis] = useState<DiagnosisView | null>(null);
   const [rules, setRules] = useState<AnalysisRuleView[]>([]);
   const [subjects, setSubjects] = useState<Array<{ code: string; nameAr: string }>>([]);
-  const [draft, setDraft] = useState<AnalysisRuleInput | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [preview, setPreview] = useState('');
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [archiveRuleId, setArchiveRuleId] = useState<number | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [targetFilter, setTargetFilter] = useState<string>('ALL');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [alertMsg, setAlertMsg] = useState<ListPageAlertMessage | null>(null);
 
-  const load = useCallback(() => {
-    // The diagnosis only titles the page; the rules list below still loads without it.
+  // Filters & pagination
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [targetFilter, setTargetFilter] = useState<string>('ALL');
+  const [page, setPage] = useState(1);
+
+  // Modal & archive state
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState<AnalysisRuleView | null>(null);
+  const [archiveRuleId, setArchiveRuleId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadRules = useCallback(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+
+    analysisRulesService
+      .list({ diagnosisId, target: targetFilter, q: debouncedSearch })
+      .then((list) => {
+        if (!cancelled) setRules(list);
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        const text = e instanceof Error ? e.message : 'فشل التحميل.';
+        setLoadError(text);
+        setAlertMsg({ type: 'err', text });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [diagnosisId, targetFilter, debouncedSearch]);
+
+  useEffect(() => {
+    return loadRules();
+  }, [loadRules]);
+
+  useEffect(() => {
     adminDiagnosesService
       .get(diagnosisId)
       .then(setDiagnosis)
       .catch(() => undefined);
 
     analysisRulesService
-      .list({ diagnosisId, target: targetFilter, q: searchQuery })
-      .then(setRules)
-      .catch((e: unknown) =>
-        setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
-      );
-  }, [diagnosisId, targetFilter, searchQuery]);
-
-  useEffect(() => {
-    load();
-    analysisRulesService
       .subjects()
       .then(setSubjects)
       .catch(() => undefined);
-  }, [load]);
-
-  // Live text form of the draft, from the server's formatter.
-  useEffect(() => {
-    if (!draft) return;
-    const timer = setTimeout(() => {
-      analysisRulesService
-        .preview(draft)
-        .then((r) => setPreview(r.textAr))
-        .catch(() => setPreview('شرط غير صالح: تحقق من الحدود.'));
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [draft]);
-
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draft) return;
-    try {
-      if (editingId) {
-        await analysisRulesService.update(editingId, draft);
-      } else {
-        await analysisRulesService.create(draft);
-      }
-      setDraft(null);
-      setEditingId(null);
-      setMsg({ type: 'ok', text: 'حُفظ الشرط.' });
-      load();
-    } catch (err: unknown) {
-      setMsg({ type: 'err', text: err instanceof Error ? err.message : 'تعذّر الحفظ.' });
-    }
-  };
-
-  const edit = (r: AnalysisRuleView) => {
-    setEditingId(r.id);
-    setDraft({
-      analysis: r.analysis,
-      schoolType: r.schoolType,
-      target: r.target,
-      combine: r.combine,
-      conditions: r.conditions,
-      diagnosisId: r.diagnosisId,
-      proposeGroup: r.proposeGroup,
-    });
-  };
+  }, [diagnosisId]);
 
   const handleArchive = async () => {
     if (archiveRuleId === null) return;
     try {
       await analysisRulesService.archive(archiveRuleId);
       setArchiveRuleId(null);
-      setMsg({ type: 'ok', text: 'تمت أرشفة الشرط بنجاح.' });
-      load();
+      toast({ title: 'تمت أرشفة الشرط بنجاح.' });
+      loadRules();
     } catch (err: unknown) {
-      setMsg({ type: 'err', text: err instanceof Error ? err.message : 'فشلت الأرشفة.' });
+      toast({
+        title: err instanceof Error ? err.message : 'فشلت الأرشفة.',
+        variant: 'destructive',
+      });
     }
   };
 
-  const filterOptions = [
-    { id: 'STUDENT', label: 'تلميذ فردي', active: targetFilter === 'STUDENT' },
-    { id: 'CLASS', label: 'قسم كامل', active: targetFilter === 'CLASS' },
-    { id: 'LEVEL', label: 'مستوى دراسي', active: targetFilter === 'LEVEL' },
-  ];
-
-  const activeFilters = [
-    ...(targetFilter !== 'ALL'
-      ? [{ id: targetFilter, label: RULE_TARGET_AR[targetFilter as RuleTarget] ?? targetFilter }]
-      : []),
-  ];
-
-  const handleFilterToggle = (id: string) => {
-    setTargetFilter(targetFilter === id ? 'ALL' : id);
+  const openCreate = () => {
+    setEditingRule(null);
+    setDialogOpen(true);
   };
 
-  const handleFilterRemove = () => {
+  const openEdit = (rule: AnalysisRuleView) => {
+    setEditingRule(rule);
+    setDialogOpen(true);
+  };
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setDebouncedSearch('');
     setTargetFilter('ALL');
+    setPage(1);
   };
 
-  const filteredRules = rules;
+  const hasActiveFilters = Boolean(targetFilter !== 'ALL' || searchQuery.trim());
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(rules.length / PAGE_SIZE)));
+  const pagedRules = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return rules.slice(start, start + PAGE_SIZE);
+  }, [rules, safePage]);
+
+  const counts = useMemo(
+    () => ({
+      total: rules.length,
+      student: rules.filter((r) => r.target === 'STUDENT').length,
+      classCount: rules.filter((r) => r.target === 'CLASS').length,
+      level: rules.filter((r) => r.target === 'LEVEL').length,
+    }),
+    [rules],
+  );
+
+  const columns: ListPageColumn<AnalysisRuleView>[] = [
+    {
+      key: 'textAr',
+      label: 'الشرط التحليلي',
+      render: (r) => (
+        <span className="font-mono text-xs sm:text-sm text-slate-900 font-semibold block" dir="rtl">
+          {r.textAr}
+        </span>
+      ),
+    },
+    {
+      key: 'analysis',
+      label: 'التحليل',
+      render: (r) => (
+        <span className="text-xs font-medium text-slate-700">
+          {RULE_ANALYSES.find((a) => a.value === r.analysis)?.label ?? r.analysis}
+        </span>
+      ),
+    },
+    {
+      key: 'target',
+      label: 'يُطبّق على',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (r) => (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+          {RULE_TARGET_AR[r.target]}
+        </span>
+      ),
+    },
+    {
+      key: 'schoolType',
+      label: 'الطور الدراسي',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (r) => (
+        <span className="text-xs text-slate-600">
+          {RULE_SCHOOL_TYPES.find((s) => s.value === r.schoolType)?.label ?? r.schoolType}
+        </span>
+      ),
+    },
+    {
+      key: 'proposeGroup',
+      label: 'اقتراح فوج',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (r) =>
+        r.proposeGroup ? (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-xs font-semibold">
+            يقترح فوجاً
+          </span>
+        ) : (
+          <span className="text-slate-400 text-xs">—</span>
+        ),
+    },
+    {
+      key: 'actions',
+      label: 'الإجراءات',
+      headerClassName: 'text-center w-36',
+      cellClassName: 'text-center whitespace-nowrap',
+      render: (r) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'تعديل',
+            icon: <Pencil className="size-3 text-slate-400" />,
+            onClick: () => openEdit(r),
+          }}
+          menuItems={[
+            {
+              label: 'أرشفة',
+              variant: 'danger',
+              icon: <Archive className="size-3.5" />,
+              onClick: () => setArchiveRuleId(r.id),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
+
+  const targetSelect = (
+    <div className="relative">
+      <Filter
+        aria-hidden="true"
+        className="absolute start-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 pointer-events-none"
+      />
+      <select
+        value={targetFilter}
+        onChange={(e) => {
+          setPage(1);
+          setTargetFilter(e.target.value);
+        }}
+        aria-label="تصفية حسب الفئة المستهدفة"
+        className="appearance-none h-9 rounded-xl border border-slate-200 bg-white ps-8 pe-8 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400 transition-colors"
+      >
+        <option value="ALL">جميع المستهدفين</option>
+        {(Object.entries(RULE_TARGET_AR) as Array<[RuleTarget, string]>).map(
+          ([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ),
+        )}
+      </select>
+      <ChevronDown
+        aria-hidden="true"
+        className="absolute end-2.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 pointer-events-none"
+      />
+    </div>
+  );
 
   return (
-    <div className="space-y-4">
-      <ControlPanel
-        title={diagnosis ? `شروط اقتراح: ${diagnosis.titleAr}` : 'شروط اقتراح التشخيص'}
-        subtitle="تعريف القواعد الحسابية والتحليلية التي تقترح هذا التشخيص للتلاميذ والأفواج آلياً."
+    <ListPage>
+      <ListPage.Header
         breadcrumbs={[
           { label: 'الإدارة', href: '/admin' },
           { label: 'دليل التشخيصات', href: '/admin/diagnoses' },
           { label: diagnosis ? diagnosis.titleAr : 'التشخيص' },
           { label: 'شروط الاقتراح' },
         ]}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="بحث في شروط الاقتراح..."
-        filterOptions={filterOptions}
-        onFilterToggle={handleFilterToggle}
-        activeFilters={activeFilters}
-        onFilterRemove={handleFilterRemove}
-        primaryAction={{
-          label: '+ شرط جديد',
-          onClick: () => {
-            setEditingId(null);
-            setDraft(emptyDraft(diagnosisId));
-          },
-        }}
-        secondaryActions={
-          <Link
-            href="/admin/diagnoses"
-            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
-          >
-            العودة للتشخيصات
-          </Link>
+        title={
+          diagnosis
+            ? `شروط اقتراح: ${diagnosis.titleAr}`
+            : 'شروط اقتراح التشخيص'
+        }
+        subtitle="تعريف القواعد الحسابية والتحليلية التي تقترح هذا التشخيص للتلاميذ والأفواج آلياً."
+        actions={
+          <>
+            <Link
+              href="/admin/diagnoses"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+              <span>العودة للتشخيصات</span>
+            </Link>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 transition-colors shadow-xs"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span>شرط جديد</span>
+            </button>
+          </>
         }
       />
 
-      {msg && (
-        <div
-          role="alert"
-          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
-            msg.type === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)} className="font-bold">
-            ×
-          </button>
-        </div>
-      )}
+      <ListPage.Alert message={alertMsg} onDismiss={() => setAlertMsg(null)} />
 
-      {/* Rules List Container */}
-      <div className="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-3">
-        <div className="border-b border-border pb-3">
-          <h2 className="text-base font-bold text-foreground">
-            الشروط والقواعد المؤدية إلى اقتراح هذا التشخيص
-          </h2>
-          {diagnosis && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              التشخيص المرتبط: {diagnosis.categoryAr} — {diagnosis.titleAr}
-            </p>
-          )}
-        </div>
+      <ListPage.KpiRow>
+        <ListPage.KpiCard
+          label="إجمالي الشروط"
+          value={counts.total}
+          icon={<GitBranch className="size-4" />}
+          tone="slate"
+          active={targetFilter === 'ALL'}
+          onClick={() => {
+            setPage(1);
+            setTargetFilter('ALL');
+          }}
+        />
+        <ListPage.KpiCard
+          label="شروط التلميذ الفردي"
+          value={counts.student}
+          icon={<UserRound className="size-4" />}
+          tone="sky"
+          active={targetFilter === 'STUDENT'}
+          onClick={() => {
+            setPage(1);
+            setTargetFilter((p) => (p === 'STUDENT' ? 'ALL' : 'STUDENT'));
+          }}
+        />
+        <ListPage.KpiCard
+          label="شروط القسم"
+          value={counts.classCount}
+          icon={<Users className="size-4" />}
+          tone="emerald"
+          active={targetFilter === 'CLASS'}
+          onClick={() => {
+            setPage(1);
+            setTargetFilter((p) => (p === 'CLASS' ? 'ALL' : 'CLASS'));
+          }}
+        />
+        <ListPage.KpiCard
+          label="شروط المستوى"
+          value={counts.level}
+          icon={<GraduationCap className="size-4" />}
+          tone="amber"
+          active={targetFilter === 'LEVEL'}
+          onClick={() => {
+            setPage(1);
+            setTargetFilter((p) => (p === 'LEVEL' ? 'ALL' : 'LEVEL'));
+          }}
+        />
+      </ListPage.KpiRow>
 
-        {rules.length === 0 ? (
-          <p className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
-            لا توجد شروط بعد: لن يُقترح هذا التشخيص في أي تحليل. اضغط «+ شرط جديد» لإضافة معيار اقتراح.
-          </p>
-        ) : filteredRules.length === 0 ? (
-          <p className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
-            لا توجد شروط مطابقة لمعايير البحث أو التصفية.
-          </p>
-        ) : (
-          <ul className="space-y-2.5">
-            {filteredRules.map((r) => (
-              <li
-                key={r.id}
-                className="p-4 border border-border rounded-xl bg-muted/20 flex flex-wrap items-center justify-between gap-3 hover:bg-muted/40 transition-colors"
-              >
-                <div>
-                  <div className="font-mono text-sm text-foreground font-semibold" dir="rtl">
-                    {r.textAr}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
-                    <span className="font-medium text-foreground">
-                      {ANALYSES.find((a) => a.value === r.analysis)?.label ?? r.analysis}
-                    </span>
-                    <span>·</span>
-                    <span>{RULE_TARGET_AR[r.target]}</span>
-                    <span>·</span>
-                    <span>{SCHOOL_TYPES.find((s) => s.value === r.schoolType)?.label}</span>
-                    {r.proposeGroup && (
-                      <>
-                        <span>·</span>
-                        <span className="text-primary font-medium">يقترح فوجاً</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="flex gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => edit(r)}
-                    className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-card px-3 font-medium hover:bg-muted transition-colors"
-                  >
-                    تعديل
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setArchiveRuleId(r.id)}
-                    className="inline-flex h-8 items-center justify-center rounded-md border border-destructive/30 bg-destructive/5 px-3 font-medium text-destructive hover:bg-destructive/10 transition-colors"
-                  >
-                    أرشفة
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="بحث في شروط الاقتراح..."
+          filtersSlot={targetSelect}
+        />
 
-      {/* Draft Rule Modal Dialog */}
-      {draft && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <h2 className="text-lg font-bold text-foreground">
-                {editingId ? 'تعديل شرط الاقتراح' : 'إضافة شرط اقتراح جديد'}
-              </h2>
+        <ListPage.Table
+          columns={columns}
+          items={pagedRules}
+          getRowKey={(r) => r.id}
+          loading={loading}
+          error={loadError}
+          loadingMessage="جاري تحميل شروط الاقتراح…"
+          emptyMessage={
+            hasActiveFilters
+              ? 'لا توجد شروط مطابقة لمعايير البحث أو التصفية.'
+              : 'لا توجد شروط بعد: لن يُقترح هذا التشخيص في أي تحليل.'
+          }
+          emptyDescription={
+            hasActiveFilters
+              ? 'حاول تعديل عبارة البحث أو تغيير المستهدف.'
+              : 'اضغط «شرط جديد» لإضافة معيار اقتراح.'
+          }
+          emptyAction={
+            hasActiveFilters ? (
               <button
                 type="button"
-                onClick={() => {
-                  setDraft(null);
-                  setEditingId(null);
-                }}
-                className="text-muted-foreground hover:text-foreground text-lg px-2 py-1 rounded-md hover:bg-muted transition-colors"
-                title="إغلاق"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
               >
-                ✕
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                مسح الفلاتر
               </button>
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={openCreate}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
+              >
+                + شرط جديد
+              </button>
+            )
+          }
+          onRowClick={openEdit}
+        />
 
-            <form onSubmit={save} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-foreground mb-1">التحليل</label>
-                    <select
-                      value={draft.analysis}
-                      onChange={(e) => setDraft({ ...draft, analysis: e.target.value })}
-                      className="block w-full rounded-md border border-input bg-background p-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-                    >
-                      {ANALYSES.map((a) => (
-                        <option key={a.value} value={a.value}>
-                          {a.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-foreground mb-1">يُطبّق على</label>
-                    <select
-                      value={draft.target}
-                      onChange={(e) => setDraft({ ...draft, target: e.target.value as RuleTarget })}
-                      className="block w-full rounded-md border border-input bg-background p-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-                    >
-                      {Object.entries(RULE_TARGET_AR).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-foreground mb-1">الطور الدراسي</label>
-                    <select
-                      value={draft.schoolType}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          schoolType: e.target.value as AnalysisRuleInput['schoolType'],
-                        })
-                      }
-                      className="block w-full rounded-md border border-input bg-background p-2 text-xs shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-                    >
-                      {SCHOOL_TYPES.map((s) => (
-                        <option key={s.value} value={s.value}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+        <ListPage.Pagination
+          page={safePage}
+          limit={PAGE_SIZE}
+          total={rules.length}
+          onPageChange={setPage}
+          showSinglePage
+        />
+      </ListPage.Card>
 
-                <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
-                    طريقة ربط الشروط
-                  </label>
-                  <fieldset className="flex gap-4 p-2.5 rounded-lg border border-border bg-muted/20 text-xs">
-                    <legend className="sr-only">ربط الشروط</legend>
-                    <label className="flex items-center gap-1.5 cursor-pointer font-medium">
-                      <input
-                        type="radio"
-                        checked={draft.combine === 'OR'}
-                        onChange={() => setDraft({ ...draft, combine: 'OR' })}
-                      />
-                      يكفي تحقق شرط واحد (أو)
-                    </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer font-medium">
-                      <input
-                        type="radio"
-                        checked={draft.combine === 'AND'}
-                        onChange={() => setDraft({ ...draft, combine: 'AND' })}
-                      />
-                      يجب تحقق جميع الشروط (و)
-                    </label>
-                  </fieldset>
-                </div>
+      <RuleFormDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        diagnosisId={diagnosisId}
+        diagnosis={diagnosis}
+        rule={editingRule}
+        subjects={subjects}
+        onSuccess={(message) => {
+          toast({ title: message });
+          loadRules();
+        }}
+      />
 
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-foreground">
-                    الشروط والحدود الحسابية
-                  </label>
-                  <ConditionEditor
-                    conditions={draft.conditions}
-                    subjects={subjects}
-                    onChange={(conditions: Condition[]) => setDraft({ ...draft, conditions })}
-                  />
-                </div>
-
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-foreground pt-1">
-                  <input
-                    type="checkbox"
-                    checked={draft.proposeGroup}
-                    disabled={draft.target !== 'STUDENT'}
-                    onChange={(e) => setDraft({ ...draft, proposeGroup: e.target.checked })}
-                    className="rounded"
-                  />
-                  اقتراح فوج إرشاد للتلاميذ المطابقين للشروط تلقائياً
-                </label>
-
-                {preview && (
-                  <div className="p-3 rounded-lg bg-muted/40 border border-border space-y-1">
-                    <span className="text-[11px] font-semibold text-muted-foreground block">
-                      المعاينة النصية للشرط:
-                    </span>
-                    <p className="font-mono text-xs text-foreground font-semibold" dir="rtl">
-                      {preview}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="px-6 py-4 border-t border-border bg-muted/20 flex justify-end gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraft(null);
-                    setEditingId(null);
-                  }}
-                  className="rounded-md border border-input bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
-                >
-                  حفظ الشرط
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Archive Rule Confirm Dialog */}
       <OdooConfirmDialog
         open={archiveRuleId !== null}
         onOpenChange={(open) => !open && setArchiveRuleId(null)}
@@ -441,6 +436,6 @@ export default function DiagnosisRulesPage() {
         confirmLabel="تأكيد الأرشفة"
         onConfirm={handleArchive}
       />
-    </div>
+    </ListPage>
   );
 }

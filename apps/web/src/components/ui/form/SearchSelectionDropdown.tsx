@@ -26,6 +26,8 @@ export interface SearchSelectionDropdownProps<T> {
   readOnly: boolean;
   clearable: boolean;
   maxDropdownHeight: string;
+  dropdownPlacement?: 'auto' | 'top' | 'bottom';
+  hideTags?: boolean;
   className?: string;
   categories?: Array<SearchSelectionCategory<T>>;
   renderOption?: (option: SearchSelectionOption<T>, isSelected: boolean) => React.ReactNode;
@@ -45,6 +47,8 @@ export function SearchSelectionDropdown<T>({
   readOnly,
   clearable,
   maxDropdownHeight,
+  dropdownPlacement = 'auto',
+  hideTags = false,
   className,
   categories,
   renderOption,
@@ -99,16 +103,23 @@ export function SearchSelectionDropdown<T>({
     const dialogHost = trigger.closest('[role="dialog"]');
     const host = dialogHost ?? document.body;
     const rect = trigger.getBoundingClientRect();
+    const hostBounds = dialogHost?.getBoundingClientRect();
 
-    // Measure available space against the viewport so the dropdown can open downward over dialogs.
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
+    // Measure available space against the dialog (when inside one) or viewport.
+    const spaceBelow = hostBounds
+      ? hostBounds.bottom - rect.bottom
+      : window.innerHeight - rect.bottom;
+    const spaceAbove = hostBounds ? rect.top - hostBounds.top : rect.top;
+    const openUpward =
+      dropdownPlacement === 'top'
+        ? true
+        : dropdownPlacement === 'bottom'
+          ? false
+          : spaceBelow < 220 && spaceAbove > spaceBelow;
     const gap = 6;
     const availableSpace = Math.max(160, (openUpward ? spaceAbove : spaceBelow) - gap - 8);
 
-    if (dialogHost) {
-      const hostBounds = dialogHost.getBoundingClientRect();
+    if (dialogHost && hostBounds) {
       setPortalLayout({
         host,
         style: {
@@ -133,7 +144,7 @@ export function SearchSelectionDropdown<T>({
         },
       });
     }
-  }, [triggerRef]);
+  }, [triggerRef, dropdownPlacement]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -207,7 +218,7 @@ export function SearchSelectionDropdown<T>({
             ) : (
               <span className="text-muted-foreground/75 truncate">{placeholder}</span>
             )
-          ) : selectedOptionsList.length > 0 ? (
+          ) : !hideTags && selectedOptionsList.length > 0 ? (
             <>
               {visibleOptions.map((opt) =>
                 renderTag ? (

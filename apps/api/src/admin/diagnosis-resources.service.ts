@@ -2,15 +2,18 @@ import { Injectable } from '@nestjs/common';
 import {
   AppError,
   type AuthPrincipal,
+  type CreateDiagnosisCategoryInput,
   type CreateDirectionShedInput,
   type CreateRequiredProcedureInput,
   type CreateSupportCounselorInput,
   type CreateSupportStudentInput,
+  type DiagnosisCategoryDto,
   type DirectionShedDto,
   ErrorCode,
   type RequiredProcedureDto,
   type SupportCounselorDto,
   type SupportStudentDto,
+  type UpdateDiagnosisCategoryInput,
   type UpdateDirectionShedInput,
   type UpdateRequiredProcedureInput,
   type UpdateSupportCounselorInput,
@@ -48,6 +51,53 @@ export class DiagnosisResourcesService {
         targetId: String(id),
       });
       return result;
+    });
+  }
+
+  // ── Diagnosis Categories ──────────────────────────────────────────
+
+  listDiagnosisCategories(q?: string): Promise<DiagnosisCategoryDto[]> {
+    return this.repo.listDiagnosisCategories(this.repo.executor, q);
+  }
+
+  createDiagnosisCategory(
+    user: AuthPrincipal,
+    input: CreateDiagnosisCategoryInput,
+  ): Promise<DiagnosisCategoryDto> {
+    return this.audited('DIAGNOSIS_CATEGORY_CREATED', 'diagnosis_category', user.userId, async (tx) => {
+      const row = await this.repo.insertDiagnosisCategory(tx, {
+        nameAr: input.nameAr,
+        description: input.description ?? null,
+      });
+      return { id: row.id, result: row };
+    });
+  }
+
+  async updateDiagnosisCategory(
+    id: number,
+    input: UpdateDiagnosisCategoryInput,
+  ): Promise<DiagnosisCategoryDto> {
+    return this.audited('DIAGNOSIS_CATEGORY_UPDATED', 'diagnosis_category', null, async (tx) => {
+      const existing = await this.repo.findDiagnosisCategoryById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      const row = await this.repo.updateDiagnosisCategory(tx, id, {
+        nameAr: input.nameAr ?? existing.nameAr,
+        description: input.description !== undefined ? input.description : existing.description,
+        updatedAt: new Date(),
+      });
+      return { id, result: row };
+    });
+  }
+
+  async archiveDiagnosisCategory(id: number): Promise<void> {
+    await this.audited('DIAGNOSIS_CATEGORY_ARCHIVED', 'diagnosis_category', null, async (tx) => {
+      const existing = await this.repo.findDiagnosisCategoryById(tx, id);
+      if (!existing) throw new AppError(ErrorCode.NOT_FOUND);
+      await this.repo.updateDiagnosisCategory(tx, id, {
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id, result: undefined };
     });
   }
 

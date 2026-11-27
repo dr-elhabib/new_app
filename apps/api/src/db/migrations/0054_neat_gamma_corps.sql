@@ -1,0 +1,2 @@
+ALTER TABLE "diagnoses" ADD COLUMN "category_id" integer;--> statement-breakpoint
+ALTER TABLE "diagnoses" ADD CONSTRAINT "diagnoses_category_id_diagnosis_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."diagnosis_categories"("id") ON DELETE set null ON UPDATE no action;

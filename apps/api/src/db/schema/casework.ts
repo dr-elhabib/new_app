@@ -27,18 +27,20 @@ import type {
 import { EMPTY_SELECTED_RESOURCE_IDS } from '@oriachad/shared';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
+import { diagnosisCategories } from './diagnosis-resources';
 import { students } from './students';
 
 export const diagnoses = pgTable(
   'diagnoses',
   {
     id: serial('id').primaryKey(),
+    categoryId: integer('category_id').references(() => diagnosisCategories.id, {
+      onDelete: 'set null',
+    }),
     categoryAr: varchar('category_ar', { length: 100 }).notNull(),
     titleAr: varchar('title_ar', { length: 255 }).notNull(),
     descriptionAr: text('description_ar'),
     supports: jsonb('supports').$type<DiagnosisSupport[]>().notNull().default([]),
-    legalProcedures: jsonb('legal_procedures').$type<string[]>().notNull().default([]),
-    directions: jsonb('directions').$type<string[]>().notNull().default([]),
     version: integer('version').notNull().default(1),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     ...timestamps,

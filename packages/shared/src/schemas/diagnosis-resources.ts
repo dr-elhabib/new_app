@@ -110,6 +110,18 @@ export const updateDirectionShedSchema = z.object({
 });
 export type UpdateDirectionShedInput = z.infer<typeof updateDirectionShedSchema>;
 
+export const createDiagnosisCategorySchema = z.object({
+  nameAr: z.string().min(1).max(100),
+  description: z.string().nullable().optional(),
+});
+export type CreateDiagnosisCategoryInput = z.infer<typeof createDiagnosisCategorySchema>;
+
+export const updateDiagnosisCategorySchema = z.object({
+  nameAr: z.string().min(1).max(100).optional(),
+  description: z.string().nullable().optional(),
+});
+export type UpdateDiagnosisCategoryInput = z.infer<typeof updateDiagnosisCategorySchema>;
+
 // ── Link schemas (attach/detach resources to a diagnosis) ───────────
 
 export const diagnosisResourceIdsSchema = z.object({
@@ -175,4 +187,10 @@ export interface DirectionShedDto {
   axesTitle?: string | null;
   axes?: string[] | null;
   tip?: string | null;
+}
+
+export interface DiagnosisCategoryDto {
+  id: number;
+  nameAr: string;
+  description: string | null;
 }

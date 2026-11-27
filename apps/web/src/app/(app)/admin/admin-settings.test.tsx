@@ -28,8 +28,6 @@ const mockDiagnoses = [
     supports: [
       { key: 'sup-1', titleAr: 'دروس تقوية مسائية', bodyAr: 'ساعتان أسبوعياً', origin: 'OFFICIAL' },
     ],
-    legalProcedures: [],
-    directions: [],
     version: 1,
     isArchived: false,
   },
@@ -42,6 +40,7 @@ describe('Admin Diagnoses & Settings Page', () => {
       if (url.startsWith('/admin/diagnoses')) return mockDiagnoses;
       if (url.startsWith('/admin/supports/suggestions')) return [];
       if (url.includes('/archive')) return { success: true };
+      if (url === '/admin/diagnosis-categories') return [{ id: 1, nameAr: 'صعوبات تعلم', description: null }];
       if (url === '/admin/support-students') return [{ id: 101, nameAr: 'سند التلميذ في طور الإنجاز' }];
       if (url === '/admin/support-counselors') return [{ id: 201, nameAr: 'سند المستشار في طور الإنجاز' }];
       if (url === '/admin/required-procedures') return [{ id: 301, nameAr: 'إجراء توعوي' }];
@@ -58,7 +57,7 @@ describe('Admin Diagnoses & Settings Page', () => {
 
     // Diagnoses item rendered
     expect(await screen.findByText('صعوبة استيعاب الرياضيات')).toBeInTheDocument();
-    expect(screen.getByText('صعوبات تعلم')).toBeInTheDocument();
+    expect(screen.getAllByText('صعوبات تعلم').length).toBeGreaterThanOrEqual(1);
   });
 
   it('opens OdooConfirmDialog when archiving diagnosis', async () => {
@@ -67,8 +66,10 @@ describe('Admin Diagnoses & Settings Page', () => {
 
     await screen.findByText('صعوبة استيعاب الرياضيات');
 
-    const archiveBtn = screen.getByRole('button', { name: 'أرشفة' });
-    await user.click(archiveBtn);
+    const moreActionsBtn = screen.getByRole('button', { name: 'خيارات إضافية' });
+    await user.click(moreActionsBtn);
+    const archiveItem = await screen.findByRole('menuitem', { name: 'أرشفة' });
+    await user.click(archiveItem);
 
     // OdooConfirmDialog opens
     expect(
@@ -95,6 +96,9 @@ describe('Admin Diagnoses & Settings Page', () => {
     // Click to create/add new diagnosis
     const newBtn = screen.getByRole('button', { name: /تشخيص رسمي جديد/ });
     await user.click(newBtn);
+
+    // Switch to linked resources tab in modal
+    await user.click(await screen.findByRole('tab', { name: /الموارد الملحقة/ }));
 
     // Verify modal headers for the 4 resource sections
     expect(await screen.findByText('دعامات التلميذ')).toBeInTheDocument();

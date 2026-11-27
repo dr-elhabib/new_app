@@ -365,6 +365,27 @@
       "when": 1795802421970,
       "tag": "0051_steep_guardsmen",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795805471508,
+      "tag": "0052_lame_loa",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795807618617,
+      "tag": "0053_redundant_william_stryker",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1795808107229,
+      "tag": "0054_neat_gamma_corps",
+      "breakpoints": true
     }
   ]
 }

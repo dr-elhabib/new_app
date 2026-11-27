@@ -219,32 +219,6 @@ export function DiagnosisDetailDialog({
                   </ul>
                 </OdooGroup>
               )}
-
-              {diagnosis.legalProcedures.length > 0 && (
-                <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-muted-foreground">
-                    الإجراءات الإدارية والقانونية:
-                  </h4>
-                  <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground">
-                    {diagnosis.legalProcedures.map((proc, i) => (
-                      <li key={i}>{proc}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {diagnosis.directions.length > 0 && (
-                <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-muted-foreground">
-                    التوجيهات والجهات الخارجية:
-                  </h4>
-                  <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground">
-                    {diagnosis.directions.map((dir, i) => (
-                      <li key={i}>{dir}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
 
             <DialogFooter className="mt-0 px-6 py-3.5 border-t border-border bg-muted/20 sm:justify-between items-center shrink-0">

@@ -1,11 +1,15 @@
 'use client';
 
+import { Plus, Trash2 } from 'lucide-react';
 import type { Condition } from '@oriachad/shared';
 
 const OPS = [
   { value: 'lt', label: '<' },
   { value: 'le', label: '≤' },
 ] as const;
+
+const INPUT_CLASS =
+  'h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400 disabled:opacity-40 disabled:bg-slate-50 transition-colors';
 
 /** One row per band: [min op] metric [op max]. Empty bound = no limit on that side. */
 export function ConditionEditor({
@@ -17,37 +21,58 @@ export function ConditionEditor({
   subjects: Array<{ code: string; nameAr: string }>;
   onChange: (next: Condition[]) => void;
 }) {
-  const set = (i: number, c: Condition) => onChange(conditions.map((x, j) => (j === i ? c : x)));
-  const metricValue = (c: Condition) => (c.metric.kind === 'GENERAL_AVERAGE' ? '__GENERAL__' : c.metric.subject);
+  const set = (i: number, c: Condition) =>
+    onChange(conditions.map((x, j) => (j === i ? c : x)));
+  const metricValue = (c: Condition) =>
+    c.metric.kind === 'GENERAL_AVERAGE' ? '__GENERAL__' : c.metric.subject;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {conditions.map((c, i) => (
-        <div key={i} className="flex flex-wrap items-center gap-2 text-sm" dir="rtl">
+        <div
+          key={i}
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs"
+          dir="rtl"
+        >
           <input
             type="number"
             min={0}
             max={20}
             step={0.25}
             aria-label="الحد الأدنى"
+            placeholder="الأدنى"
             value={c.min?.value ?? ''}
             onChange={(e) =>
               set(i, {
                 ...c,
-                min: e.target.value === '' ? undefined : { value: Number(e.target.value), inclusive: c.min?.inclusive ?? false },
+                min:
+                  e.target.value === ''
+                    ? undefined
+                    : {
+                        value: Number(e.target.value),
+                        inclusive: c.min?.inclusive ?? false,
+                      },
               })
             }
-            className="w-20 border rounded p-1.5 bg-background"
+            className={`${INPUT_CLASS} w-20 tabular-nums`}
           />
           <select
             aria-label="نوع الحد الأدنى"
             value={c.min?.inclusive ? 'le' : 'lt'}
             disabled={!c.min}
-            onChange={(e) => c.min && set(i, { ...c, min: { ...c.min, inclusive: e.target.value === 'le' } })}
-            className="border rounded p-1.5 bg-background"
+            onChange={(e) =>
+              c.min &&
+              set(i, {
+                ...c,
+                min: { ...c.min, inclusive: e.target.value === 'le' },
+              })
+            }
+            className={`${INPUT_CLASS} w-14 text-center`}
           >
             {OPS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
             ))}
           </select>
           <select
@@ -56,25 +81,38 @@ export function ConditionEditor({
             onChange={(e) =>
               set(i, {
                 ...c,
-                metric: e.target.value === '__GENERAL__' ? { kind: 'GENERAL_AVERAGE' } : { kind: 'SUBJECT_AVERAGE', subject: e.target.value },
+                metric:
+                  e.target.value === '__GENERAL__'
+                    ? { kind: 'GENERAL_AVERAGE' }
+                    : { kind: 'SUBJECT_AVERAGE', subject: e.target.value },
               })
             }
-            className="border rounded p-1.5 bg-background"
+            className={`${INPUT_CLASS} flex-1 min-w-[140px]`}
           >
             <option value="__GENERAL__">المعدل العام</option>
             {subjects.map((s) => (
-              <option key={s.code} value={s.code}>{s.nameAr}</option>
+              <option key={s.code} value={s.code}>
+                {s.nameAr}
+              </option>
             ))}
           </select>
           <select
             aria-label="نوع الحد الأعلى"
             value={c.max?.inclusive ? 'le' : 'lt'}
             disabled={!c.max}
-            onChange={(e) => c.max && set(i, { ...c, max: { ...c.max, inclusive: e.target.value === 'le' } })}
-            className="border rounded p-1.5 bg-background"
+            onChange={(e) =>
+              c.max &&
+              set(i, {
+                ...c,
+                max: { ...c.max, inclusive: e.target.value === 'le' },
+              })
+            }
+            className={`${INPUT_CLASS} w-14 text-center`}
           >
             {OPS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
             ))}
           </select>
           <input
@@ -83,23 +121,31 @@ export function ConditionEditor({
             max={20}
             step={0.25}
             aria-label="الحد الأعلى"
+            placeholder="الأعلى"
             value={c.max?.value ?? ''}
             onChange={(e) =>
               set(i, {
                 ...c,
-                max: e.target.value === '' ? undefined : { value: Number(e.target.value), inclusive: c.max?.inclusive ?? true },
+                max:
+                  e.target.value === ''
+                    ? undefined
+                    : {
+                        value: Number(e.target.value),
+                        inclusive: c.max?.inclusive ?? true,
+                      },
               })
             }
-            className="w-20 border rounded p-1.5 bg-background"
+            className={`${INPUT_CLASS} w-20 tabular-nums`}
           />
           <button
             type="button"
             aria-label="حذف الشرط"
             onClick={() => onChange(conditions.filter((_, j) => j !== i))}
             disabled={conditions.length === 1}
-            className="px-2 text-muted-foreground hover:text-destructive disabled:opacity-30"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            title="حذف الشرط"
           >
-            ×
+            <Trash2 className="size-3.5" aria-hidden="true" />
           </button>
         </div>
       ))}
@@ -108,12 +154,20 @@ export function ConditionEditor({
         onClick={() =>
           onChange([
             ...conditions,
-            { metric: { kind: 'SUBJECT_AVERAGE', subject: subjects[0]?.code ?? 'MATH' }, min: { value: 10, inclusive: false }, max: { value: 14, inclusive: true } },
+            {
+              metric: {
+                kind: 'SUBJECT_AVERAGE',
+                subject: subjects[0]?.code ?? 'MATH',
+              },
+              min: { value: 10, inclusive: false },
+              max: { value: 14, inclusive: true },
+            },
           ])
         }
-        className="text-xs underline"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors"
       >
-        + شرط
+        <Plus className="size-3.5" aria-hidden="true" />
+        <span>إضافة حد شرطي جديد</span>
       </button>
     </div>
   );

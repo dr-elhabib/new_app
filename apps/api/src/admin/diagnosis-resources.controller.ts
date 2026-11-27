@@ -11,6 +11,8 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  createDiagnosisCategorySchema,
+  type CreateDiagnosisCategoryInput,
   createDirectionShedSchema,
   type CreateDirectionShedInput,
   createRequiredProcedureSchema,
@@ -19,12 +21,15 @@ import {
   type CreateSupportCounselorInput,
   createSupportStudentSchema,
   type CreateSupportStudentInput,
+  type DiagnosisCategoryDto,
   type DiagnosisResourceIdsInput,
   diagnosisResourceIdsSchema,
   type DirectionShedDto,
   type RequiredProcedureDto,
   type SupportCounselorDto,
   type SupportStudentDto,
+  updateDiagnosisCategorySchema,
+  type UpdateDiagnosisCategoryInput,
   updateDirectionShedSchema,
   type UpdateDirectionShedInput,
   updateRequiredProcedureSchema,
@@ -44,6 +49,39 @@ import { DiagnosisResourcesService } from './diagnosis-resources.service';
 @Roles(UserRole.ADMIN, UserRole.ADVISER)
 export class AdminDiagnosisResourcesController {
   constructor(private readonly svc: DiagnosisResourcesService) {}
+
+  // ── Diagnosis Categories ──────────────────────────────────────────
+
+  @Get('diagnosis-categories')
+  listDiagnosisCategories(@Query('q') q?: string): Promise<DiagnosisCategoryDto[]> {
+    return this.svc.listDiagnosisCategories(q);
+  }
+
+  @Post('diagnosis-categories')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  createDiagnosisCategory(
+    @CurrentUser() user: AuthPrincipal,
+    @Body(new ZodValidationPipe(createDiagnosisCategorySchema)) body: CreateDiagnosisCategoryInput,
+  ): Promise<DiagnosisCategoryDto> {
+    return this.svc.createDiagnosisCategory(user, body);
+  }
+
+  @Put('diagnosis-categories/:id')
+  @Roles(UserRole.ADMIN)
+  updateDiagnosisCategory(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateDiagnosisCategorySchema)) body: UpdateDiagnosisCategoryInput,
+  ): Promise<DiagnosisCategoryDto> {
+    return this.svc.updateDiagnosisCategory(id, body);
+  }
+
+  @Post('diagnosis-categories/:id/archive')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  archiveDiagnosisCategory(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.svc.archiveDiagnosisCategory(id);
+  }
 
   // ── Support Students ──────────────────────────────────────────────
 

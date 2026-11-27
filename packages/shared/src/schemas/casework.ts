@@ -14,22 +14,20 @@ export const diagnosisSupportSchema = z.object({
 export type DiagnosisSupport = z.infer<typeof diagnosisSupportSchema>;
 
 export const createDiagnosisSchema = z.object({
+  categoryId: z.number().int().positive().nullable().optional(),
   categoryAr: z.string().min(1).max(100),
   titleAr: z.string().min(1).max(255),
   descriptionAr: z.string().nullable().optional(),
   supports: z.array(diagnosisSupportSchema).default([]),
-  legalProcedures: z.array(z.string()).default([]),
-  directions: z.array(z.string()).default([]),
 });
 export type CreateDiagnosisInput = z.infer<typeof createDiagnosisSchema>;
 
 export const updateDiagnosisSchema = z.object({
+  categoryId: z.number().int().positive().nullable().optional(),
   categoryAr: z.string().min(1).max(100).optional(),
   titleAr: z.string().min(1).max(255).optional(),
   descriptionAr: z.string().nullable().optional(),
   supports: z.array(diagnosisSupportSchema).optional(),
-  legalProcedures: z.array(z.string()).optional(),
-  directions: z.array(z.string()).optional(),
 });
 export type UpdateDiagnosisInput = z.infer<typeof updateDiagnosisSchema>;
 
@@ -57,13 +55,12 @@ export interface MergedSupportItem {
 
 export interface DiagnosisView {
   id: number;
+  categoryId?: number | null;
   categoryAr: string;
   titleAr: string;
   descriptionAr: string | null;
   version: number;
   supports: MergedSupportItem[];
-  legalProcedures: string[];
-  directions: string[];
   supportStudents: SupportStudentDto[];
   supportCounselors: SupportCounselorDto[];
   requiredProcedures: RequiredProcedureDto[];

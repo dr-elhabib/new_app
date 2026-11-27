@@ -55,22 +55,22 @@ describe('FollowUpsPage', () => {
     });
   });
 
-  it('renders ControlPanel and toggles between Kanban Pipeline and List view', async () => {
+  it('renders ControlPanel with default List view and toggles to Kanban Pipeline', async () => {
     const { default: FollowUpsPage } = await import('./page');
     render(<FollowUpsPage />);
 
     // Breadcrumb and Header
     expect(await screen.findByRole('heading', { name: 'المتابعات' })).toBeInTheDocument();
 
-    // Default view shows Kanban Pipeline
+    // Default view shows List/Table
+    expect(await screen.findByText('المتابعة رقم 1')).toBeInTheDocument();
+
+    // Toggle to Kanban view
+    const kanbanBtn = screen.getByRole('button', { name: /كانبان|البطاقات/ });
+    fireEvent.click(kanbanBtn);
+
+    // Kanban Pipeline columns should be visible
     expect(await screen.findByText('متابعات نشطة')).toBeInTheDocument();
     expect(screen.getByText('متوقفة / بحاجة تدخل')).toBeInTheDocument();
-
-    // Toggle to list view
-    const listViewBtn = screen.getByRole('button', { name: 'عرض الجدول' });
-    fireEvent.click(listViewBtn);
-
-    // List elements should be visible
-    expect(screen.getByText('المتابعة رقم 1')).toBeInTheDocument();
   });
 });

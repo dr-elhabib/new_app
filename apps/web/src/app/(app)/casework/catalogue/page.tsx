@@ -1,84 +1,129 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, Eye, FolderClosed, Layers, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  Eye,
+  Filter,
+  FolderClosed,
+  Layers,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import type { DiagnosisView } from '@oriachad/shared';
-import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
-import { toast } from '@/components/ui/use-toast';
+import {
+  ListPage,
+  type ListPageAlertMessage,
+  type ListPageColumn,
+  type ListPageGroup,
+  type SortOption,
+} from '@/components/list-page';
 import { diagnosesService } from '@/services/diagnoses.service';
 import { DiagnosisDetailDialog } from './components/DiagnosisDetailDialog';
-import { SupportCreateModal } from './components/SupportCreateModal';
 
 const PAGE_SIZE = 24;
 
-const SORT_OPTIONS = [
+const SORT_OPTIONS: readonly SortOption[] = [
   { value: 'categoryAr:asc', label: 'الفئة (أ-ي)' },
+  { value: 'categoryAr:desc', label: 'الفئة (ي-أ)' },
   { value: 'titleAr:asc', label: 'العنوان (أ-ي)' },
+  { value: 'titleAr:desc', label: 'العنوان (ي-أ)' },
   { value: 'version:desc', label: 'الأحدث إصداراً' },
-] as const;
+];
+
+function getResourcesCount(d: DiagnosisView): number {
+  return (
+    (d.supportStudents?.length ?? 0) +
+    (d.supportCounselors?.length ?? 0) +
+    (d.requiredProcedures?.length ?? 0) +
+    (d.directionSheds?.length ?? 0)
+  );
+}
 
 export default function CaseworkCataloguePage() {
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [allCategories, setAllCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [sortBy, setSortBy] = useState<string>('categoryAr');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [groupByCategory, setGroupByCategory] = useState(false);
-  const [currentView, setCurrentView] = useState<'kanban' | 'list'>('kanban');
+  const [currentView, setCurrentView] = useState<'kanban' | 'list'>('list');
   const [page, setPage] = useState(1);
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<ListPageAlertMessage | null>(null);
 
   const [selectedDiagId, setSelectedDiagId] = useState<number | null>(null);
-  const [supportModalOpen, setSupportModalOpen] = useState(false);
 
   const selectedDiag = useMemo(
     () => diagnoses.find((d) => d.id === selectedDiagId) ?? null,
     [diagnoses, selectedDiagId],
   );
 
+  // Debounce search input at 250ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const loadCatalogue = useCallback(() => {
+    let cancelled = false;
     setLoading(true);
+    setLoadError(null);
+
     diagnosesService
-      .list({ q: search, category: categoryFilter, sortBy, sortOrder })
+      .list({ q: debouncedSearch, category: categoryFilter, sortBy, sortOrder })
       .then((data) => {
+        if (cancelled) return;
         setDiagnoses(data);
+        if (!categoryFilter && !debouncedSearch.trim()) {
+          setTotalCount(data.length);
+          setAllCategories(Array.from(new Set(data.map((d) => d.categoryAr).filter(Boolean))));
+        }
       })
       .catch((err: unknown) => {
-        setMsg({
-          type: 'err',
-          text: err instanceof Error ? err.message : 'فشل تحميل دليل التشخيصات.',
-        });
+        if (cancelled) return;
+        const text = err instanceof Error ? err.message : 'فشل تحميل دليل التشخيصات.';
+        setLoadError(text);
+        setMsg({ type: 'err', text });
       })
-      .finally(() => setLoading(false));
-  }, [search, categoryFilter, sortBy, sortOrder]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, categoryFilter, sortBy, sortOrder]);
 
   useEffect(() => {
-    loadCatalogue();
+    return loadCatalogue();
   }, [loadCatalogue]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, categoryFilter, sortBy, sortOrder]);
-
   const categories = useMemo(
-    () => Array.from(new Set(diagnoses.map((d) => d.categoryAr))),
-    [diagnoses],
+    () =>
+      allCategories.length > 0
+        ? allCategories
+        : Array.from(new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean))),
+    [allCategories, diagnoses],
   );
 
-  const quickFilters = useMemo(
-    () => [
-      { id: '', label: 'جميع الفئات' },
-      ...categories.slice(0, 4).map((c) => ({ id: c, label: c })),
-    ],
-    [categories],
-  );
+  const hasActiveFilters = Boolean(categoryFilter || search.trim());
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(diagnoses.length / PAGE_SIZE)));
 
   const paginatedDiagnoses = useMemo(() => {
     if (groupByCategory) return diagnoses;
-    const start = (page - 1) * PAGE_SIZE;
+    const start = (safePage - 1) * PAGE_SIZE;
     return diagnoses.slice(start, start + PAGE_SIZE);
-  }, [diagnoses, page, groupByCategory]);
+  }, [diagnoses, safePage, groupByCategory]);
 
   const groupedByCategory = useMemo<ListPageGroup<DiagnosisView>[] | undefined>(() => {
     if (!groupByCategory) return undefined;
@@ -92,6 +137,7 @@ export default function CaseworkCataloguePage() {
     return Array.from(map.entries()).map(([cat, items]) => ({
       key: cat,
       label: cat,
+      badge: String(items.length),
       items,
     }));
   }, [groupByCategory, diagnoses]);
@@ -100,6 +146,54 @@ export default function CaseworkCataloguePage() {
     () => diagnoses.reduce((sum, d) => sum + d.supports.length, 0),
     [diagnoses],
   );
+
+  const clearFilters = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setCategoryFilter('');
+    setPage(1);
+  };
+
+  const categoryFilterSelect =
+    categories.length > 0 ? (
+      <div className="relative">
+        <Filter
+          aria-hidden="true"
+          className="absolute start-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 pointer-events-none"
+        />
+        <select
+          value={categoryFilter}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="تصفية حسب الفئة"
+          className="appearance-none h-9 rounded-xl border border-slate-200 bg-white ps-8 pe-8 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400 transition-colors"
+        >
+          <option value="">جميع الفئات</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="absolute end-2.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 pointer-events-none"
+        />
+      </div>
+    ) : undefined;
+
+  const emptyAction = hasActiveFilters ? (
+    <button
+      type="button"
+      onClick={clearFilters}
+      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+    >
+      <RotateCcw className="size-3.5" aria-hidden="true" />
+      <span>إعادة ضبط الفلاتر</span>
+    </button>
+  ) : undefined;
 
   const diagColumns: ListPageColumn<DiagnosisView>[] = [
     {
@@ -117,13 +211,21 @@ export default function CaseworkCataloguePage() {
       label: 'عنوان التشخيص',
       sortable: true,
       render: (d) => (
-        <button
-          type="button"
-          onClick={() => setSelectedDiagId(d.id)}
-          className="font-semibold text-slate-900 text-start hover:text-blue-600 hover:underline transition-colors block"
-        >
-          {d.titleAr}
-        </button>
+        <div className="max-w-md">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedDiagId(d.id);
+            }}
+            className="font-semibold text-slate-900 text-start hover:text-primary hover:underline transition-colors block"
+          >
+            {d.titleAr}
+          </button>
+          {d.descriptionAr && (
+            <p className="text-xs text-slate-500 truncate mt-0.5">{d.descriptionAr}</p>
+          )}
+        </div>
       ),
     },
     {
@@ -133,8 +235,9 @@ export default function CaseworkCataloguePage() {
         const official = d.supports.filter((s) => s.origin === 'OFFICIAL').length;
         const mine = d.supports.filter((s) => s.origin === 'MINE').length;
         return (
-          <span className="text-xs text-slate-500">
-            {official} رسمي{mine > 0 ? ` + ${mine} خاص` : ''}
+          <span className="text-xs text-slate-600 tabular-nums">
+            {official} رسمي
+            {mine > 0 && <span className="text-primary font-semibold"> + {mine} خاص</span>}
           </span>
         );
       },
@@ -142,16 +245,16 @@ export default function CaseworkCataloguePage() {
     {
       key: 'resources',
       label: 'الموارد والدعامات الملحقة',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center whitespace-nowrap',
       render: (d) => {
-        const total =
-          (d.supportStudents?.length ?? 0) +
-          (d.supportCounselors?.length ?? 0) +
-          (d.requiredProcedures?.length ?? 0) +
-          (d.directionSheds?.length ?? 0);
-        return (
-          <span className="text-xs text-slate-500">
-            {total > 0 ? `${total} مورد ملحق` : '—'}
+        const total = getResourcesCount(d);
+        return total > 0 ? (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium tabular-nums">
+            {total} مورد
           </span>
+        ) : (
+          <span className="text-slate-400 text-xs">—</span>
         );
       },
     },
@@ -159,6 +262,8 @@ export default function CaseworkCataloguePage() {
       key: 'version',
       label: 'الإصدار',
       sortable: true,
+      headerClassName: 'text-center',
+      cellClassName: 'text-center whitespace-nowrap',
       render: (d) => (
         <span className="font-mono text-xs tabular-nums text-slate-500">v{d.version}</span>
       ),
@@ -166,6 +271,8 @@ export default function CaseworkCataloguePage() {
     {
       key: 'actions',
       label: 'الإجراءات',
+      headerClassName: 'text-center w-28',
+      cellClassName: 'text-center whitespace-nowrap',
       render: (d) => (
         <ListPage.RowActions
           primary={{
@@ -183,7 +290,7 @@ export default function CaseworkCataloguePage() {
       <ListPage.Header
         breadcrumbs={[{ label: 'المتابعة والإرشاد' }, { label: 'دليل التشخيصات' }]}
         title="دليل التشخيصات"
-        subtitle="دليل وموارد التشخيص والدعم النفسي والتربوي"
+        subtitle="دليل وموارد التشخيص والدعم النفسي والتربوي المعتمدة للمستشارين."
       />
 
       <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
@@ -191,11 +298,14 @@ export default function CaseworkCataloguePage() {
       <ListPage.KpiRow columns={3}>
         <ListPage.KpiCard
           label="إجمالي التشخيصات"
-          value={diagnoses.length}
+          value={Math.max(totalCount, diagnoses.length)}
           loading={loading}
           tone="slate"
           active={categoryFilter === ''}
-          onClick={() => setCategoryFilter('')}
+          onClick={() => {
+            setCategoryFilter('');
+            setPage(1);
+          }}
           icon={<FolderClosed className="size-4" />}
         />
         <ListPage.KpiCard
@@ -203,6 +313,7 @@ export default function CaseworkCataloguePage() {
           value={categories.length}
           loading={loading}
           tone="sky"
+          active={categoryFilter !== ''}
           icon={<Layers className="size-4" />}
         />
         <ListPage.KpiCard
@@ -217,11 +328,12 @@ export default function CaseworkCataloguePage() {
       <ListPage.Card>
         <ListPage.Toolbar
           search={search}
-          onSearchChange={setSearch}
+          onSearchChange={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
           searchPlaceholder="بحث في التشخيصات أو الإجراءات…"
-          quickFilters={quickFilters}
-          activeQuickFilter={categoryFilter}
-          onQuickFilterChange={setCategoryFilter}
+          filtersSlot={categoryFilterSelect}
           groupByToggle={{
             label: 'تجميع حسب الفئة',
             active: groupByCategory,
@@ -233,10 +345,11 @@ export default function CaseworkCataloguePage() {
             const [field, dir] = val.split(':') as [string, 'asc' | 'desc'];
             setSortBy(field);
             setSortOrder(dir);
+            setPage(1);
           }}
           viewMode={currentView}
           onViewModeChange={(v) => setCurrentView(v as 'kanban' | 'list')}
-          availableViews={['kanban', 'list']}
+          availableViews={['list', 'kanban']}
         />
 
         {currentView === 'list' ? (
@@ -247,13 +360,17 @@ export default function CaseworkCataloguePage() {
             getRowKey={(d) => d.id}
             loading={loading}
             loadingMessage="جاري تحميل دليل التشخيصات…"
+            error={loadError}
             emptyMessage="لا توجد نتائج تطابق معايير البحث."
             emptyDescription="حاول تعديل عبارة البحث أو تغيير الفئة المحددة."
+            emptyAction={emptyAction}
+            onRowClick={(d) => setSelectedDiagId(d.id)}
             sortBy={sortBy}
             sortOrder={sortOrder}
             onSort={(col, dir) => {
               setSortBy(col);
               setSortOrder(dir);
+              setPage(1);
             }}
           />
         ) : (
@@ -263,39 +380,56 @@ export default function CaseworkCataloguePage() {
             getItemKey={(d) => d.id}
             loading={loading}
             loadingMessage="جاري تحميل دليل التشخيصات…"
+            error={loadError}
             emptyMessage="لا توجد نتائج تطابق معايير البحث."
             emptyDescription="حاول تعديل عبارة البحث أو تغيير الفئة المحددة."
+            emptyAction={emptyAction}
             renderCard={(diag) => {
               const officialCount = diag.supports.filter((s) => s.origin === 'OFFICIAL').length;
               const mineCount = diag.supports.filter((s) => s.origin === 'MINE').length;
+              const resourcesCount = getResourcesCount(diag);
               return (
                 <button
                   type="button"
                   onClick={() => setSelectedDiagId(diag.id)}
-                  className="text-start w-full border border-slate-200/80 rounded-xl p-5 bg-white space-y-3 cursor-pointer hover:border-slate-400 transition-colors shadow-2xs flex flex-col justify-between h-full"
+                  className="text-start w-full border border-slate-200/80 rounded-xl p-5 bg-white space-y-3 cursor-pointer hover:border-slate-300 hover:shadow-sm transition-colors shadow-2xs flex flex-col justify-between h-full"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
                         {diag.categoryAr}
                       </span>
-                      <span className="text-xs font-mono text-slate-400">v{diag.version}</span>
+                      <span className="text-xs font-mono text-slate-400 tabular-nums">
+                        v{diag.version}
+                      </span>
                     </div>
-                    <h3 className="text-base font-bold mt-2 text-slate-900">{diag.titleAr}</h3>
+                    <h3 className="text-base font-bold mt-2.5 text-slate-900 leading-snug">
+                      {diag.titleAr}
+                    </h3>
                     {diag.descriptionAr && (
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                      <p className="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">
                         {diag.descriptionAr}
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 w-full">
-                    <span className="inline-flex items-center gap-1">
-                      <BookOpen className="size-3" />
-                      {officialCount} إجراء رسمي
-                    </span>
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 w-full">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <BookOpen className="size-3.5 text-slate-400" aria-hidden="true" />
+                        {officialCount} رسمي
+                      </span>
+                      {resourcesCount > 0 && (
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <Layers className="size-3.5 text-slate-400" aria-hidden="true" />
+                          {resourcesCount} مورد
+                        </span>
+                      )}
+                    </div>
                     {mineCount > 0 && (
-                      <span className="text-blue-600 font-medium">+{mineCount} إجراء خاص بي</span>
+                      <span className="text-primary font-semibold tabular-nums">
+                        +{mineCount} خاص بي
+                      </span>
                     )}
                   </div>
                 </button>
@@ -306,7 +440,7 @@ export default function CaseworkCataloguePage() {
 
         {!groupByCategory && (
           <ListPage.Pagination
-            page={page}
+            page={safePage}
             limit={PAGE_SIZE}
             total={diagnoses.length}
             onPageChange={setPage}
@@ -317,23 +451,6 @@ export default function CaseworkCataloguePage() {
       <DiagnosisDetailDialog
         diagnosis={selectedDiag}
         onClose={() => setSelectedDiagId(null)}
-        onAddSupport={() => setSupportModalOpen(true)}
-        onSuggested={() => {
-          setMsg({ type: 'ok', text: 'تم إرسال المقترح إلى الإدارة للمراجعة.' });
-          loadCatalogue();
-        }}
-        onError={(message) => toast({ title: message, variant: 'destructive' })}
-      />
-
-      <SupportCreateModal
-        open={supportModalOpen}
-        onClose={() => setSupportModalOpen(false)}
-        diagnosisId={selectedDiag?.id ?? null}
-        onSuccess={() => {
-          setMsg({ type: 'ok', text: 'تمت إضافة إجراء الدعم الخاص بك بنجاح.' });
-          loadCatalogue();
-        }}
-        onError={(message) => toast({ title: message, variant: 'destructive' })}
       />
     </ListPage>
   );

@@ -38,7 +38,7 @@ export default function GroupsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [currentView, setCurrentView] = useState<OdooViewType>('kanban');
+  const [currentView, setCurrentView] = useState<OdooViewType>('list');
   const [search, setSearch] = useState('');
   const [targetKindFilter, setTargetKindFilter] = useState<'ALL' | 'CLASS' | 'DIAGNOSIS' | 'LIST'>('ALL');
   const [sortBy, setSortBy] = useState<string>('id');
@@ -256,7 +256,7 @@ export default function GroupsPage() {
           }}
           viewMode={currentView}
           onViewModeChange={setCurrentView}
-          availableViews={['kanban', 'list']}
+          availableViews={['list', 'kanban']}
         />
 
         {currentView === 'list' ? (

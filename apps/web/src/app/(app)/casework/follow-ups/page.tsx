@@ -61,9 +61,9 @@ export default function FollowUpsPage() {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [searchQuery, setSearchQuery] = useUrlParam('q', '');
-  const [viewParam, setViewParam] = useUrlParam('view', 'kanban');
+  const [viewParam, setViewParam] = useUrlParam('view', 'list');
   const [currentView, setCurrentView] = useState<OdooViewType>(
-    (viewParam as OdooViewType) || 'kanban',
+    (viewParam as OdooViewType) || 'list',
   );
 
   const [filterState, setFilterState] = useState<'all' | 'open' | 'stale' | 'closed'>('all');
@@ -386,7 +386,7 @@ export default function FollowUpsPage() {
           }}
           viewMode={currentView}
           onViewModeChange={handleViewChange}
-          availableViews={['kanban', 'list']}
+          availableViews={['list', 'kanban']}
         />
 
         {currentView === 'kanban' ? (

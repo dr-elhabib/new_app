@@ -32,7 +32,7 @@ export default function GradesCompletenessPage() {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [showUnlockConfirm, setShowUnlockConfirm] = useState(false);
   const [showLockConfirm, setShowLockConfirm] = useState(false);
-  const [currentView, setCurrentView] = useState<OdooViewType>('kanban');
+  const [currentView, setCurrentView] = useState<OdooViewType>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETE' | 'INCOMPLETE'>('ALL');
   const [groupByStatus, setGroupByStatus] = useState(false);
@@ -211,7 +211,7 @@ export default function GradesCompletenessPage() {
         ]}
         currentView={currentView}
         onViewChange={setCurrentView}
-        availableViews={['kanban', 'list']}
+        availableViews={['list', 'kanban']}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="بحث برمز القسم أو المادة..."

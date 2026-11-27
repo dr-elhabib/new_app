@@ -136,4 +136,26 @@ describe('Admin Card Lookups Page', () => {
       );
     });
   });
+
+  it('filters lookups with quick filters and official text category filter', async () => {
+    const user = userEvent.setup();
+    render(<AdminCardLookupsPage />);
+
+    await screen.findByText('التوجيه');
+    const withoutEnBtn = screen.getByRole('button', { name: /بدون اسم لاتيني/ });
+    await user.click(withoutEnBtn);
+    expect(screen.queryByText('التوجيه')).not.toBeInTheDocument();
+
+    const resetBtn = screen.getByRole('button', { name: 'إعادة تعيين' });
+    await user.click(resetBtn);
+    expect(screen.getByText('التوجيه')).toBeInTheDocument();
+
+    const textsTab = screen.getByRole('tab', { name: 'النصوص الرسمية' });
+    await user.click(textsTab);
+    expect(await screen.findByText('منشور التوجيه المدرسي')).toBeInTheDocument();
+
+    const categorySelect = screen.getByLabelText('تصفية حسب الصنف');
+    await user.selectOptions(categorySelect, '1');
+    expect(screen.getByText('منشور التوجيه المدرسي')).toBeInTheDocument();
+  });
 });

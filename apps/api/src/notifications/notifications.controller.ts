@@ -1,6 +1,13 @@
 import { Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
-import { type AuthPrincipal, type StoredNotification, UserRole } from '@oriachad/shared';
+import {
+  type AuthPrincipal,
+  type NotificationListQuery,
+  notificationListQuerySchema,
+  type StoredNotification,
+  UserRole,
+} from '@oriachad/shared';
 import { CurrentUser, Roles } from '../access/decorators';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { NotificationsService } from './notifications.service';
 
 @Roles(UserRole.ADVISER, UserRole.ADMIN)
@@ -11,14 +18,12 @@ export class NotificationsController {
   @Get()
   list(
     @CurrentUser() principal: AuthPrincipal,
-    @Query('unread') unread?: string,
-    @Query('limit') limit?: string,
+    @Query(new ZodValidationPipe(notificationListQuerySchema)) query: NotificationListQuery,
   ): Promise<StoredNotification[]> {
-    const unreadOnly = unread === '1' || unread === 'true';
-    const parsedLimit = limit ? Number.parseInt(limit, 10) : 20;
+    const unreadOnly = query.unread === '1' || query.unread === 'true';
     return this.notifications.list(principal, {
       unreadOnly,
-      limit: Number.isNaN(parsedLimit) ? 20 : parsedLimit,
+      limit: query.limit,
     });
   }
 

@@ -23,6 +23,7 @@ export * from './schemas/analysis-rules';
 export * from './schemas/analysis-cards';
 export * from './schemas/help';
 export * from './schemas/dashboard';
+export * from './schemas/notifications';
 export * from './schemas/statistics';
 export * from './domain/classes';
 export * from './domain/calendar';

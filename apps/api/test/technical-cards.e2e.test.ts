@@ -523,6 +523,15 @@ describe('Adviser Technical Cards (2.13, 2.14)', () => {
     });
     expect(pub1.status).toBe(200);
 
+    const notifAfterPub1 = await adviserAgent.get('/api/notifications');
+    expect(notifAfterPub1.status).toBe(200);
+    expect(
+      notifAfterPub1.body.some(
+        (n: { kind: string; payload?: { referenceCardId?: number } }) =>
+          n.kind === 'CARD_UPDATE_AVAILABLE' && n.payload?.referenceCardId === refCardId,
+      ),
+    ).toBe(true);
+
     // 4. Adviser receives distributed copy
     const adviserList = await adviserAgent.get('/api/cards');
     expect(adviserList.status).toBe(200);

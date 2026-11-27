@@ -4,6 +4,7 @@ import {
   checkStepDependencies,
   type CreateTechnicalCardInput,
   ErrorCode,
+  NotificationKind,
   type PublicationTarget,
   type PublishReport,
   type TechnicalCardDetail,
@@ -82,12 +83,12 @@ export class TechnicalCardsService implements CardDistributor, OnModuleInit {
         await this.replaceWithReference(existing.id, referenceCardId, version);
         report.copied++;
       } else {
-        await this.notifications.notify(adviser.id, 'CARD_UPDATE_AVAILABLE', {
-          referenceCardId,
-          version,
-        });
         report.notified++;
       }
+      await this.notifications.notify(adviser.id, NotificationKind.CARD_UPDATE_AVAILABLE, {
+        referenceCardId,
+        version,
+      });
     }
 
     return report;

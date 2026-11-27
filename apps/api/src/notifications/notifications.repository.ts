@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type StoredNotification } from '@oriachad/shared';
+import { type NotificationKind, type StoredNotification } from '@oriachad/shared';
 import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
@@ -8,6 +8,16 @@ import { notifications } from '../db/schema/index';
 export interface ListNotificationsOptions {
   unreadOnly?: boolean;
   limit?: number;
+}
+
+function toNotificationView(row: typeof notifications.$inferSelect): StoredNotification {
+  return {
+    id: row.id,
+    kind: row.kind as NotificationKind,
+    payload: (row.payload as Record<string, unknown>) ?? {},
+    readAt: row.readAt ? row.readAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 @Injectable()
@@ -21,7 +31,7 @@ export class NotificationsRepository {
   async insert(
     executor: Executor = this.db,
     userId: number,
-    kind: string,
+    kind: NotificationKind,
     payload: Record<string, unknown>,
   ): Promise<void> {
     await executor.insert(notifications).values({ userId, kind, payload });
@@ -42,13 +52,7 @@ export class NotificationsRepository {
       .orderBy(desc(notifications.createdAt))
       .limit(Math.min(opts?.limit ?? 20, 100));
 
-    return rows.map((r) => ({
-      id: r.id,
-      kind: r.kind,
-      payload: (r.payload as Record<string, unknown>) ?? {},
-      readAt: r.readAt ? r.readAt.toISOString() : null,
-      createdAt: r.createdAt.toISOString(),
-    }));
+    return rows.map(toNotificationView);
   }
 
   async unreadCount(executor: Executor = this.db, userId: number): Promise<number> {

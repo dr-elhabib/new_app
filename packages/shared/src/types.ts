@@ -54,10 +54,12 @@ export interface EstablishmentOption {
   schoolType: SchoolType;
 }
 
+import type { NotificationKind } from './notifications';
+
 /** In-app notification received by a user. */
 export interface StoredNotification {
   id: number;
-  kind: string;
+  kind: NotificationKind;
   payload: Record<string, unknown>;
   readAt: string | null;
   createdAt: string;

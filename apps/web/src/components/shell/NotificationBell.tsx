@@ -1,66 +1,35 @@
 'use client';
 
-import { notificationTextAr, type StoredNotification } from '@oriachad/shared';
+import {
+  notificationTargetHref,
+  notificationTextAr,
+  type StoredNotification,
+} from '@oriachad/shared';
 import { Bell, BellOff, CheckCheck } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { notificationsService } from '@/services/notifications.service';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { formatDayAr, formatTimeAr } from '@/lib/dashboard-format';
+import { useNotifications } from './use-notifications';
+
+function formatNotificationDateTime(isoDatetime: string): string {
+  const day = formatDayAr(isoDatetime.slice(0, 10));
+  const time = formatTimeAr(isoDatetime);
+  return time ? `${day} · ${time}` : day;
+}
 
 export function NotificationBell() {
-  const [unreadCount, setUnreadCount] = useState(0);
+  const router = useRouter();
+  const { unreadCount, notifications, loading, error, refreshList, markRead, markAllRead } =
+    useNotifications();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<StoredNotification[]>([]);
-  const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  const fetchUnreadCount = useCallback(async () => {
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
-      return;
-    }
-    try {
-      const data = await notificationsService.unreadCount();
-      setUnreadCount(data.count);
-    } catch {
-      // ignore network errors during background polling
-    }
-  }, []);
-
-  const fetchList = useCallback(async () => {
-    setLoading(true);
-    try {
-      setNotifications(await notificationsService.list(10));
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchUnreadCount();
-    const interval = setInterval(() => {
-      void fetchUnreadCount();
-    }, 30_000);
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchUnreadCount();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [fetchUnreadCount]);
 
   useEffect(() => {
     if (isOpen) {
-      void fetchList();
+      void refreshList();
     }
-  }, [isOpen, fetchList]);
+  }, [isOpen, refreshList]);
 
-  // Close dropdown on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -71,27 +40,15 @@ export function NotificationBell() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const markRead = async (id: number) => {
-    try {
-      await notificationsService.markRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)),
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
-    } catch {
-      // ignore
+  const handleItemClick = async (item: StoredNotification) => {
+    if (!item.readAt) {
+      const ok = await markRead(item.id);
+      if (!ok) return;
     }
-  };
-
-  const markAllRead = async () => {
-    try {
-      await notificationsService.markAllRead();
-      setNotifications((prev) =>
-        prev.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })),
-      );
-      setUnreadCount(0);
-    } catch {
-      // ignore
+    const href = notificationTargetHref(item.kind, item.payload);
+    if (href) {
+      setIsOpen(false);
+      router.push(href);
     }
   };
 
@@ -101,6 +58,7 @@ export function NotificationBell() {
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="الإشعارات"
+        aria-expanded={isOpen}
         className="relative size-9 rounded-xl text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring flex items-center justify-center shadow-3xs"
       >
         <Bell className="size-4" aria-hidden="true" />
@@ -135,10 +93,19 @@ export function NotificationBell() {
             )}
           </div>
 
+          {error && (
+            <div
+              role="alert"
+              className="mx-1 mt-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              {error}
+            </div>
+          )}
+
           <div className="max-h-80 overflow-y-auto divide-y divide-border/40 py-1">
             {loading && notifications.length === 0 ? (
               <p className="p-6 text-center text-xs text-muted-foreground">جارٍ التحميل…</p>
-            ) : notifications.length === 0 ? (
+            ) : !error && notifications.length === 0 ? (
               <div className="p-8 text-center space-y-2">
                 <BellOff className="size-6 text-muted-foreground/40 mx-auto" aria-hidden="true" />
                 <p className="text-xs text-muted-foreground">لا توجد إشعارات حالياً</p>
@@ -150,12 +117,11 @@ export function NotificationBell() {
                 const message = textFn ? textFn(item.payload) : item.kind;
 
                 return (
-                  <div
+                  <button
                     key={item.id}
-                    onClick={() => {
-                      if (isUnread) void markRead(item.id);
-                    }}
-                    className={`cursor-pointer rounded-xl p-2.5 text-xs sm:text-sm transition-colors ${
+                    type="button"
+                    onClick={() => void handleItemClick(item)}
+                    className={`w-full text-start cursor-pointer rounded-xl p-2.5 text-xs sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       isUnread
                         ? 'bg-primary/5 hover:bg-primary/10 font-medium text-foreground'
                         : 'hover:bg-muted/60 text-muted-foreground hover:text-foreground'
@@ -171,12 +137,9 @@ export function NotificationBell() {
                       )}
                     </div>
                     <span className="mt-1 block text-[11px] text-muted-foreground/70">
-                      {new Date(item.createdAt).toLocaleTimeString('ar-DZ', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                      {formatNotificationDateTime(item.createdAt)}
                     </span>
-                  </div>
+                  </button>
                 );
               })
             )}

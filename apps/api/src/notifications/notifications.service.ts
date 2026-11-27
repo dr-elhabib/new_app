@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, type AuthPrincipal, ErrorCode, type StoredNotification } from '@oriachad/shared';
+import {
+  AppError,
+  type AuthPrincipal,
+  ErrorCode,
+  type NotificationKind,
+  type StoredNotification,
+} from '@oriachad/shared';
 import type { Executor } from '../db/client';
 import {
   type ListNotificationsOptions,
@@ -17,7 +23,7 @@ export class NotificationsService {
    */
   notify(
     userId: number,
-    kind: string,
+    kind: NotificationKind,
     payload?: Record<string, unknown>,
     tx?: Executor,
   ): Promise<void> {

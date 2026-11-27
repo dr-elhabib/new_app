@@ -86,4 +86,22 @@ describe('notifications', () => {
       },
     });
   });
+
+  it('rejects invalid query params on GET /notifications and supports CARD_UPDATE_AVAILABLE', async () => {
+    const { user, password } = await createUser(t.db);
+    const agent = await loginAgent(t, user.email, password);
+
+    expect((await agent.get('/api/notifications?limit=101')).status).toBe(400);
+    expect((await agent.get('/api/notifications?limit=abc')).status).toBe(400);
+    expect((await agent.get('/api/notifications?unread=yes')).status).toBe(400);
+
+    await notificationsService.notify(user.id, NotificationKind.CARD_UPDATE_AVAILABLE, {
+      referenceCardId: 7,
+      version: 2,
+    });
+    const listRes = await agent.get('/api/notifications');
+    expect(listRes.status).toBe(200);
+    expect(listRes.body).toHaveLength(1);
+    expect(listRes.body[0].kind).toBe(NotificationKind.CARD_UPDATE_AVAILABLE);
+  });
 });

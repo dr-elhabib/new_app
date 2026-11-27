@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type AccountProfileUpdateInput,
   AccountStatus,
   AppError,
+  type ChangePasswordInput,
   ErrorCode,
   type LoginInput,
   type PublicUser,
@@ -151,6 +153,45 @@ export class AuthService {
     const user = await this.repo.findUserById(this.repo.executor, userId);
     if (!user) throw new AppError(ErrorCode.UNAUTHENTICATED);
     return this.sessionFor(user);
+  }
+
+  async updateAccount(userId: number, input: AccountProfileUpdateInput): Promise<PublicUser> {
+    const user = await this.repo.findUserById(this.repo.executor, userId);
+    if (!user) throw new AppError(ErrorCode.UNAUTHENTICATED);
+
+    await this.repo.updateUser(this.repo.executor, userId, {
+      fullName: input.fullName,
+      phone: input.phone,
+      updatedAt: new Date(),
+    });
+
+    const updated = await this.repo.findUserById(this.repo.executor, userId);
+    if (!updated) throw new AppError(ErrorCode.UNAUTHENTICATED);
+    return toPublicUser(updated);
+  }
+
+  async changePassword(userId: number, input: ChangePasswordInput): Promise<void> {
+    const user = await this.repo.findUserById(this.repo.executor, userId);
+    if (!user) throw new AppError(ErrorCode.UNAUTHENTICATED);
+
+    const valid = await argon2.verify(user.passwordHash, input.currentPassword);
+    if (!valid) {
+      throw new AppError(ErrorCode.INVALID_CREDENTIALS, {
+        message: 'كلمة المرور الحالية غير صحيحة',
+      });
+    }
+
+    const passwordHash = await argon2.hash(input.newPassword);
+    await this.repo.updateUser(this.repo.executor, userId, {
+      passwordHash,
+      updatedAt: new Date(),
+    });
+    await this.audit.record(undefined, {
+      actorUserId: userId,
+      action: 'AUTH_PASSWORD_CHANGED',
+      targetType: 'user',
+      targetId: String(userId),
+    });
   }
 
   /** Revoke every live refresh token of a user (password reset, suspension). */

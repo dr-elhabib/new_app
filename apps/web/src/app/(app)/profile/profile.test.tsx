@@ -15,10 +15,22 @@ vi.mock('@/lib/api', () => ({
   ApiClientError: class extends Error {},
 }));
 
+const mockReload = vi.fn();
 vi.mock('@/lib/session', () => ({
   useSession: () => ({
     session: {
-      user: { id: 1, name: 'مدير المؤسسة' },
+      user: {
+        id: 1,
+        fullName: 'أحمد بن علي',
+        email: 'ahmed@school.dz',
+        phone: '0550123456',
+        role: 'ADVISER',
+        status: 'ACTIVE',
+        schoolType: 'SECONDARY',
+        establishmentId: 10,
+        canEditPastYears: false,
+      },
+      currentYearId: 1,
       subscription: {
         plan: 'ANNUAL',
         state: 'ACTIVE',
@@ -26,6 +38,7 @@ vi.mock('@/lib/session', () => ({
         daysLeft: 220,
       },
     },
+    reload: mockReload,
   }),
 }));
 
@@ -33,99 +46,71 @@ vi.mock('@/components/ui/use-toast', () => ({
   toast: vi.fn(),
 }));
 
-const mockProfile = {
-  establishmentName: 'ثانوية الشهيد رابح بيطاط',
-  wilaya: 'الجزائر',
-  schoolType: 'ثانوي',
-  regime: 'EXTERNAT',
-  phone: '021234567',
-  email: 'contact@lycee-bitat.dz',
-  address: 'نهج الشهداء، باب الزوار، الجزائر',
-  logoFileId: 12,
-  logoUrl: '/api/files/12',
-  stampFileId: 13,
-  stampUrl: '/api/files/13',
-};
-
-const mockStaff = [
-  {
-    id: 1,
-    role: 'DIRECTOR',
-    fullName: 'أحمد بلقاسم',
-    phone: '0661234567',
-    email: 'ahmed@lycee-bitat.dz',
-  },
-  {
-    id: 2,
-    role: 'SUPERVISOR_GENERAL',
-    fullName: 'كريم زواوي',
-    phone: '0551234567',
-    email: 'karim@lycee-bitat.dz',
-  },
-];
-
-describe('User Profile & Establishment Page', () => {
+describe('Personal Profile Page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockApiFetch.mockImplementation(async (url: string) => {
-      if (url === '/profile') return mockProfile;
-      if (url === '/staff') return mockStaff;
-      if (url.includes('/archive')) return { success: true };
-      return {};
-    });
+    mockApiFetch.mockResolvedValue({});
   });
 
-  it('renders ControlPanel, OdooSheet, OdooAvatar, and OdooListView', async () => {
+  it('renders personal profile, subscription details, and link to establishment settings', () => {
     render(<ProfilePage />);
 
-    // Wait for data to load
-    await waitFor(() => {
-      expect(screen.getByText('ثانوية الشهيد رابح بيطاط')).toBeInTheDocument();
-    });
-
-    // ControlPanel breadcrumbs
-    expect(screen.getByText('الملف الشخصي وإعدادات المؤسسة')).toBeInTheDocument();
-
-    // Staff items in OdooListView
-    expect(screen.getByText('أحمد بلقاسم')).toBeInTheDocument();
-    expect(screen.getByText('كريم زواوي')).toBeInTheDocument();
-    expect(screen.getByText('مدير المؤسسة')).toBeInTheDocument();
-    expect(screen.getByText('مستشار رئيسي للتربية')).toBeInTheDocument();
+    expect(screen.getByText('الملف الشخصي وإعدادات الحساب')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('أحمد بن علي')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('ahmed@school.dz')).toBeInTheDocument();
+    expect(screen.getByText('تفاصيل الاشتراك')).toBeInTheDocument();
+    const estLinks = screen.getAllByRole('link', { name: /إعدادات المؤسسة/ });
+    expect(estLinks[0]).toHaveAttribute('href', '/establishment');
   });
 
-  it('opens staff modal and modernizes staff form with Odoo inputs', async () => {
+  it('submits personal info update to PATCH /auth/me and reloads session', async () => {
     const user = userEvent.setup();
     render(<ProfilePage />);
 
+    const nameInput = screen.getByLabelText(/الاسم الكامل/);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'محمد الصالح');
+
+    await user.click(screen.getByRole('button', { name: 'حفظ الملف الشخصي' }));
+
     await waitFor(() => {
-      expect(screen.getByText('أحمد بلقاسم')).toBeInTheDocument();
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/auth/me',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ fullName: 'محمد الصالح', phone: '0550123456' }),
+        }),
+      );
+      expect(mockReload).toHaveBeenCalled();
     });
-
-    const addBtn = screen.getByRole('button', { name: /\+ إضافة موظف/i });
-    await user.click(addBtn);
-
-    expect(screen.getByText('إضافة موظف إلى الطاقم')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('محمد بلقاسم')).toBeInTheDocument();
   });
 
-  it('triggers staff archival with confirmation dialog', async () => {
+  it('validates password mismatch before calling API and submits matching passwords', async () => {
     const user = userEvent.setup();
     render(<ProfilePage />);
 
+    await user.type(screen.getByLabelText('كلمة المرور الحالية'), 'OldPass123');
+    await user.type(screen.getByLabelText('كلمة المرور الجديدة'), 'NewPass123');
+    await user.type(screen.getByLabelText('تأكيد كلمة المرور الجديدة'), 'Different1');
+
+    await user.click(screen.getByRole('button', { name: 'تحديث كلمة المرور' }));
+    expect(screen.getByText('كلمتا المرور غير متطابقتين')).toBeInTheDocument();
+    expect(mockApiFetch).not.toHaveBeenCalled();
+
+    const confirmInput = screen.getByLabelText('تأكيد كلمة المرور الجديدة');
+    await user.clear(confirmInput);
+    await user.type(confirmInput, 'NewPass123');
+
+    await user.click(screen.getByRole('button', { name: 'تحديث كلمة المرور' }));
+
     await waitFor(() => {
-      expect(screen.getByText('أحمد بلقاسم')).toBeInTheDocument();
-    });
-
-    const archiveButtons = screen.getAllByRole('button', { name: 'أرشفة' });
-    await user.click(archiveButtons[0]!);
-
-    // OdooConfirmDialog should open
-    expect(screen.getByText('هل أنت متأكد من أرشفة هذا الموظف؟')).toBeInTheDocument();
-    const confirmBtn = screen.getByRole('button', { name: 'تأكيد' });
-    await user.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(mockApiFetch).toHaveBeenCalledWith('/staff/1/archive', expect.anything());
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/auth/change-password',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ currentPassword: 'OldPass123', newPassword: 'NewPass123' }),
+        }),
+      );
     });
   });
 });

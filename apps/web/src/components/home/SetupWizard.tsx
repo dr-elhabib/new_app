@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
 const STEPS: Array<{ key: keyof SetupChecklist; labelAr: string; href: string }> = [
-  { key: 'profile', labelAr: 'ملف المؤسسة', href: '/profile' },
-  { key: 'staff', labelAr: 'الموظفون', href: '/profile' },
+  { key: 'profile', labelAr: 'ملف المؤسسة', href: '/establishment' },
+  { key: 'staff', labelAr: 'الموظفون', href: '/establishment' },
   { key: 'students', labelAr: 'التلاميذ', href: '/students' },
   { key: 'classes', labelAr: 'تفاصيل الأقسام', href: '/classes' },
   { key: 'professors', labelAr: 'الأساتذة', href: '/professors' },

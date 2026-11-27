@@ -8,6 +8,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/signup': 'auth.signup',
   '/pending': 'auth.pending',
   '/profile': 'profile',
+  '/establishment': 'establishment',
   '/help': 'help',
   '/data/students': 'students.list',
   '/data/students/[id]': 'students.detail',

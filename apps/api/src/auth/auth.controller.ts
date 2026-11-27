@@ -1,13 +1,18 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Put, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
+  type AccountProfileUpdateInput,
+  accountProfileUpdateSchema,
   type AccountStatusView,
   type AuthPrincipal,
+  type ChangePasswordInput,
+  changePasswordSchema,
   loginSchema,
   type LoginInput,
   passwordResetRequestSchema,
   passwordResetSchema,
   type PasswordResetInput,
+  type PublicUser,
   type SessionInfo,
   signupSchema,
   type SignupInput,
@@ -120,6 +125,25 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() principal: AuthPrincipal): Promise<SessionInfo> {
     return this.auth.me(principal.userId);
+  }
+
+  @Roles(UserRole.ADVISER, UserRole.ADMIN)
+  @Patch('me')
+  updateAccount(
+    @CurrentUser() principal: AuthPrincipal,
+    @Body(new ZodValidationPipe(accountProfileUpdateSchema)) body: AccountProfileUpdateInput,
+  ): Promise<PublicUser> {
+    return this.auth.updateAccount(principal.userId, body);
+  }
+
+  @Roles(UserRole.ADVISER, UserRole.ADMIN)
+  @Post('change-password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentUser() principal: AuthPrincipal,
+    @Body(new ZodValidationPipe(changePasswordSchema)) body: ChangePasswordInput,
+  ): Promise<void> {
+    await this.auth.changePassword(principal.userId, body);
   }
 }
 

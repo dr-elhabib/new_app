@@ -1,7 +1,7 @@
 'use client';
 
 import { menuFor, type SessionInfo } from '@oriachad/shared';
-import { ChevronDown, GraduationCap, HelpCircle, Info, LogOut, Menu, Search, User } from 'lucide-react';
+import { Building2, ChevronDown, GraduationCap, HelpCircle, Info, LogOut, Menu, Search, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -171,6 +171,14 @@ function Header({
                 <span>الملف الشخصي</span>
               </Link>
             </DropdownMenuItem>
+            {session.user.role === 'ADVISER' && (
+              <DropdownMenuItem asChild>
+                <Link href="/establishment" className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-lg text-xs font-medium">
+                  <Building2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span>إعدادات المؤسسة</span>
+                </Link>
+              </DropdownMenuItem>
+            )}
             <AboutDialog
               trigger={
                 <button

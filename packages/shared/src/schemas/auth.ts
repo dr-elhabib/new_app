@@ -50,6 +50,18 @@ export const passwordResetSchema = z.object({
 });
 export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
 
+export const accountProfileUpdateSchema = z.object({
+  fullName: nonEmptyString.max(120),
+  phone: phoneSchema,
+});
+export type AccountProfileUpdateInput = z.infer<typeof accountProfileUpdateSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: passwordSchema,
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 export interface AccountStatusView {
   status: AccountStatus;
   rejectionReason: string | null;

@@ -284,9 +284,9 @@ export default function FollowUpsPage() {
             icon: <FileText className="size-3 text-slate-400" />,
           }}
           menuItems={[
-            { label: 'تعديل المتابعة', onClick: () => setEditingRow(r) },
+            { label: 'تعديل', onClick: () => setEditingRow(r) },
             {
-              label: 'إلغاء المتابعة',
+              label: 'إلغاء',
               variant: 'danger' as const,
               onClick: () => setDeleteTarget(r.id),
             },
@@ -304,6 +304,12 @@ export default function FollowUpsPage() {
         subtitle="متابعة الحالات الفردية والجماعية ورصد التطور والتدخلات"
         actions={
           <>
+            <Link
+              href="/casework/follow-ups/print"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            >
+              طباعة
+            </Link>
             <Link
               href="/casework/interviews"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"

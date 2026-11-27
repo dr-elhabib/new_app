@@ -182,7 +182,7 @@ export default function CaseworkCataloguePage() {
       render: (d) => (
         <ListPage.RowActions
           primary={{
-            label: 'معاينة',
+            label: 'عرض',
             onClick: () => setSelectedDiag(d),
             icon: <Eye className="size-3 text-slate-400" />,
           }}

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarDays, FileText, Layers } from 'lucide-react';
+import { CalendarDays, FileText, Layers, Printer } from 'lucide-react';
 import type { SchoolYearDto } from '@oriachad/shared';
 
 export interface YearProgramHeaderProps {
@@ -47,6 +47,13 @@ export function YearProgramHeader({ year, onBuild }: YearProgramHeaderProps) {
         >
           <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
           <span>البرنامج الأسبوعي</span>
+        </Link>
+        <Link
+          href="/program/year/print"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-2xs"
+        >
+          <Printer className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <span>طباعة</span>
         </Link>
       </div>
     </header>

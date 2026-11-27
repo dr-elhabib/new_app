@@ -87,12 +87,20 @@ export default function TaskPage() {
                 : undefined
         }
         secondaryActions={
-          <Link
-            href="/program/year"
-            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
-          >
-            العودة للبرنامج
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/program/tasks/${id}/print`}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              طباعة
+            </Link>
+            <Link
+              href="/program/year"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              العودة للبرنامج
+            </Link>
+          </div>
         }
       />
 

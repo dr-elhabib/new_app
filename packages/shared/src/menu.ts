@@ -136,6 +136,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     groups: '/casework/groups',
     cards: '/casework/cards',
     orientation: '/analyses',
+    documents: '/documents',
     help: '/help',
   },
   [UserRole.ADMIN]: {

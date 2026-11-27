@@ -14,7 +14,6 @@ test.describe.configure({ mode: 'serial' });
 const RUN = Date.now();
 const EMAIL = `pilot+${RUN}@pilot.local`;
 const PASSWORD = 'Passw0rd-valid';
-const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n', 'latin1');
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 async function workbook(rows: string[][]): Promise<Buffer> {
@@ -38,7 +37,7 @@ test.beforeEach(({ isMobile }) => {
   test.skip(isMobile, 'the pilot journey runs on desktop');
 });
 
-test('1. an adviser signs up and attaches the attestation', async ({ page }) => {
+test('1. an adviser signs up and lands on the pending page', async ({ page }) => {
   await page.goto('/signup');
   await field(page, 'الاسم واللقب').fill('أمينة بن علي');
   await field(page, 'رقم الهاتف').fill('0551234567');
@@ -52,8 +51,7 @@ test('1. an adviser signs up and attaches the attestation', async ({ page }) => 
   await page.getByRole('button', { name: 'تسجيل حساب' }).click();
 
   await expect(page).toHaveURL(/\/pending$/);
-  await page.locator('input[type="file"]').setInputFiles({ name: 'attestation.pdf', mimeType: 'application/pdf', buffer: PDF });
-  await expect(page.getByText('تم إرفاق شهادة العمل بنجاح')).toBeVisible();
+  await expect(page.getByText('حسابك قيد المراجعة من قبل الإدارة')).toBeVisible();
 });
 
 test('2. the admin activates the account and the adviser signs in', async ({ page, browser }) => {

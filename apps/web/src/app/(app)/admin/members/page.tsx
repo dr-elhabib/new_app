@@ -68,9 +68,6 @@ export default function AdminMembersPage() {
   // Detail modal
   const [detailUserId, setDetailUserId] = useState<number | null>(null);
 
-  // Preview attestation modal
-  const [previewFileId, setPreviewFileId] = useState<number | null>(null);
-
   // Reject modal
   const [rejectingUserId, setRejectingUserId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -206,25 +203,6 @@ export default function AdminMembersPage() {
       ),
     },
     {
-      key: 'attestationFileId',
-      label: 'الشهادة',
-      render: (m) =>
-        m.attestationFileId ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setPreviewFileId(m.attestationFileId);
-            }}
-            className="text-xs font-medium text-blue-600 hover:underline"
-          >
-            معاينة الشهادة
-          </button>
-        ) : (
-          <span className="text-xs text-amber-600">لم تُرفع بعد</span>
-        ),
-    },
-    {
       key: 'canEditPastYears',
       label: 'تعديل السنوات السابقة',
       render: (m) =>
@@ -248,7 +226,7 @@ export default function AdminMembersPage() {
       render: (m) => (
         <ListPage.RowActions
           primary={{
-            label: 'عرض التفاصيل',
+            label: 'عرض',
             onClick: () => setDetailUserId(m.id),
           }}
         />
@@ -416,32 +394,6 @@ export default function AdminMembersPage() {
         />
       </ListPage.Card>
 
-      {/* Attestation Preview Modal */}
-      {previewFileId && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-4xl h-[86vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-            <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-              <h2 className="text-base font-bold text-foreground">معاينة شهادة العمل</h2>
-              <button
-                type="button"
-                onClick={() => setPreviewFileId(null)}
-                className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors"
-                title="إغلاق"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="flex-1 overflow-hidden p-3 min-h-0">
-              <iframe
-                src={`/api/files/${previewFileId}?inline=1`}
-                className="h-full w-full rounded-xl border border-border bg-background"
-                title="معاينة الشهادة"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Reject Reason Modal */}
       {rejectingUserId && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
@@ -510,7 +462,6 @@ export default function AdminMembersPage() {
         open={detailUserId !== null}
         userId={detailUserId}
         onClose={() => setDetailUserId(null)}
-        onPreviewAttestation={(fileId) => setPreviewFileId(fileId)}
         onRejectRequest={(userId) => setRejectingUserId(userId)}
         onActionSuccess={loadMembers}
       />

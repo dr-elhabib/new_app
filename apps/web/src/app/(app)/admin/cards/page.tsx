@@ -491,14 +491,14 @@ export default function AdminReferenceCardsPage() {
               ...(!isPublished
                 ? [
                     {
-                      label: 'تعديل البطاقة',
+                      label: 'تعديل',
                       href: `/admin/cards/${card.id}`,
                       icon: <Edit3 className="size-3.5 text-slate-400" />,
                     },
                   ]
                 : [
                     {
-                      label: 'إعادة النشر / تحديث',
+                      label: 'إعادة النشر',
                       icon: <Send className="size-3.5 text-slate-400" />,
                       onClick: () => {
                         setPublishCard(card);
@@ -508,7 +508,7 @@ export default function AdminReferenceCardsPage() {
                     },
                   ]),
               {
-                label: 'أرشفة البطاقة',
+                label: 'أرشفة',
                 variant: 'danger' as const,
                 icon: <Trash2 className="size-3.5" />,
                 onClick: () => setArchiveCardId(card.id),

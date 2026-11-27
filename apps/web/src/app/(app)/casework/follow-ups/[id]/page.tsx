@@ -114,7 +114,7 @@ export default function FollowUpDetailPage() {
                 className="h-9 gap-1.5 rounded-lg text-xs font-semibold print:hidden"
               >
                 <Printer className="size-3.5 text-muted-foreground" />
-                <span>طباعة التقرير</span>
+                <span>طباعة</span>
               </Button>
               <Button
                 type="button"

@@ -10,7 +10,6 @@ import {
   Clock,
   Copy,
   CreditCard,
-  FileText,
   History,
   Mail,
   PauseCircle,
@@ -86,7 +85,6 @@ export interface MemberDetailModalProps {
   open: boolean;
   userId: number | null;
   onClose: () => void;
-  onPreviewAttestation: (fileId: number) => void;
   onRejectRequest: (userId: number) => void;
   onActionSuccess: () => void;
 }
@@ -96,7 +94,6 @@ export function MemberDetailModal({
   open,
   userId,
   onClose,
-  onPreviewAttestation,
   onRejectRequest,
   onActionSuccess,
 }: MemberDetailModalProps) {
@@ -360,28 +357,6 @@ export function MemberDetailModal({
                           )
                         }
                       />
-                    ) : null}
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2">
-                    <div>
-                      <dt className="text-slate-400 flex items-center gap-1">
-                        <FileText className="size-3" />
-                        <span>شهادة العمل</span>
-                      </dt>
-                      <dd className="mt-1 text-slate-500">
-                        {detail.attestationFileId ? 'وثيقة مرفقة للتحقق' : 'لم تُرفع بعد'}
-                      </dd>
-                    </div>
-                    {detail.attestationFileId ? (
-                      <button
-                        type="button"
-                        onClick={() => onPreviewAttestation(detail.attestationFileId!)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors shrink-0"
-                      >
-                        <FileText className="size-3.5 text-slate-500" />
-                        <span>معاينة (#{detail.attestationFileId})</span>
-                      </button>
                     ) : null}
                   </div>
                 </dl>

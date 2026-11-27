@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Copy, Edit3, FileText, FolderClosed, Plus } from 'lucide-react';
+import { BookOpen, Copy, Edit3, FileText, FolderClosed, Plus, Printer } from 'lucide-react';
 import type { TechnicalCardOrigin, TechnicalCardRow } from '@oriachad/shared';
 import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
@@ -176,11 +176,16 @@ function CardsContent() {
       render: (card) => (
         <ListPage.RowActions
           primary={{
-            label: 'فتح',
+            label: 'عرض',
             href: `/casework/cards/${card.id}`,
             icon: <Edit3 className="size-3 text-slate-400" />,
           }}
           menuItems={[
+            {
+              label: 'طباعة',
+              href: `/casework/cards/${card.id}/print`,
+              icon: <Printer className="size-3.5 text-slate-400" />,
+            },
             {
               label: 'نسخ البطاقة',
               icon: <Copy className="size-3.5 text-slate-400" />,
@@ -200,6 +205,13 @@ function CardsContent() {
         subtitle="دليل ومستودع البطاقات التقنية والنشاطات التربوية والإرشادية"
         actions={
           <>
+            <Link
+              href="/casework/cards/print"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            >
+              <Printer className="size-3.5" />
+              طباعة
+            </Link>
             <Link
               href="/program/year"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"

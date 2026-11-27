@@ -2,7 +2,7 @@
 
 import { Fragment } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronLeft, FileText, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, FileText, Printer, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { ProgramItemView, SchoolTermView, TermType } from '@oriachad/shared';
 import { ListPage, type RowActionMenuItem } from '@/components/list-page';
 import {
@@ -203,14 +203,19 @@ export function YearListView({
                           }}
                           menuItems={[
                             {
-                              label: 'تحديث',
+                              label: 'طباعة',
+                              href: `/program/tasks/${item.id}/print`,
+                              icon: <Printer className="size-3.5" aria-hidden />,
+                            },
+                            {
+                              label: 'تعديل',
                               onClick: () => onSelectItem(item),
                               icon: <SlidersHorizontal className="size-3.5" aria-hidden />,
                             },
                             ...(item.status !== 'DONE' && onRemoveItem
                               ? [
                                   {
-                                    label: 'إزالة من البرنامج السنوي',
+                                    label: 'إزالة',
                                     onClick: () => onRemoveItem(item),
                                     icon: <Trash2 className="size-3.5" aria-hidden />,
                                     variant: 'danger' as const,

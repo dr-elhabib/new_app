@@ -305,7 +305,7 @@ function StudentsContent() {
       render: (std) => (
         <ListPage.RowActions
           primary={{
-            label: 'عرض الملف',
+            label: 'عرض',
             href: `/data/students/${std.id}`,
             icon: <Eye className="size-3 text-slate-400" />,
           }}
@@ -333,6 +333,12 @@ function StudentsContent() {
         subtitle="ابحث عن التلاميذ، صفّ القائمة، أو نفّذ إجراءات جماعية."
         actions={
           <>
+            <Link
+              href="/documents/statistics/students-mains"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            >
+              طباعة
+            </Link>
             <button
               type="button"
               onClick={() => {

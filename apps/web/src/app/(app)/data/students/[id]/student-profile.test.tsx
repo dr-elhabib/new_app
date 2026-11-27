@@ -152,7 +152,7 @@ describe('Student Profile Page (OdooSheet)', () => {
     expect(screen.getByText(/فئة معوزة/)).toBeInTheDocument();
 
     // Clicking "تعديل البيانات" opens StudentFormDialog in edit mode
-    const editBtn = screen.getByRole('button', { name: 'تعديل البيانات' });
+    const editBtn = screen.getByRole('button', { name: 'تعديل' });
     fireEvent.click(editBtn);
 
     expect(await screen.findByRole('heading', { name: 'تعديل بيانات التلميذ' })).toBeInTheDocument();

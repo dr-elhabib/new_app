@@ -10,6 +10,7 @@ import { seedDiagnosisResources } from './seeds/diagnosis-resources';
 import { seedDiagnoses } from './seeds/diagnoses';
 import { seedCurriculum } from './seeds/curriculum';
 import { seedDemoReferenceCard } from './seeds/demo-reference-card';
+import { seedEstablishments } from './seeds/establishments';
 import { seedHelp } from './seeds/help';
 
 /**
@@ -26,49 +27,15 @@ async function main() {
     throw new Error('Set SEED_ADMIN_PASSWORD in .env before seeding (no default password).');
   }
 
+  await seedEstablishments(db);
+
   const existing = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
   if (existing.length === 0) {
     const [school] = await db
-      .insert(establishments)
-      .values([
-        {
-          name: 'ثانوية الأمير عبد القادر',
-          schoolType: 'SECONDARY',
-          wilaya: 'Oran',
-          commune: 'Oran',
-        },
-        {
-          name: 'متوسطة العقيد لطفي',
-          schoolType: 'MIDDLE',
-          wilaya: 'Oran',
-          commune: 'Aïn El Turk',
-        },
-        {
-          name: 'ثانوية الإدريسي',
-          schoolType: 'SECONDARY',
-          wilaya: 'Alger',
-          commune: 'Alger Centre',
-        },
-        {
-          name: 'مدرسة الشهداء',
-          schoolType: 'PRIMARY',
-          wilaya: 'Alger',
-          commune: 'Bab El Oued',
-        },
-        {
-          name: 'ثانوية ابن باديس',
-          schoolType: 'SECONDARY',
-          wilaya: 'Constantine',
-          commune: 'Constantine',
-        },
-        {
-          name: 'متوسطة الفلاح',
-          schoolType: 'MIDDLE',
-          wilaya: 'Constantine',
-          commune: 'El Khroub',
-        },
-      ])
-      .returning();
+      .select({ id: establishments.id })
+      .from(establishments)
+      .where(eq(establishments.schoolType, 'SECONDARY'))
+      .limit(1);
 
     await db.insert(users).values([
       {

@@ -857,6 +857,12 @@ export default function AdviserCardPage() {
               أرشفة
             </button>
             <Link
+              href={`/casework/cards/${id}/print`}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            >
+              طباعة
+            </Link>
+            <Link
               href="/casework/cards"
               className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
             >

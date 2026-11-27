@@ -329,7 +329,7 @@ export default function AdminCardLookupsPage() {
         searchQuery={search}
         onSearchChange={setSearch}
         primaryAction={{
-          label: 'إضافة جديد',
+          label: 'إضافة',
           onClick: openCreateModal,
         }}
       />
@@ -361,7 +361,7 @@ export default function AdminCardLookupsPage() {
                       ...categoryColumns,
                       {
                         key: 'actions' as never,
-                        label: 'إجراءات',
+                        label: 'الإجراءات',
                         render: renderActionButtons,
                       },
                     ]}
@@ -391,7 +391,7 @@ export default function AdminCardLookupsPage() {
                       ...audienceColumns,
                       {
                         key: 'actions' as never,
-                        label: 'إجراءات',
+                        label: 'الإجراءات',
                         render: renderActionButtons,
                       },
                     ]}
@@ -527,7 +527,7 @@ export default function AdminCardLookupsPage() {
                       ...humanToolColumns,
                       {
                         key: 'actions' as never,
-                        label: 'إجراءات',
+                        label: 'الإجراءات',
                         render: renderActionButtons,
                       },
                     ]}
@@ -557,7 +557,7 @@ export default function AdminCardLookupsPage() {
                       ...officialTextColumns,
                       {
                         key: 'actions' as never,
-                        label: 'إجراءات',
+                        label: 'الإجراءات',
                         render: renderActionButtons,
                       },
                     ]}

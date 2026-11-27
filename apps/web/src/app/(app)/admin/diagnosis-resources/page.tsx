@@ -242,7 +242,7 @@ export default function AdminDiagnosisResourcesPage() {
     },
     {
       key: 'actions',
-      label: 'إجراءات',
+      label: 'الإجراءات',
       render: (_val, item) => {
         const original = originalList.find((r) => r.id === Number(item.id));
         return (
@@ -334,7 +334,7 @@ export default function AdminDiagnosisResourcesPage() {
     },
     {
       key: 'actions',
-      label: 'إجراءات',
+      label: 'الإجراءات',
       render: (_val, item) => {
         const original = originalList.find((r) => r.id === Number(item.id));
         return (
@@ -448,7 +448,7 @@ export default function AdminDiagnosisResourcesPage() {
         ]}
         onFilterRemove={() => setActiveTab('support-students')}
         primaryAction={{
-          label: `+ إضافة ${RESOURCE_TITLES[activeTab]}`,
+          label: `إضافة ${RESOURCE_TITLES[activeTab]}`,
           onClick: () => openAddModal(activeTab),
         }}
       />

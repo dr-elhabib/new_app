@@ -1,10 +1,10 @@
 'use client';
 
-import { type EstablishmentOption, signupSchema } from '@oriachad/shared';
+import { type EstablishmentOption, SchoolType, signupSchema } from '@oriachad/shared';
 import { AlertCircle, Building2, Check, Circle, Loader2, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,12 @@ import { establishmentsService } from '@/services/establishments.service';
 
 const selectClass =
   'h-10 w-full rounded-md border border-input bg-card px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:border-ring disabled:cursor-not-allowed disabled:bg-muted/50 disabled:opacity-60';
+
+const SCHOOL_TYPE_LABELS: Record<SchoolType, string> = {
+  [SchoolType.PRIMARY]: 'ابتدائي',
+  [SchoolType.MIDDLE]: 'متوسط',
+  [SchoolType.SECONDARY]: 'ثانوي',
+};
 
 function PasswordRequirements({ password }: { password: string }) {
   const rules = [
@@ -59,6 +65,7 @@ export default function SignupPage() {
   const [communes, setCommunes] = useState<string[]>([]);
   const [selectedCommune, setSelectedCommune] = useState('');
   const [establishments, setEstablishments] = useState<EstablishmentOption[]>([]);
+  const [selectedSchoolType, setSelectedSchoolType] = useState<SchoolType | ''>('');
   const [selectedEstablishmentId, setSelectedEstablishmentId] = useState<number | null>(null);
 
   const [loadingWilayas, setLoadingWilayas] = useState(true);
@@ -150,11 +157,19 @@ export default function SignupPage() {
     };
   }, [selectedWilaya, selectedCommune]);
 
+  const filteredEstablishments = useMemo(
+    () =>
+      selectedSchoolType
+        ? establishments.filter((est) => est.schoolType === selectedSchoolType)
+        : establishments,
+    [establishments, selectedSchoolType],
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const chosen = establishments.find((x) => x.id === selectedEstablishmentId);
+    const chosen = filteredEstablishments.find((x) => x.id === selectedEstablishmentId);
     if (!chosen) {
       setError('يرجى اختيار المؤسسة التعليمية');
       return;
@@ -331,24 +346,48 @@ export default function SignupPage() {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="establishment">المؤسسة التعليمية</Label>
-            <select
-              id="establishment"
-              disabled={!selectedCommune || loadingEstablishments}
-              value={selectedEstablishmentId ?? ''}
-              onChange={(e) => setSelectedEstablishmentId(Number(e.target.value) || null)}
-              className={selectClass}
-            >
-              <option value="">
-                {loadingEstablishments ? 'جاري تحميل المؤسسات…' : '-- اختر المؤسسة --'}
-              </option>
-              {establishments.map((est) => (
-                <option key={est.id} value={est.id}>
-                  {est.name} ({est.schoolType})
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="schoolType">نوع المؤسسة</Label>
+              <select
+                id="schoolType"
+                value={selectedSchoolType}
+                onChange={(e) => {
+                  setSelectedSchoolType(e.target.value as SchoolType | '');
+                  setSelectedEstablishmentId(null);
+                }}
+                className={selectClass}
+              >
+                <option value="">-- جميع الأطوار --</option>
+                {(Object.entries(SCHOOL_TYPE_LABELS) as [SchoolType, string][]).map(
+                  ([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="establishment">المؤسسة التعليمية</Label>
+              <select
+                id="establishment"
+                disabled={!selectedCommune || loadingEstablishments}
+                value={selectedEstablishmentId ?? ''}
+                onChange={(e) => setSelectedEstablishmentId(Number(e.target.value) || null)}
+                className={selectClass}
+              >
+                <option value="">
+                  {loadingEstablishments ? 'جاري تحميل المؤسسات…' : '-- اختر المؤسسة --'}
                 </option>
-              ))}
-            </select>
+                {filteredEstablishments.map((est) => (
+                  <option key={est.id} value={est.id}>
+                    {est.name} ({SCHOOL_TYPE_LABELS[est.schoolType]})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </section>
 

@@ -48,6 +48,8 @@ export const HELP_SCREENS: Record<string, string> = {
 export const HELP_EXEMPT_ROUTES = [
   '/soon',
   '/print-demo',
+  '/documents',
+  '/documents/statistics/[slug]',
   '/analyses/cards/student',
   '/analyses/cards/class',
   '/analyses/cards/level',

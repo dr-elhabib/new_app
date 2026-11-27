@@ -1,56 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { type AccountStatusView, FileKind, type StoredFile } from '@oriachad/shared';
+import { type AccountStatusView } from '@oriachad/shared';
 import { logout } from '@/lib/session';
 import { authService } from '@/services/auth.service';
-import { filesService } from '@/services/files.service';
 
 export default function PendingPage() {
   const [statusView, setStatusView] = useState<AccountStatusView | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadSuccess, setUploadSuccess] = useState(false);
 
-  const loadStatus = () => {
+  useEffect(() => {
     authService
       .status()
       .then(setStatusView)
       .catch(() => {});
-  };
-
-  useEffect(() => {
-    loadStatus();
   }, []);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploading(true);
-    setUploadError(null);
-    setUploadSuccess(false);
-
-    try {
-      let fileRecord: StoredFile;
-      try {
-        fileRecord = await filesService.upload(file, FileKind.ATTESTATION);
-      } catch {
-        throw new Error('فشل رفع الملف. تأكد من نوعه (PDF أو صورة) وحجمه.');
-      }
-      await authService.submitAttestation(fileRecord.id);
-
-      setUploadSuccess(true);
-      loadStatus();
-    } catch (err: unknown) {
-      setUploadError(err instanceof Error ? err.message : 'فشل رفع الشهادة');
-    } finally {
-      setUploading(false);
-    }
-  };
-
   const isRejected = statusView?.status === 'REJECTED';
-  const needsAttestation = !statusView?.hasAttestation || isRejected;
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto max-w-lg px-4 py-16 text-center">
@@ -70,34 +35,6 @@ export default function PendingPage() {
             <div className="rounded bg-rose-50 p-4 text-start text-sm text-rose-700">
               <p className="font-semibold mb-1">تم رفض طلب التسجيل للسبب التالي:</p>
               <p>{statusView.rejectionReason ?? 'سبب غير محدد'}</p>
-            </div>
-          )}
-
-          {statusView.hasAttestation && !isRejected && (
-            <div className="rounded bg-emerald-50 p-3 text-sm text-emerald-700">
-              ✓ تم إرفاق شهادة العمل بنجاح.
-            </div>
-          )}
-
-          {needsAttestation && (
-            <div className="mt-6 border-t pt-4 text-start">
-              <label className="mb-2 block text-sm font-medium text-slate-700">
-                {isRejected
-                  ? 'إعادة رفع شهادة العمل (PDF أو صورة)'
-                  : 'رفع شهادة العمل (PDF أو صورة)'}
-              </label>
-              <input
-                type="file"
-                accept="application/pdf,image/png,image/jpeg"
-                onChange={handleFileUpload}
-                disabled={uploading}
-                className="w-full text-sm text-slate-600 file:me-4 file:rounded file:border-0 file:bg-brand file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-brand-dark"
-              />
-              {uploading && <p className="mt-2 text-xs text-slate-500">جاري الرفع…</p>}
-              {uploadSuccess && (
-                <p className="mt-2 text-xs text-emerald-600">تم رفع الشهادة وإعادة تقديم الطلب.</p>
-              )}
-              {uploadError && <p className="mt-2 text-xs text-rose-600">{uploadError}</p>}
             </div>
           )}
         </div>

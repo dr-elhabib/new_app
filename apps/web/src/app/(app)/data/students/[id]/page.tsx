@@ -407,7 +407,7 @@ export default function StudentDetailPage({
           </div>
         }
         primaryAction={{
-          label: 'تعديل البيانات',
+          label: 'تعديل',
           icon: <Pencil className="size-3.5" />,
           onClick: () => {
             setEditDialogOpen(true);

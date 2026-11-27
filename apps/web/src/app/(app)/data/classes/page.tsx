@@ -215,7 +215,7 @@ function ClassesContent() {
       render: (cls) => (
         <ListPage.RowActions
           primary={{
-            label: 'تفاصيل',
+            label: 'عرض',
             href: `/data/classes/${cls.id}`,
             icon: <Edit3 className="size-3 text-slate-400" />,
           }}
@@ -226,7 +226,7 @@ function ClassesContent() {
               icon: <Users className="size-3.5 text-slate-400" />,
             },
             {
-              label: 'أرشفة القسم',
+              label: 'أرشفة',
               variant: 'danger',
               icon: <Trash2 className="size-3.5" />,
               onClick: () => {

@@ -147,7 +147,7 @@ export default function GroupsPage() {
       render: (item) => (
         <ListPage.RowActions
           primary={{
-            label: 'فتح الفوج',
+            label: 'عرض',
             href: `/casework/groups/${item.id}`,
             icon: <Edit3 className="size-3 text-slate-400" />,
           }}

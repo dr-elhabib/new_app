@@ -352,7 +352,7 @@ export default function AdminSchoolYearsPage() {
             : []
         }
         onFilterRemove={() => setStatusFilter('ALL')}
-        primaryAction={{ label: '+ إضافة سنة دراسية', onClick: openCreateModal }}
+        primaryAction={{ label: 'إضافة سنة دراسية', onClick: openCreateModal }}
       />
 
       {error && (

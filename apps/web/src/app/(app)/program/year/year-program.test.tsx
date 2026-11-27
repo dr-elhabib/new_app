@@ -173,7 +173,7 @@ describe('Year Program Page', () => {
       '/program/tasks/99',
     );
     await user.click(screen.getByRole('button', { name: 'خيارات إضافية' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'إزالة من البرنامج السنوي' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'إزالة' }));
     await user.click(await screen.findByRole('button', { name: 'نعم، إزالة' }));
 
     await waitFor(() => {

@@ -500,17 +500,17 @@ export default function InterviewsListPage() {
                     icon: <ArrowUpLeft className="size-3 text-white" />,
                   }
                 : {
-                    label: 'عرض المحضر',
+                    label: 'عرض',
                     href: `/casework/interviews/${item.id}`,
                     icon: <FileText className="size-3 text-slate-400" />,
                   }
           }
           menuItems={[
-            { label: 'فتح المقابلة', href: `/casework/interviews/${item.id}` },
+            { label: 'عرض', href: `/casework/interviews/${item.id}` },
             ...(item.status !== 'CANCELLED'
               ? [
                   {
-                    label: 'إلغاء المقابلة',
+                    label: 'إلغاء',
                     variant: 'danger' as const,
                     onClick: () => setCancelTarget(item.id),
                   },
@@ -530,6 +530,12 @@ export default function InterviewsListPage() {
         subtitle="جدولة، تنفيذ وتوثيق المقابلات الفردية والجماعية مع التلاميذ والأولياء"
         actions={
           <>
+            <Link
+              href="/casework/interviews/print"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            >
+              طباعة
+            </Link>
             <button
               type="button"
               onClick={handleExportPrint}

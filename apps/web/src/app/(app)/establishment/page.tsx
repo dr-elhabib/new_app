@@ -71,6 +71,7 @@ export default function EstablishmentSettingsPage() {
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [copyPrevConfirmOpen, setCopyPrevConfirmOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Form fields
@@ -606,7 +607,7 @@ export default function EstablishmentSettingsPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleCopyFromPrevious}
+              onClick={() => setCopyPrevConfirmOpen(true)}
               disabled={copyingStaff || staff.length > 0}
               title={staff.length > 0 ? 'يوجد طاقم مسجل بالفعل في هذه السنة الدراسية' : undefined}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-background px-3.5 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
@@ -651,7 +652,7 @@ export default function EstablishmentSettingsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleCopyFromPrevious}
+                  onClick={() => setCopyPrevConfirmOpen(true)}
                   disabled={copyingStaff}
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-background px-4 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
                 >
@@ -792,6 +793,17 @@ export default function EstablishmentSettingsPage() {
         confirmLabel="تأكيد"
         cancelLabel="إلغاء"
         onConfirm={handleConfirmArchiveStaff}
+      />
+
+      <OdooConfirmDialog
+        open={copyPrevConfirmOpen}
+        onOpenChange={setCopyPrevConfirmOpen}
+        title="استيراد الطاقم من السنة الماضية"
+        description="هل أنت متأكد من رغبتك في نسخ أعضاء الطاقم الإداري من السنة الدراسية السابقة؟"
+        variant="primary"
+        confirmLabel="تأكيد الاستيراد"
+        cancelLabel="إلغاء"
+        onConfirm={handleCopyFromPrevious}
       />
     </div>
   );

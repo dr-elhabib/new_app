@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, ShieldAlert, Users } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { AccountStatus, type MemberRow, type SchoolType } from '@oriachad/shared';
 import { ListPage, type ListPageColumn } from '@/components/list-page';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { adminMembersService, type MemberStatusFilter } from '@/services/admin-members.service';
 import { establishmentsService } from '@/services/establishments.service';
@@ -64,6 +65,7 @@ export default function AdminMembersPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmBulkActivate, setConfirmBulkActivate] = useState(false);
 
   // Detail modal
   const [detailUserId, setDetailUserId] = useState<number | null>(null);
@@ -244,7 +246,7 @@ export default function AdminMembersPage() {
           selectedStatus === AccountStatus.PENDING && selectedIds.length > 0 ? (
             <button
               type="button"
-              onClick={handleBulkActivate}
+              onClick={() => setConfirmBulkActivate(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
             >
               تفعيل المحدد ({selectedIds.length})
@@ -464,6 +466,15 @@ export default function AdminMembersPage() {
         onClose={() => setDetailUserId(null)}
         onRejectRequest={(userId) => setRejectingUserId(userId)}
         onActionSuccess={loadMembers}
+      />
+      <OdooConfirmDialog
+        open={confirmBulkActivate}
+        onOpenChange={setConfirmBulkActivate}
+        variant="primary"
+        title="تفعيل الحسابات المحددة"
+        description={`هل أنت متأكد من رغبتك في تفعيل ${selectedIds.length} حساباً؟ سيتمكن أصحابها من الدخول إلى المنصة وإرسال إشعار لهم.`}
+        confirmLabel="تأكيد التفعيل"
+        onConfirm={handleBulkActivate}
       />
     </ListPage>
   );

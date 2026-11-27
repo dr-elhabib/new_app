@@ -46,6 +46,7 @@ import {
   OdooStatusbar,
 } from '@/components/odoo/inputs';
 import { OdooGroup, OdooSeparator } from '@/components/odoo/layout';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { StudentFormDialog } from '@/components/students/StudentFormDialog';
 import { classesService } from '@/services/classes.service';
 import { interviewsService } from '@/services/interviews.service';
@@ -277,6 +278,7 @@ export default function StudentDetailPage({
   };
 
   // Restore student
+  const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const handleRestore = async () => {
     setRestoring(true);
     setMsg(null);
@@ -398,7 +400,7 @@ export default function StudentDetailPage({
               <Button
                 size="sm"
                 disabled={restoring}
-                onClick={handleRestore}
+                onClick={() => setRestoreConfirmOpen(true)}
                 className="h-9 rounded-lg bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
               >
                 {restoring ? 'جاري الإدماج…' : 'إعادة إدماج'}
@@ -927,6 +929,16 @@ export default function StudentDetailPage({
         initialData={student}
         classes={classesList}
         onSuccess={loadData}
+      />
+
+      <OdooConfirmDialog
+        open={restoreConfirmOpen}
+        onOpenChange={setRestoreConfirmOpen}
+        variant="primary"
+        title="إعادة إدماج التلميذ"
+        description={`هل أنت متأكد من رغبتك في إعادة إدماج التلميذ "${student.fullName}"؟`}
+        confirmLabel="تأكيد الإدماج"
+        onConfirm={handleRestore}
       />
     </div>
   );

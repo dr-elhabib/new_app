@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { BookOpen, Copy, Edit3, FileText, FolderClosed, Plus, Printer } from 'lucide-react';
 import type { TechnicalCardOrigin, TechnicalCardRow } from '@oriachad/shared';
 import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -34,11 +35,12 @@ function CardsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [cloneTargetId, setCloneTargetId] = useState<number | null>(null);
   const [originFilter, setOriginFilter] = useState<'ALL' | TechnicalCardOrigin>('ALL');
   const [sortBy, setSortBy] = useState('titleAr');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [groupByOrigin, setGroupByOrigin] = useState(false);
-  const [currentView, setCurrentView] = useState<OdooViewType>('kanban');
+  const [currentView, setCurrentView] = useState<OdooViewType>('list');
   const [page, setPage] = useState(1);
 
   const [q, setQ] = useUrlParam('q');
@@ -189,7 +191,7 @@ function CardsContent() {
             {
               label: 'نسخ البطاقة',
               icon: <Copy className="size-3.5 text-slate-400" />,
-              onClick: () => clone(card.id),
+              onClick: () => setCloneTargetId(card.id),
             },
           ]}
         />
@@ -298,7 +300,7 @@ function CardsContent() {
           }}
           viewMode={currentView}
           onViewModeChange={setCurrentView}
-          availableViews={['kanban', 'list']}
+          availableViews={['list', 'kanban']}
         />
 
         {currentView === 'list' ? (
@@ -378,7 +380,7 @@ function CardsContent() {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => clone(card.id)}
+                      onClick={() => setCloneTargetId(card.id)}
                       className="inline-flex h-7 items-center justify-center rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium hover:bg-slate-50 transition-colors"
                     >
                       نسخ
@@ -406,6 +408,20 @@ function CardsContent() {
         title="عنوان البطاقة الجديدة"
         fields={[{ name: 'titleAr', label: 'العنوان', required: true }]}
         onSubmit={handleCreateOwn}
+      />
+
+      <OdooConfirmDialog
+        open={cloneTargetId !== null}
+        onOpenChange={(open) => !open && setCloneTargetId(null)}
+        variant="primary"
+        title="نسخ البطاقة التقنية"
+        description="هل أنت متأكد من رغبتك في إنشاء نسخة خاصة من هذه البطاقة التقنية؟"
+        confirmLabel="تأكيد النسخ"
+        onConfirm={async () => {
+          if (cloneTargetId !== null) {
+            await clone(cloneTargetId);
+          }
+        }}
       />
     </ListPage>
   );

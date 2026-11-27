@@ -21,6 +21,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AccountStatus, type MemberDetailView, type SchoolType, UserRole } from '@oriachad/shared';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { Switch } from '@/components/ui/form/switch';
 import { getInitials } from '@/lib/utils';
 import { adminMembersService } from '@/services/admin-members.service';
@@ -101,6 +102,9 @@ export function MemberDetailModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mutating, setMutating] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'ACTIVATE' | 'SUSPEND' | 'REINSTATE' | null>(
+    null,
+  );
   const [copiedField, setCopiedField] = useState<'email' | 'phone' | null>(null);
 
   useEffect(() => {
@@ -491,9 +495,7 @@ export function MemberDetailModal({
                 <button
                   type="button"
                   disabled={mutating}
-                  onClick={() =>
-                    void runAction(() => adminMembersService.activate({ userIds: [detail.id] }))
-                  }
+                  onClick={() => setConfirmAction('ACTIVATE')}
                   className="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
                 >
                   تفعيل الحساب
@@ -505,7 +507,7 @@ export function MemberDetailModal({
               <button
                 type="button"
                 disabled={mutating}
-                onClick={() => void runAction(() => adminMembersService.suspend(detail.id))}
+                onClick={() => setConfirmAction('SUSPEND')}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50 transition-colors"
               >
                 <PauseCircle className="size-3.5" />
@@ -517,7 +519,7 @@ export function MemberDetailModal({
               <button
                 type="button"
                 disabled={mutating}
-                onClick={() => void runAction(() => adminMembersService.reinstate(detail.id))}
+                onClick={() => setConfirmAction('REINSTATE')}
                 className="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
               >
                 إعادة التفعيل
@@ -533,6 +535,43 @@ export function MemberDetailModal({
             </button>
           </div>
         </div>
+
+        <OdooConfirmDialog
+          open={confirmAction !== null && detail !== null}
+          onOpenChange={(isOpen) => !isOpen && setConfirmAction(null)}
+          variant={confirmAction === 'SUSPEND' ? 'warning' : 'primary'}
+          title={
+            confirmAction === 'SUSPEND'
+              ? 'تعليق حساب المستشار'
+              : confirmAction === 'REINSTATE'
+                ? 'إعادة تفعيل الحساب'
+                : 'تفعيل حساب المستشار'
+          }
+          description={
+            confirmAction === 'SUSPEND'
+              ? `هل أنت متأكد من رغبتك في تعليق حساب "${detail?.fullName ?? ''}"؟ لن يتمكن من الدخول إلى المنصة.`
+              : confirmAction === 'REINSTATE'
+                ? `هل أنت متأكد من رغبتك في إعادة تفعيل حساب "${detail?.fullName ?? ''}"؟`
+                : `هل أنت متأكد من رغبتك في تفعيل حساب "${detail?.fullName ?? ''}"؟`
+          }
+          confirmLabel={
+            confirmAction === 'SUSPEND'
+              ? 'تأكيد التعليق'
+              : confirmAction === 'REINSTATE'
+                ? 'تأكيد إعادة التفعيل'
+                : 'تأكيد التفعيل'
+          }
+          onConfirm={async () => {
+            if (!detail) return;
+            if (confirmAction === 'ACTIVATE') {
+              await runAction(() => adminMembersService.activate({ userIds: [detail.id] }));
+            } else if (confirmAction === 'SUSPEND') {
+              await runAction(() => adminMembersService.suspend(detail.id));
+            } else if (confirmAction === 'REINSTATE') {
+              await runAction(() => adminMembersService.reinstate(detail.id));
+            }
+          }}
+        />
       </div>
     </div>
   );

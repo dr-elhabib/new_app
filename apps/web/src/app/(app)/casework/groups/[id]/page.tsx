@@ -20,6 +20,7 @@ export default function GroupPage() {
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [editMembersOpen, setEditMembersOpen] = useState(false);
   const [removeStudentId, setRemoveStudentId] = useState<number | null>(null);
+  const [newSessionConfirmOpen, setNewSessionConfirmOpen] = useState(false);
 
   const groupId = Number(id);
 
@@ -86,7 +87,7 @@ export default function GroupPage() {
         primaryAction={{
           label: 'مقابلة جديدة',
           icon: <Plus className="size-3.5" />,
-          onClick: newSession,
+          onClick: () => setNewSessionConfirmOpen(true),
         }}
         secondaryActions={
           <div className="flex items-center gap-2">
@@ -139,7 +140,7 @@ export default function GroupPage() {
 
       <GroupAttendanceTable
         group={group}
-        onNewSession={newSession}
+        onNewSession={() => setNewSessionConfirmOpen(true)}
         onEditMembers={() => setEditMembersOpen(true)}
         onRemoveMember={(studentId) => setRemoveStudentId(studentId)}
       />
@@ -170,6 +171,16 @@ export default function GroupPage() {
         group={group}
         onSuccess={(updated) => setGroup(updated)}
         onError={(msg) => setError(msg)}
+      />
+
+      <OdooConfirmDialog
+        open={newSessionConfirmOpen}
+        onOpenChange={setNewSessionConfirmOpen}
+        variant="primary"
+        title="إنشاء مقابلة جماعية جديدة"
+        description={`هل أنت متأكد من رغبتك في إنشاء جلسة مقابلة جديدة للفوج «${group.nameAr}»؟`}
+        confirmLabel="تأكيد الإنشاء"
+        onConfirm={newSession}
       />
     </div>
   );

@@ -17,7 +17,7 @@ import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { OdooAvatar } from '@/components/odoo/widgets';
+import { OdooAvatar, OdooConfirmDialog } from '@/components/odoo/widgets';
 import { OdooBinaryFile } from '@/components/odoo/inputs';
 import { ProfessorFormDialog } from '@/components/professors/ProfessorFormDialog';
 import { useSession } from '@/lib/session';
@@ -50,6 +50,7 @@ function ProfessorsContent() {
   // Add / Edit Professor Modal
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingProf, setEditingProf] = useState<ProfessorRow | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<ProfessorRow | null>(null);
 
   // Import modal
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -106,9 +107,9 @@ function ProfessorsContent() {
   }, [selectedSubject, activeFilter, q, sortBy, sortOrder, refreshKey]);
 
   // Toggle active status
-  const toggleActive = async (prof: ProfessorRow) => {
+  const setProfessorActive = async (prof: ProfessorRow, isActive: boolean) => {
     try {
-      await professorsService.patch(prof.id, { isActive: !prof.isActive });
+      await professorsService.patch(prof.id, { isActive });
       loadData();
     } catch (err: unknown) {
       setMsg({
@@ -116,6 +117,14 @@ function ProfessorsContent() {
         text: err instanceof Error ? err.message : 'فشل تحديث الحالة النشطة للأستاذ.',
       });
     }
+  };
+
+  const toggleActive = (prof: ProfessorRow) => {
+    if (prof.isActive) {
+      setDeactivateTarget(prof);
+      return;
+    }
+    void setProfessorActive(prof, true);
   };
 
   // Free slots handlers
@@ -791,6 +800,20 @@ function ProfessorsContent() {
         classesList={classesList}
         establishmentType={session?.user?.schoolType}
         onSuccess={loadData}
+      />
+
+      <OdooConfirmDialog
+        open={deactivateTarget !== null}
+        onOpenChange={(open) => !open && setDeactivateTarget(null)}
+        variant="warning"
+        title="تعطيل الأستاذ"
+        description={`هل أنت متأكد من رغبتك في تعطيل الأستاذ "${deactivateTarget?.fullName ?? ''}"؟`}
+        confirmLabel="تأكيد التعطيل"
+        onConfirm={async () => {
+          if (deactivateTarget) {
+            await setProfessorActive(deactivateTarget, false);
+          }
+        }}
       />
     </ListPage>
   );

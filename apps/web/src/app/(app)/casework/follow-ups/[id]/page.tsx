@@ -7,6 +7,7 @@ import type { FollowUpRow, TimelineEntry } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/OdooSheet';
 import { Chatter } from '@/components/odoo/Chatter';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { FollowUpFormModal } from '@/components/follow-ups/FollowUpFormModal';
 import { Button } from '@/components/ui/button';
 import { followUpsService } from '@/services/follow-ups.service';
@@ -30,6 +31,7 @@ export default function FollowUpDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [newInterviewConfirmOpen, setNewInterviewConfirmOpen] = useState(false);
 
   const followUpId = Number(id);
 
@@ -99,7 +101,7 @@ export default function FollowUpDetailPage() {
             ? {
                 label: 'مقابلة جديدة',
                 icon: <Plus className="size-3.5" />,
-                onClick: newInterview,
+                onClick: () => setNewInterviewConfirmOpen(true),
               }
             : undefined
         }
@@ -164,7 +166,7 @@ export default function FollowUpDetailPage() {
             interviews={interviews}
             trend={trend}
             closedEntry={closedEntry}
-            onAddInterview={newInterview}
+            onAddInterview={() => setNewInterviewConfirmOpen(true)}
           />
         </div>
 
@@ -182,6 +184,16 @@ export default function FollowUpDetailPage() {
         onClose={() => setEditOpen(false)}
         followUp={row}
         onSuccess={() => load()}
+      />
+
+      <OdooConfirmDialog
+        open={newInterviewConfirmOpen}
+        onOpenChange={setNewInterviewConfirmOpen}
+        variant="primary"
+        title="إنشاء مقابلة جديدة"
+        description="هل أنت متأكد من رغبتك في إنشاء مقابلة جديدة مرتبطة بهذه المتابعة؟"
+        confirmLabel="تأكيد الإنشاء"
+        onConfirm={newInterview}
       />
     </div>
   );

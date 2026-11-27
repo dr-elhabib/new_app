@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { todayInAlgiers } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooSheet } from '@/components/odoo/layout';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { tasksService } from '@/services/tasks.service';
 import { CompleteStepModal } from './components/CompleteStepModal';
 import { FinishTaskModal } from './components/FinishTaskModal';
@@ -19,6 +20,8 @@ export default function TaskPage() {
     useTaskDetail(taskId);
   const [doneFor, setDoneFor] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [reopenConfirmOpen, setReopenConfirmOpen] = useState(false);
+  const [undoPosition, setUndoPosition] = useState<number | null>(null);
 
   if (loading && !task) {
     return (
@@ -82,7 +85,7 @@ export default function TaskPage() {
               : task.status === 'DONE'
                 ? {
                     label: 'إعادة فتح',
-                    onClick: () => runAction((t) => tasksService.reopen(t)),
+                    onClick: () => setReopenConfirmOpen(true),
                   }
                 : undefined
         }
@@ -174,7 +177,7 @@ export default function TaskPage() {
           isPlanned={task.status === 'PLANNED'}
           inProgress={inProgress}
           onCompleteStep={(position) => setDoneFor(position)}
-          onUndoStep={(position) => void runAction((t) => tasksService.undoStep(t, position))}
+          onUndoStep={(position) => setUndoPosition(position)}
           onTrackDownload={(position) =>
             void runAction((t) => tasksService.trackDownload(t, position))
           }
@@ -202,6 +205,32 @@ export default function TaskPage() {
         onSuccess={(updated) => {
           setTask(updated);
           setMsg({ type: 'ok', text: 'أُنهيت المهمة بنجاح.' });
+        }}
+      />
+
+      <OdooConfirmDialog
+        open={reopenConfirmOpen}
+        onOpenChange={setReopenConfirmOpen}
+        variant="warning"
+        title="إعادة فتح المهمة"
+        description="هل أنت متأكد من رغبتك في إعادة فتح هذه المهمة؟"
+        confirmLabel="تأكيد إعادة الفتح"
+        onConfirm={async () => {
+          await runAction((t) => tasksService.reopen(t));
+        }}
+      />
+
+      <OdooConfirmDialog
+        open={undoPosition !== null}
+        onOpenChange={(open) => !open && setUndoPosition(null)}
+        variant="warning"
+        title="التراجع عن إتمام الخطوة"
+        description="هل أنت متأكد من التراجع عن إتمام هذه الخطوة؟"
+        confirmLabel="تأكيد التراجع"
+        onConfirm={async () => {
+          if (undoPosition !== null) {
+            await runAction((t) => tasksService.undoStep(t, undoPosition));
+          }
         }}
       />
     </div>

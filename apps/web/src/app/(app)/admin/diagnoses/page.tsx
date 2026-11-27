@@ -64,6 +64,7 @@ export default function AdminDiagnosesPage() {
 
   // Confirmations
   const [archiveConfirmId, setArchiveConfirmId] = useState<number | null>(null);
+  const [acceptConfirmId, setAcceptConfirmId] = useState<number | null>(null);
   const [declineConfirmId, setDeclineConfirmId] = useState<number | null>(null);
 
   // Category tag colors & known categories
@@ -374,7 +375,7 @@ export default function AdminDiagnosesPage() {
               suggestions={suggestions}
               loading={loadingSuggestions}
               acceptingId={acceptingId}
-              onAccept={handleAcceptSuggestion}
+              onAccept={setAcceptConfirmId}
               onDecline={setDeclineConfirmId}
             />
           </div>
@@ -405,6 +406,21 @@ export default function AdminDiagnosesPage() {
         description="هل أنت متأكد من رغبتك في أرشفة هذا التشخيص الرسمي؟"
         confirmLabel="تأكيد الأرشفة"
         onConfirm={handleArchiveDiag}
+      />
+
+      <OdooConfirmDialog
+        open={acceptConfirmId !== null}
+        onOpenChange={(open) => !open && setAcceptConfirmId(null)}
+        variant="primary"
+        title="قبول المقترح"
+        description="هل أنت متأكد من قبول هذا المقترح وإدراجه ضمن الدليل الرسمي؟ سيتم إشعار المستشار."
+        confirmLabel="تأكيد القبول"
+        onConfirm={async () => {
+          if (acceptConfirmId !== null) {
+            await handleAcceptSuggestion(acceptConfirmId);
+            setAcceptConfirmId(null);
+          }
+        }}
       />
 
       <OdooConfirmDialog

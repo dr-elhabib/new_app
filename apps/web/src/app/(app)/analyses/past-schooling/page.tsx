@@ -15,6 +15,7 @@ import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooNotebook, type OdooNotebookTab } from '@/components/odoo/layout';
 import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
 import { OdooStatButton } from '@/components/odoo/inputs';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { analysesService } from '@/services/analyses.service';
 
 const TABS: RuleTarget[] = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'SUBJECT', 'PROFESSOR'];
@@ -33,6 +34,12 @@ export default function PastSchoolingPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [computing, setComputing] = useState(false);
   const [running, setRunning] = useState(false);
+  const [pendingGroupRuleId, setPendingGroupRuleId] = useState<number | null>(null);
+  const [pendingInterview, setPendingInterview] = useState<{
+    ruleId: number;
+    studentId: number;
+    studentName: string;
+  } | null>(null);
 
   const handleComputeCards = async () => {
     setComputing(true);
@@ -325,7 +332,7 @@ export default function PastSchoolingPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => createGroup(g.ruleId)}
+                          onClick={() => setPendingGroupRuleId(g.ruleId)}
                           className="px-3 py-1 bg-primary text-primary-foreground rounded-md text-xs font-medium hover:bg-primary/90 transition-colors"
                         >
                           إنشاء الفوج
@@ -356,7 +363,13 @@ export default function PastSchoolingPage() {
                             {ruleId && (
                               <button
                                 type="button"
-                                onClick={() => planInterview(ruleId, s.studentId)}
+                                onClick={() =>
+                                  setPendingInterview({
+                                    ruleId,
+                                    studentId: s.studentId,
+                                    studentName: s.nameAr,
+                                  })
+                                }
                                 className="px-2.5 py-1 border border-input rounded-md text-xs font-medium hover:bg-muted transition-colors"
                               >
                                 تخطيط مقابلة
@@ -395,6 +408,34 @@ export default function PastSchoolingPage() {
           </section>
         </>
       )}
+
+      <OdooConfirmDialog
+        open={pendingGroupRuleId !== null}
+        onOpenChange={(open) => !open && setPendingGroupRuleId(null)}
+        variant="primary"
+        title="إنشاء فوج إرشاد"
+        description="هل أنت متأكد من رغبتك في إنشاء فوج إرشاد جديد بناءً على هذه القاعدة؟"
+        confirmLabel="تأكيد الإنشاء"
+        onConfirm={async () => {
+          if (pendingGroupRuleId !== null) {
+            await createGroup(pendingGroupRuleId);
+          }
+        }}
+      />
+
+      <OdooConfirmDialog
+        open={pendingInterview !== null}
+        onOpenChange={(open) => !open && setPendingInterview(null)}
+        variant="primary"
+        title="تخطيط مقابلة"
+        description={`هل أنت متأكد من رغبتك في تخطيط مقابلة جديدة للتلميذ "${pendingInterview?.studentName ?? ''}"؟`}
+        confirmLabel="تأكيد التخطيط"
+        onConfirm={async () => {
+          if (pendingInterview) {
+            await planInterview(pendingInterview.ruleId, pendingInterview.studentId);
+          }
+        }}
+      />
     </div>
   );
 }

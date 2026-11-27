@@ -56,6 +56,8 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [reopenConfirmOpen, setReopenConfirmOpen] = useState(false);
+  const [createFollowUpConfirmOpen, setCreateFollowUpConfirmOpen] = useState(false);
 
   // Active Tab state
   const [activeTab, setActiveTab] = useState<'target' | 'supports' | 'notes'>('supports');
@@ -512,7 +514,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         onStart={handleStart}
         onConduct={() => setConductOpen(true)}
         onConductDirect={handleConductDirect}
-        onReopen={handleReopen}
+        onReopen={() => setReopenConfirmOpen(true)}
         onEdit={openEditForm}
         onPrint={handlePrint}
         onCancel={() => setCancelConfirmOpen(true)}
@@ -541,7 +543,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
               interview={interview}
               timerFormatted={timerFormatted}
               onSynced={loadInterview}
-              onReopen={handleReopen}
+              onReopen={() => setReopenConfirmOpen(true)}
             />
 
             <InterviewInfoCards
@@ -684,7 +686,7 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
           onAddQuickNote={handleAddQuickNote}
           notesSavingStatus={notesSavingStatus}
           quickNotesList={quickNotesList}
-          onCreateFollowUp={handleCreateFollowUp}
+          onCreateFollowUp={() => setCreateFollowUpConfirmOpen(true)}
           getInitials={getInitials}
         />
       </div>
@@ -698,6 +700,26 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
         description="هل أنت متأكد من رغبتك في إلغاء هذه المقابلة؟ لن تتمكن من التراجع عن هذه الخطوة."
         confirmLabel="تأكيد الإلغاء"
         onConfirm={handleCancel}
+      />
+
+      <OdooConfirmDialog
+        open={reopenConfirmOpen}
+        onOpenChange={setReopenConfirmOpen}
+        variant="warning"
+        title="إعادة فتح المقابلة"
+        description="هل أنت متأكد من رغبتك في إعادة فتح هذه المقابلة وتحويلها إلى جارية لتعديل بياناتها؟"
+        confirmLabel="تأكيد إعادة الفتح"
+        onConfirm={handleReopen}
+      />
+
+      <OdooConfirmDialog
+        open={createFollowUpConfirmOpen}
+        onOpenChange={setCreateFollowUpConfirmOpen}
+        variant="primary"
+        title="إنشاء متابعة جديدة"
+        description="هل أنت متأكد من رغبتك في فتح متابعة جديدة انطلاقاً من هذه المقابلة؟"
+        confirmLabel="تأكيد الإنشاء"
+        onConfirm={handleCreateFollowUp}
       />
 
       {/* Conduct Modal */}

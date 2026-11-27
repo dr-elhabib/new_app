@@ -185,6 +185,7 @@ describe('Admin Diagnoses Page', () => {
     await user.click(
       screen.getByRole('button', { name: 'قبول وإدراج في الدليل' }),
     );
+    await user.click(await screen.findByRole('button', { name: 'تأكيد القبول' }));
 
     await waitFor(() => {
       expect(mockApiFetch).toHaveBeenCalledWith(

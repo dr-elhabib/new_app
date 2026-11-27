@@ -88,6 +88,20 @@ export class ClassesService {
     if (input.headTeacherProfessorId !== undefined) {
       updates.headTeacherProfessorId = input.headTeacherProfessorId;
     }
+    if (input.presidentStudentId !== undefined) {
+      if (
+        input.presidentStudentId !== null &&
+        !(await this.repo.isActiveStudentInClass(
+          this.repo.executor,
+          scope,
+          id,
+          input.presidentStudentId,
+        ))
+      ) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+      updates.presidentStudentId = input.presidentStudentId;
+    }
     if (input.breakSlots !== undefined) {
       updates.breakSlots = input.breakSlots;
     }

@@ -31,6 +31,12 @@ export const classDetailViewSchema = classRowViewSchema.extend({
       fullName: z.string(),
     })
     .nullable(),
+  presidentStudent: z
+    .object({
+      id: z.number().int(),
+      fullName: z.string(),
+    })
+    .nullable(),
   breakSlots: z.array(schoolSlotSchema),
   professors: z.array(classProfessorSchema),
 });
@@ -38,6 +44,7 @@ export type ClassDetail = z.infer<typeof classDetailViewSchema>;
 
 export const patchClassSchema = z.object({
   headTeacherProfessorId: z.number().int().nullable().optional(),
+  presidentStudentId: z.number().int().nullable().optional(),
   breakSlots: z
     .array(schoolSlotSchema)
     .optional()

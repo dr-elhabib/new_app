@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClassDetail } from '@oriachad/shared';
 import ClassDetailPage from './page';
 
 const mockApiFetch = vi.fn();
@@ -14,10 +15,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
-const mockClassData = {
+const mockClassData: ClassDetail = {
   id: 1,
-  establishmentId: 1,
-  schoolYearId: 1,
   code: '2AS-LP1',
   level: '2AS',
   stream: 'LP',
@@ -25,8 +24,8 @@ const mockClassData = {
   levelNameAr: 'ثانية ثانوي',
   specialtyId: 2,
   specialtyNameAr: 'آداب وفلسفة',
-  headTeacherProfessorId: null,
   headTeacher: null,
+  presidentStudent: null,
   headcount: 2,
   boys: 2,
   girls: 0,
@@ -37,8 +36,7 @@ const mockClassData = {
     { day: 1, period: 6 },
     { day: 2, period: 3 },
   ],
-  createdAt: '2026-01-01',
-  updatedAt: '2026-01-01',
+  professors: [],
 };
 
 describe('ClassDetailPage ([id])', () => {
@@ -46,12 +44,11 @@ describe('ClassDetailPage ([id])', () => {
     mockApiFetch.mockReset();
   });
 
-  it('renders class overview, 4 KPI stats tiles, head teacher status, and break slot grid', async () => {
+  it('renders class overview, 4 KPI stats tiles, head teacher status, and keeps break slots in a dialog', async () => {
     mockApiFetch.mockResolvedValueOnce(mockClassData);
 
     render(<ClassDetailPage params={{ id: '1' } as unknown as Promise<{ id: string }>} />);
 
-    // Wait for class details to load
     await waitFor(() => {
       expect(screen.getByText('2AS-LP1')).toBeInTheDocument();
     });
@@ -68,59 +65,37 @@ describe('ClassDetailPage ([id])', () => {
     // Head teacher section
     expect(screen.getByText(/الأستاذ الرئيسي المنسق:/i)).toBeInTheDocument();
     expect(screen.getByText('لم يتم تعيين أستاذ رئيسي بعد')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /تعيين \/ استيراد الأساتذة/i })).toHaveAttribute(
-      'href',
-      '/data/professors',
-    );
+    expect(
+      screen.getByRole('button', { name: /تعيين \/ استيراد الأساتذة/i }),
+    ).toBeInTheDocument();
 
-    // Break slots header and action buttons
-    expect(screen.getByText('فترات الراحة الأسبوعية للقسم')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /حفظ فترات الراحة/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /مسح الكل/i })).toBeInTheDocument();
-    expect(screen.getByText('4 فترات راحة محددة')).toBeInTheDocument();
-
-    // Table elements
-    expect(screen.getByText('الأحد')).toBeInTheDocument();
-    expect(screen.getByText('الإثنين')).toBeInTheDocument();
-    expect(screen.getByText('الثلاثاء')).toBeInTheDocument();
-    expect(screen.getByText('الأربعاء')).toBeInTheDocument();
-    expect(screen.getByText('الخميس')).toBeInTheDocument();
-
-    // Daily count badges
-    expect(screen.getAllByText('1 راحة')).toHaveLength(2);
-    expect(screen.getByText('2 راحة')).toBeInTheDocument();
+    // Inline break slots editor is not rendered on the page
+    expect(screen.queryByText('فترات الراحة الأسبوعية للقسم')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /فترات الراحة \(4\)/i })).toBeInTheDocument();
   });
 
-  it('clears all slots when "مسح الكل" is clicked', async () => {
-    mockApiFetch.mockResolvedValueOnce(mockClassData);
-
-    render(<ClassDetailPage params={{ id: '1' } as unknown as Promise<{ id: string }>} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('4 فترات راحة محددة')).toBeInTheDocument();
-    });
-
-    const clearBtn = screen.getByRole('button', { name: /مسح الكل/i });
-    fireEvent.click(clearBtn);
-
-    expect(screen.getByText('0 فترات راحة محددة')).toBeInTheDocument();
-  });
-
-  it('saves break slots when "حفظ فترات الراحة" is clicked', async () => {
+  it('opens the break slots dialog and saves changes', async () => {
     mockApiFetch.mockResolvedValueOnce(mockClassData);
     mockApiFetch.mockResolvedValueOnce({
       ...mockClassData,
-      breakSlots: [{ day: 0, period: 1 }],
+      breakSlots: [],
     });
 
     render(<ClassDetailPage params={{ id: '1' } as unknown as Promise<{ id: string }>} />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /حفظ فترات الراحة/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /فترات الراحة \(4\)/i })).toBeInTheDocument();
     });
 
-    const saveBtn = screen.getByRole('button', { name: /حفظ فترات الراحة/i });
-    fireEvent.click(saveBtn);
+    fireEvent.click(screen.getByRole('button', { name: /فترات الراحة \(4\)/i }));
+
+    expect(screen.getByText('فترات الراحة الأسبوعية للقسم')).toBeInTheDocument();
+    expect(screen.getByText('4 فترات راحة محددة')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /مسح الكل/i }));
+    expect(screen.getByText('0 فترات راحة محددة')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /حفظ فترات الراحة/i }));
 
     await waitFor(() => {
       expect(mockApiFetch).toHaveBeenCalledWith(
@@ -133,6 +108,64 @@ describe('ClassDetailPage ([id])', () => {
 
     await waitFor(() => {
       expect(screen.getByText('تم حفظ فترات الراحة الأسبوعية للقسم بنجاح.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /فترات الراحة \(0\)/i })).toBeInTheDocument();
+    });
+  });
+
+  it('opens the head teacher dialog and assigns a professor', async () => {
+    mockApiFetch
+      .mockResolvedValueOnce(mockClassData)
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 10,
+            fullName: 'أحمد بن علي',
+            subjectCode: 'MATH',
+            subjectNameAr: 'الرياضيات',
+            phone: null,
+            email: null,
+            isActive: true,
+            isCoordinator: false,
+            freeSlots: [],
+            classCodes: ['2AS-LP1'],
+          },
+        ],
+        total: 1,
+      })
+      .mockResolvedValueOnce({
+        ...mockClassData,
+        headTeacher: { id: 10, fullName: 'أحمد بن علي' },
+      });
+
+    render(<ClassDetailPage params={{ id: '1' } as unknown as Promise<{ id: string }>} />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: /تعيين \/ استيراد الأساتذة/i }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /تعيين \/ استيراد الأساتذة/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('تعيين الأستاذ الرئيسي المنسق')).toBeInTheDocument();
+      expect(screen.getByText('أحمد بن علي')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /أحمد بن علي/i }));
+    fireEvent.click(screen.getByRole('button', { name: /حفظ التعيين/i }));
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/classes/1',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ headTeacherProfessorId: 10 }),
+        }),
+      );
+      expect(
+        screen.getByText('تم تعيين أحمد بن علي أستاذًا رئيسيًا للقسم.'),
+      ).toBeInTheDocument();
     });
   });
 });

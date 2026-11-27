@@ -223,6 +223,7 @@ export class ClassesRepository {
         id: classes.id,
         code: classes.code,
         headTeacherProfessorId: classes.headTeacherProfessorId,
+        presidentStudentId: classes.presidentStudentId,
         breakSlots: classes.breakSlots,
         levelId: classes.levelId,
         levelCode: levels.code,
@@ -238,7 +239,7 @@ export class ClassesRepository {
 
     if (!cls) return null;
 
-    const [enrolledStudents, headTeacher, assignedProfessors] = await Promise.all([
+    const [enrolledStudents, headTeacher, presidentStudent, assignedProfessors] = await Promise.all([
       executor
         .select({ sex: students.sex, repeating: enrollments.repeating })
         .from(enrollments)
@@ -261,6 +262,22 @@ export class ClassesRepository {
               ),
             )
             .then(([ht]) => ht ?? null)
+        : Promise.resolve(null),
+      cls.presidentStudentId
+        ? executor
+            .select({ id: students.id, fullName: students.fullName })
+            .from(students)
+            .innerJoin(enrollments, eq(enrollments.studentId, students.id))
+            .where(
+              and(
+                eq(students.id, cls.presidentStudentId),
+                eq(students.adviserId, scope.adviserId),
+                eq(enrollments.classId, cls.id),
+                eq(enrollments.schoolYearId, scope.yearId),
+                eq(students.status, 'ACTIVE'),
+              ),
+            )
+            .then(([ps]) => ps ?? null)
         : Promise.resolve(null),
       executor
         .select({
@@ -294,6 +311,7 @@ export class ClassesRepository {
       repeaters: enrolledStudents.filter((s) => s.repeating).length,
       breakSlots: (cls.breakSlots as SchoolSlot[]) || [],
       headTeacher,
+      presidentStudent,
       professors: assignedProfessors,
     };
   }
@@ -333,6 +351,29 @@ export class ClassesRepository {
         ),
       );
     return row ?? null;
+  }
+
+  async isActiveStudentInClass(
+    executor: Executor,
+    scope: OwnerScope,
+    classId: number,
+    studentId: number,
+  ): Promise<boolean> {
+    const [row] = await executor
+      .select({ id: students.id })
+      .from(students)
+      .innerJoin(enrollments, eq(enrollments.studentId, students.id))
+      .where(
+        and(
+          eq(students.id, studentId),
+          eq(students.adviserId, scope.adviserId),
+          eq(students.status, 'ACTIVE'),
+          eq(enrollments.classId, classId),
+          eq(enrollments.schoolYearId, scope.yearId),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
   }
 
   async updateOwnedClass(

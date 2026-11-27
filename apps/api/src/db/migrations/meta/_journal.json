@@ -358,6 +358,13 @@
       "when": 1795619285224,
       "tag": "0050_blue_the_captain",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1795802421970,
+      "tag": "0051_steep_guardsmen",
+      "breakpoints": true
     }
   ]
 }

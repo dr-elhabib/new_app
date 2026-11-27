@@ -157,4 +157,30 @@ describe('Student Profile Page (OdooSheet)', () => {
 
     expect(await screen.findByRole('heading', { name: 'تعديل بيانات التلميذ' })).toBeInTheDocument();
   });
+
+  it('displays chronic disease status accurately in the guidance tab even when healthNotes is empty', async () => {
+    const chronicStudent = {
+      ...mockStudent,
+      hasChronicDisease: true,
+      healthNotes: null,
+      specialNeeds: 'إعاقة حركية',
+    };
+
+    apiFetchMock.mockImplementation((url: string) => {
+      if (url.startsWith('/students/42')) return Promise.resolve(chronicStudent);
+      if (url.startsWith('/classes')) return Promise.resolve([{ id: 10, code: '4م1', level: 'M4' }]);
+      if (url.startsWith('/interviews')) return Promise.resolve(mockInterviews);
+      return Promise.resolve([]);
+    });
+
+    const { default: StudentDetailPage } = await import('./page');
+    render(<StudentDetailPage params={{ id: '42' } as unknown as Promise<{ id: string }>} />);
+
+    const guidanceTab = await screen.findByRole('tab', { name: /المتابعة النفسية والتربوية/ });
+    fireEvent.click(guidanceTab);
+
+    expect(await screen.findByText('يعاني من مرض مزمن')).toBeInTheDocument();
+    expect(screen.queryByText('سليم — لا توجد أمراض مزمنة')).not.toBeInTheDocument();
+    expect(screen.getByText('إعاقة حركية')).toBeInTheDocument();
+  });
 });

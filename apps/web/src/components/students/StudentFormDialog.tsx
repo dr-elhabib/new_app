@@ -199,8 +199,8 @@ export function StudentFormDialog({
       isMotherOrphan,
       isNeedy,
       hasChronicDisease,
-      healthNotes: healthNotes.trim() || undefined,
-      specialNeeds: specialNeeds.trim() || undefined,
+      healthNotes: mode === 'edit' ? healthNotes.trim() || null : healthNotes.trim() || undefined,
+      specialNeeds: mode === 'edit' ? specialNeeds.trim() || null : specialNeeds.trim() || undefined,
     };
   };
 

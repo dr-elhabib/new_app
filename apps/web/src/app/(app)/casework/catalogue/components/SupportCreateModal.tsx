@@ -3,6 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { OdooInput, OdooTextarea } from '@/components/odoo/inputs';
 import { OdooGroup } from '@/components/odoo/layout';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { supportsService } from '@/services/supports.service';
 
 export interface SupportCreateModalProps {
@@ -30,10 +39,9 @@ export function SupportCreateModal({
     setSupportBody('');
   }, [open]);
 
-  if (!open || !diagnosisId) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!diagnosisId) return;
     setSavingSupport(true);
     try {
       await supportsService.create({
@@ -51,31 +59,26 @@ export function SupportCreateModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
-        <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-          <div>
-            <h3 className="text-lg font-bold text-foreground">إضافة إجراء دعم خاص بك</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              هذا الإجراء سيكون متاحاً لك فقط أثناء المقابلات الفردية والجماعية لهذا التشخيص.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground text-lg p-1.5 rounded-lg hover:bg-muted transition-colors cursor-pointer"
-            title="إغلاق"
-          >
-            ✕
-          </button>
-        </div>
+    <Dialog open={open && diagnosisId !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-[95vw] sm:max-w-lg p-0 overflow-hidden flex flex-col max-h-[90vh]">
+        <DialogHeader className="px-6 py-4 border-b border-border bg-muted/20 shrink-0">
+          <DialogTitle className="text-lg font-bold text-foreground pe-6">
+            إضافة إجراء دعم خاص بك
+          </DialogTitle>
+          <DialogDescription className="text-xs mt-0.5">
+            هذا الإجراء سيكون متاحاً لك فقط أثناء المقابلات الفردية والجماعية لهذا التشخيص.
+          </DialogDescription>
+        </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
           <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1 min-h-0">
             <OdooGroup title="بيانات إجراء الدعم المقترح" colSpan={1}>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">عنوان الإجراء:</label>
+                <label htmlFor="support-title-input" className="text-xs font-semibold text-foreground">
+                  عنوان الإجراء:
+                </label>
                 <OdooInput
+                  id="support-title-input"
                   type="text"
                   required
                   placeholder="مثال: تقنية البطاقات الملونة للتنظيم الذاتي"
@@ -86,8 +89,11 @@ export function SupportCreateModal({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">تفاصيل الإجراء وكيفية تطبيقه:</label>
+                <label htmlFor="support-body-input" className="text-xs font-semibold text-foreground">
+                  تفاصيل الإجراء وكيفية تطبيقه:
+                </label>
                 <OdooTextarea
+                  id="support-body-input"
                   required
                   rows={4}
                   placeholder="شرح الإجراء والخطوات العملية..."
@@ -99,24 +105,16 @@ export function SupportCreateModal({
             </OdooGroup>
           </div>
 
-          <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex justify-end gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-xs font-medium hover:bg-muted transition-colors cursor-pointer"
-            >
+          <DialogFooter className="mt-0 px-6 py-3.5 border-t border-border bg-muted/20 shrink-0">
+            <Button type="button" variant="outline" size="sm" disabled={savingSupport} onClick={onClose}>
               إلغاء
-            </button>
-            <button
-              type="submit"
-              disabled={savingSupport}
-              className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" size="sm" disabled={savingSupport}>
               {savingSupport ? 'جاري الحفظ…' : 'حفظ الدعم'}
-            </button>
-          </div>
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

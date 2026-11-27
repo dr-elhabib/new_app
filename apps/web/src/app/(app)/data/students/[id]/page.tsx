@@ -738,12 +738,25 @@ export default function StudentDetailPage({
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="rounded-xl border border-border/80 bg-card p-4 space-y-2">
                         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                          <HeartPulse className="size-3.5 text-emerald-600" />
+                          <HeartPulse
+                            className={`size-3.5 ${
+                              student.hasChronicDisease ? 'text-rose-600' : 'text-emerald-600'
+                            }`}
+                          />
                           <span>الحالة الصحية</span>
                         </div>
-                        <p className="text-sm font-bold text-foreground">
-                          {student.healthNotes || 'سليم — لا توجد أمراض مزمنة'}
-                        </p>
+                        {student.hasChronicDisease ? (
+                          <div className="space-y-1">
+                            <p className="text-sm font-bold text-rose-700">يعاني من مرض مزمن</p>
+                            {student.healthNotes?.trim() && (
+                              <p className="text-xs text-muted-foreground">{student.healthNotes}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-sm font-bold text-foreground">
+                            {student.healthNotes?.trim() || 'سليم — لا توجد أمراض مزمنة'}
+                          </p>
+                        )}
                       </div>
 
                       <div className="rounded-xl border border-border/80 bg-card p-4 space-y-2">
@@ -752,7 +765,7 @@ export default function StudentDetailPage({
                           <span>الاحتياجات الخاصة</span>
                         </div>
                         <p className="text-sm font-bold text-foreground">
-                          {student.specialNeeds || 'لا توجد احتياجات خاصة مسجلة'}
+                          {student.specialNeeds?.trim() || 'لا توجد احتياجات خاصة مسجلة'}
                         </p>
                       </div>
 

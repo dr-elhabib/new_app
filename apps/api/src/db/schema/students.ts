@@ -45,6 +45,7 @@ export const classes = pgTable(
       .references(() => levels.id),
     specialtyId: integer('specialty_id').references(() => streams.id),
     headTeacherProfessorId: integer('head_teacher_professor_id'),
+    presidentStudentId: integer('president_student_id'),
     breakSlots: jsonb('break_slots')
       .$type<Array<{ day: number; period: number }>>()
       .notNull()

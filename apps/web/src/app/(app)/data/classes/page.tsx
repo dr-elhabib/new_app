@@ -2,11 +2,12 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Edit3, FolderClosed, Plus, RotateCcw, Trash2, Users, UserCheck } from 'lucide-react';
+import { Coffee, Edit3, FolderClosed, Plus, RotateCcw, Trash2, Users, UserCheck } from 'lucide-react';
 import { type ClassRow, formatClassCodeAr, formatLevelAr } from '@oriachad/shared';
 import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { ClassBreakSlotsDialog } from '@/components/classes/ClassBreakSlotsDialog';
 import { ClassFormDialog } from '@/components/classes/ClassFormDialog';
 import { useCurriculumData } from '@/lib/curriculum-data';
 import { useSession } from '@/lib/session';
@@ -54,6 +55,7 @@ function ClassesContent() {
   const [classToArchive, setClassToArchive] = useState<ClassRow | null>(null);
   const [targetClassId, setTargetClassId] = useState<number | ''>('');
   const [archiving, setArchiving] = useState(false);
+  const [breakSlotsClass, setBreakSlotsClass] = useState<ClassRow | null>(null);
   const [allLevels, setAllLevels] = useState<string[]>([]);
 
   const hasStudentsOnly = quickFilter === 'has_students';
@@ -224,6 +226,11 @@ function ClassesContent() {
               label: 'قائمة التلاميذ',
               href: `/data/students?classId=${cls.id}`,
               icon: <Users className="size-3.5 text-slate-400" />,
+            },
+            {
+              label: 'فترات الراحة الأسبوعية',
+              icon: <Coffee className="size-3.5 text-amber-600" />,
+              onClick: () => setBreakSlotsClass(cls),
             },
             {
               label: 'أرشفة',
@@ -454,6 +461,18 @@ function ClassesContent() {
         onOpenChange={setCreateModalOpen}
         establishmentType={session?.user?.schoolType}
         onSuccess={loadClasses}
+      />
+
+      <ClassBreakSlotsDialog
+        open={breakSlotsClass !== null}
+        onOpenChange={(open) => {
+          if (!open) setBreakSlotsClass(null);
+        }}
+        classId={breakSlotsClass?.id ?? null}
+        classCode={breakSlotsClass?.code}
+        onSuccess={() => {
+          setMsg({ type: 'ok', text: 'تم حفظ فترات الراحة الأسبوعية للقسم بنجاح.' });
+        }}
       />
     </ListPage>
   );

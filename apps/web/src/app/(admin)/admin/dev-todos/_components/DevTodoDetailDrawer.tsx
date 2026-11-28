@@ -41,6 +41,7 @@ import { SpawnBugModal } from './SpawnBugModal';
 export interface DevTodoDetailDrawerProps {
   open: boolean;
   todoId: number | null;
+  refreshKey?: number;
   onClose: () => void;
   onSelectTodo?: (id: number) => void;
   onEdit?: (todo: DevTodoDetailView) => void;
@@ -51,6 +52,7 @@ export interface DevTodoDetailDrawerProps {
 export function DevTodoDetailDrawer({
   open,
   todoId,
+  refreshKey = 0,
   onClose,
   onSelectTodo,
   onEdit,
@@ -97,7 +99,7 @@ export function DevTodoDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [open, todoId, fetchDetail]);
+  }, [open, todoId, refreshKey, fetchDetail]);
 
   const reloadDetail = async () => {
     if (todoId === null) return;

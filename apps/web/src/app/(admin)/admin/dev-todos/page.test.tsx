@@ -232,4 +232,44 @@ describe('AdminDevTodosPage', () => {
       expect(screen.getByTestId('stage-column-مسودة')).toBeInTheDocument();
     });
   });
+
+  it('refreshes open DevTodoDetailDrawer after editing via DevTodoFormModal', async () => {
+    const user = userEvent.setup();
+    const updatedFeature: DevTodoDetailView = {
+      ...featureDetail,
+      title: 'تصدير PDF محسّن للتقارير',
+    };
+
+    mockBoardResponses();
+    vi.mocked(devTodosService.getById)
+      .mockResolvedValueOnce(featureDetail)
+      .mockResolvedValueOnce(updatedFeature);
+    vi.mocked(devTodosService.update).mockResolvedValue(updatedFeature);
+
+    render(<AdminDevTodosPage />);
+
+    const cardButton = await screen.findByRole('button', { name: /إضافة تصدير PDF للتقارير/ });
+    await user.click(cardButton);
+
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByRole('button', { name: 'تعديل' }));
+
+    const titleInput = await screen.findByLabelText('العنوان *');
+    await user.clear(titleInput);
+    await user.type(titleInput, 'تصدير PDF محسّن للتقارير');
+    await user.click(screen.getByRole('button', { name: 'حفظ' }));
+
+    await waitFor(() => {
+      expect(devTodosService.update).toHaveBeenCalledWith(
+        101,
+        expect.objectContaining({ title: 'تصدير PDF محسّن للتقارير' }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(devTodosService.getById).toHaveBeenCalledTimes(2);
+    });
+
+    expect(await within(drawer).findByText('تصدير PDF محسّن للتقارير')).toBeInTheDocument();
+  });
 });

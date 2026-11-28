@@ -40,6 +40,7 @@ function DevTodosContent() {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<DevTodoDetailView | null>(null);
   const [selectedTodoId, setSelectedTodoId] = useState<number | null>(null);
+  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [alertMessage, setAlertMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null,
   );
@@ -204,6 +205,7 @@ function DevTodosContent() {
       <DevTodoDetailDrawer
         open={selectedTodoId !== null}
         todoId={selectedTodoId}
+        refreshKey={detailRefreshKey}
         onClose={() => setSelectedTodoId(null)}
         onSelectTodo={(id) => setSelectedTodoId(id)}
         onEdit={(todo) => {
@@ -220,6 +222,9 @@ function DevTodosContent() {
         }}
         todo={editingTodo}
         onSuccess={() => {
+          if (editingTodo) {
+            setDetailRefreshKey((prev) => prev + 1);
+          }
           setAlertMessage({
             type: 'ok',
             text: editingTodo ? 'تم تحديث العنصر بنجاح.' : 'تم إنشاء العنصر بنجاح.',

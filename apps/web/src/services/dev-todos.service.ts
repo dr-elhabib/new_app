@@ -1,0 +1,66 @@
+import type {
+  DevTodoCreateRequest,
+  DevTodoDetailView,
+  DevTodoListQueryInput,
+  DevTodoListResponse,
+  DevTodoSpawnBugRequest,
+  DevTodoTransitionInput,
+  DevTodoUpdateInput,
+} from '@oriachad/shared';
+import { apiFetch } from '@/lib/api';
+
+const BASE_PATH = '/admin/dev-todos';
+
+function buildListQueryString(query: Partial<DevTodoListQueryInput>): string {
+  const sp = new URLSearchParams();
+  if (query.status) sp.set('status', query.status);
+  if (query.type) sp.set('type', query.type);
+  if (query.priority) sp.set('priority', query.priority);
+  if (query.search?.trim()) sp.set('search', query.search.trim());
+  if (query.parentTodoId !== undefined) sp.set('parentTodoId', String(query.parentTodoId));
+  if (query.limit !== undefined) sp.set('limit', String(query.limit));
+  if (query.offset !== undefined) sp.set('offset', String(query.offset));
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
+}
+
+/** Admin development cycle tracker API client. */
+export const devTodosService = {
+  list: async (query: Partial<DevTodoListQueryInput> = {}): Promise<DevTodoListResponse> => {
+    const res = await apiFetch<DevTodoListResponse>(`${BASE_PATH}${buildListQueryString(query)}`);
+    return {
+      ...res,
+      items: Array.isArray(res.items) ? res.items : [],
+    };
+  },
+
+  getById: (id: number): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}`),
+
+  create: (input: DevTodoCreateRequest): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(BASE_PATH, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  update: (id: number, input: DevTodoUpdateInput): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  transition: (id: number, input: DevTodoTransitionInput): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}/transition`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  spawnBug: (id: number, input: DevTodoSpawnBugRequest): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}/bugs`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  remove: (id: number): Promise<void> =>
+    apiFetch<void>(`${BASE_PATH}/${id}`, { method: 'DELETE' }),
+};

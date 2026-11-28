@@ -1,0 +1,220 @@
+'use client';
+
+import {
+  DEV_TODO_STATUSES,
+  type DevTodoCreateRequest,
+  type DevTodoDetailView,
+  type DevTodoListQueryInput,
+  type DevTodoSpawnBugRequest,
+  type DevTodoStatus,
+  type DevTodoSummaryView,
+  type DevTodoTransitionInput,
+  type DevTodoUpdateInput,
+} from '@oriachad/shared';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { devTodosService } from '@/services/dev-todos.service';
+
+const FALLBACK_ERROR_MESSAGE = 'تعذر تحميل بيانات التطوير';
+const BOARD_STATUS_LIMIT = 50;
+
+const EMPTY_COUNTS_BY_STATUS: Record<DevTodoStatus, number> = {
+  draft: 0,
+  reported: 0,
+  processing: 0,
+  development: 0,
+  published: 0,
+};
+
+type ViewMode = 'list' | 'board';
+
+export interface DevTodosContextValue {
+  items: DevTodoSummaryView[];
+  total: number;
+  countsByStatus: Record<DevTodoStatus, number>;
+  loading: boolean;
+  error: string | null;
+  filters: Partial<DevTodoListQueryInput>;
+  setFilters: (filters: Partial<DevTodoListQueryInput>) => void;
+  loadList: (overrideFilters?: Partial<DevTodoListQueryInput>) => Promise<void>;
+  loadBoard: (overrideFilters?: Partial<DevTodoListQueryInput>) => Promise<void>;
+  createTodo: (input: DevTodoCreateRequest) => Promise<DevTodoDetailView>;
+  updateTodo: (id: number, input: DevTodoUpdateInput) => Promise<DevTodoDetailView>;
+  transitionTodo: (id: number, input: DevTodoTransitionInput) => Promise<DevTodoDetailView>;
+  spawnBug: (id: number, input: DevTodoSpawnBugRequest) => Promise<DevTodoDetailView>;
+  deleteTodo: (id: number) => Promise<void>;
+}
+
+const DevTodosContext = createContext<DevTodosContextValue | null>(null);
+
+/** Provides server state and mutations for the admin development cycle tracker. */
+export function DevTodosProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<DevTodoSummaryView[]>([]);
+  const [total, setTotal] = useState(0);
+  const [countsByStatus, setCountsByStatus] =
+    useState<Record<DevTodoStatus, number>>(EMPTY_COUNTS_BY_STATUS);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filters, setFiltersState] = useState<Partial<DevTodoListQueryInput>>({});
+
+  const modeRef = useRef<ViewMode>('list');
+  const filtersRef = useRef<Partial<DevTodoListQueryInput>>({});
+
+  const setFilters = useCallback((nextFilters: Partial<DevTodoListQueryInput>) => {
+    filtersRef.current = nextFilters;
+    setFiltersState(nextFilters);
+  }, []);
+
+  const loadList = useCallback(async (overrideFilters?: Partial<DevTodoListQueryInput>) => {
+    modeRef.current = 'list';
+    const activeFilters = overrideFilters ?? filtersRef.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await devTodosService.list(activeFilters);
+      setItems(res.items);
+      setTotal(res.total);
+      setCountsByStatus(res.countsByStatus ?? EMPTY_COUNTS_BY_STATUS);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadBoard = useCallback(async (overrideFilters?: Partial<DevTodoListQueryInput>) => {
+    modeRef.current = 'board';
+    const activeFilters = overrideFilters ?? filtersRef.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const responses = await Promise.all(
+        DEV_TODO_STATUSES.map((status) =>
+          devTodosService.list({
+            ...activeFilters,
+            status,
+            limit: BOARD_STATUS_LIMIT,
+          }),
+        ),
+      );
+      const deduplicated = new Map<number, DevTodoSummaryView>();
+      for (const response of responses) {
+        for (const item of response.items) {
+          if (!deduplicated.has(item.id)) {
+            deduplicated.set(item.id, item);
+          }
+        }
+      }
+      setItems(Array.from(deduplicated.values()));
+      setTotal(responses.reduce((sum, response) => sum + response.total, 0));
+      setCountsByStatus(responses[0]?.countsByStatus ?? EMPTY_COUNTS_BY_STATUS);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const refreshActiveView = useCallback(async () => {
+    if (modeRef.current === 'board') {
+      await loadBoard();
+      return;
+    }
+    await loadList();
+  }, [loadBoard, loadList]);
+
+  const runMutation = useCallback(
+    async <T,>(action: () => Promise<T>): Promise<T> => {
+      setError(null);
+      try {
+        const result = await action();
+        await refreshActiveView();
+        return result;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE);
+        throw err;
+      }
+    },
+    [refreshActiveView],
+  );
+
+  const createTodo = useCallback(
+    (input: DevTodoCreateRequest) => runMutation(() => devTodosService.create(input)),
+    [runMutation],
+  );
+
+  const updateTodo = useCallback(
+    (id: number, input: DevTodoUpdateInput) => runMutation(() => devTodosService.update(id, input)),
+    [runMutation],
+  );
+
+  const transitionTodo = useCallback(
+    (id: number, input: DevTodoTransitionInput) =>
+      runMutation(() => devTodosService.transition(id, input)),
+    [runMutation],
+  );
+
+  const spawnBug = useCallback(
+    (id: number, input: DevTodoSpawnBugRequest) =>
+      runMutation(() => devTodosService.spawnBug(id, input)),
+    [runMutation],
+  );
+
+  const deleteTodo = useCallback(
+    (id: number) => runMutation(() => devTodosService.remove(id)),
+    [runMutation],
+  );
+
+  const value = useMemo<DevTodosContextValue>(
+    () => ({
+      items,
+      total,
+      countsByStatus,
+      loading,
+      error,
+      filters,
+      setFilters,
+      loadList,
+      loadBoard,
+      createTodo,
+      updateTodo,
+      transitionTodo,
+      spawnBug,
+      deleteTodo,
+    }),
+    [
+      items,
+      total,
+      countsByStatus,
+      loading,
+      error,
+      filters,
+      setFilters,
+      loadList,
+      loadBoard,
+      createTodo,
+      updateTodo,
+      transitionTodo,
+      spawnBug,
+      deleteTodo,
+    ],
+  );
+
+  return <DevTodosContext.Provider value={value}>{children}</DevTodosContext.Provider>;
+}
+
+/** Returns the admin development cycle tracker context; throws outside `<DevTodosProvider>`. */
+export function useDevTodos(): DevTodosContextValue {
+  const ctx = useContext(DevTodosContext);
+  if (!ctx) {
+    throw new Error('useDevTodos must be used within <DevTodosProvider>');
+  }
+  return ctx;
+}

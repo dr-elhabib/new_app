@@ -41,6 +41,7 @@ export interface DevTodosContextValue {
   countsByStatus: Record<DevTodoStatus, number>;
   loading: boolean;
   error: string | null;
+  loadError: string | null;
   filters: Partial<DevTodoListQueryInput>;
   setFilters: (filters: Partial<DevTodoListQueryInput>) => void;
   loadList: (overrideFilters?: Partial<DevTodoListQueryInput>) => Promise<void>;
@@ -62,10 +63,12 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
     useState<Record<DevTodoStatus, number>>(EMPTY_COUNTS_BY_STATUS);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filters, setFiltersState] = useState<Partial<DevTodoListQueryInput>>({});
 
   const modeRef = useRef<ViewMode>('list');
   const filtersRef = useRef<Partial<DevTodoListQueryInput>>({});
+  const requestSeqRef = useRef(0);
 
   const setFilters = useCallback((nextFilters: Partial<DevTodoListQueryInput>) => {
     filtersRef.current = nextFilters;
@@ -74,26 +77,44 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
 
   const loadList = useCallback(async (overrideFilters?: Partial<DevTodoListQueryInput>) => {
     modeRef.current = 'list';
+    if (overrideFilters !== undefined) {
+      filtersRef.current = overrideFilters;
+      setFiltersState(overrideFilters);
+    }
     const activeFilters = overrideFilters ?? filtersRef.current;
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
+    setLoadError(null);
     try {
       const res = await devTodosService.list(activeFilters);
+      if (seq !== requestSeqRef.current) return;
       setItems(res.items);
       setTotal(res.total);
       setCountsByStatus(res.countsByStatus ?? EMPTY_COUNTS_BY_STATUS);
     } catch (err) {
-      setError(err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE);
+      if (seq !== requestSeqRef.current) return;
+      const message = err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE;
+      setLoadError(message);
+      setError(message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   const loadBoard = useCallback(async (overrideFilters?: Partial<DevTodoListQueryInput>) => {
     modeRef.current = 'board';
+    if (overrideFilters !== undefined) {
+      filtersRef.current = overrideFilters;
+      setFiltersState(overrideFilters);
+    }
     const activeFilters = overrideFilters ?? filtersRef.current;
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
+    setLoadError(null);
     try {
       const responses = await Promise.all(
         DEV_TODO_STATUSES.map((status) =>
@@ -104,6 +125,7 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
           }),
         ),
       );
+      if (seq !== requestSeqRef.current) return;
       const deduplicated = new Map<number, DevTodoSummaryView>();
       for (const response of responses) {
         for (const item of response.items) {
@@ -116,9 +138,14 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       setTotal(responses.reduce((sum, response) => sum + response.total, 0));
       setCountsByStatus(responses[0]?.countsByStatus ?? EMPTY_COUNTS_BY_STATUS);
     } catch (err) {
-      setError(err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE);
+      if (seq !== requestSeqRef.current) return;
+      const message = err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE;
+      setLoadError(message);
+      setError(message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -179,6 +206,7 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       countsByStatus,
       loading,
       error,
+      loadError,
       filters,
       setFilters,
       loadList,
@@ -195,6 +223,7 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       countsByStatus,
       loading,
       error,
+      loadError,
       filters,
       setFilters,
       loadList,

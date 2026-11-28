@@ -272,4 +272,40 @@ describe('AdminDevTodosPage', () => {
 
     expect(await within(drawer).findByText('تصدير PDF محسّن للتقارير')).toBeInTheDocument();
   });
+
+  it('closes confirm dialog, surfaces error in drawer, and keeps board items visible when deleteTodo fails', async () => {
+    const user = userEvent.setup();
+    mockBoardResponses();
+    vi.mocked(devTodosService.getById).mockResolvedValue(featureDetail);
+    vi.mocked(devTodosService.remove).mockRejectedValueOnce(new Error('تعذر حذف العنصر المحدد'));
+
+    render(<AdminDevTodosPage />);
+
+    const cardButton = await screen.findByRole('button', { name: /إضافة تصدير PDF للتقارير/ });
+    await user.click(cardButton);
+
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByRole('button', { name: 'حذف' }));
+
+    const confirmHeading = await screen.findByText('حذف عنصر التطوير');
+    const confirmDialog = confirmHeading.closest('[role="alertdialog"], [role="dialog"]');
+    expect(confirmDialog).not.toBeNull();
+    await user.click(within(confirmDialog as HTMLElement).getByRole('button', { name: 'حذف' }));
+
+    await waitFor(() => {
+      expect(devTodosService.remove).toHaveBeenCalledWith(101);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('حذف عنصر التطوير')).not.toBeInTheDocument();
+    });
+
+    expect(await within(drawer).findByRole('alert')).toHaveTextContent('تعذر حذف العنصر المحدد');
+    expect(screen.getByTestId('stage-column-مُبلّغ عنه')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('stage-column-قيد التطوير')).getByText(
+        'إصلاح محاذاة الجدول في RTL',
+      ),
+    ).toBeInTheDocument();
+  });
 });

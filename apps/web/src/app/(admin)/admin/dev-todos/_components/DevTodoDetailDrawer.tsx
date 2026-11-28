@@ -66,6 +66,7 @@ export function DevTodoDetailDrawer({
   const [transitioning, setTransitioning] = useState(false);
   const [spawnBugOpen, setSpawnBugOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const fetchDetail = useCallback(async (id: number, isCancelled: () => boolean) => {
     setLoading(true);
@@ -99,11 +100,11 @@ export function DevTodoDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [open, todoId, refreshKey, fetchDetail]);
+  }, [open, todoId, refreshKey, reloadTick, fetchDetail]);
 
-  const reloadDetail = async () => {
+  const reloadDetail = () => {
     if (todoId === null) return;
-    await fetchDetail(todoId, () => false);
+    setReloadTick((prev) => prev + 1);
     onChanged?.();
   };
 
@@ -128,10 +129,16 @@ export function DevTodoDetailDrawer({
 
   const handleDelete = async () => {
     if (!detail) return;
-    await deleteTodo(detail.id);
-    setConfirmDeleteOpen(false);
-    onClose();
-    onChanged?.();
+    setError(null);
+    try {
+      await deleteTodo(detail.id);
+      setConfirmDeleteOpen(false);
+      onClose();
+      onChanged?.();
+    } catch (err: unknown) {
+      setConfirmDeleteOpen(false);
+      setError(err instanceof Error ? err.message : 'تعذر حذف العنصر.');
+    }
   };
 
   const currentStageIndex = detail
@@ -428,7 +435,7 @@ export function DevTodoDetailDrawer({
         onClose={() => setSpawnBugOpen(false)}
         parentTodo={detail ? { id: detail.id, title: detail.title } : null}
         onSuccess={() => {
-          void reloadDetail();
+          reloadDetail();
         }}
       />
 

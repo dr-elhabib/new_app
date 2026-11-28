@@ -30,7 +30,7 @@ const TYPE_QUICK_FILTERS: QuickFilterOption[] = [
 ];
 
 function DevTodosContent() {
-  const { items, countsByStatus, loading, error, loadBoard, loadList, transitionTodo } =
+  const { items, countsByStatus, loading, loadError, loadBoard, loadList, transitionTodo } =
     useDevTodos();
 
   const [viewMode, setViewMode] = useState<ViewMode>('board');
@@ -114,7 +114,7 @@ function DevTodosContent() {
 
       <ListPage.Alert message={alertMessage} onDismiss={() => setAlertMessage(null)} />
 
-      <ListPage.KpiRow>
+      <ListPage.KpiRow columns={5}>
         <ListPage.KpiCard
           label="إجمالي العناصر"
           value={totalCount}
@@ -182,7 +182,7 @@ function DevTodosContent() {
             items={items}
             countsByStatus={countsByStatus}
             loading={loading}
-            error={error}
+            error={loadError}
             onSelect={setSelectedTodoId}
             onQuickTransition={(id, toStatus) => {
               void handleQuickTransition(id, toStatus);
@@ -191,9 +191,8 @@ function DevTodosContent() {
         ) : (
           <DevTodosTable
             items={items}
-            countsByStatus={countsByStatus}
             loading={loading}
-            error={error}
+            error={loadError}
             onSelect={setSelectedTodoId}
             onQuickTransition={(id, toStatus) => {
               void handleQuickTransition(id, toStatus);

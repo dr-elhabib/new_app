@@ -167,4 +167,58 @@ describe('DevTodosContext', () => {
       expect(result.current.error).toBe('الانتقال غير مسموح');
     });
   });
+
+  it('preserves active filters across mutations and keeps loaded items and loadError intact when a mutation fails', async () => {
+    const item = makeSummary({ id: 7, type: 'bug', priority: 'high', status: 'reported' });
+    const activeFilters = {
+      type: 'bug' as const,
+      priority: 'high' as const,
+      search: 'جدول',
+      parentTodoId: 10,
+    };
+
+    mockedService.list.mockResolvedValue({
+      items: [item],
+      total: 1,
+      countsByStatus: DEFAULT_COUNTS,
+    });
+    mockedService.transition.mockResolvedValue(
+      makeDetail({ id: 7, type: 'bug', priority: 'high', status: 'processing' }),
+    );
+
+    const { result } = renderHook(() => useDevTodos(), { wrapper });
+
+    await act(async () => {
+      await result.current.loadBoard(activeFilters);
+    });
+
+    expect(result.current.filters).toEqual(activeFilters);
+    mockedService.list.mockClear();
+
+    await act(async () => {
+      await result.current.transitionTodo(7, { toStatus: 'processing' });
+    });
+
+    expect(mockedService.list).toHaveBeenCalledTimes(DEV_TODO_STATUSES.length);
+    for (const status of DEV_TODO_STATUSES) {
+      expect(mockedService.list).toHaveBeenCalledWith({
+        ...activeFilters,
+        status,
+        limit: 50,
+      });
+    }
+
+    mockedService.transition.mockRejectedValueOnce(new Error('فشل التحديث'));
+
+    await act(async () => {
+      await expect(
+        result.current.transitionTodo(7, { toStatus: 'development' }),
+      ).rejects.toThrow('فشل التحديث');
+    });
+
+    expect(result.current.error).toBe('فشل التحديث');
+    expect(result.current.loadError).toBeNull();
+    expect(result.current.items).toHaveLength(1);
+    expect(result.current.items[0]?.id).toBe(7);
+  });
 });

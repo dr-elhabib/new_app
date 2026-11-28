@@ -17,7 +17,6 @@ import {
 
 export interface DevTodosTableProps {
   items: DevTodoSummaryView[];
-  countsByStatus: Record<DevTodoStatus, number>;
   loading?: boolean;
   error?: string | null;
   onSelect: (id: number) => void;

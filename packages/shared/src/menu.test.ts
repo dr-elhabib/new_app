@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { UserRole } from './domain/enums';
 import { groupMenu, MENU_GROUP_LABELS, menuFor } from './menu';
 
 describe('menuFor', () => {
@@ -25,6 +26,17 @@ describe('menuFor', () => {
     expect(menuFor('ADMIN', null).map((i) => i.labelAr)).toContain('الأعضاء');
   });
 
+  it('includes dev-todos item for ADMIN role', () => {
+    expect(menuFor(UserRole.ADMIN, null)).toContainEqual(
+      expect.objectContaining({
+        key: 'dev-todos',
+        href: '/admin/dev-todos',
+        available: true,
+        group: 'admin',
+      }),
+    );
+  });
+
   it('marks available items in menus', () => {
     expect(
       menuFor('ADMIN', null)
@@ -40,6 +52,7 @@ describe('menuFor', () => {
       'school-years',
       'audit-log',
       'announcements',
+      'dev-todos',
       'help',
     ]);
     expect(

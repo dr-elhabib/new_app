@@ -1,0 +1,127 @@
+import { z } from 'zod';
+
+export const DEV_TODO_TYPES = ['feature', 'bug'] as const;
+export type DevTodoType = (typeof DEV_TODO_TYPES)[number];
+
+export const DEV_TODO_STATUSES = [
+  'draft',
+  'reported',
+  'processing',
+  'development',
+  'published',
+] as const;
+export type DevTodoStatus = (typeof DEV_TODO_STATUSES)[number];
+
+export const DEV_TODO_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
+export type DevTodoPriority = (typeof DEV_TODO_PRIORITIES)[number];
+
+export const DEV_TODO_EVENT_TYPES = ['created', 'status_changed', 'bug_spawned'] as const;
+export type DevTodoEventType = (typeof DEV_TODO_EVENT_TYPES)[number];
+
+/** Legal stage transitions for the admin development cycle tracker. */
+export const DEV_TODO_TRANSITIONS: Record<DevTodoStatus, readonly DevTodoStatus[]> = {
+  draft: ['reported'],
+  reported: ['processing', 'draft'],
+  processing: ['development', 'reported'],
+  development: ['published', 'processing'],
+  published: ['development'],
+};
+
+/** Returns true when transitioning a dev-todo from `from` to `to` is allowed. */
+export function canTransitionDevTodo(from: DevTodoStatus, to: DevTodoStatus): boolean {
+  return DEV_TODO_TRANSITIONS[from].includes(to);
+}
+
+const devTodoTypeSchema = z.enum(DEV_TODO_TYPES);
+const devTodoStatusSchema = z.enum(DEV_TODO_STATUSES);
+const devTodoPrioritySchema = z.enum(DEV_TODO_PRIORITIES);
+
+const devTodoMutableFields = z.object({
+  title: z.string().trim().min(3).max(200),
+  description: z.string().trim().max(10000).nullable().optional(),
+  type: devTodoTypeSchema,
+  priority: devTodoPrioritySchema,
+});
+
+export const devTodoCreateSchema = devTodoMutableFields.extend({
+  priority: devTodoPrioritySchema.default('medium'),
+  initialStatus: z.enum(['draft', 'reported']).default('reported'),
+});
+export type DevTodoCreateRequest = z.input<typeof devTodoCreateSchema>;
+export type DevTodoCreateInput = z.infer<typeof devTodoCreateSchema>;
+
+export const devTodoUpdateSchema = devTodoMutableFields.partial();
+export type DevTodoUpdateRequest = z.input<typeof devTodoUpdateSchema>;
+export type DevTodoUpdateInput = z.infer<typeof devTodoUpdateSchema>;
+
+export const devTodoTransitionSchema = z.object({
+  toStatus: devTodoStatusSchema,
+  note: z.string().trim().max(2000).nullable().optional(),
+});
+export type DevTodoTransitionRequest = z.input<typeof devTodoTransitionSchema>;
+export type DevTodoTransitionInput = z.infer<typeof devTodoTransitionSchema>;
+
+export const devTodoSpawnBugSchema = devTodoMutableFields
+  .pick({ title: true, description: true })
+  .extend({
+    priority: devTodoPrioritySchema.default('high'),
+  });
+export type DevTodoSpawnBugRequest = z.input<typeof devTodoSpawnBugSchema>;
+export type DevTodoSpawnBugInput = z.infer<typeof devTodoSpawnBugSchema>;
+
+export const devTodoListQuerySchema = z.object({
+  status: devTodoStatusSchema.optional(),
+  type: devTodoTypeSchema.optional(),
+  priority: devTodoPrioritySchema.optional(),
+  search: z.string().trim().max(200).optional(),
+  parentTodoId: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type DevTodoListQueryRequest = z.input<typeof devTodoListQuerySchema>;
+export type DevTodoListQueryInput = z.infer<typeof devTodoListQuerySchema>;
+
+export interface DevTodoSummaryView {
+  id: number;
+  title: string;
+  type: DevTodoType;
+  status: DevTodoStatus;
+  priority: DevTodoPriority;
+  parentTodoId: number | null;
+  childBugCount: number;
+  reportedAt: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DevTodoEventView {
+  id: number;
+  eventType: DevTodoEventType;
+  fromStatus: DevTodoStatus | null;
+  toStatus: DevTodoStatus | null;
+  relatedTodoId: number | null;
+  relatedTodoTitle: string | null;
+  note: string | null;
+  actorUserId: number | null;
+  actorName: string | null;
+  createdAt: string;
+}
+
+export interface DevTodoDetailView extends DevTodoSummaryView {
+  description: string | null;
+  parent: {
+    id: number;
+    title: string;
+    type: DevTodoType;
+    status: DevTodoStatus;
+  } | null;
+  childBugs: DevTodoSummaryView[];
+  events: DevTodoEventView[];
+}
+
+export interface DevTodoListResponse {
+  items: DevTodoSummaryView[];
+  total: number;
+  countsByStatus: Record<DevTodoStatus, number>;
+}

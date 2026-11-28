@@ -393,6 +393,13 @@
       "when": 1795870278349,
       "tag": "0055_special_lucky_pierre",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1795890738302,
+      "tag": "0056_strong_meltdown",
+      "breakpoints": true
     }
   ]
 }

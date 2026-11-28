@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { getSelectedYearId, useSession } from '@/lib/session';
 import { HelpButton } from '../help/HelpButton';
 import { AboutDialog } from './AboutDialog';
+import { AnnouncementPopup } from '../announcements/AnnouncementPopup';
 import { HeaderQuickActions } from './HeaderQuickActions';
 import { NotificationBell } from './NotificationBell';
 import { Brand, ShellFrame, ShellLoadingSkeleton, UserAccountMenu } from './ShellPrimitives';
@@ -163,7 +164,12 @@ export function AppShellView({
       setDrawerOpen={setDrawerOpen}
       menuButtonRef={menuButtonRef}
       banners={banners}
-      afterMain={<CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />}
+      afterMain={
+        <>
+          <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+          <AnnouncementPopup />
+        </>
+      }
       header={
         <AdviserHeader
           session={session}

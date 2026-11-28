@@ -43,6 +43,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/admin/diagnosis-resources': 'admin.diagnosis-resources',
   '/admin/diagnoses/[id]/rules': 'admin.diagnoses.rules',
   '/admin/help': 'admin.help',
+  '/admin/announcements': 'admin.announcements',
   '/admin/audit-log': 'admin.audit-log',
 };
 

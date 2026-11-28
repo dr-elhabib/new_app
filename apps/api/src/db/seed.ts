@@ -12,6 +12,7 @@ import { seedCurriculum } from './seeds/curriculum';
 import { seedDemoReferenceCard } from './seeds/demo-reference-card';
 import { seedEstablishments } from './seeds/establishments';
 import { seedHelp } from './seeds/help';
+import { seedAnnouncements } from './seeds/announcements';
 
 /**
  * Minimal seed: one admin and one demo establishment, so a fresh database is
@@ -93,6 +94,7 @@ async function main() {
   await seedDemoReferenceCard(db);
   await seedAnalysisRules(db);
   await seedHelp(db);
+  await seedAnnouncements(db);
   await seedCurriculum(db);
 
   console.log(`Seeded school years (previous 2025/2026 & current 2026/2027), reference & catalog data.`);

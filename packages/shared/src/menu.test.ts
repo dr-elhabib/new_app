@@ -39,6 +39,7 @@ describe('menuFor', () => {
       'diagnosis-resources',
       'school-years',
       'audit-log',
+      'announcements',
       'help',
     ]);
     expect(

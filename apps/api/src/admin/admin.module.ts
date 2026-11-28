@@ -25,6 +25,9 @@ import { SchoolYearsAdminService } from './school-years.service';
 import { AnnouncementsAdminController } from './announcements.controller';
 import { AnnouncementsAdminRepository } from './announcements.repository';
 import { AnnouncementsAdminService } from './announcements.service';
+import { DevTodosAdminController } from './dev-todos.controller';
+import { DevTodosAdminRepository } from './dev-todos.repository';
+import { DevTodosAdminService } from './dev-todos.service';
 
 @Module({
   imports: [AuthModule, CommonModule, NotificationsModule, forwardRef(() => CaseworkModule), CardsModule],
@@ -37,6 +40,7 @@ import { AnnouncementsAdminService } from './announcements.service';
     AdminDiagnosisResourcesController,
     CardLookupsController,
     AnnouncementsAdminController,
+    DevTodosAdminController,
   ],
   providers: [
     MembersRepository,
@@ -52,6 +56,8 @@ import { AnnouncementsAdminService } from './announcements.service';
     CardLookupsService,
     AnnouncementsAdminRepository,
     AnnouncementsAdminService,
+    DevTodosAdminRepository,
+    DevTodosAdminService,
   ],
   exports: [
     MembersService,
@@ -63,6 +69,8 @@ import { AnnouncementsAdminService } from './announcements.service';
     CardLookupsService,
     AnnouncementsAdminRepository,
     AnnouncementsAdminService,
+    DevTodosAdminRepository,
+    DevTodosAdminService,
   ],
 })
 export class AdminModule {}

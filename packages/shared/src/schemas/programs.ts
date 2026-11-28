@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { TaskStatus } from '../domain/enums';
+import type { SchoolType, TaskStatus } from '../domain/enums';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 
@@ -50,7 +50,10 @@ export type CreateProgramItemInput = z.infer<typeof createProgramItemSchema>;
 export interface ProgramItemView {
   id: number;
   technicalCardId: number | null;
+  cardCode?: string | null;
   categoryCode: string | null;
+  categoryNameAr?: string | null;
+  audience?: SchoolType | 'ALL' | null;
   titleAr: string;
   classIds: number[];
   plannedStart: string;

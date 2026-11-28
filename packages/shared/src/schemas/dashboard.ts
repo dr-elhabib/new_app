@@ -18,14 +18,24 @@ export interface SetupChecklist {
   yearProgram: boolean;
 }
 
+export interface GradeProgressSummary {
+  term: Term;
+  percent: number;
+  locked: boolean;
+  classesDone?: number;
+  classesTotal?: number;
+}
+
 /** The Today home (2.19): one page answering "what do I do now?". */
 export interface TodayView {
   /** Today in Algeria, YYYY-MM-DD. */
   today: string;
+  adviserName?: string | null;
+  schoolName?: string | null;
   interviewsToday: InterviewView[];
   tasksThisWeek: ProgramItemView[];
   overdueTasks: ProgramItemView[];
   staleFollowUps: FollowUpRow[];
-  gradeProgress: { term: Term; percent: number; locked: boolean } | null;
+  gradeProgress: GradeProgressSummary | null;
   setup: SetupChecklist;
 }

@@ -87,7 +87,9 @@ describe('menuFor', () => {
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
     expect(href('ADMIN', 'audit-log')).toBe('/admin/audit-log');
     expect(href('ADMIN', 'help')).toBe('/admin/help');
+    expect(href('ADMIN', 'home')).toBe('/admin');
     expect(href('ADVISER', 'help')).toBe('/help');
+    expect(href('ADVISER', 'home')).toBe('/');
   });
 
   it('is empty for an adviser without a school type', () => {

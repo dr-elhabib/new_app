@@ -33,6 +33,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/planning/journal': 'journal',
   '/analyses': 'analyses.centre',
   '/analyses/past-schooling': 'analyses.past-schooling',
+  '/admin': 'admin.home',
   '/admin/members': 'admin.members',
   '/admin/school-years': 'admin.school-years',
   '/admin/cards': 'admin.cards.list',

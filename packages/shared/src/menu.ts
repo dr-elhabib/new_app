@@ -140,7 +140,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     help: '/help',
   },
   [UserRole.ADMIN]: {
-    home: '/',
+    home: '/admin',
     members: '/admin/members',
     'reference-cards': '/admin/cards',
     'card-lookups': '/admin/card-lookups',

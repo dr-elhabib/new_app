@@ -11,6 +11,7 @@ vi.mock('@/lib/api', () => ({
   ApiClientError: class extends Error {},
 }));
 
+const { apiFetch } = await import('@/lib/api');
 const { default: LoginPage } = await import('./page');
 
 describe('LoginPage', () => {
@@ -60,5 +61,33 @@ describe('LoginPage', () => {
       '/signup',
     );
     expect(screen.getByAltText('شعار أوريٌاشاد')).toHaveAttribute('src', '/images/logo.png');
+  });
+
+  it('redirects active ADMIN to /admin and active ADVISER to /', async () => {
+    const assignMock = vi.fn();
+    Object.defineProperty(window, 'location', {
+      value: { ...window.location, assign: assignMock },
+      writable: true,
+    });
+
+    const user = userEvent.setup();
+    vi.mocked(apiFetch).mockResolvedValueOnce({
+      user: { status: 'ACTIVE', role: 'ADMIN' },
+    });
+
+    render(<LoginPage />);
+    await user.type(screen.getByLabelText('البريد الإلكتروني'), 'admin@oriachad.dz');
+    await user.type(screen.getByLabelText('كلمة السر'), 'secret123');
+    await user.click(screen.getByRole('button', { name: 'دخول' }));
+
+    await waitFor(() => expect(assignMock).toHaveBeenCalledWith('/admin'));
+
+    assignMock.mockReset();
+    vi.mocked(apiFetch).mockResolvedValueOnce({
+      user: { status: 'ACTIVE', role: 'ADVISER' },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'دخول' }));
+    await waitFor(() => expect(assignMock).toHaveBeenCalledWith('/'));
   });
 });

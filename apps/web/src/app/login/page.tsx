@@ -36,7 +36,13 @@ function LoginForm() {
         password: String(form.get('password') ?? ''),
         rememberMe: form.get('rememberMe') === 'on',
       });
-      window.location.assign(session.user.status === 'ACTIVE' ? '/' : '/pending');
+      const target =
+        session.user.status !== 'ACTIVE'
+          ? '/pending'
+          : session.user.role === 'ADMIN'
+            ? '/admin'
+            : '/';
+      window.location.assign(target);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : errorMessageAr(ErrorCode.UNKNOWN));
     } finally {

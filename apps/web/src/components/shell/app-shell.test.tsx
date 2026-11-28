@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+const replaceMock = vi.fn();
 const sessionState: { session: unknown } = { session: null };
 vi.mock('@/lib/session', () => ({
   useSession: () => ({ session: sessionState.session, reload: vi.fn() }),
@@ -10,7 +11,7 @@ vi.mock('@/lib/session', () => ({
   setSelectedYearId: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ replace: replaceMock, push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/',
 }));
 vi.mock('@/lib/api', () => ({
@@ -82,5 +83,16 @@ describe('AppShell', () => {
     sessionState.session = activeSession;
     render(<AppShell>محتوى</AppShell>);
     expect(screen.getByRole('toolbar', { name: 'شريط الوصول السريع' })).toBeInTheDocument();
+  });
+
+  it('redirects ADMIN users to /admin and does not render adviser children', async () => {
+    replaceMock.mockReset();
+    sessionState.session = {
+      ...activeSession,
+      user: { ...activeSession.user, role: 'ADMIN', schoolType: null },
+    };
+    render(<AppShell>محتوى المستشار</AppShell>);
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/admin'));
+    expect(screen.queryByText('محتوى المستشار')).not.toBeInTheDocument();
   });
 });

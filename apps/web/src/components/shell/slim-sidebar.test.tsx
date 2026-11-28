@@ -78,4 +78,16 @@ describe('SlimSidebar', () => {
     expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(listId)).not.toHaveAttribute('hidden');
   });
+
+  it('does not mark /admin home active on admin sub-pages', async () => {
+    const { SlimSidebar } = await import('./SlimSidebar');
+    pathname.mockReturnValue('/admin/members');
+    const adminItems = [
+      { key: 'home', labelAr: 'الرئيسية', href: '/admin', available: true, group: 'main' as const },
+      { key: 'members', labelAr: 'الأعضاء', href: '/admin/members', available: true, group: 'admin' as const },
+    ];
+    render(<SlimSidebar items={adminItems} />);
+    expect(screen.getByRole('link', { name: /الرئيسية/ })).not.toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /الأعضاء/ })).toHaveAttribute('aria-current', 'page');
+  });
 });

@@ -92,4 +92,15 @@ describe('Sidebar', () => {
     expect(soon.textContent).toContain('قريبًا');
     expect(soon.className).toMatch(/focus-visible:ring-2/);
   });
+
+  it('does not mark /admin home active on admin sub-pages', () => {
+    pathname.mockReturnValue('/admin/members');
+    const adminItems = [
+      { key: 'home', labelAr: 'الرئيسية', href: '/admin', available: true, group: 'main' as const },
+      { key: 'members', labelAr: 'الأعضاء', href: '/admin/members', available: true, group: 'admin' as const },
+    ];
+    render(<Sidebar items={adminItems} />);
+    expect(screen.getByRole('link', { name: /الرئيسية/ })).not.toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /الأعضاء/ })).toHaveAttribute('aria-current', 'page');
+  });
 });

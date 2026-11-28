@@ -62,7 +62,7 @@ describe('Web Interface Guidelines Audit', () => {
 
   it('marks brand name أوريٌاشاد with translate="no"', () => {
     const targetFiles = [
-      path.join(srcRoot, 'components/shell/AppShell.tsx'),
+      path.join(srcRoot, 'components/shell/ShellPrimitives.tsx'),
       path.join(srcRoot, 'components/auth/auth-shell.tsx'),
     ];
     for (const file of targetFiles) {
@@ -103,11 +103,11 @@ describe('Web Interface Guidelines Audit', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('declares aria-live="polite" in AppShell and dashboard loading regions', () => {
-    const appShell = readFileSync(path.join(srcRoot, 'components/shell/AppShell.tsx'), 'utf8');
+  it('declares aria-live="polite" in shell and dashboard loading regions', () => {
+    const shellPrimitives = readFileSync(path.join(srcRoot, 'components/shell/ShellPrimitives.tsx'), 'utf8');
     const dashboard = readFileSync(path.join(srcRoot, 'app/(app)/page.tsx'), 'utf8');
 
-    expect(appShell).toContain('aria-live="polite"');
+    expect(shellPrimitives).toContain('aria-live="polite"');
     expect(dashboard).toContain('aria-live="polite"');
   });
 });

@@ -98,6 +98,20 @@ export class FilesService {
     return { meta: this.toStoredFile(row), stream: createReadStream(fullPath) };
   }
 
+  /**
+   * Open a stored file without owner-only checks; callers must enforce their own
+   * authorization (e.g. admin-only dev-todo attachments).
+   */
+  async openInternal(id: number): Promise<{ meta: StoredFile; stream: Readable }> {
+    const row = await this.repo.findById(this.repo.executor, id);
+    if (!row) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const fullPath = path.resolve(this.env.STORAGE_DIR, row.storagePath);
+    if (!existsSync(fullPath)) throw new AppError(ErrorCode.NOT_FOUND);
+
+    return { meta: this.toStoredFile(row), stream: createReadStream(fullPath) };
+  }
+
   private toStoredFile(row: FileDbRow): StoredFile {
     return {
       id: row.id,

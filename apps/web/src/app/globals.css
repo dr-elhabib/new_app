@@ -78,7 +78,7 @@
   --chevron-done: 215 16% 47%;
   --chevron-todo: 214 32% 91%;
 
-  --font-arabic: 'Cairo', 'Tahoma', sans-serif;
+  --font-arabic: var(--font-cairo), 'Cairo', 'Tahoma', sans-serif;
 }
 
 html {
@@ -87,7 +87,7 @@ html {
 }
 
 body {
-  @apply bg-background text-foreground antialiased;
+  @apply bg-background text-foreground font-sans antialiased;
 }
 
 @layer base {

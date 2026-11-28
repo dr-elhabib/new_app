@@ -6,6 +6,7 @@ import {
   type DevTodoSummaryView,
 } from '@oriachad/shared';
 import type { Database } from '../db/client';
+import type { FilesService } from '../files/files.service';
 import type { DevTodosAdminRepository } from './dev-todos.repository';
 import { DevTodosAdminService } from './dev-todos.service';
 
@@ -33,8 +34,17 @@ function makeDetail(overrides: Partial<DevTodoDetailView> = {}): DevTodoDetailVi
     parent: null,
     childBugs: [],
     events: [],
+    comments: [],
+    attachments: [],
     ...overrides,
   };
+}
+
+function createMockFilesService() {
+  return {
+    save: vi.fn(),
+    openInternal: vi.fn(),
+  } as unknown as FilesService;
 }
 
 function createMockDb() {
@@ -60,7 +70,7 @@ describe('DevTodosAdminService', () => {
       findDetailById: vi.fn().mockResolvedValue(detail),
     } as unknown as DevTodosAdminRepository;
 
-    const service = new DevTodosAdminService(db, repo);
+    const service = new DevTodosAdminService(db, repo, createMockFilesService());
     const result = await service.create(7, {
       title: 'Fix login redirect',
       type: 'feature',
@@ -103,7 +113,7 @@ describe('DevTodosAdminService', () => {
       insertEvent: vi.fn(),
     } as unknown as DevTodosAdminRepository;
 
-    const service = new DevTodosAdminService(db, repo);
+    const service = new DevTodosAdminService(db, repo, createMockFilesService());
 
     await expect(
       service.transition(999, 7, { toStatus: 'reported' }),
@@ -129,7 +139,7 @@ describe('DevTodosAdminService', () => {
         insertEvent: vi.fn(),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
 
       await expect(service.transition(5, 7, { toStatus: to })).rejects.toMatchObject({
         code: ErrorCode.CONFLICT,
@@ -149,7 +159,7 @@ describe('DevTodosAdminService', () => {
       insertEvent: vi.fn(),
     } as unknown as DevTodosAdminRepository;
 
-    const service = new DevTodosAdminService(db, repo);
+    const service = new DevTodosAdminService(db, repo, createMockFilesService());
 
     await expect(
       service.transition(5, 7, { toStatus: 'reported' }),
@@ -179,7 +189,7 @@ describe('DevTodosAdminService', () => {
         findDetailById: vi.fn().mockResolvedValue(detail),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
       await service.transition(10, 7, { toStatus: 'reported', note: 'Ready for triage' });
 
       expect(repo.conditionalTransitionStatus).toHaveBeenCalledWith(
@@ -223,7 +233,7 @@ describe('DevTodosAdminService', () => {
         findDetailById: vi.fn().mockResolvedValue(detail),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
       await service.transition(10, 7, { toStatus: 'reported' });
 
       const patchArg = vi.mocked(repo.conditionalTransitionStatus).mock.calls[0]?.[3];
@@ -250,7 +260,7 @@ describe('DevTodosAdminService', () => {
         findDetailById: vi.fn().mockResolvedValue(detail),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
       await service.transition(10, 7, { toStatus: 'published' });
 
       expect(repo.conditionalTransitionStatus).toHaveBeenCalledWith(
@@ -283,7 +293,7 @@ describe('DevTodosAdminService', () => {
         findDetailById: vi.fn().mockResolvedValue(detail),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
       await service.transition(10, 7, { toStatus: 'development' });
 
       expect(repo.conditionalTransitionStatus).toHaveBeenCalledWith(
@@ -307,7 +317,7 @@ describe('DevTodosAdminService', () => {
         insertEvent: vi.fn(),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
 
       await expect(
         service.spawnBug(999, 7, { title: 'Regression bug', priority: 'high' }),
@@ -328,7 +338,7 @@ describe('DevTodosAdminService', () => {
         insertEvent: vi.fn(),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
 
       await expect(
         service.spawnBug(20, 7, { title: 'Regression bug', priority: 'high' }),
@@ -364,7 +374,7 @@ describe('DevTodosAdminService', () => {
         findDetailById: vi.fn().mockResolvedValue(childDetail),
       } as unknown as DevTodosAdminRepository;
 
-      const service = new DevTodosAdminService(db, repo);
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
       const result = await service.spawnBug(20, 7, {
         title: 'Regression bug',
         description: 'Fails on mobile',
@@ -409,6 +419,95 @@ describe('DevTodosAdminService', () => {
         }),
       );
       expect(repo.findDetailById).toHaveBeenCalledWith(tx, 55);
+    });
+
+    it('addComment inserts comment and comment_added event in one transaction', async () => {
+      const { db, tx } = createMockDb();
+      const detail = makeDetail({
+        id: 20,
+        comments: [
+          {
+            id: 1,
+            todoId: 20,
+            body: 'Check mobile layout',
+            authorUserId: 7,
+            authorName: 'Admin',
+            createdAt: '2026-11-28T12:00:00.000Z',
+          },
+        ],
+      });
+
+      const repo = {
+        findSummaryById: vi.fn().mockResolvedValue(makeSummary({ id: 20 })),
+        insertComment: vi.fn().mockResolvedValue(undefined),
+        insertEvent: vi.fn().mockResolvedValue(undefined),
+        findDetailById: vi.fn().mockResolvedValue(detail),
+      } as unknown as DevTodosAdminRepository;
+
+      const service = new DevTodosAdminService(db, repo, createMockFilesService());
+      const result = await service.addComment(20, 7, { body: 'Check mobile layout' });
+
+      expect(result).toEqual(detail);
+      expect(repo.insertComment).toHaveBeenCalledWith(tx, {
+        todoId: 20,
+        authorUserId: 7,
+        body: 'Check mobile layout',
+      });
+      expect(repo.insertEvent).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          todoId: 20,
+          eventType: 'comment_added',
+          actorUserId: 7,
+        }),
+      );
+    });
+
+    it('addAttachment saves file via FilesService then links attachment and logs event', async () => {
+      const { db, tx } = createMockDb();
+      const detail = makeDetail({ id: 20 });
+      const repo = {
+        findSummaryById: vi.fn().mockResolvedValue(makeSummary({ id: 20 })),
+        insertAttachment: vi.fn().mockResolvedValue(undefined),
+        insertEvent: vi.fn().mockResolvedValue(undefined),
+        findDetailById: vi.fn().mockResolvedValue(detail),
+      } as unknown as DevTodosAdminRepository;
+      const filesService = {
+        save: vi.fn().mockResolvedValue({
+          id: 99,
+          kind: 'ATTACHMENT',
+          mime: 'application/pdf',
+          sizeBytes: 128,
+          sha256: 'abc',
+          originalName: 'spec.pdf',
+          createdAt: '2026-11-28T12:00:00.000Z',
+        }),
+        openInternal: vi.fn(),
+      } as unknown as FilesService;
+
+      const service = new DevTodosAdminService(db, repo, filesService);
+      const actor = { userId: 7, role: 'ADMIN' } as never;
+      const result = await service.addAttachment(20, actor, {
+        buffer: Buffer.from('%PDF-1.4'),
+        originalName: 'spec.pdf',
+      });
+
+      expect(result).toEqual(detail);
+      expect(filesService.save).toHaveBeenCalledTimes(1);
+      expect(repo.insertAttachment).toHaveBeenCalledWith(tx, {
+        todoId: 20,
+        fileId: 99,
+        uploadedByUserId: 7,
+      });
+      expect(repo.insertEvent).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          todoId: 20,
+          eventType: 'attachment_added',
+          note: 'spec.pdf',
+          actorUserId: 7,
+        }),
+      );
     });
   });
 });

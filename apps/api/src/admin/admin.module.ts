@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { CardsModule } from '../cards/cards.module';
 import { CaseworkModule } from '../casework/casework.module';
 import { CommonModule } from '../common/common.module';
+import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AdminAuditLogController } from './audit-log.controller';
 import { AdminDiagnosesController } from './diagnoses.controller';
@@ -30,7 +31,7 @@ import { DevTodosAdminRepository } from './dev-todos.repository';
 import { DevTodosAdminService } from './dev-todos.service';
 
 @Module({
-  imports: [AuthModule, CommonModule, NotificationsModule, forwardRef(() => CaseworkModule), CardsModule],
+  imports: [AuthModule, CommonModule, FilesModule, NotificationsModule, forwardRef(() => CaseworkModule), CardsModule],
   controllers: [
     MembersController,
     SchoolYearsAdminController,

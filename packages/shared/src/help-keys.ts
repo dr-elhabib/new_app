@@ -46,6 +46,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/admin/announcements': 'admin.announcements',
   '/admin/audit-log': 'admin.audit-log',
   '/admin/dev-todos': 'admin.dev-todos',
+  '/admin/dev-todos/[id]': 'admin.dev-todos',
 };
 
 /** Pages without help: the placeholder and the print-layout demo. Print sub-pages are skipped by path. */

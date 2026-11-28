@@ -15,7 +15,13 @@ export type DevTodoStatus = (typeof DEV_TODO_STATUSES)[number];
 export const DEV_TODO_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 export type DevTodoPriority = (typeof DEV_TODO_PRIORITIES)[number];
 
-export const DEV_TODO_EVENT_TYPES = ['created', 'status_changed', 'bug_spawned'] as const;
+export const DEV_TODO_EVENT_TYPES = [
+  'created',
+  'status_changed',
+  'bug_spawned',
+  'comment_added',
+  'attachment_added',
+] as const;
 export type DevTodoEventType = (typeof DEV_TODO_EVENT_TYPES)[number];
 
 /** Legal stage transitions for the admin development cycle tracker. */
@@ -69,6 +75,12 @@ export const devTodoSpawnBugSchema = devTodoMutableFields
 export type DevTodoSpawnBugRequest = z.input<typeof devTodoSpawnBugSchema>;
 export type DevTodoSpawnBugInput = z.infer<typeof devTodoSpawnBugSchema>;
 
+export const devTodoCommentCreateSchema = z.object({
+  body: z.string().trim().min(1).max(5000),
+});
+export type DevTodoCommentCreateRequest = z.input<typeof devTodoCommentCreateSchema>;
+export type DevTodoCommentCreateInput = z.infer<typeof devTodoCommentCreateSchema>;
+
 export const devTodoListQuerySchema = z.object({
   status: devTodoStatusSchema.optional(),
   type: devTodoTypeSchema.optional(),
@@ -108,6 +120,27 @@ export interface DevTodoEventView {
   createdAt: string;
 }
 
+export interface DevTodoCommentView {
+  id: number;
+  todoId: number;
+  body: string;
+  authorUserId: number | null;
+  authorName: string | null;
+  createdAt: string;
+}
+
+export interface DevTodoAttachmentView {
+  id: number;
+  todoId: number;
+  fileId: number;
+  originalName: string;
+  mime: string;
+  sizeBytes: number;
+  uploadedByUserId: number | null;
+  uploadedByName: string | null;
+  createdAt: string;
+}
+
 export interface DevTodoDetailView extends DevTodoSummaryView {
   description: string | null;
   parent: {
@@ -118,6 +151,8 @@ export interface DevTodoDetailView extends DevTodoSummaryView {
   } | null;
   childBugs: DevTodoSummaryView[];
   events: DevTodoEventView[];
+  comments: DevTodoCommentView[];
+  attachments: DevTodoAttachmentView[];
 }
 
 export interface DevTodoListResponse {

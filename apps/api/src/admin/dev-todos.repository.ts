@@ -3,6 +3,8 @@ import {
   AppError,
   DEV_TODO_STATUSES,
   ErrorCode,
+  type DevTodoAttachmentView,
+  type DevTodoCommentView,
   type DevTodoDetailView,
   type DevTodoEventType,
   type DevTodoEventView,
@@ -15,7 +17,14 @@ import {
 import { and, asc, count, desc, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Executor } from '../db/client';
-import { devTodoEvents, devTodos, users } from '../db/schema/index';
+import {
+  devTodoAttachments,
+  devTodoComments,
+  devTodoEvents,
+  devTodos,
+  files,
+  users,
+} from '../db/schema/index';
 
 export type DevTodoRow = typeof devTodos.$inferSelect;
 export type DevTodoEventRow = typeof devTodoEvents.$inferSelect;
@@ -99,6 +108,8 @@ export function toDetailView(
   childBugs: DevTodoSummaryView[],
   parent: DevTodoDetailView['parent'],
   events: DevTodoEventView[],
+  comments: DevTodoCommentView[],
+  attachments: DevTodoAttachmentView[],
 ): DevTodoDetailView {
   return {
     ...toSummaryView(row, childBugs.length),
@@ -106,6 +117,8 @@ export function toDetailView(
     parent,
     childBugs,
     events,
+    comments,
+    attachments,
   };
 }
 
@@ -270,7 +283,52 @@ export class DevTodosAdminRepository {
       toEventView(r.event, r.actorName ?? null, r.relatedTodoTitle ?? null),
     );
 
-    return toDetailView(row, childBugs, parent, events);
+    const commentRows = await executor
+      .select({
+        comment: devTodoComments,
+        authorName: users.fullName,
+      })
+      .from(devTodoComments)
+      .leftJoin(users, eq(users.id, devTodoComments.authorUserId))
+      .where(eq(devTodoComments.todoId, id))
+      .orderBy(asc(devTodoComments.createdAt), asc(devTodoComments.id));
+
+    const comments: DevTodoCommentView[] = commentRows.map((r) => ({
+      id: r.comment.id,
+      todoId: r.comment.todoId,
+      body: r.comment.body,
+      authorUserId: r.comment.authorUserId,
+      authorName: r.authorName ?? null,
+      createdAt: r.comment.createdAt.toISOString(),
+    }));
+
+    const attachmentRows = await executor
+      .select({
+        attachment: devTodoAttachments,
+        originalName: files.originalName,
+        mime: files.mime,
+        sizeBytes: files.sizeBytes,
+        uploadedByName: users.fullName,
+      })
+      .from(devTodoAttachments)
+      .innerJoin(files, eq(files.id, devTodoAttachments.fileId))
+      .leftJoin(users, eq(users.id, devTodoAttachments.uploadedByUserId))
+      .where(eq(devTodoAttachments.todoId, id))
+      .orderBy(desc(devTodoAttachments.createdAt), desc(devTodoAttachments.id));
+
+    const attachments: DevTodoAttachmentView[] = attachmentRows.map((r) => ({
+      id: r.attachment.id,
+      todoId: r.attachment.todoId,
+      fileId: r.attachment.fileId,
+      originalName: r.originalName,
+      mime: r.mime,
+      sizeBytes: r.sizeBytes,
+      uploadedByUserId: r.attachment.uploadedByUserId,
+      uploadedByName: r.uploadedByName ?? null,
+      createdAt: r.attachment.createdAt.toISOString(),
+    }));
+
+    return toDetailView(row, childBugs, parent, events, comments, attachments);
   }
 
   async insertTodo(executor: Executor, values: InsertDevTodoValues): Promise<DevTodoRow> {
@@ -349,6 +407,61 @@ export class DevTodosAdminRepository {
       note: values.note ?? null,
       actorUserId: values.actorUserId,
     });
+  }
+
+  async insertComment(
+    executor: Executor,
+    values: { todoId: number; authorUserId: number; body: string },
+  ): Promise<void> {
+    await executor.insert(devTodoComments).values({
+      todoId: values.todoId,
+      authorUserId: values.authorUserId,
+      body: values.body,
+    });
+  }
+
+  async deleteComment(executor: Executor, todoId: number, commentId: number): Promise<boolean> {
+    const deleted = await executor
+      .delete(devTodoComments)
+      .where(and(eq(devTodoComments.id, commentId), eq(devTodoComments.todoId, todoId)))
+      .returning();
+    return deleted.length > 0;
+  }
+
+  async insertAttachment(
+    executor: Executor,
+    values: { todoId: number; fileId: number; uploadedByUserId: number },
+  ): Promise<void> {
+    await executor.insert(devTodoAttachments).values({
+      todoId: values.todoId,
+      fileId: values.fileId,
+      uploadedByUserId: values.uploadedByUserId,
+    });
+  }
+
+  async findAttachmentById(
+    executor: Executor,
+    todoId: number,
+    attachmentId: number,
+  ): Promise<{ id: number; fileId: number } | null> {
+    const [row] = await executor
+      .select({ id: devTodoAttachments.id, fileId: devTodoAttachments.fileId })
+      .from(devTodoAttachments)
+      .where(and(eq(devTodoAttachments.id, attachmentId), eq(devTodoAttachments.todoId, todoId)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async deleteAttachment(
+    executor: Executor,
+    todoId: number,
+    attachmentId: number,
+  ): Promise<boolean> {
+    const deleted = await executor
+      .delete(devTodoAttachments)
+      .where(and(eq(devTodoAttachments.id, attachmentId), eq(devTodoAttachments.todoId, todoId)))
+      .returning();
+    return deleted.length > 0;
   }
 
   async deleteById(executor: Executor, id: number): Promise<boolean> {

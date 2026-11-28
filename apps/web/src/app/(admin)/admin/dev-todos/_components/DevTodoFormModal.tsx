@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  DEV_TODO_PRIORITIES,
   DEV_TODO_TYPES,
   type DevTodoDetailView,
   type DevTodoPriority,
@@ -9,6 +8,7 @@ import {
   devTodoCreateSchema,
   devTodoUpdateSchema,
 } from '@oriachad/shared';
+import { AlertCircle, Bug, ListPlus, Pencil, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,7 +20,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useDevTodos } from '@/context/dev-todos-context';
-import { DEV_TODO_PRIORITY_MAP, DEV_TODO_TYPE_MAP } from './dev-todo-stages';
+import { cn } from '@/lib/utils';
+import { DEV_TODO_TYPE_MAP } from './dev-todo-stages';
+import {
+  DEV_TODO_INPUT_CLASS,
+  DEV_TODO_TEXTAREA_CLASS,
+  DevTodoPriorityPicker,
+} from './DevTodoPriorityPicker';
 
 interface FormState {
   title: string;
@@ -30,14 +36,30 @@ interface FormState {
   initialStatus: 'draft' | 'reported';
 }
 
-function initialFormState(todo: DevTodoDetailView | null): FormState {
+const INITIAL_STATUS_OPTIONS = [
+  {
+    value: 'reported' as const,
+    label: 'مُبلّغ عنه',
+    hint: 'جاهز للمراجعة والمعالجة',
+  },
+  {
+    value: 'draft' as const,
+    label: 'مسودة',
+    hint: 'حفظ كفكرة قيد الصياغة',
+  },
+];
+
+function initialFormState(
+  todo: DevTodoDetailView | null,
+  defaultInitialStatus: 'draft' | 'reported',
+): FormState {
   if (!todo) {
     return {
       title: '',
       description: '',
       type: 'feature',
       priority: 'medium',
-      initialStatus: 'reported',
+      initialStatus: defaultInitialStatus,
     };
   }
   return {
@@ -53,6 +75,7 @@ export interface DevTodoFormModalProps {
   open: boolean;
   onClose: () => void;
   todo?: DevTodoDetailView | null;
+  defaultInitialStatus?: 'draft' | 'reported';
   onSuccess?: () => void;
 }
 
@@ -61,19 +84,20 @@ export function DevTodoFormModal({
   open,
   onClose,
   todo = null,
+  defaultInitialStatus = 'reported',
   onSuccess,
 }: DevTodoFormModalProps) {
   const { createTodo, updateTodo } = useDevTodos();
-  const [form, setForm] = useState<FormState>(() => initialFormState(todo));
+  const [form, setForm] = useState<FormState>(() => initialFormState(todo, defaultInitialStatus));
   const [saving, setSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
-      setForm(initialFormState(todo));
+      setForm(initialFormState(todo, defaultInitialStatus));
       setValidationError(null);
     }
-  }, [open, todo]);
+  }, [open, todo, defaultInitialStatus]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,9 +151,6 @@ export function DevTodoFormModal({
     }
   };
 
-  const inputClass =
-    'w-full h-9 rounded-xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors';
-
   return (
     <Dialog
       open={open}
@@ -137,100 +158,147 @@ export function DevTodoFormModal({
         if (!nextOpen) onClose();
       }}
     >
-      <DialogContent side="center" className="max-w-lg rounded-2xl">
-        <div dir="rtl" className="space-y-4">
-          <DialogHeader>
-            <DialogTitle>{todo ? 'تعديل عنصر التطوير' : 'إضافة مهمة أو خطأ جديد'}</DialogTitle>
-            <DialogDescription>
-              {todo
-                ? 'حدّث بيانات المهمة أو أولويتها.'
-                : 'سجّل ميزة جديدة أو خطأ برمجياً لتتبعه عبر مراحل التطوير.'}
-            </DialogDescription>
+      <DialogContent side="center" className="max-w-xl rounded-2xl p-6">
+        <div dir="rtl" className="space-y-5">
+          <DialogHeader className="pe-8">
+            <div className="flex items-start gap-3">
+              <div
+                className={cn(
+                  'flex size-10 shrink-0 items-center justify-center rounded-xl border',
+                  todo
+                    ? 'border-sky-200 bg-sky-50 text-sky-700'
+                    : 'border-primary/20 bg-primary/10 text-primary',
+                )}
+              >
+                {todo ? (
+                  <Pencil className="size-4" aria-hidden="true" />
+                ) : (
+                  <ListPlus className="size-5" aria-hidden="true" />
+                )}
+              </div>
+              <div className="space-y-1">
+                <DialogTitle>{todo ? 'تعديل عنصر التطوير' : 'إضافة مهمة أو خطأ جديد'}</DialogTitle>
+                <DialogDescription>
+                  {todo
+                    ? 'حدّث بيانات المهمة أو أولويتها.'
+                    : 'سجّل ميزة جديدة أو خطأ برمجياً لتتبعه عبر مراحل التطوير.'}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="dev-todo-title" className="block text-xs font-semibold text-slate-700">
-                العنوان *
-              </label>
+              <span id="dev-todo-type-label" className="block text-xs font-semibold text-slate-700">
+                النوع
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="dev-todo-type-label"
+                className="grid grid-cols-2 gap-2.5"
+              >
+                {DEV_TODO_TYPES.map((type) => {
+                  const selected = form.type === type;
+                  const meta = DEV_TODO_TYPE_MAP[type];
+                  const Icon = type === 'bug' ? Bug : Sparkles;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setForm((prev) => ({ ...prev, type }))}
+                      className={cn(
+                        'flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors',
+                        selected
+                          ? cn(meta.badgeClass, 'ring-2 ring-primary/20 shadow-xs')
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:border-slate-300',
+                      )}
+                    >
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span>{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="dev-todo-title"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  العنوان *
+                </label>
+                <span className="text-[11px] tabular-nums text-slate-400">
+                  {form.title.length}/200
+                </span>
+              </div>
               <input
                 id="dev-todo-title"
                 type="text"
                 required
+                autoFocus
+                maxLength={200}
                 value={form.title}
                 onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
                 placeholder="مثال: إضافة تصدير PDF للتقارير"
-                className={inputClass}
+                className={DEV_TODO_INPUT_CLASS}
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label htmlFor="dev-todo-type" className="block text-xs font-semibold text-slate-700">
-                  النوع
-                </label>
-                <select
-                  id="dev-todo-type"
-                  value={form.type}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, type: e.target.value as DevTodoType }))
-                  }
-                  className={inputClass}
-                >
-                  {DEV_TODO_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {DEV_TODO_TYPE_MAP[type].label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="dev-todo-priority"
-                  className="block text-xs font-semibold text-slate-700"
-                >
-                  الأولوية
-                </label>
-                <select
-                  id="dev-todo-priority"
-                  value={form.priority}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, priority: e.target.value as DevTodoPriority }))
-                  }
-                  className={inputClass}
-                >
-                  {DEV_TODO_PRIORITIES.map((priority) => (
-                    <option key={priority} value={priority}>
-                      {DEV_TODO_PRIORITY_MAP[priority].label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="space-y-1.5">
+              <span
+                id="dev-todo-priority-label"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                الأولوية
+              </span>
+              <DevTodoPriorityPicker
+                labelId="dev-todo-priority-label"
+                value={form.priority}
+                onChange={(priority) => setForm((prev) => ({ ...prev, priority }))}
+              />
             </div>
 
             {!todo && (
               <div className="space-y-1.5">
-                <label
-                  htmlFor="dev-todo-initial-status"
+                <span
+                  id="dev-todo-initial-status-label"
                   className="block text-xs font-semibold text-slate-700"
                 >
                   المرحلة الابتدائية
-                </label>
-                <select
-                  id="dev-todo-initial-status"
-                  value={form.initialStatus}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      initialStatus: e.target.value as 'draft' | 'reported',
-                    }))
-                  }
-                  className={inputClass}
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="dev-todo-initial-status-label"
+                  className="grid grid-cols-2 gap-2.5"
                 >
-                  <option value="reported">مُبلّغ عنه</option>
-                  <option value="draft">مسودة</option>
-                </select>
+                  {INITIAL_STATUS_OPTIONS.map((option) => {
+                    const selected = form.initialStatus === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() =>
+                          setForm((prev) => ({ ...prev, initialStatus: option.value }))
+                        }
+                        className={cn(
+                          'flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-start transition-colors',
+                          selected
+                            ? 'border-primary bg-primary/5 text-slate-900 ring-2 ring-primary/20'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                        )}
+                      >
+                        <span className="text-xs font-semibold">{option.label}</span>
+                        <span className="text-[11px] text-slate-500">{option.hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -247,17 +315,21 @@ export function DevTodoFormModal({
                 value={form.description}
                 onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
                 placeholder="اشرح المطلوب أو خطوات إعادة إنتاج المشكلة…"
-                className="w-full rounded-xl border border-input bg-background p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                className={DEV_TODO_TEXTAREA_CLASS}
               />
             </div>
 
             {validationError && (
-              <p role="alert" className="text-xs font-medium text-red-600">
-                {validationError}
-              </p>
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                <span>{validationError}</span>
+              </div>
             )}
 
-            <DialogFooter>
+            <DialogFooter className="pt-2 border-t border-slate-100">
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
                 إلغاء
               </Button>

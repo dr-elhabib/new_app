@@ -1,4 +1,5 @@
 import type {
+  DevTodoCommentCreateRequest,
   DevTodoCreateRequest,
   DevTodoDetailView,
   DevTodoListQueryInput,
@@ -63,4 +64,32 @@ export const devTodosService = {
 
   remove: (id: number): Promise<void> =>
     apiFetch<void>(`${BASE_PATH}/${id}`, { method: 'DELETE' }),
+
+  addComment: (id: number, input: DevTodoCommentCreateRequest): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  removeComment: (id: number, commentId: number): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}/comments/${commentId}`, {
+      method: 'DELETE',
+    }),
+
+  addAttachment: (id: number, file: File): Promise<DevTodoDetailView> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}/attachments`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  removeAttachment: (id: number, attachmentId: number): Promise<DevTodoDetailView> =>
+    apiFetch<DevTodoDetailView>(`${BASE_PATH}/${id}/attachments/${attachmentId}`, {
+      method: 'DELETE',
+    }),
+
+  attachmentDownloadUrl: (id: number, attachmentId: number, inline = false): string =>
+    `/api${BASE_PATH}/${id}/attachments/${attachmentId}/download${inline ? '?inline=1' : ''}`,
 };

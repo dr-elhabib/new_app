@@ -140,8 +140,8 @@ describe('Analysis card pages', () => {
     render(<StudentCardPage />);
 
     expect(await screen.findByText(/لم يتم حساب/i)).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: /التحليل|حساب النتائج/i });
-    expect(link).toHaveAttribute('href', expect.stringContaining('/analyses'));
+    const link = screen.getByRole('link', { name: /مركز التحاليل|التحليل|حساب النتائج/i });
+    expect(link).toHaveAttribute('href', '/analyses');
   });
 
   it('specialty page shows empty state when specialties map is empty (non-secondary)', async () => {

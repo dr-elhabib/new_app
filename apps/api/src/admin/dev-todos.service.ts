@@ -1,9 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AppError,
+  type AuthPrincipal,
   canTransitionDevTodo,
   DEV_TODO_TRANSITIONS,
   ErrorCode,
+  FileKind,
+  type StoredFile,
+  type DevTodoCommentCreateInput,
   type DevTodoCreateInput,
   type DevTodoDetailView,
   type DevTodoListQueryInput,
@@ -12,8 +16,10 @@ import {
   type DevTodoTransitionInput,
   type DevTodoUpdateInput,
 } from '@oriachad/shared';
+import type { Readable } from 'node:stream';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
+import { type FileUploadInput, FilesService } from '../files/files.service';
 import {
   DevTodosAdminRepository,
   type TransitionDevTodoPatch,
@@ -25,6 +31,7 @@ export class DevTodosAdminService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly repo: DevTodosAdminRepository,
+    private readonly filesService: FilesService,
   ) {}
 
   async list(query: DevTodoListQueryInput): Promise<DevTodoListResponse> {
@@ -218,5 +225,122 @@ export class DevTodosAdminService {
     if (!deleted) {
       throw new AppError(ErrorCode.NOT_FOUND);
     }
+  }
+
+  async addComment(
+    id: number,
+    actorUserId: number,
+    input: DevTodoCommentCreateInput,
+  ): Promise<DevTodoDetailView> {
+    return this.db.transaction(async (tx) => {
+      const existing = await this.repo.findSummaryById(tx, id);
+      if (!existing) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+
+      await this.repo.insertComment(tx, {
+        todoId: id,
+        authorUserId: actorUserId,
+        body: input.body,
+      });
+
+      await this.repo.insertEvent(tx, {
+        todoId: id,
+        eventType: 'comment_added',
+        note: input.body.length > 160 ? `${input.body.slice(0, 157)}…` : input.body,
+        actorUserId,
+      });
+
+      const detail = await this.repo.findDetailById(tx, id);
+      if (!detail) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+      return detail;
+    });
+  }
+
+  async removeComment(id: number, commentId: number): Promise<DevTodoDetailView> {
+    return this.db.transaction(async (tx) => {
+      const existing = await this.repo.findSummaryById(tx, id);
+      if (!existing) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+
+      const deleted = await this.repo.deleteComment(tx, id, commentId);
+      if (!deleted) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+
+      const detail = await this.repo.findDetailById(tx, id);
+      if (!detail) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+      return detail;
+    });
+  }
+
+  async addAttachment(
+    id: number,
+    actor: AuthPrincipal,
+    upload: FileUploadInput,
+  ): Promise<DevTodoDetailView> {
+    const existing = await this.repo.findSummaryById(this.db, id);
+    if (!existing) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+
+    const stored = await this.filesService.save(actor, FileKind.ATTACHMENT, upload);
+
+    return this.db.transaction(async (tx) => {
+      await this.repo.insertAttachment(tx, {
+        todoId: id,
+        fileId: stored.id,
+        uploadedByUserId: actor.userId,
+      });
+
+      await this.repo.insertEvent(tx, {
+        todoId: id,
+        eventType: 'attachment_added',
+        note: stored.originalName,
+        actorUserId: actor.userId,
+      });
+
+      const detail = await this.repo.findDetailById(tx, id);
+      if (!detail) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+      return detail;
+    });
+  }
+
+  async openAttachment(
+    id: number,
+    attachmentId: number,
+  ): Promise<{ meta: StoredFile; stream: Readable }> {
+    const attachment = await this.repo.findAttachmentById(this.db, id, attachmentId);
+    if (!attachment) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+    return this.filesService.openInternal(attachment.fileId);
+  }
+
+  async removeAttachment(id: number, attachmentId: number): Promise<DevTodoDetailView> {
+    return this.db.transaction(async (tx) => {
+      const existing = await this.repo.findSummaryById(tx, id);
+      if (!existing) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+
+      const deleted = await this.repo.deleteAttachment(tx, id, attachmentId);
+      if (!deleted) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+
+      const detail = await this.repo.findDetailById(tx, id);
+      if (!detail) {
+        throw new AppError(ErrorCode.NOT_FOUND);
+      }
+      return detail;
+    });
   }
 }

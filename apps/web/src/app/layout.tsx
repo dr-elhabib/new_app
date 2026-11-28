@@ -1,19 +1,35 @@
-import { Cairo, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import type { Metadata } from 'next';
+import localFont from 'next/font/local';
 import { SkipLink } from '@/components/a11y/skip-link';
 import { Toaster } from '@/components/ui/toaster';
 import './globals.css';
 
-const bodyFont = IBM_Plex_Sans_Arabic({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
+const bodyFont = localFont({
+  src: [
+    { path: './fonts/ibm-plex-sans-arabic-arabic-400.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/ibm-plex-sans-arabic-latin-400.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/ibm-plex-sans-arabic-arabic-500.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/ibm-plex-sans-arabic-latin-500.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/ibm-plex-sans-arabic-arabic-600.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/ibm-plex-sans-arabic-latin-600.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/ibm-plex-sans-arabic-arabic-700.woff2', weight: '700', style: 'normal' },
+    { path: './fonts/ibm-plex-sans-arabic-latin-700.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-plex-arabic',
   display: 'swap',
 });
 
-const displayFont = Cairo({
-  subsets: ['arabic', 'latin'],
-  weight: ['600', '700'],
+const displayFont = localFont({
+  src: [
+    { path: './fonts/cairo-arabic-400.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/cairo-latin-400.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/cairo-arabic-500.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/cairo-latin-500.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/cairo-arabic-600.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/cairo-latin-600.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/cairo-arabic-700.woff2', weight: '700', style: 'normal' },
+    { path: './fonts/cairo-latin-700.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-cairo',
   display: 'swap',
 });

@@ -49,6 +49,8 @@ function makeDetail(overrides: Partial<DevTodoDetailView> = {}): DevTodoDetailVi
     parent: null,
     childBugs: [],
     events: [],
+    comments: [],
+    attachments: [],
     ...overrides,
   };
 }

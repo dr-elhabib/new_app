@@ -26,13 +26,28 @@ describe('menuFor', () => {
     expect(menuFor('ADMIN', null).map((i) => i.labelAr)).toContain('الأعضاء');
   });
 
-  it('includes dev-todos item for ADMIN role', () => {
-    expect(menuFor(UserRole.ADMIN, null)).toContainEqual(
+  it('includes dev-todos and audit-log in the dev-monitoring group for ADMIN role', () => {
+    const adminMenu = menuFor(UserRole.ADMIN, null);
+    expect(adminMenu).toContainEqual(
       expect.objectContaining({
         key: 'dev-todos',
         href: '/admin/dev-todos',
         available: true,
-        group: 'admin',
+        group: 'dev-monitoring',
+      }),
+    );
+    expect(adminMenu).toContainEqual(
+      expect.objectContaining({
+        key: 'audit-log',
+        href: '/admin/audit-log',
+        available: true,
+        group: 'dev-monitoring',
+      }),
+    );
+    expect(adminMenu).toContainEqual(
+      expect.objectContaining({
+        key: 'settings',
+        group: 'admin-settings',
       }),
     );
   });
@@ -50,9 +65,9 @@ describe('menuFor', () => {
       'diagnoses',
       'diagnosis-resources',
       'school-years',
-      'audit-log',
       'announcements',
       'dev-todos',
+      'audit-log',
       'help',
     ]);
     expect(
@@ -164,5 +179,19 @@ describe('menu groups', () => {
     expect(byKey.grades).toBe('/data/grades');
     expect(byKey.journal).toBe('/planning/journal');
     expect(byKey.cards).toBe('/casework/cards');
+  });
+
+  it('separates admin menu into manage app, dev-monitoring, settings, and support', () => {
+    const groups = groupMenu(menuFor(UserRole.ADMIN, null));
+    expect(groups.map((g) => g.group)).toEqual([
+      'main',
+      'admin',
+      'dev-monitoring',
+      'admin-settings',
+      'support',
+    ]);
+    expect(MENU_GROUP_LABELS.admin).toBe('إدارة التطبيق');
+    expect(MENU_GROUP_LABELS['dev-monitoring']).toBe('التطوير والمراقبة');
+    expect(MENU_GROUP_LABELS['admin-settings']).toBe('الإعدادات');
   });
 });

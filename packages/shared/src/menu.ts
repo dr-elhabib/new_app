@@ -1,13 +1,23 @@
 import { SchoolType, UserRole } from './domain/enums';
 
-export type MenuGroup = 'main' | 'school' | 'planning' | 'casework' | 'admin' | 'support';
+export type MenuGroup =
+  | 'main'
+  | 'school'
+  | 'planning'
+  | 'casework'
+  | 'admin'
+  | 'dev-monitoring'
+  | 'admin-settings'
+  | 'support';
 
 export const MENU_GROUP_LABELS: Record<MenuGroup, string> = {
   main: 'الرئيسية',
   school: 'تسجيل بيانات',
   planning: 'التخطيط والمتابعة',
   casework: 'المتابعة والإرشاد',
-  admin: 'الإدارة',
+  admin: 'إدارة التطبيق',
+  'dev-monitoring': 'التطوير والمراقبة',
+  'admin-settings': 'الإعدادات',
   support: 'الدعم والمساعدة',
 };
 
@@ -45,11 +55,11 @@ const GROUP_OF: Record<string, MenuGroup> = {
   diagnoses: 'admin',
   'diagnosis-resources': 'admin',
   'school-years': 'admin',
-  'audit-log': 'admin',
   announcements: 'admin',
-  'dev-todos': 'admin',
-  settings: 'admin',
   statistics: 'admin',
+  'dev-todos': 'dev-monitoring',
+  'audit-log': 'dev-monitoring',
+  settings: 'admin-settings',
   help: 'support',
 };
 
@@ -116,12 +126,12 @@ const ADMIN_MENU: Entry[] = [
   ['diagnoses', 'دليل التشخيص'],
   ['diagnosis-resources', 'موارد التشخيص'],
   ['school-years', 'السنوات الدراسية'],
-  ['audit-log', 'سجل التدقيق'],
   ['announcements', 'الإعلانات والتحديثات'],
-  ['dev-todos', 'تتبع التطوير'],
-  ['help', 'المساعدة'],
-  ['settings', 'الإعدادات'],
   ['statistics', 'الإحصائيات'],
+  ['dev-todos', 'تتبع التطوير'],
+  ['audit-log', 'سجل التدقيق'],
+  ['settings', 'الإعدادات'],
+  ['help', 'المساعدة'],
 ];
 
 /** Pages of modules that exist today, per role. Each release adds its own. */

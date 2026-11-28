@@ -2,19 +2,22 @@
 
 import {
   DEV_TODO_PRIORITIES,
-  type DevTodoDetailView,
   type DevTodoListQueryInput,
   type DevTodoPriority,
   type DevTodoStatus,
   type DevTodoType,
 } from '@oriachad/shared';
-import { Bug, CheckCircle2, Code2, FileText, Plus, Wrench } from 'lucide-react';
+import { Bug, CheckCircle2, Code2, FileText, Plus, RotateCcw, Wrench } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { ListPage, type QuickFilterOption } from '@/components/list-page';
 import { Button } from '@/components/ui/button';
 import { DevTodosProvider, useDevTodos } from '@/context/dev-todos-context';
-import { DEV_TODO_PRIORITY_MAP, DEV_TODO_STAGE_MAP } from './_components/dev-todo-stages';
-import { DevTodoDetailDrawer } from './_components/DevTodoDetailDrawer';
+import {
+  DEV_TODO_PRIORITY_MAP,
+  DEV_TODO_STAGE_MAP,
+  DEV_TODO_STAGES,
+} from './_components/dev-todo-stages';
 import { DevTodoFormModal } from './_components/DevTodoFormModal';
 import { DevTodosBoard } from './_components/DevTodosBoard';
 import { DevTodosTable } from './_components/DevTodosTable';
@@ -22,6 +25,7 @@ import { DevTodosTable } from './_components/DevTodosTable';
 type ViewMode = 'board' | 'list';
 type TypeFilter = 'all' | DevTodoType;
 type PriorityFilter = 'all' | DevTodoPriority;
+type StatusFilter = 'all' | DevTodoStatus;
 
 const TYPE_QUICK_FILTERS: QuickFilterOption[] = [
   { id: 'all', label: 'الكل' },
@@ -30,6 +34,7 @@ const TYPE_QUICK_FILTERS: QuickFilterOption[] = [
 ];
 
 function DevTodosContent() {
+  const router = useRouter();
   const { items, countsByStatus, loading, loadError, loadBoard, loadList, transitionTodo } =
     useDevTodos();
 
@@ -37,10 +42,10 @@ function DevTodosContent() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [groupByStage, setGroupByStage] = useState(false);
   const [formModalOpen, setFormModalOpen] = useState(false);
-  const [editingTodo, setEditingTodo] = useState<DevTodoDetailView | null>(null);
-  const [selectedTodoId, setSelectedTodoId] = useState<number | null>(null);
-  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+  const [defaultInitialStatus, setDefaultInitialStatus] = useState<'draft' | 'reported'>('reported');
   const [alertMessage, setAlertMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null,
   );
@@ -49,9 +54,38 @@ function DevTodosContent() {
     const query: Partial<DevTodoListQueryInput> = {};
     if (typeFilter !== 'all') query.type = typeFilter;
     if (priorityFilter !== 'all') query.priority = priorityFilter;
+    if (viewMode === 'list' && statusFilter !== 'all') query.status = statusFilter;
     if (search.trim()) query.search = search.trim();
     return query;
-  }, [typeFilter, priorityFilter, search]);
+  }, [typeFilter, priorityFilter, statusFilter, viewMode, search]);
+
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    typeFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    (viewMode === 'list' && statusFilter !== 'all');
+
+  const resetAllFilters = () => {
+    setSearch('');
+    setTypeFilter('all');
+    setPriorityFilter('all');
+    setStatusFilter('all');
+  };
+
+  const handleKpiSelect = (targetStatus: StatusFilter) => {
+    if (targetStatus === 'all') {
+      setStatusFilter('all');
+      return;
+    }
+    if (viewMode === 'list' && statusFilter === targetStatus) {
+      setStatusFilter('all');
+      return;
+    }
+    setStatusFilter(targetStatus);
+    if (viewMode === 'board') {
+      setViewMode('list');
+    }
+  };
 
   useEffect(() => {
     const run = () => {
@@ -101,7 +135,7 @@ function DevTodosContent() {
           <Button
             type="button"
             onClick={() => {
-              setEditingTodo(null);
+              setDefaultInitialStatus('reported');
               setFormModalOpen(true);
             }}
             className="gap-1.5 rounded-xl"
@@ -119,6 +153,8 @@ function DevTodosContent() {
           label="إجمالي العناصر"
           value={totalCount}
           loading={loading}
+          active={viewMode === 'list' && statusFilter === 'all'}
+          onClick={() => handleKpiSelect('all')}
           icon={<FileText className="size-4" />}
         />
         <ListPage.KpiCard
@@ -126,18 +162,26 @@ function DevTodosContent() {
           value={countsByStatus.reported}
           loading={loading}
           tone="amber"
+          active={viewMode === 'list' && statusFilter === 'reported'}
+          onClick={() => handleKpiSelect('reported')}
           icon={<Bug className="size-4" />}
         />
         <ListPage.KpiCard
           label="قيد المعالجة"
           value={countsByStatus.processing}
           loading={loading}
+          tone="sky"
+          active={viewMode === 'list' && statusFilter === 'processing'}
+          onClick={() => handleKpiSelect('processing')}
           icon={<Wrench className="size-4" />}
         />
         <ListPage.KpiCard
           label="قيد التطوير"
           value={countsByStatus.development}
           loading={loading}
+          tone="violet"
+          active={viewMode === 'list' && statusFilter === 'development'}
+          onClick={() => handleKpiSelect('development')}
           icon={<Code2 className="size-4" />}
         />
         <ListPage.KpiCard
@@ -145,6 +189,8 @@ function DevTodosContent() {
           value={countsByStatus.published}
           loading={loading}
           tone="emerald"
+          active={viewMode === 'list' && statusFilter === 'published'}
+          onClick={() => handleKpiSelect('published')}
           icon={<CheckCircle2 className="size-4" />}
         />
       </ListPage.KpiRow>
@@ -158,19 +204,55 @@ function DevTodosContent() {
           activeQuickFilter={typeFilter}
           onQuickFilterChange={(id) => setTypeFilter(id as TypeFilter)}
           filtersSlot={
-            <select
-              aria-label="تصفية حسب الأولوية"
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value as PriorityFilter)}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
-            >
-              <option value="all">كل الأولويات</option>
-              {DEV_TODO_PRIORITIES.map((priority) => (
-                <option key={priority} value={priority}>
-                  {DEV_TODO_PRIORITY_MAP[priority].label}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              {viewMode === 'list' && (
+                <select
+                  aria-label="تصفية حسب المرحلة"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                  className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+                >
+                  <option value="all">كل المراحل</option>
+                  {DEV_TODO_STAGES.map((stage) => (
+                    <option key={stage.key} value={stage.key}>
+                      {stage.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <select
+                aria-label="تصفية حسب الأولوية"
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value as PriorityFilter)}
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+              >
+                <option value="all">كل الأولويات</option>
+                {DEV_TODO_PRIORITIES.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {DEV_TODO_PRIORITY_MAP[priority].label}
+                  </option>
+                ))}
+              </select>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  <span>مسح الفلاتر</span>
+                </button>
+              )}
+            </div>
+          }
+          groupByToggle={
+            viewMode === 'list'
+              ? {
+                  label: 'تجميع حسب المرحلة',
+                  active: groupByStage,
+                  onToggle: () => setGroupByStage((prev) => !prev),
+                }
+              : undefined
           }
           viewMode={viewMode === 'board' ? 'kanban' : 'list'}
           onViewModeChange={(nextView) => setViewMode(nextView === 'kanban' ? 'board' : 'list')}
@@ -183,9 +265,13 @@ function DevTodosContent() {
             countsByStatus={countsByStatus}
             loading={loading}
             error={loadError}
-            onSelect={setSelectedTodoId}
+            onSelect={(id) => router.push(`/admin/dev-todos/${id}`)}
             onQuickTransition={(id, toStatus) => {
               void handleQuickTransition(id, toStatus);
+            }}
+            onQuickCreate={(initialStatus) => {
+              setDefaultInitialStatus(initialStatus);
+              setFormModalOpen(true);
             }}
           />
         ) : (
@@ -193,7 +279,22 @@ function DevTodosContent() {
             items={items}
             loading={loading}
             error={loadError}
-            onSelect={setSelectedTodoId}
+            groupByStage={groupByStage}
+            emptyAction={
+              hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={resetAllFilters}
+                  className="gap-1.5 rounded-xl text-xs"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  <span>إعادة ضبط الفلاتر</span>
+                </Button>
+              ) : undefined
+            }
+            onSelect={(id) => router.push(`/admin/dev-todos/${id}`)}
             onQuickTransition={(id, toStatus) => {
               void handleQuickTransition(id, toStatus);
             }}
@@ -201,32 +302,16 @@ function DevTodosContent() {
         )}
       </ListPage.Card>
 
-      <DevTodoDetailDrawer
-        open={selectedTodoId !== null}
-        todoId={selectedTodoId}
-        refreshKey={detailRefreshKey}
-        onClose={() => setSelectedTodoId(null)}
-        onSelectTodo={(id) => setSelectedTodoId(id)}
-        onEdit={(todo) => {
-          setEditingTodo(todo);
-          setFormModalOpen(true);
-        }}
-      />
-
       <DevTodoFormModal
         open={formModalOpen}
         onClose={() => {
           setFormModalOpen(false);
-          setEditingTodo(null);
         }}
-        todo={editingTodo}
+        defaultInitialStatus={defaultInitialStatus}
         onSuccess={() => {
-          if (editingTodo) {
-            setDetailRefreshKey((prev) => prev + 1);
-          }
           setAlertMessage({
             type: 'ok',
-            text: editingTodo ? 'تم تحديث العنصر بنجاح.' : 'تم إنشاء العنصر بنجاح.',
+            text: 'تم إنشاء العنصر بنجاح.',
           });
         }}
       />

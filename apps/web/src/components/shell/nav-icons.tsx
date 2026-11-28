@@ -14,6 +14,8 @@ import {
   Landmark,
   Layers,
   ListChecks,
+  ListTodo,
+  Megaphone,
   MessagesSquare,
   NotebookText,
   School,
@@ -51,6 +53,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   'diagnosis-resources': BookOpen,
   'school-years': CalendarClock,
   'audit-log': ShieldCheck,
+  announcements: Megaphone,
+  'dev-todos': ListTodo,
   settings: Settings,
   statistics: ChartNoAxesColumn,
 };

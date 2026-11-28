@@ -10,7 +10,7 @@ export default {
       fontFamily: {
         sans: ['var(--font-plex-arabic)', 'Tahoma', 'sans-serif'],
         display: ['var(--font-cairo)', 'Cairo', 'Tahoma', 'sans-serif'],
-        arabic: ['Cairo', 'Tahoma', 'sans-serif'],
+        arabic: ['var(--font-cairo)', 'Cairo', 'Tahoma', 'sans-serif'],
       },
       fontSize: {
         xs: ['12px', { lineHeight: '1.6' }],

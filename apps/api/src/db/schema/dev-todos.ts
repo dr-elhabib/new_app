@@ -16,6 +16,7 @@ import type {
 } from '@oriachad/shared';
 import { timestamps } from './columns';
 import { users } from './core';
+import { files } from './files';
 
 /** Development cycle items (features and bugs) tracked by admins. */
 export const devTodos = pgTable(
@@ -68,4 +69,40 @@ export const devTodoEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('dev_todo_events_todo_created_idx').on(t.todoId, t.createdAt)],
+);
+
+/** Discussion comments left by admins on a dev-todo item. */
+export const devTodoComments = pgTable(
+  'dev_todo_comments',
+  {
+    id: serial('id').primaryKey(),
+    todoId: integer('todo_id')
+      .notNull()
+      .references(() => devTodos.id, { onDelete: 'cascade' }),
+    authorUserId: integer('author_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('dev_todo_comments_todo_created_idx').on(t.todoId, t.createdAt)],
+);
+
+/** File attachments linked to a dev-todo item. */
+export const devTodoAttachments = pgTable(
+  'dev_todo_attachments',
+  {
+    id: serial('id').primaryKey(),
+    todoId: integer('todo_id')
+      .notNull()
+      .references(() => devTodos.id, { onDelete: 'cascade' }),
+    fileId: integer('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    uploadedByUserId: integer('uploaded_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('dev_todo_attachments_todo_created_idx').on(t.todoId, t.createdAt)],
 );

@@ -2,12 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Clock, RefreshCw } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { analysesService } from '@/services/analyses.service';
-import { cn } from '@/lib/utils';
 
 export interface CardPageShellProps {
   title: string;
@@ -17,7 +16,6 @@ export interface CardPageShellProps {
 
 export function CardPageShell({ title, scope, renderContent }: CardPageShellProps) {
   const [loading, setLoading] = useState(true);
-  const [computing, setComputing] = useState(false);
   const [data, setData] = useState<CardSnapshotResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,18 +36,6 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
   useEffect(() => {
     loadData();
   }, []);
-
-  const handleCompute = async () => {
-    setComputing(true);
-    setError(null);
-    try {
-      setData(await analysesService.computeCards());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حساب بطاقات التحليل');
-    } finally {
-      setComputing(false);
-    }
-  };
 
   const formatComputedAt = (iso: string) => {
     try {
@@ -100,23 +86,14 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
             لم يتم حساب بطاقات التحليل بعد
           </h2>
           <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-            احسب البطاقات لعرض الإحصاءات والمعدلات لهذه السنة، أو انتقل إلى التحليل لمراجعة النتائج أولًا.
+            انتقل إلى مركز التحاليل لمراجعة النتائج وحساب البطاقات لهذه السنة.
           </p>
           <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={handleCompute}
-              disabled={computing}
-              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50 sm:text-sm"
-            >
-              <RefreshCw aria-hidden="true" className={cn('size-3.5', computing && 'animate-spin')} />
-              {computing ? 'جاري حساب البطاقات…' : 'حساب بطاقات التحليل الآن'}
-            </button>
             <Link
-              href="/analyses/past-schooling"
+              href="/analyses"
               className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-xs font-medium transition-colors hover:bg-muted sm:text-sm"
             >
-              الانتقال إلى التحليل
+              الانتقال إلى مركز التحاليل
             </Link>
           </div>
         </div>

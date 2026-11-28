@@ -19,6 +19,7 @@ describe('typography', () => {
   });
 
   it('keeps the print face (font-arabic) on Cairo', () => {
+    expect(theme.fontFamily.arabic[0]).toBe('var(--font-cairo)');
     expect(theme.fontFamily.arabic).toContain('Cairo');
   });
 
@@ -29,10 +30,11 @@ describe('typography', () => {
     expect(theme.fontSize['2xl'][0]).toBe('28px');
   });
 
-  it('loads both fonts with next/font/google variables in the root layout', () => {
+  it('loads both self-hosted fonts with next/font/local variables in the root layout', () => {
     const layout = readFileSync(path.join(srcRoot, 'app/layout.tsx'), 'utf8');
-    expect(layout).toContain('IBM_Plex_Sans_Arabic');
-    expect(layout).toContain('Cairo');
+    expect(layout).toContain('next/font/local');
+    expect(layout).toContain('ibm-plex-sans-arabic');
+    expect(layout).toContain('cairo-');
     expect(layout).toContain('--font-plex-arabic');
     expect(layout).toContain('--font-cairo');
   });

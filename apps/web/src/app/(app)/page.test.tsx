@@ -20,6 +20,8 @@ vi.mock('@/lib/api', () => ({
 
 const fixtureTodayView = {
   today: '2026-11-13',
+  adviserName: 'كحلة محمد الحبيب',
+  schoolName: 'ثانوية الإدريسي',
   setup: {
     profile: true,
     staff: true,
@@ -33,7 +35,9 @@ const fixtureTodayView = {
       id: 10,
       number: 1,
       formattedNumber: 'مقابلة 1',
+      kind: 'INDIVIDUAL',
       status: 'SCHEDULED',
+      student: { id: 1, fullName: 'كحلة محمد الحبيب', normalizedName: 'كحلة محمد الحبيب', classCode: '2AS-SE1' },
     },
   ],
   tasksThisWeek: [
@@ -42,6 +46,7 @@ const fixtureTodayView = {
       titleAr: 'مهمة الأسبوع',
       plannedStart: '2026-11-09',
       plannedEnd: '2026-11-15',
+      status: 'PLANNED',
       progress: { done: 1, total: 2 },
     },
   ],
@@ -49,6 +54,7 @@ const fixtureTodayView = {
     {
       id: 30,
       titleAr: 'مهمة متأخرة عاجلة',
+      categoryCode: 'TCE',
       plannedStart: '2026-11-01',
       plannedEnd: '2026-11-05',
       progress: { done: 0, total: 1 },
@@ -59,6 +65,8 @@ const fixtureTodayView = {
     term: 'T1',
     percent: 40,
     locked: false,
+    classesDone: 4,
+    classesTotal: 10,
   },
 } as unknown as TodayView;
 
@@ -90,11 +98,13 @@ describe('Dashboard Page', () => {
 
     // formatDayAr output is rendered for data.today (no raw YYYY-MM-DD visible)
     const expectedDay = formatDayAr(fixtureTodayView.today);
-    expect(screen.getByText(expectedDay)).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(expectedDay)).length).toBeGreaterThan(0);
     expect(container.textContent).not.toContain('2026-11-13');
+    expect(screen.getByText(/مرحباً، أ\. كحلة محمد الحبيب/)).toBeInTheDocument();
+    expect(screen.getByText(/ثانوية الإدريسي/)).toBeInTheDocument();
 
     // The overdue card has bg-destructive/10 (priority is visual) and links to the task
-    const overdueLink = screen.getByRole('link', { name: /مهمة متأخرة عاجلة/ });
+    const overdueLink = screen.getByRole('link', { name: 'تحديث' });
     expect(overdueLink).toHaveAttribute('href', '/program/tasks/30');
     const overdueCard = overdueLink.closest('section');
     expect(overdueCard?.className).toContain('bg-destructive/10');
@@ -129,10 +139,10 @@ describe('Dashboard Page', () => {
     render(<Page />);
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText(/الاسم أو رقم التعريف/)).toBeInTheDocument();
+      expect(screen.getByPlaceholderText(/بالاسم أو اللقب أو رقم التعريف/)).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText(/الاسم أو رقم التعريف/);
+    const searchInput = screen.getByPlaceholderText(/بالاسم أو اللقب أو رقم التعريف/);
     fireEvent.change(searchInput, { target: { value: 'سارة' } });
 
     expect(replace).toHaveBeenCalled();
@@ -154,5 +164,43 @@ describe('Dashboard Page', () => {
     });
 
     expect(screen.getByRole('navigation', { name: 'مسار التنقل' })).toBeInTheDocument();
+  });
+
+  it('renders SetupWizard and empty states when lists are empty and setup is incomplete', async () => {
+    mockApiFetch.mockResolvedValue({
+      ...fixtureTodayView,
+      setup: {
+        profile: true,
+        staff: true,
+        students: false,
+        classes: false,
+        professors: false,
+        yearProgram: false,
+      },
+      interviewsToday: [],
+      tasksThisWeek: [],
+      overdueTasks: [],
+      staleFollowUps: [],
+      gradeProgress: { term: 'T1', percent: 0, locked: false, classesDone: 0, classesTotal: 10 },
+    } satisfies TodayView);
+
+    const Page = (await import('./page')).default;
+    render(<Page />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'معالج الانطلاق وتهيئة الموسم الدراسي' })).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('أنجزت 2 من 6')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /متابعة: التلاميذ/ })).toHaveAttribute('href', '/data/students');
+    expect(screen.getByText('لا توجد مقابلات مبرمجة اليوم')).toBeInTheDocument();
+    expect(screen.getByText('لا توجد مهام مبرمجة هذا الأسبوع')).toBeInTheDocument();
+    expect(screen.getByText('لا توجد مهام متأخرة')).toBeInTheDocument();
+    expect(screen.getByText('لا توجد متابعات متوقفة')).toBeInTheDocument();
+
+    // Active buttons: "مقابلة جديدة" and "تلميذ جديد" open their modals directly on the dashboard
+    expect(screen.getByRole('button', { name: /مقابلة جديدة/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /تلميذ جديد/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /جدولة مقابلة/ })).toBeInTheDocument();
   });
 });

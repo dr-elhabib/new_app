@@ -18,3 +18,24 @@ export function formatDateRangeAr(startIso: string, endIso: string): string {
 export function formatPercentAr(value: number): string {
   return `${PERCENT.format(value)}%`;
 }
+
+/** Whole calendar days between two YYYY-MM-DD dates (positive when toIso > fromIso). */
+export function diffDays(fromIso: string, toIso: string): number {
+  const from = parseDay(fromIso).getTime();
+  const to = parseDay(toIso).getTime();
+  return Math.max(0, Math.round((to - from) / 86_400_000));
+}
+
+/** Format an ISO datetime's local time in Arabic (e.g. `09:30 ص`), or null if invalid/midnight-only date. */
+export function formatTimeAr(isoDatetime: string | null | undefined): string | null {
+  if (!isoDatetime || !isoDatetime.includes('T')) return null;
+  const d = new Date(isoDatetime);
+  if (Number.isNaN(d.getTime())) return null;
+  const hours = d.getHours();
+  const minutes = d.getMinutes();
+  const period = hours >= 12 ? 'م' : 'ص';
+  const h12 = hours % 12 || 12;
+  const hh = String(h12).padStart(2, '0');
+  const mm = String(minutes).padStart(2, '0');
+  return `${hh}:${mm} ${period}`;
+}

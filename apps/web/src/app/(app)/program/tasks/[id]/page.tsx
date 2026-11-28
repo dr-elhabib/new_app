@@ -3,13 +3,24 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  Clock,
+  Play,
+  Printer,
+  RotateCcw,
+} from 'lucide-react';
 import { todayInAlgiers } from '@oriachad/shared';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooSheet } from '@/components/odoo/layout';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { formatDateRangeAr } from '@/lib/dashboard-format';
 import { tasksService } from '@/services/tasks.service';
 import { CompleteStepModal } from './components/CompleteStepModal';
+import { EditTaskDatesModal } from './components/EditTaskDatesModal';
 import { FinishTaskModal } from './components/FinishTaskModal';
+import { TaskInfoSidebar } from './components/TaskInfoSidebar';
 import { TaskStepsList } from './components/TaskStepsList';
 import { useTaskDetail } from './components/useTaskDetail';
 
@@ -22,6 +33,7 @@ export default function TaskPage() {
   const [finishing, setFinishing] = useState(false);
   const [reopenConfirmOpen, setReopenConfirmOpen] = useState(false);
   const [undoPosition, setUndoPosition] = useState<number | null>(null);
+  const [editingDates, setEditingDates] = useState(false);
 
   if (loading && !task) {
     return (
@@ -63,49 +75,74 @@ export default function TaskPage() {
     doneFor !== null ? (task.steps.find((s) => s.position === doneFor) ?? null) : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <h1 className="sr-only">{task.titleAr}</h1>
 
-      <ControlPanel
-        breadcrumbs={[
-          { label: 'البرنامج السنوي', href: '/program/year' },
-          { label: task.titleAr },
-        ]}
-        primaryAction={
-          task.status === 'PLANNED' || task.status === 'PAUSED'
-            ? {
-                label: 'بدء المهمة',
-                onClick: () => runAction((t) => tasksService.start(t)),
-              }
-            : inProgress && !permanentLocked
-              ? {
-                  label: 'إنهاء المهمة',
-                  onClick: () => setFinishing(true),
-                }
-              : task.status === 'DONE'
-                ? {
-                    label: 'إعادة فتح',
-                    onClick: () => setReopenConfirmOpen(true),
-                  }
-                : undefined
-        }
-        secondaryActions={
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/program/tasks/${id}/print`}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
-            >
-              طباعة
+      {/* Top Header Bar */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <nav
+            aria-label="مسار التنقل"
+            className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            <Link href="/program/year" className="hover:text-foreground transition-colors">
+              البرنامج السنوي
             </Link>
-            <Link
-              href="/program/year"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+            <ChevronLeft className="size-3 text-slate-400" aria-hidden="true" />
+            <span className="font-semibold text-foreground">{task.titleAr}</span>
+          </nav>
+          <Link
+            href="/program/year"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <span>العودة للبرنامج السنوي</span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/program/tasks/${id}/print`}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-3.5 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-xs"
+          >
+            <Printer className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>طباعة</span>
+          </Link>
+
+          {(task.status === 'PLANNED' || task.status === 'PAUSED') && (
+            <button
+              type="button"
+              onClick={() => void runAction((t) => tasksService.start(t))}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
             >
-              العودة للبرنامج
-            </Link>
-          </div>
-        }
-      />
+              <Play className="size-3.5" aria-hidden="true" />
+              <span>بدء المهمة</span>
+            </button>
+          )}
+
+          {inProgress && !permanentLocked && (
+            <button
+              type="button"
+              onClick={() => setFinishing(true)}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-4 text-xs font-semibold text-foreground hover:bg-muted transition-colors shadow-xs"
+            >
+              <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden="true" />
+              <span>إنهاء المهمة</span>
+            </button>
+          )}
+
+          {task.status === 'DONE' && (
+            <button
+              type="button"
+              onClick={() => setReopenConfirmOpen(true)}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-4 text-xs font-semibold text-foreground hover:bg-muted transition-colors shadow-xs"
+            >
+              <RotateCcw className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>إعادة فتح</span>
+            </button>
+          )}
+        </div>
+      </header>
 
       {msg && (
         <div
@@ -123,71 +160,123 @@ export default function TaskPage() {
         </div>
       )}
 
-      <OdooSheet>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <h2 className="text-xl font-bold text-foreground">{task.titleAr}</h2>
-              {task.isPermanent && (
-                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-                  دائمة
-                </span>
-              )}
-              {task.overdue && (
-                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-700 border border-rose-500/20">
-                  متأخرة
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              الفترة المخططة: {task.plannedStart} ← {task.plannedEnd}
-            </p>
-            {permanentLocked && (
-              <p className="text-xs text-amber-700 mt-1">
-                مهمة دائمة: تستمر طوال الموسم الدراسي ولا يمكن إنهاؤها قبل {task.plannedEnd}.
-              </p>
-            )}
-          </div>
+      {/* Main 2-Column Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
+        {/* Right Column (Main): Summary Card + Steps Card */}
+        <div className="space-y-5 min-w-0">
+          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="space-y-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  {task.cardCode && (
+                    <span className="inline-flex items-center rounded-md border border-border bg-muted/50 px-2 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground">
+                      {task.cardCode}
+                    </span>
+                  )}
+                  {task.overdue && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-rose-500/10 text-rose-700 border border-rose-500/20">
+                      <span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+                      <span>متأخرة</span>
+                    </span>
+                  )}
+                  {task.isPermanent && (
+                    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                      دائمة
+                    </span>
+                  )}
+                  {task.status === 'DONE' && (
+                    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
+                      منجزة
+                    </span>
+                  )}
+                </div>
 
-          <div className="w-full sm:w-64 space-y-1.5">
-            <div className="flex justify-between text-xs font-semibold tabular-nums text-foreground">
-              <span>نسبة الإنجاز</span>
-              <span>{pct}%</span>
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                  {task.titleAr}
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="size-3.5" aria-hidden="true" />
+                    <span>
+                      الفترة المخططة: {formatDateRangeAr(task.plannedStart, task.plannedEnd)}
+                    </span>
+                  </span>
+                  {task.overdue && (
+                    <span className="inline-flex items-center gap-1 text-rose-600 font-medium">
+                      <Clock className="size-3.5" aria-hidden="true" />
+                      <span>متأخرة عن الموعد المخطط</span>
+                    </span>
+                  )}
+                </div>
+
+                {permanentLocked && (
+                  <p className="text-xs text-amber-700">
+                    مهمة دائمة: تستمر طوال الموسم الدراسي ولا يمكن إنهاؤها قبل {task.plannedEnd}.
+                  </p>
+                )}
+              </div>
+
+              <div className="sm:text-end shrink-0">
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-foreground">
+                  {pct}%
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {task.progress.done} من {task.progress.total} خطوات مكتملة
+                </p>
+              </div>
             </div>
+
+            {/* Segmented Step Progress Bar */}
             <div
-              className="h-2 bg-muted rounded-full overflow-hidden"
               role="progressbar"
               aria-valuenow={pct}
               aria-valuemin={0}
               aria-valuemax={100}
+              aria-label="نسبة إنجاز المهمة"
             >
-              <div
-                className="h-full bg-emerald-500 transition-[width] duration-300 rounded-full"
-                style={{ width: `${pct}%` }}
-              />
+              {task.steps.length > 0 ? (
+                <div className="flex items-center gap-1.5 h-2">
+                  {task.steps.map((s) => (
+                    <div
+                      key={s.position}
+                      className={`h-full flex-1 rounded-full transition-colors duration-300 ${
+                        s.done ? 'bg-emerald-500' : 'bg-muted'
+                      }`}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="h-2 bg-muted rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-[width] duration-300 rounded-full"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              )}
             </div>
-            <p className="text-[11px] text-muted-foreground text-end">
-              {task.progress.done} من {task.progress.total} خطوات مكتملة
-            </p>
-          </div>
+          </section>
+
+          <TaskStepsList
+            steps={task.steps}
+            isPlanned={task.status === 'PLANNED'}
+            inProgress={inProgress}
+            onCompleteStep={(position) => setDoneFor(position)}
+            onUndoStep={(position) => setUndoPosition(position)}
+            onTrackDownload={(position) =>
+              void runAction((t) => tasksService.trackDownload(t, position))
+            }
+            onConfirmSuggested={(position) =>
+              void runAction((t) =>
+                tasksService.completeStep(t, position, { doneOn: todayInAlgiers() }),
+              )
+            }
+          />
         </div>
 
-        <TaskStepsList
-          steps={task.steps}
-          isPlanned={task.status === 'PLANNED'}
-          inProgress={inProgress}
-          onCompleteStep={(position) => setDoneFor(position)}
-          onUndoStep={(position) => setUndoPosition(position)}
-          onTrackDownload={(position) =>
-            void runAction((t) => tasksService.trackDownload(t, position))
-          }
-          onConfirmSuggested={(position) =>
-            void runAction((t) =>
-              tasksService.completeStep(t, position, { doneOn: todayInAlgiers() }),
-            )
-          }
-        />
-      </OdooSheet>
+        {/* Left Column (Sidebar): Task Info Card */}
+        <TaskInfoSidebar task={task} onEditDates={() => setEditingDates(true)} />
+      </div>
 
       <CompleteStepModal
         open={doneFor !== null}
@@ -206,6 +295,13 @@ export default function TaskPage() {
           setTask(updated);
           setMsg({ type: 'ok', text: 'أُنهيت المهمة بنجاح.' });
         }}
+      />
+
+      <EditTaskDatesModal
+        open={editingDates}
+        onClose={() => setEditingDates(false)}
+        task={task}
+        onSuccess={reload}
       />
 
       <OdooConfirmDialog

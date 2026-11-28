@@ -130,7 +130,7 @@ describe('HeaderQuickActions', () => {
       screen.getByRole('menuitem', { name: /بطاقة المؤسسة/i }),
     ).toHaveAttribute('href', '/analyses/cards/establishment');
     expect(
-      screen.getByRole('menuitem', { name: /كافة البطاقات التقنية/i }),
-    ).toHaveAttribute('href', '/casework/cards');
+      screen.queryByRole('menuitem', { name: /كافة البطاقات التقنية/i }),
+    ).not.toBeInTheDocument();
   });
 });

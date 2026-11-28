@@ -33,8 +33,9 @@ export class DashboardService {
     if (!startsOn) throw new AppError(ErrorCode.NOT_FOUND);
 
     const currentSchoolWeek = Math.max(1, schoolWeekOf(today, startsOn));
-    const [setup, items, staleFollowUps, interviewsToday, gradeProgress, weekSlotItemIds] =
+    const [identity, setup, items, staleFollowUps, interviewsToday, gradeProgress, weekSlotItemIds] =
       await Promise.all([
+        this.repo.findAdviserAndSchoolName(this.repo.executor, scope.adviserId),
         this.repo.getSetupChecklist(this.repo.executor, scope),
         this.program.list(scope),
         this.followUps
@@ -53,6 +54,8 @@ export class DashboardService {
 
     return {
       today,
+      adviserName: identity.adviserName,
+      schoolName: identity.schoolName,
       interviewsToday,
       tasksThisWeek: items.filter(
         (i) =>
@@ -91,10 +94,15 @@ export class DashboardService {
     const { locked, classes: completeness } = await this.lock.getCompleteness(scope, current.term);
     const total = completeness.reduce((n, c) => n + c.subjectsTotal, 0);
     const done = completeness.reduce((n, c) => n + c.subjectsComplete, 0);
+    const classesDone = completeness.filter(
+      (c) => c.subjectsTotal > 0 && c.subjectsComplete >= c.subjectsTotal,
+    ).length;
     return {
       term: current.term as Term,
       percent: total > 0 ? Math.round((done / total) * 100) : 0,
       locked,
+      classesDone,
+      classesTotal: completeness.length,
     };
   }
 }

@@ -7,6 +7,7 @@ import { DB } from '../db/db.module';
 import {
   classes,
   enrollments,
+  establishments,
   professorYears,
   professors,
   programItems,
@@ -14,6 +15,7 @@ import {
   schoolYears,
   staffMembers,
   terms,
+  users,
   weekSlots,
 } from '../db/schema/index';
 
@@ -134,5 +136,24 @@ export class DashboardRepository {
       .select({ term: terms.term, startsOn: terms.startsOn, endsOn: terms.endsOn })
       .from(terms)
       .where(eq(terms.schoolYearId, yearId));
+  }
+
+  async findAdviserAndSchoolName(
+    executor: Executor = this.db,
+    adviserId: number,
+  ): Promise<{ adviserName: string | null; schoolName: string | null }> {
+    const [row] = await executor
+      .select({
+        adviserName: users.fullName,
+        schoolName: establishments.name,
+      })
+      .from(users)
+      .leftJoin(establishments, eq(establishments.id, users.establishmentId))
+      .where(eq(users.id, adviserId))
+      .limit(1);
+    return {
+      adviserName: row?.adviserName ?? null,
+      schoolName: row?.schoolName ?? null,
+    };
   }
 }

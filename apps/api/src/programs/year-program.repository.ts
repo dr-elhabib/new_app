@@ -187,6 +187,9 @@ export class YearProgramRepository {
               cardId: technicalCards.id,
               category: technicalCards.category,
               catCode: tcCategories.code,
+              catNameAr: tcCategories.nameAr,
+              cardCode: referenceCards.code,
+              audience: referenceCards.audience,
               isPermanent: technicalCards.isPermanent,
               runMonth: sql<number | null>`COALESCE(${technicalCards.runMonth}, ${referenceCards.runMonth})`,
               runWeek: sql<number | null>`COALESCE(${technicalCards.runWeek}, ${referenceCards.runWeek})`,
@@ -201,6 +204,16 @@ export class YearProgramRepository {
     const totals = new Map(counts.map((c) => [c.cardId, c.total]));
     const categoryCodes = new Map(
       cardCats.map((c) => [c.cardId, (c.catCode || c.category || '').trim().toUpperCase() || null]),
+    );
+    const cardMeta = new Map(
+      cardCats.map((c) => [
+        c.cardId,
+        {
+          cardCode: c.cardCode ?? null,
+          categoryNameAr: c.catNameAr ?? null,
+          audience: c.audience ?? null,
+        },
+      ]),
     );
     const permanentCards = new Map(cardCats.map((c) => [c.cardId, c.isPermanent]));
     const cardSchedule = new Map(
@@ -226,10 +239,14 @@ export class YearProgramRepository {
       const isPermanent = r.technicalCardId
         ? (permanentCards.get(r.technicalCardId) ?? false)
         : false;
+      const meta = r.technicalCardId ? cardMeta.get(r.technicalCardId) : undefined;
       return {
         id: r.id,
         technicalCardId: r.technicalCardId,
+        cardCode: meta?.cardCode ?? null,
         categoryCode: r.technicalCardId ? (categoryCodes.get(r.technicalCardId) ?? null) : null,
+        categoryNameAr: meta?.categoryNameAr ?? null,
+        audience: meta?.audience ?? null,
         titleAr: r.titleAr,
         classIds: r.classIds,
         plannedStart: r.plannedStart,

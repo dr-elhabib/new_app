@@ -58,12 +58,12 @@ describe('Help and about (2.28)', () => {
     expect((await pending.get('/api/help?screenKey=auth.pending')).status).toBe(200);
   });
 
-  it('about returns version 0.2.0 and the changelog, without signing in', async () => {
+  it('about returns version 0.3.0 and the changelog, without signing in', async () => {
     const res = await t.http().get('/api/about');
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe('0.2.0');
+    expect(res.body.version).toBe('0.3.0');
     expect(Array.isArray(res.body.changelog)).toBe(true);
-    expect(res.body.changelog[0]).toMatchObject({ version: '0.2.0' });
+    expect(res.body.changelog[0]).toMatchObject({ version: '0.3.0' });
     expect(res.body.changelog[0].itemsAr.length).toBeGreaterThan(0);
   });
 

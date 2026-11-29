@@ -532,6 +532,8 @@ export default function InterviewsListPage() {
           <>
             <Link
               href="/casework/interviews/print"
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
             >
               طباعة

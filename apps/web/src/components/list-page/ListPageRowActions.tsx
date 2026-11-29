@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 export interface RowActionMenuItem {
   label: string;
   href?: string;
+  target?: React.HTMLAttributeAnchorTarget;
+  rel?: string;
   onClick?: () => void;
   icon?: React.ReactNode;
   variant?: 'default' | 'danger';
@@ -24,6 +26,8 @@ export interface ListPageRowActionsProps {
   primary?: {
     label: string;
     href?: string;
+    target?: React.HTMLAttributeAnchorTarget;
+    rel?: string;
     onClick?: () => void;
     icon?: React.ReactNode;
     tone?: 'default' | 'dark' | 'primary';
@@ -60,7 +64,12 @@ export function ListPageRowActions({
     >
       {primary &&
         (primary.href ? (
-          <Link href={primary.href} className={primaryClass}>
+          <Link
+            href={primary.href}
+            target={primary.target}
+            rel={primary.rel ?? (primary.target === '_blank' ? 'noopener noreferrer' : undefined)}
+            className={primaryClass}
+          >
             {primary.icon}
             <span>{primary.label}</span>
           </Link>
@@ -92,6 +101,8 @@ export function ListPageRowActions({
                 <DropdownMenuItem key={`${item.label}-${idx}`} asChild disabled={item.disabled}>
                   <Link
                     href={item.href}
+                    target={item.target}
+                    rel={item.rel ?? (item.target === '_blank' ? 'noopener noreferrer' : undefined)}
                     className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                   >
                     {item.icon}

@@ -50,6 +50,8 @@ export function YearProgramHeader({ year, onBuild }: YearProgramHeaderProps) {
         </Link>
         <Link
           href="/program/year/print"
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-2xs"
         >
           <Printer className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />

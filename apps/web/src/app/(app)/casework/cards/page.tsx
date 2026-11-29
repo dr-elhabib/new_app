@@ -186,6 +186,8 @@ function CardsContent() {
             {
               label: 'طباعة',
               href: `/casework/cards/${card.id}/print`,
+              target: '_blank',
+              rel: 'noopener noreferrer',
               icon: <Printer className="size-3.5 text-slate-400" />,
             },
             {
@@ -209,6 +211,8 @@ function CardsContent() {
           <>
             <Link
               href="/casework/cards/print"
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
             >
               <Printer className="size-3.5" />

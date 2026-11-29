@@ -254,36 +254,48 @@ export default function JournalPage() {
           <span className="font-semibold text-muted-foreground">التقارير:</span>
           <Link
             href={`/journal/print/daily?period=${todayInAlgiers()}`}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
           >
             اليومي
           </Link>
           <Link
             href={`/planning/journal/print/monthly?period=${month}`}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
           >
             الشهري
           </Link>
           <Link
             href="/planning/journal/print/term?period=T1"
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
           >
             الفصل 1
           </Link>
           <Link
             href="/planning/journal/print/term?period=T2"
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
           >
             الفصل 2
           </Link>
           <Link
             href="/planning/journal/print/term?period=T3"
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
           >
             الفصل 3
           </Link>
           <Link
             href="/planning/journal/print/annual"
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
           >
             الحصيلة السنوية

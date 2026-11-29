@@ -118,6 +118,8 @@ function DocumentCard({ doc }: { doc: DocumentEntry }) {
       <div className="mt-4 flex justify-end">
         <Link
           href={doc.href}
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
         >
           <Printer className="size-3.5" aria-hidden="true" />
@@ -193,6 +195,8 @@ export default function DocumentsCenterPage() {
               <div className="mt-4 flex justify-end">
                 <Link
                   href={`/program/week/print?week=${weekNum}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
                 >
                   <Printer className="size-3.5" aria-hidden="true" />
@@ -226,6 +230,8 @@ export default function DocumentsCenterPage() {
                 {selectedCardId ? (
                   <Link
                     href={`/casework/cards/${selectedCardId}/print`}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
                   >
                     <Printer className="size-3.5" aria-hidden="true" />
@@ -262,6 +268,8 @@ export default function DocumentsCenterPage() {
                 {selectedTaskId ? (
                   <Link
                     href={`/program/tasks/${selectedTaskId}/print`}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
                   >
                     <Printer className="size-3.5" aria-hidden="true" />

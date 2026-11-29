@@ -120,6 +120,8 @@ export default function WeekProgramPage() {
                 </button>
                 <Link
                   href={`/program/week/print?week=${week}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"
                 >
                   طباعة

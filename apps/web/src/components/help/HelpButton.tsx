@@ -98,6 +98,8 @@ export function HelpButton({
         <div className="border-t border-border bg-muted/20 px-6 py-3.5 shrink-0">
           <Link
             href="/help"
+            target="_blank"
+            rel="noopener noreferrer"
             onClick={() => setOpen(false)}
             className="text-xs text-primary font-semibold hover:underline flex items-center gap-1.5"
           >

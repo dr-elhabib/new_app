@@ -120,6 +120,8 @@ export default function AdviserCardPage() {
 
           <Link
             href={`/casework/cards/${id}/print`}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3.5 text-xs font-semibold hover:bg-muted transition-colors text-foreground"
           >
             <Printer className="size-3.5 text-muted-foreground" aria-hidden="true" />

@@ -103,6 +103,8 @@ export default function TaskPage() {
         <div className="flex items-center gap-2">
           <Link
             href={`/program/tasks/${id}/print`}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-3.5 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-xs"
           >
             <Printer className="size-3.5 text-muted-foreground" aria-hidden="true" />

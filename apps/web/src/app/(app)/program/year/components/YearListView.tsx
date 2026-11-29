@@ -205,6 +205,8 @@ export function YearListView({
                             {
                               label: 'طباعة',
                               href: `/program/tasks/${item.id}/print`,
+                              target: '_blank',
+                              rel: 'noopener noreferrer',
                               icon: <Printer className="size-3.5" aria-hidden />,
                             },
                             {

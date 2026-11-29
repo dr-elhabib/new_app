@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { HelpArticleView } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { HelpSupportMedia } from '@/components/help/HelpSupportMedia';
 import { Markdown } from '@/components/help/Markdown';
 import { helpService } from '@/services/help.service';
 
@@ -107,7 +108,8 @@ export default function HelpCentrePage() {
                   <span className="text-xs text-muted-foreground">{openId === a.id ? '▲' : '▼'}</span>
                 </button>
                 {openId === a.id && (
-                  <div className="px-6 pb-6 pt-2 border-t border-border/50 text-xs leading-relaxed">
+                  <div className="px-6 pb-6 pt-2 border-t border-border/50 text-xs leading-relaxed space-y-3">
+                    {a.supportUrl && <HelpSupportMedia url={a.supportUrl} title={a.titleAr} />}
                     <Markdown source={a.bodyMd} />
                   </div>
                 )}

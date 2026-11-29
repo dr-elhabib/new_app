@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { helpService } from '@/services/help.service';
+import { HelpSupportMedia } from './HelpSupportMedia';
 import { Markdown } from './Markdown';
 
 /** "؟" in the header: opens the article of the current page in a side drawer. */
@@ -83,7 +84,12 @@ export function HelpButton({
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 text-xs leading-relaxed space-y-4">
           {article ? (
-            <Markdown source={article.bodyMd} />
+            <>
+              {article.supportUrl && (
+                <HelpSupportMedia url={article.supportUrl} title={article.titleAr} />
+              )}
+              <Markdown source={article.bodyMd} />
+            </>
           ) : error || !screenKey ? (
             <div className="rounded-xl border border-dashed border-border p-4 text-center text-muted-foreground">
               لا توجد مقالة مساعدة مخصصة لهذه الصفحة بعد.

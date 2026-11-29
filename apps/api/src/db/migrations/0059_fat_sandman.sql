@@ -1,0 +1,1 @@
+ALTER TABLE "help_articles" ADD COLUMN "support_url" varchar(500);

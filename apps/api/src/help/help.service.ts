@@ -105,6 +105,7 @@ export class HelpService implements OnModuleInit {
       const created = await this.repo.insert(tx, {
         ...input,
         screenKey: input.screenKey ?? null,
+        supportUrl: input.supportUrl?.trim() || null,
       });
       await this.audit.record(tx, {
         actorUserId: null,
@@ -124,6 +125,7 @@ export class HelpService implements OnModuleInit {
       const updated = await this.repo.update(tx, id, {
         ...input,
         screenKey: input.screenKey ?? null,
+        supportUrl: input.supportUrl?.trim() || null,
       });
       await this.audit.record(tx, {
         actorUserId: null,

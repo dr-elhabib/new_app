@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { HelpArticleInput, HelpArticleView } from '@oriachad/shared';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooListView, type OdooListColumn } from '@/components/odoo/views';
+import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ListPage, type ListPageAlertMessage, type ListPageColumn } from '@/components/list-page';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { adminHelpService } from '@/services/admin-help.service';
+
+const PAGE_SIZE = 20;
 
 const empty: HelpArticleInput = {
   screenKey: null,
@@ -14,28 +16,34 @@ const empty: HelpArticleInput = {
   bodyMd: '',
   category: 'عام',
   keywords: [],
+  supportUrl: null,
 };
-
-type HelpListItem = Omit<HelpArticleView, 'id'> & { id: string };
 
 export default function AdminHelpPage() {
   const [articles, setArticles] = useState<HelpArticleView[]>([]);
+  const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<HelpArticleInput | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<ListPageAlertMessage | null>(null);
   const [articleToRemove, setArticleToRemove] = useState<HelpArticleView | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'GENERAL' | 'SCREEN'>('ALL');
   const [sortBy, setSortBy] = useState<string>('category');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [page, setPage] = useState(1);
 
   const load = useCallback(() => {
+    setLoading(true);
     adminHelpService
       .list({ type: typeFilter, q: search, sortBy, sortOrder })
-      .then(setArticles)
+      .then((rows) => {
+        setArticles(rows);
+        setPage(1);
+      })
       .catch((e: unknown) =>
         setMsg({ type: 'err', text: e instanceof Error ? e.message : 'فشل التحميل.' }),
-      );
+      )
+      .finally(() => setLoading(false));
   }, [typeFilter, search, sortBy, sortOrder]);
 
   useEffect(load, [load]);
@@ -49,17 +57,22 @@ export default function AdminHelpPage() {
       bodyMd: a.bodyMd,
       category: a.category,
       keywords: a.keywords,
+      supportUrl: a.supportUrl ?? null,
     });
   };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft) return;
+    const payload: HelpArticleInput = {
+      ...draft,
+      supportUrl: draft.supportUrl?.trim() || null,
+    };
     try {
       if (editingId) {
-        await adminHelpService.update(editingId, draft);
+        await adminHelpService.update(editingId, payload);
       } else {
-        await adminHelpService.create(draft);
+        await adminHelpService.create(payload);
       }
       setDraft(null);
       setEditingId(null);
@@ -82,20 +95,31 @@ export default function AdminHelpPage() {
     }
   };
 
-  const columns: OdooListColumn<HelpListItem>[] = [
+  const pagedArticles = useMemo(
+    () => articles.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [articles, page],
+  );
+
+  const columns: ListPageColumn<HelpArticleView>[] = [
     {
       key: 'titleAr',
       label: 'العنوان',
       sortable: true,
-      render: (_val, item) => (
-        <span className="font-semibold text-foreground">{item.titleAr}</span>
+      render: (item) => (
+        <button
+          type="button"
+          onClick={() => edit(item)}
+          className="font-semibold text-foreground text-start hover:text-primary hover:underline transition-colors"
+        >
+          {item.titleAr}
+        </button>
       ),
     },
     {
       key: 'category',
       label: 'الفئة',
       sortable: true,
-      render: (_val, item) => (
+      render: (item) => (
         <span className="inline-block rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
           {item.category}
         </span>
@@ -105,108 +129,121 @@ export default function AdminHelpPage() {
       key: 'screenKey',
       label: 'مفتاح الصفحة (screenKey)',
       sortable: true,
-      render: (_val, item) => (
+      render: (item) => (
         <span className="font-mono text-xs text-muted-foreground" dir="ltr">
           {item.screenKey ?? '—'}
         </span>
       ),
     },
     {
+      key: 'supportUrl',
+      label: 'رابط الفيديو / الدعم',
+      render: (item) =>
+        item.supportUrl ? (
+          <a
+            href={item.supportUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-primary hover:bg-muted transition-colors"
+          >
+            <ExternalLink className="size-3" aria-hidden="true" />
+            <span>فتح الرابط</span>
+          </a>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
       key: 'actions',
       label: 'إجراءات',
-      render: (_val, item) => {
-        const original = articles.find((a) => String(a.id) === item.id);
-        if (!original) return null;
-        return (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => edit(original)}
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              تعديل
-            </button>
-            <span className="text-border">|</span>
-            <button
-              type="button"
-              onClick={() => setArticleToRemove(original)}
-              className="text-xs font-medium text-destructive hover:underline"
-            >
-              حذف
-            </button>
-          </div>
-        );
-      },
+      headerClassName: 'text-end',
+      cellClassName: 'text-end',
+      render: (item) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'تعديل',
+            onClick: () => edit(item),
+            icon: <Pencil className="size-3.5 text-slate-400" aria-hidden="true" />,
+          }}
+          menuItems={[
+            {
+              label: 'حذف',
+              onClick: () => setArticleToRemove(item),
+              icon: <Trash2 className="size-3.5" aria-hidden="true" />,
+              variant: 'danger',
+            },
+          ]}
+        />
+      ),
     },
   ];
 
+  const openCreateModal = () => {
+    setEditingId(null);
+    setDraft(empty);
+  };
+
   return (
-    <div className="space-y-4">
-      <ControlPanel
-        title="مقالات المساعدة والدليل"
-        subtitle="إدارة مقالات المساعدة التفاعلية والتوجيهات السياقية المرتبطة بشاشات النظام."
+    <ListPage>
+      <ListPage.Header
         breadcrumbs={[
           { label: 'الإدارة', href: '/admin' },
           { label: 'تحرير المساعدة' },
         ]}
-        searchPlaceholder="بحث في مقالات المساعدة أو الشاشة…"
-        searchQuery={search}
-        onSearchChange={setSearch}
-        filterOptions={[
-          { id: 'GENERAL', label: 'مقالات عامة', active: typeFilter === 'GENERAL' },
-          { id: 'SCREEN', label: 'مرتبطة بشاشة', active: typeFilter === 'SCREEN' },
-        ]}
-        onFilterToggle={(id) => {
-          setTypeFilter((prev) => (prev === id ? 'ALL' : (id as 'GENERAL' | 'SCREEN')));
-        }}
-        activeFilters={
-          typeFilter !== 'ALL'
-            ? [
-                {
-                  id: typeFilter,
-                  label: typeFilter === 'GENERAL' ? 'مقالات عامة' : 'مرتبطة بشاشة',
-                },
-              ]
-            : []
-        }
-        onFilterRemove={() => setTypeFilter('ALL')}
-        primaryAction={{
-          label: '+ مقالة عامة',
-          onClick: () => {
-            setEditingId(null);
-            setDraft(empty);
-          },
-        }}
-      />
-
-      {msg && (
-        <div
-          role="alert"
-          className={`p-4 rounded-xl text-sm border flex items-center justify-between ${
-            msg.type === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-800'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)} className="font-bold">
-            ×
+        title="مقالات المساعدة والدليل"
+        subtitle="إدارة مقالات المساعدة التفاعلية والتوجيهات السياقية المرتبطة بشاشات النظام."
+        actions={
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>مقالة عامة</span>
           </button>
-        </div>
-      )}
-
-      {/* Articles Table */}
-      <OdooListView<HelpListItem>
-        columns={columns}
-        data={articles.map((a) => ({ ...a, id: String(a.id) }))}
-        sortBy={sortBy}
-        sortOrder={sortOrder}
-        onSort={(col, dir) => {
-          setSortBy(col);
-          setSortOrder(dir);
-        }}
-        emptyMessage="لا توجد مقالات مساعدة مسجلة."
+        }
       />
+
+      <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
+
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="بحث في مقالات المساعدة أو الشاشة…"
+          quickFilters={[
+            { id: 'ALL', label: 'الكل' },
+            { id: 'GENERAL', label: 'مقالات عامة' },
+            { id: 'SCREEN', label: 'مرتبطة بشاشة' },
+          ]}
+          activeQuickFilter={typeFilter}
+          onQuickFilterChange={(id) => setTypeFilter(id as 'ALL' | 'GENERAL' | 'SCREEN')}
+        />
+
+        <ListPage.Table
+          columns={columns}
+          items={pagedArticles}
+          getRowKey={(item) => item.id}
+          loading={loading}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSort={(col, dir) => {
+            setSortBy(col);
+            setSortOrder(dir);
+          }}
+          emptyMessage="لا توجد مقالات مساعدة مسجلة."
+        />
+
+        {!loading && articles.length > PAGE_SIZE && (
+          <ListPage.Pagination
+            page={page}
+            limit={PAGE_SIZE}
+            total={articles.length}
+            onPageChange={setPage}
+          />
+        )}
+      </ListPage.Card>
 
       {/* Edit/Create Article Modal */}
       {draft && (
@@ -307,6 +344,21 @@ export default function AdminHelpPage() {
                 </div>
 
                 <div>
+                  <label htmlFor="help-support-url" className="block text-xs font-semibold text-foreground mb-1">
+                    رابط الفيديو أو الدعم (اختياري)
+                  </label>
+                  <input
+                    id="help-support-url"
+                    type="url"
+                    dir="ltr"
+                    value={draft.supportUrl ?? ''}
+                    onChange={(e) => setDraft({ ...draft, supportUrl: e.target.value || null })}
+                    placeholder="https://youtube.com/... أو /files/guide.pdf"
+                    className="block w-full rounded-md border border-input bg-background p-2 text-xs font-mono shadow-xs focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-xs font-semibold text-foreground mb-1">
                     المحتوى بتنسيق Markdown
                   </label>
@@ -358,6 +410,6 @@ export default function AdminHelpPage() {
         confirmLabel="تأكيد الحذف"
         onConfirm={handleRemove}
       />
-    </div>
+    </ListPage>
   );
 }

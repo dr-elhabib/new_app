@@ -16,6 +16,7 @@ export function toHelpArticleView(r: HelpArticleRow): HelpArticleView {
     keywords: r.keywords,
     screenKey: r.screenKey,
     bodyMd: r.bodyMd,
+    supportUrl: r.supportUrl ?? null,
     updatedAt: r.updatedAt.toISOString(),
   };
 }

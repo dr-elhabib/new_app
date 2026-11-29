@@ -7,6 +7,15 @@ export const helpArticleInputSchema = z.object({
   bodyMd: z.string().trim().min(1).max(20000),
   category: z.string().trim().min(1).max(40),
   keywords: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+  supportUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => !v || v.startsWith('/') || /^https?:\/\//i.test(v), {
+      message: 'يجب أن يبدأ الرابط بـ https:// أو http:// أو /',
+    })
+    .nullable()
+    .optional(),
 });
 export type HelpArticleInput = z.infer<typeof helpArticleInputSchema>;
 
@@ -18,6 +27,7 @@ export interface HelpArticleView {
   bodyMd: string;
   category: string;
   keywords: string[];
+  supportUrl?: string | null;
   updatedAt: string;
 }
 

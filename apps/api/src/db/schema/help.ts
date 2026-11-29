@@ -13,6 +13,7 @@ export const helpArticles = pgTable(
     bodyMd: text('body_md').notNull(),
     category: varchar('category', { length: 40 }).notNull(),
     keywords: text('keywords').array().notNull().default(sql`'{}'::text[]`),
+    supportUrl: varchar('support_url', { length: 500 }),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('help_articles_category_idx').on(t.category)],

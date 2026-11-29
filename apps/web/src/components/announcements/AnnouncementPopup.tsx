@@ -2,7 +2,6 @@
 
 import { AnnouncementKind, type AnnouncementView } from '@oriachad/shared';
 import { ArrowLeft, Bug, Check, ExternalLink, Megaphone, Rocket, Sparkles } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Markdown } from '@/components/help/Markdown';
@@ -45,6 +44,16 @@ export function AnnouncementCardContent({
 }) {
   const kindMeta = ANNOUNCEMENT_KIND_META[announcement.kind];
   const isExternal = Boolean(announcement.ctaHref && /^https?:\/\//i.test(announcement.ctaHref));
+  const [imgError, setImgError] = useState(false);
+  const validImageUrl =
+    announcement.imageUrl &&
+    (announcement.imageUrl.startsWith('/') || /^https?:\/\//i.test(announcement.imageUrl))
+      ? announcement.imageUrl
+      : null;
+
+  useEffect(() => {
+    setImgError(false);
+  }, [announcement.imageUrl]);
 
   return (
     <div dir="rtl" className="flex flex-col max-h-[85vh] bg-card">
@@ -80,16 +89,20 @@ export function AnnouncementCardContent({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
-        {announcement.imageUrl && (
+        {validImageUrl && !imgError && (
           <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 shadow-xs">
-            <Image
-              src={announcement.imageUrl}
+            <img
+              src={validImageUrl}
               alt={announcement.titleAr}
-              width={640}
-              height={224}
-              unoptimized
+              referrerPolicy="no-referrer"
+              onError={() => setImgError(true)}
               className="w-full max-h-56 object-cover"
             />
+          </div>
+        )}
+        {validImageUrl && imgError && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-800">
+            تعذّر تحميل الصورة — تأكد من أن الرابط مباشر ومتاح للعرض.
           </div>
         )}
 

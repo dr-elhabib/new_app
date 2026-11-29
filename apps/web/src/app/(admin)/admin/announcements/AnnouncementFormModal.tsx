@@ -164,8 +164,8 @@ export function AnnouncementFormModal({
         if (!nextOpen) onClose();
       }}
     >
-      <DialogContent side="center" className="max-w-5xl w-[95vw] p-0 overflow-hidden rounded-2xl shadow-2xl border-border/80">
-        <div dir="rtl" className="flex flex-col max-h-[90vh]">
+      <DialogContent side="center" className="max-w-7xl w-[96vw] h-[92vh] max-h-[92vh] p-0 overflow-hidden rounded-2xl shadow-2xl border-border/80">
+        <div dir="rtl" className="flex flex-col h-full">
           <div className="px-6 py-4 border-b border-border/80 bg-muted/25 flex flex-wrap items-center justify-between gap-3 pe-12 shrink-0">
             <div>
               <DialogTitle className="text-base font-bold text-foreground">

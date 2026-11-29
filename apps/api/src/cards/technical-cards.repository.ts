@@ -555,6 +555,8 @@ export class TechnicalCardsRepository {
             titleAr: officialTexts.titleAr,
             date: officialTexts.date,
             categoryId: officialTexts.categoryId,
+            fileUrl: officialTexts.fileUrl,
+            descriptionHtml: officialTexts.descriptionHtml,
             archivedAt: officialTexts.archivedAt,
           })
           .from(technicalCardOfficialTexts)
@@ -657,6 +659,8 @@ export class TechnicalCardsRepository {
         titleAr: ot.titleAr,
         date: ot.date,
         categoryId: ot.categoryId,
+        fileUrl: ot.fileUrl,
+        descriptionHtml: ot.descriptionHtml,
         archivedAt: ot.archivedAt ? ot.archivedAt.toISOString() : null,
       })),
     };

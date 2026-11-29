@@ -314,6 +314,8 @@ export class CardLookupsService {
         titleAr: input.titleAr,
         date: input.date,
         categoryId: input.categoryId,
+        fileUrl: input.fileUrl ?? null,
+        descriptionHtml: input.descriptionHtml ?? null,
       });
       return { id: row.id, result: row };
     });
@@ -328,6 +330,8 @@ export class CardLookupsService {
         ...(input.titleAr !== undefined ? { titleAr: input.titleAr } : {}),
         ...(input.date !== undefined ? { date: input.date } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
+        ...(input.fileUrl !== undefined ? { fileUrl: input.fileUrl } : {}),
+        ...(input.descriptionHtml !== undefined ? { descriptionHtml: input.descriptionHtml } : {}),
         updatedAt: new Date(),
       });
       return { id, result: row };

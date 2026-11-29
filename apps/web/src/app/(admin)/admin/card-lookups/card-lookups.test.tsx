@@ -38,7 +38,16 @@ const mockHumanTools = [
   { id: 1, firstName: 'علي', lastName: 'محمد', address: 'الجزائر العاصمة' },
 ];
 const mockOfficialTexts = [
-  { id: 1, number: '12/2024', titleAr: 'منشور التوجيه المدرسي', date: '2024-01-15', categoryId: 1, category: { id: 1, nameAr: 'مناشير وزارية' } },
+  {
+    id: 1,
+    number: '12/2024',
+    titleAr: 'منشور التوجيه المدرسي',
+    date: '2024-01-15',
+    categoryId: 1,
+    fileUrl: 'https://example.com/12-2024.pdf',
+    descriptionHtml: '<p>وصف المنشور</p>',
+    category: { id: 1, nameAr: 'مناشير وزارية' },
+  },
 ];
 const mockOfficialTextCategories = [
   { id: 1, nameAr: 'مناشير وزارية' },
@@ -157,5 +166,13 @@ describe('Admin Card Lookups Page', () => {
     const categorySelect = screen.getByLabelText('تصفية حسب الصنف');
     await user.selectOptions(categorySelect, '1');
     expect(screen.getByText('منشور التوجيه المدرسي')).toBeInTheDocument();
+
+    const fileLink = screen.getByRole('link', { name: 'فتح الملف' });
+    expect(fileLink).toHaveAttribute('href', 'https://example.com/12-2024.pdf');
+    expect(fileLink).toHaveAttribute('target', '_blank');
+
+    await user.click(screen.getByRole('button', { name: 'إضافة نص رسمي' }));
+    expect(screen.getByLabelText('رابط الملف')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'محرر نصوص' })).toBeInTheDocument();
   });
 });

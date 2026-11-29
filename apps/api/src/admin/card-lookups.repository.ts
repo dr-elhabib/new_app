@@ -356,6 +356,8 @@ export class CardLookupsRepository {
         titleAr: officialTexts.titleAr,
         date: officialTexts.date,
         categoryId: officialTexts.categoryId,
+        fileUrl: officialTexts.fileUrl,
+        descriptionHtml: officialTexts.descriptionHtml,
         archivedAt: officialTexts.archivedAt,
         categoryNameAr: officialTextCategories.nameAr,
       })
@@ -370,6 +372,8 @@ export class CardLookupsRepository {
       titleAr: r.titleAr,
       date: r.date,
       categoryId: r.categoryId,
+      fileUrl: r.fileUrl,
+      descriptionHtml: r.descriptionHtml,
       category: r.categoryNameAr
         ? { id: r.categoryId, nameAr: r.categoryNameAr, archivedAt: null }
         : undefined,
@@ -396,6 +400,8 @@ export class CardLookupsRepository {
       titleAr: created!.titleAr,
       date: created!.date,
       categoryId: created!.categoryId,
+      fileUrl: created!.fileUrl,
+      descriptionHtml: created!.descriptionHtml,
       archivedAt: null,
     };
   }
@@ -416,6 +422,8 @@ export class CardLookupsRepository {
       titleAr: updated!.titleAr,
       date: updated!.date,
       categoryId: updated!.categoryId,
+      fileUrl: updated!.fileUrl,
+      descriptionHtml: updated!.descriptionHtml,
       archivedAt: updated!.archivedAt ? updated!.archivedAt.toISOString() : null,
     };
   }

@@ -55,8 +55,26 @@ describe('card lookup schemas', () => {
     expect(() => createOfficialTextCategorySchema.parse({})).toThrow();
   });
 
-  it('officialText requires number, titleAr, date, categoryId', () => {
-    expect(createOfficialTextSchema.parse({ number: '123', titleAr: 'قرار', date: '2024-01-01', categoryId: 1 })).toBeDefined();
+  it('officialText requires number, titleAr, date, categoryId and validates optional fileUrl & descriptionHtml', () => {
+    expect(
+      createOfficialTextSchema.parse({
+        number: '123',
+        titleAr: 'قرار',
+        date: '2024-01-01',
+        categoryId: 1,
+        fileUrl: 'https://example.com/doc.pdf',
+        descriptionHtml: '<p>وصف النص الرسمي</p>',
+      }),
+    ).toBeDefined();
+    expect(() =>
+      createOfficialTextSchema.parse({
+        number: '123',
+        titleAr: 'قرار',
+        date: '2024-01-01',
+        categoryId: 1,
+        fileUrl: 'javascript:alert(1)',
+      }),
+    ).toThrow();
     expect(() => createOfficialTextSchema.parse({ number: '123' })).toThrow();
   });
 

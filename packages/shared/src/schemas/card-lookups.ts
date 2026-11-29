@@ -141,11 +141,21 @@ export interface OfficialTextCategoryDto {
 
 // ── 7. Official Texts ─────────────────────────────────────────────────
 
+const officialTextFileUrlSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((v) => !v || /^https?:\/\/.+|^\/.+/.test(v), {
+    message: 'يجب أن يبدأ رابط الملف بـ https:// أو http:// أو /',
+  });
+
 export const createOfficialTextSchema = z.object({
   number: z.string().min(1).max(50),
   titleAr: z.string().min(1).max(255),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'يجب أن يكون التاريخ بصيغة YYYY-MM-DD'),
   categoryId: z.number().int().positive(),
+  fileUrl: officialTextFileUrlSchema.nullable().optional(),
+  descriptionHtml: z.string().max(50000).nullable().optional(),
 });
 export type CreateOfficialTextInput = z.infer<typeof createOfficialTextSchema>;
 
@@ -154,6 +164,8 @@ export const updateOfficialTextSchema = z.object({
   titleAr: z.string().min(1).max(255).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'يجب أن يكون التاريخ بصيغة YYYY-MM-DD').optional(),
   categoryId: z.number().int().positive().optional(),
+  fileUrl: officialTextFileUrlSchema.nullable().optional(),
+  descriptionHtml: z.string().max(50000).nullable().optional(),
 });
 export type UpdateOfficialTextInput = z.infer<typeof updateOfficialTextSchema>;
 
@@ -163,6 +175,8 @@ export interface OfficialTextDto {
   titleAr: string;
   date: string;
   categoryId: number;
+  fileUrl?: string | null;
+  descriptionHtml?: string | null;
   category?: OfficialTextCategoryDto;
   archivedAt: string | null;
 }

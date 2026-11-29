@@ -6,6 +6,7 @@ import {
   pgTable,
   primaryKey,
   serial,
+  text,
   timestamp,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -73,6 +74,8 @@ export const officialTexts = pgTable('official_texts', {
   categoryId: integer('category_id')
     .notNull()
     .references(() => officialTextCategories.id, { onDelete: 'cascade' }),
+  fileUrl: text('file_url'),
+  descriptionHtml: text('description_html'),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
   ...timestamps,
 });

@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronsUpDown,
+  ExternalLink,
   FileText,
   Pencil,
   Plus,
@@ -40,7 +41,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { OdooEmptyState, OdooInput } from '@/components/odoo/inputs';
-import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { OdooConfirmDialog, OdooHtml } from '@/components/odoo/widgets';
 
 type LookupTab = 'categories' | 'audiences' | 'objectives' | 'human-tools' | 'official-texts' | 'sub-objectives';
 
@@ -98,6 +99,8 @@ export default function AdminCardLookupsPage() {
   const [titleAr, setTitleAr] = useState('');
   const [date, setDate] = useState('');
   const [categoryId, setCategoryId] = useState<number | ''>('');
+  const [fileUrl, setFileUrl] = useState('');
+  const [descriptionHtml, setDescriptionHtml] = useState('');
 
   // Archive State
   const [archiveTarget, setArchiveTarget] = useState<{ tab: LookupTab; id: number } | null>(null);
@@ -150,6 +153,8 @@ export default function AdminCardLookupsPage() {
     setTitleAr('');
     setDate(new Date().toISOString().split('T')[0] ?? '');
     setCategoryId(officialTextCategories[0]?.id ?? '');
+    setFileUrl('');
+    setDescriptionHtml('');
     setModalOpen(true);
   };
 
@@ -173,6 +178,8 @@ export default function AdminCardLookupsPage() {
       setTitleAr((item.titleAr as string) || '');
       setDate((item.date as string) || '');
       setCategoryId(item.categoryId ? Number(item.categoryId) : '');
+      setFileUrl((item.fileUrl as string) || '');
+      setDescriptionHtml((item.descriptionHtml as string) || '');
     }
     setModalOpen(true);
   };
@@ -199,7 +206,14 @@ export default function AdminCardLookupsPage() {
       } else if (modalTab === 'human-tools') {
         await upsert('human-tools', { firstName, lastName, address: address || null });
       } else if (modalTab === 'official-texts') {
-        await upsert('official-texts', { number, titleAr, date, categoryId: Number(categoryId) });
+        await upsert('official-texts', {
+          number,
+          titleAr,
+          date,
+          categoryId: Number(categoryId),
+          fileUrl: fileUrl.trim() || null,
+          descriptionHtml: descriptionHtml.trim() || null,
+        });
       }
 
       toast({
@@ -434,6 +448,26 @@ export default function AdminCardLookupsPage() {
           <span className="text-muted-foreground">—</span>
         );
       },
+    },
+    {
+      key: 'fileUrl',
+      label: 'الملف',
+      width: '120px',
+      render: (ot) =>
+        ot.fileUrl ? (
+          <a
+            href={ot.fileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-primary hover:bg-muted transition-colors"
+          >
+            <ExternalLink className="size-3" aria-hidden="true" />
+            <span>فتح الملف</span>
+          </a>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
     {
       key: 'actions',
@@ -1082,7 +1116,9 @@ export default function AdminCardLookupsPage() {
 
       {/* Create / Edit Modal Dialog */}
       <Dialog open={modalOpen} onOpenChange={(open) => !saving && setModalOpen(open)}>
-        <DialogContent className="max-w-lg p-0 overflow-hidden gap-0">
+        <DialogContent
+          className={`${modalTab === 'official-texts' ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] overflow-y-auto p-0 gap-0`}
+        >
           {(() => {
             const modalMeta: Record<
               Exclude<LookupTab, 'sub-objectives'>,
@@ -1329,6 +1365,29 @@ export default function AdminCardLookupsPage() {
                           </select>
                         </div>
                       )}
+                      <div className="space-y-1.5">
+                        <label htmlFor="ot-file-url" className="text-xs font-semibold text-foreground block">
+                          رابط الملف
+                        </label>
+                        <OdooInput
+                          id="ot-file-url"
+                          type="url"
+                          dir="ltr"
+                          placeholder="https://example.com/official-text.pdf"
+                          value={fileUrl}
+                          onChange={(e) => setFileUrl(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <span className="text-xs font-semibold text-foreground block">
+                          الوصف
+                        </span>
+                        <OdooHtml
+                          value={descriptionHtml}
+                          onChange={setDescriptionHtml}
+                          placeholder="أدخل وصفاً تفصيلياً للنص الرسمي..."
+                        />
+                      </div>
                     </>
                   )}
 

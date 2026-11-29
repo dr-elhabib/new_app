@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StudentCardPage from './student/page';
@@ -96,6 +97,22 @@ const mockDataset: AnalysisCardDataset = {
     label: 'المؤسسة',
     parts: [
       {
+        key: 'CASEWORK_SUMMARY',
+        titleAr: 'حوصلة المقابلات والمتابعات',
+        order: 0,
+        data: {
+          interviewsTotal: 12,
+          interviewsDone: 8,
+          interviewsScheduled: 3,
+          interviewsInProgress: 1,
+          interviewsCancelled: 0,
+          followUpsTotal: 5,
+          followUpsOpen: 3,
+          followUpsResolved: 2,
+          followUpsReferred: 0,
+        },
+      },
+      {
         key: 'GRADES',
         titleAr: 'النتائج المدرسية',
         order: 1,
@@ -156,7 +173,8 @@ describe('Analysis card pages', () => {
     expect(await screen.findByRole('heading', { name: /لا توجد شعب مسجلة/i })).toBeInTheDocument();
   });
 
-  it('establishment page renders establishment card parts', async () => {
+  it('establishment page renders establishment card parts and allows collapsing parts', async () => {
+    const user = userEvent.setup();
     const { apiFetch } = await import('@/lib/api');
     vi.mocked(apiFetch).mockResolvedValueOnce({
       computedAt: mockDataset.computedAt,
@@ -166,7 +184,16 @@ describe('Analysis card pages', () => {
     render(<EstablishmentCardPage />);
 
     expect(await screen.findByText('المؤسسة')).toBeInTheDocument();
+    expect(screen.getByText('حوصلة المقابلات والمتابعات')).toBeInTheDocument();
+    expect(screen.getByText('منجزة: 8')).toBeInTheDocument();
+    expect(screen.getByText('مفتوحة: 3')).toBeInTheDocument();
     expect(screen.getByText('13')).toBeInTheDocument();
     expect(screen.getByText('300')).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole('button', { name: /حوصلة المقابلات والمتابعات/ });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('منجزة: 8')).not.toBeInTheDocument();
   });
 });

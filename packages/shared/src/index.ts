@@ -36,6 +36,7 @@ export * from './domain/programs';
 export * from './domain/conditions';
 export * from './domain/past-schooling/calculate';
 export * from './domain/past-schooling/readiness';
+export * from './domain/analysis-cards/casework-summary-part';
 export * from './domain/analysis-cards/grades-part';
 export * from './domain/analysis-cards/past-schooling-part';
 export * from './domain/analysis-cards/calculate';

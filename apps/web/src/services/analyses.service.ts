@@ -1,4 +1,5 @@
 import type {
+  AnalysisCardDataset,
   CardSnapshotResponse,
   GroupView,
   InterviewView,
@@ -11,6 +12,9 @@ import { apiFetch } from '@/lib/api';
 export const analysesService = {
   /** The last computed analysis-card snapshot for the selected year. */
   cards: () => apiFetch<CardSnapshotResponse>('/analyses/cards'),
+
+  /** Live interviews & follow-ups summary when no full analysis snapshot exists yet. */
+  caseworkSummary: () => apiFetch<AnalysisCardDataset>('/analyses/cards/casework-summary'),
 
   /** Recompute and store the analysis cards; returns the new snapshot. */
   computeCards: () => apiFetch<CardSnapshotResponse>('/analyses/cards/compute', { method: 'POST' }),

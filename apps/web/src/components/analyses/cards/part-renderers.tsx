@@ -2,6 +2,7 @@ import React from 'react';
 import type {
   AggregatedGradesData,
   CardPart,
+  CaseworkSummaryPartData,
   PastSchoolingPartData,
   StudentGradesData,
   SubjectGradesData,
@@ -121,8 +122,58 @@ export function renderPastSchoolingPart(data: unknown): React.ReactNode {
   );
 }
 
+/** Renders the CASEWORK_SUMMARY card part (interviews and follow-ups summary). */
+export function renderCaseworkSummaryPart(data: unknown): React.ReactNode {
+  if (!data || typeof data !== 'object') return null;
+  const s = data as CaseworkSummaryPartData;
+
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-foreground">المقابلات الإرشادية</span>
+          <StatTile label="الإجمالي" value={s.interviewsTotal} accent className="min-w-[84px] py-1.5 px-3" />
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700 tabular-nums">
+            منجزة: {s.interviewsDone}
+          </span>
+          <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-medium text-sky-700 tabular-nums">
+            جارية: {s.interviewsInProgress}
+          </span>
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-700 tabular-nums">
+            مبرمجة: {s.interviewsScheduled}
+          </span>
+          <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-medium text-slate-600 tabular-nums">
+            ملغاة: {s.interviewsCancelled}
+          </span>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-foreground">حالات المتابعة</span>
+          <StatTile label="الإجمالي" value={s.followUpsTotal} accent className="min-w-[84px] py-1.5 px-3" />
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-medium text-sky-700 tabular-nums">
+            مفتوحة: {s.followUpsOpen}
+          </span>
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700 tabular-nums">
+            محلولة: {s.followUpsResolved}
+          </span>
+          <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 font-medium text-violet-700 tabular-nums">
+            محوّلة: {s.followUpsReferred}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Registry mapping part key to renderer function. */
 export const CARD_PART_RENDERERS: Record<string, (data: unknown) => React.ReactNode> = {
+  CASEWORK_SUMMARY: renderCaseworkSummaryPart,
   GRADES: renderGradesPart,
   PAST_SCHOOLING: renderPastSchoolingPart,
 };

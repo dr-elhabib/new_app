@@ -89,6 +89,20 @@ export interface SubjectGradesData {
   }>;
 }
 
+// ---- Part data: CASEWORK_SUMMARY ----
+
+export interface CaseworkSummaryPartData {
+  interviewsTotal: number;
+  interviewsDone: number;
+  interviewsScheduled: number;
+  interviewsInProgress: number;
+  interviewsCancelled: number;
+  followUpsTotal: number;
+  followUpsOpen: number;
+  followUpsResolved: number;
+  followUpsReferred: number;
+}
+
 // ---- Part data: PAST_SCHOOLING ----
 
 export interface PastSchoolingPartData {
@@ -116,6 +130,16 @@ export interface CardComputeInput {
     marksByTerm: Record<'T1' | 'T2' | 'T3', Record<string, number | null>>;
   }>;
   findings: Finding[];
+  interviews?: Array<{
+    id: number;
+    status: 'SCHEDULED' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';
+    studentIds: number[];
+  }>;
+  followUps?: Array<{
+    id: number;
+    status: 'OPEN' | 'RESOLVED' | 'REFERRED';
+    studentIds: number[];
+  }>;
 }
 
 export interface PartsByEntity {

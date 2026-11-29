@@ -17,14 +17,27 @@ export interface CardPageShellProps {
 export function CardPageShell({ title, scope, renderContent }: CardPageShellProps) {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<CardSnapshotResponse | null>(null);
+  const [summaryOnlyDataset, setSummaryOnlyDataset] = useState<AnalysisCardDataset | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = () => {
     setLoading(true);
     analysesService
       .cards()
-      .then((res) => {
+      .then(async (res) => {
         setData(res);
+        if (!res.dataset) {
+          try {
+            const summary = await analysesService.caseworkSummary();
+            if (summary && typeof summary === 'object' && 'establishment' in summary) {
+              setSummaryOnlyDataset(summary);
+            }
+          } catch {
+            // Keep fallback empty state if summary endpoint is unavailable
+          }
+        } else {
+          setSummaryOnlyDataset(null);
+        }
         setLoading(false);
       })
       .catch((err) => {
@@ -52,8 +65,9 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
   };
 
   const hasData = Boolean(data && data.computedAt && data.dataset);
+  const activeDataset = data?.dataset ?? summaryOnlyDataset;
   const specialtiesEmpty =
-    scope === 'specialties' && hasData && Object.keys(data!.dataset!.specialties).length === 0;
+    scope === 'specialties' && Boolean(activeDataset) && Object.keys(activeDataset!.specialties).length === 0;
 
   return (
     <div className="space-y-5">
@@ -79,7 +93,7 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
         <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-center text-destructive">
           {error}
         </div>
-      ) : !hasData ? (
+      ) : !activeDataset ? (
         <div className="mx-auto my-8 max-w-xl space-y-4 rounded-xl border border-border bg-card p-8 text-center shadow-sm sm:p-12">
           <div className="text-4xl">📊</div>
           <h2 className="font-display text-lg font-bold text-foreground">
@@ -106,7 +120,7 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
           </p>
         </div>
       ) : (
-        <div className="space-y-6">{renderContent(data!.dataset!)}</div>
+        <div className="space-y-6">{renderContent(activeDataset)}</div>
       )}
     </div>
   );

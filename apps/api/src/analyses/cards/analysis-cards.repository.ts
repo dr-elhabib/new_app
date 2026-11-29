@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type CardSnapshotResponse } from '@oriachad/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
@@ -8,7 +8,11 @@ import {
   analysisCardSnapshots,
   classes,
   enrollments,
+  followUps,
   grades,
+  guidanceGroupMembers,
+  interviewAttendance,
+  interviews,
   levels,
   streams,
   students,
@@ -118,5 +122,72 @@ export class AnalysisCardsRepository {
       executor.select({ id: levels.id, code: levels.code, nameAr: levels.nameAr }).from(levels),
       executor.select({ id: streams.id, code: streams.code, nameAr: streams.nameAr }).from(streams),
     ]);
+  }
+
+  async listCaseworkForYear(executor: Executor = this.db, scope: OwnerScope) {
+    const [interviewRows, followUpRows] = await Promise.all([
+      executor
+        .select({
+          id: interviews.id,
+          status: interviews.status,
+          studentId: interviews.studentId,
+          groupId: interviews.groupId,
+        })
+        .from(interviews)
+        .where(
+          and(
+            eq(interviews.adviserId, scope.adviserId),
+            eq(interviews.schoolYearId, scope.yearId),
+            isNull(interviews.archivedAt),
+          ),
+        ),
+      executor
+        .select({
+          id: followUps.id,
+          status: followUps.status,
+          studentId: followUps.studentId,
+          groupId: followUps.groupId,
+        })
+        .from(followUps)
+        .where(
+          and(
+            eq(followUps.adviserId, scope.adviserId),
+            eq(followUps.schoolYearId, scope.yearId),
+            isNull(followUps.archivedAt),
+          ),
+        ),
+    ]);
+
+    const interviewIds = interviewRows.map((r) => r.id);
+    const groupIds = [
+      ...new Set(
+        [...interviewRows, ...followUpRows]
+          .map((r) => r.groupId)
+          .filter((id): id is number => id !== null),
+      ),
+    ];
+
+    const [attendanceRows, groupMemberRows] = await Promise.all([
+      interviewIds.length > 0
+        ? executor
+            .select({
+              interviewId: interviewAttendance.interviewId,
+              studentId: interviewAttendance.studentId,
+            })
+            .from(interviewAttendance)
+            .where(inArray(interviewAttendance.interviewId, interviewIds))
+        : Promise.resolve([]),
+      groupIds.length > 0
+        ? executor
+            .select({
+              groupId: guidanceGroupMembers.groupId,
+              studentId: guidanceGroupMembers.studentId,
+            })
+            .from(guidanceGroupMembers)
+            .where(inArray(guidanceGroupMembers.groupId, groupIds))
+        : Promise.resolve([]),
+    ]);
+
+    return { interviewRows, followUpRows, attendanceRows, groupMemberRows };
   }
 }

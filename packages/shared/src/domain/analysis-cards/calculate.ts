@@ -7,10 +7,15 @@ import type {
   EntityCard,
   PartsByEntity,
 } from '../../schemas/analysis-cards';
+import { caseworkSummaryPart } from './casework-summary-part';
 import { gradesPart } from './grades-part';
 import { pastSchoolingPart } from './past-schooling-part';
 
-export const CARD_PART_PRODUCERS: CardPartProducer[] = [gradesPart, pastSchoolingPart];
+export const CARD_PART_PRODUCERS: CardPartProducer[] = [
+  caseworkSummaryPart,
+  gradesPart,
+  pastSchoolingPart,
+];
 
 const ESTABLISHMENT_LABEL = 'المؤسسة';
 

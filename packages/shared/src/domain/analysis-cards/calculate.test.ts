@@ -67,37 +67,41 @@ describe('calculateAnalysisCards', () => {
   const ds = calculateAnalysisCards(input, NOW);
 
   it('registers producers in order', () => {
-    expect(CARD_PART_PRODUCERS.map((p) => p.key)).toEqual(['GRADES', 'PAST_SCHOOLING']);
+    expect(CARD_PART_PRODUCERS.map((p) => p.key)).toEqual([
+      'CASEWORK_SUMMARY',
+      'GRADES',
+      'PAST_SCHOOLING',
+    ]);
   });
 
   it('sets computedAt to the passed-in now', () => {
     expect(ds.computedAt).toBe(NOW);
   });
 
-  it('merges both parts on a class, sorted by order', () => {
-    expect(keys(ds.classes[7])).toEqual(['GRADES', 'PAST_SCHOOLING']);
+  it('merges all parts on a class, sorted by order', () => {
+    expect(keys(ds.classes[7])).toEqual(['CASEWORK_SUMMARY', 'GRADES', 'PAST_SCHOOLING']);
     expect(ds.classes[7]?.label).toBe('1 علوم 1');
-    expect(keys(ds.classes[8])).toEqual(['GRADES']);
+    expect(keys(ds.classes[8])).toEqual(['CASEWORK_SUMMARY', 'GRADES']);
   });
 
-  it('subject cards have only GRADES and use subjectNamesAr labels', () => {
-    expect(keys(ds.subjects.MATH)).toEqual(['GRADES']);
+  it('subject cards have CASEWORK_SUMMARY and GRADES and use subjectNamesAr labels', () => {
+    expect(keys(ds.subjects.MATH)).toEqual(['CASEWORK_SUMMARY', 'GRADES']);
     expect(ds.subjects.MATH?.label).toBe('الرياضيات');
   });
 
   it('keys levels and specialties by id with labels from classes', () => {
     expect(Object.keys(ds.levels)).toEqual(['10']);
     expect(ds.levels[10]?.label).toBe('الأولى ثانوي');
-    expect(keys(ds.levels[10])).toEqual(['GRADES', 'PAST_SCHOOLING']);
+    expect(keys(ds.levels[10])).toEqual(['CASEWORK_SUMMARY', 'GRADES', 'PAST_SCHOOLING']);
     expect(Object.keys(ds.specialties)).toEqual(['5']);
     expect(ds.specialties[5]?.label).toBe('علوم');
-    expect(keys(ds.specialties[5])).toEqual(['GRADES', 'PAST_SCHOOLING']);
+    expect(keys(ds.specialties[5])).toEqual(['CASEWORK_SUMMARY', 'GRADES', 'PAST_SCHOOLING']);
   });
 
   it('labels students by nameAr and establishment by constant', () => {
     expect(ds.students[1]?.label).toBe('أحمد');
-    expect(keys(ds.students[1])).toEqual(['GRADES', 'PAST_SCHOOLING']);
-    expect(keys(ds.students[2])).toEqual(['GRADES']);
+    expect(keys(ds.students[1])).toEqual(['CASEWORK_SUMMARY', 'GRADES', 'PAST_SCHOOLING']);
+    expect(keys(ds.students[2])).toEqual(['CASEWORK_SUMMARY', 'GRADES']);
     expect(ds.establishment.label).toBe('المؤسسة');
     expect(ds.establishment.parts.length).toBeGreaterThan(0);
   });

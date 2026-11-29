@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
-import type { CardSnapshotResponse } from '@oriachad/shared';
+import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../../access/decorators';
 import type { OwnerScope } from '../../access/scope';
 import { AnalysisCardsService } from './analysis-cards.service';
@@ -20,5 +20,11 @@ export class AnalysisCardsController {
   @AllowPreviousYear()
   get(@Scope() scope: OwnerScope): Promise<CardSnapshotResponse> {
     return this.cards.get(scope);
+  }
+
+  @Get('casework-summary')
+  @AllowPreviousYear()
+  caseworkSummary(@Scope() scope: OwnerScope): Promise<AnalysisCardDataset> {
+    return this.cards.caseworkSummary(scope);
   }
 }

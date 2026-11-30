@@ -1,12 +1,14 @@
 'use client';
 
 import {
-  DEV_TODO_STATUSES,
   type DevTodoCreateRequest,
   type DevTodoDetailView,
   type DevTodoListQueryInput,
   type DevTodoSpawnBugRequest,
   type DevTodoStatus,
+  type DevTodoStatusCreateRequest,
+  type DevTodoStatusUpdateRequest,
+  type DevTodoStatusView,
   type DevTodoSummaryView,
   type DevTodoTransitionInput,
   type DevTodoUpdateInput,
@@ -20,6 +22,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { DEFAULT_DEV_TODO_STATUSES } from '@/app/(admin)/admin/dev-todos/_components/dev-todo-stages';
 import { devTodosService } from '@/services/dev-todos.service';
 
 const FALLBACK_ERROR_MESSAGE = 'تعذر تحميل بيانات التطوير';
@@ -39,6 +42,7 @@ export interface DevTodosContextValue {
   items: DevTodoSummaryView[];
   total: number;
   countsByStatus: Record<DevTodoStatus, number>;
+  statuses: DevTodoStatusView[];
   loading: boolean;
   error: string | null;
   loadError: string | null;
@@ -46,6 +50,10 @@ export interface DevTodosContextValue {
   setFilters: (filters: Partial<DevTodoListQueryInput>) => void;
   loadList: (overrideFilters?: Partial<DevTodoListQueryInput>) => Promise<void>;
   loadBoard: (overrideFilters?: Partial<DevTodoListQueryInput>) => Promise<void>;
+  refreshStatuses: () => Promise<void>;
+  createStatus: (input: DevTodoStatusCreateRequest) => Promise<DevTodoStatusView>;
+  updateStatus: (id: number, input: DevTodoStatusUpdateRequest) => Promise<DevTodoStatusView>;
+  deleteStatus: (id: number) => Promise<void>;
   createTodo: (input: DevTodoCreateRequest) => Promise<DevTodoDetailView>;
   updateTodo: (id: number, input: DevTodoUpdateInput) => Promise<DevTodoDetailView>;
   transitionTodo: (id: number, input: DevTodoTransitionInput) => Promise<DevTodoDetailView>;
@@ -61,6 +69,7 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
   const [total, setTotal] = useState(0);
   const [countsByStatus, setCountsByStatus] =
     useState<Record<DevTodoStatus, number>>(EMPTY_COUNTS_BY_STATUS);
+  const [statuses, setStatuses] = useState<DevTodoStatusView[]>(DEFAULT_DEV_TODO_STATUSES);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -69,6 +78,7 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
   const modeRef = useRef<ViewMode>('list');
   const filtersRef = useRef<Partial<DevTodoListQueryInput>>({});
   const requestSeqRef = useRef(0);
+  const statusesRef = useRef<DevTodoStatusView[]>(DEFAULT_DEV_TODO_STATUSES);
 
   const setFilters = useCallback((nextFilters: Partial<DevTodoListQueryInput>) => {
     filtersRef.current = nextFilters;
@@ -92,6 +102,10 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       setItems(res.items);
       setTotal(res.total);
       setCountsByStatus(res.countsByStatus ?? EMPTY_COUNTS_BY_STATUS);
+      if (Array.isArray(res.statuses) && res.statuses.length > 0) {
+        statusesRef.current = res.statuses;
+        setStatuses(res.statuses);
+      }
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
       const message = err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE;
@@ -116,11 +130,24 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
     setError(null);
     setLoadError(null);
     try {
+      // Fetch statuses first (or fall back to defaults if mock doesn't implement /statuses)
+      let activeStatuses = statusesRef.current;
+      try {
+        const fetched = await devTodosService.listStatuses();
+        if (Array.isArray(fetched) && fetched.length > 0) {
+          activeStatuses = fetched;
+          statusesRef.current = fetched;
+          if (seq === requestSeqRef.current) setStatuses(fetched);
+        }
+      } catch {
+        // Keep current/default statuses if endpoint is mocked or unavailable
+      }
+
       const responses = await Promise.all(
-        DEV_TODO_STATUSES.map((status) =>
+        activeStatuses.map((s) =>
           devTodosService.list({
             ...activeFilters,
-            status,
+            status: s.key,
             limit: BOARD_STATUS_LIMIT,
           }),
         ),
@@ -137,6 +164,11 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       setItems(Array.from(deduplicated.values()));
       setTotal(responses.reduce((sum, response) => sum + response.total, 0));
       setCountsByStatus(responses[0]?.countsByStatus ?? EMPTY_COUNTS_BY_STATUS);
+      const firstWithStatuses = responses.find((r) => Array.isArray(r.statuses) && r.statuses.length > 0);
+      if (firstWithStatuses?.statuses) {
+        statusesRef.current = firstWithStatuses.statuses;
+        setStatuses(firstWithStatuses.statuses);
+      }
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
       const message = err instanceof Error ? err.message : FALLBACK_ERROR_MESSAGE;
@@ -199,11 +231,44 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
     [runMutation],
   );
 
+  const refreshStatuses = useCallback(async () => {
+    const next = await devTodosService.listStatuses();
+    statusesRef.current = next;
+    setStatuses(next);
+  }, []);
+
+  const createStatus = useCallback(
+    async (input: DevTodoStatusCreateRequest) => {
+      const created = await devTodosService.createStatus(input);
+      await refreshStatuses();
+      return created;
+    },
+    [refreshStatuses],
+  );
+
+  const updateStatus = useCallback(
+    async (id: number, input: DevTodoStatusUpdateRequest) => {
+      const updated = await devTodosService.updateStatus(id, input);
+      await refreshStatuses();
+      return updated;
+    },
+    [refreshStatuses],
+  );
+
+  const deleteStatus = useCallback(
+    async (id: number) => {
+      await devTodosService.deleteStatus(id);
+      await refreshStatuses();
+    },
+    [refreshStatuses],
+  );
+
   const value = useMemo<DevTodosContextValue>(
     () => ({
       items,
       total,
       countsByStatus,
+      statuses,
       loading,
       error,
       loadError,
@@ -211,6 +276,10 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       setFilters,
       loadList,
       loadBoard,
+      refreshStatuses,
+      createStatus,
+      updateStatus,
+      deleteStatus,
       createTodo,
       updateTodo,
       transitionTodo,
@@ -221,6 +290,7 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       items,
       total,
       countsByStatus,
+      statuses,
       loading,
       error,
       loadError,
@@ -228,6 +298,10 @@ export function DevTodosProvider({ children }: { children: ReactNode }) {
       setFilters,
       loadList,
       loadBoard,
+      refreshStatuses,
+      createStatus,
+      updateStatus,
+      deleteStatus,
       createTodo,
       updateTodo,
       transitionTodo,

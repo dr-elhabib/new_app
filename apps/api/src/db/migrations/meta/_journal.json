@@ -421,6 +421,13 @@
       "when": 1795995132765,
       "tag": "0059_fat_sandman",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795996559615,
+      "tag": "0060_thin_kylun",
+      "breakpoints": true
     }
   ]
 }

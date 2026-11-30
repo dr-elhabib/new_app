@@ -1,5 +1,6 @@
 import {
   type AnyPgColumn,
+  boolean,
   index,
   integer,
   pgTable,
@@ -12,11 +13,28 @@ import type {
   DevTodoEventType,
   DevTodoPriority,
   DevTodoStatus,
+  DevTodoStatusColor,
   DevTodoType,
 } from '@oriachad/shared';
 import { timestamps } from './columns';
 import { users } from './core';
 import { files } from './files';
+
+/** Admin-customizable workflow statuses for dev-todos. */
+export const devTodoStatuses = pgTable(
+  'dev_todo_statuses',
+  {
+    id: serial('id').primaryKey(),
+    key: varchar('key', { length: 40 }).notNull().unique(),
+    labelAr: varchar('label_ar', { length: 80 }).notNull(),
+    color: varchar('color', { length: 20 }).$type<DevTodoStatusColor>().notNull().default('slate'),
+    position: integer('position').notNull().default(0),
+    isInitial: boolean('is_initial').notNull().default(false),
+    isTerminal: boolean('is_terminal').notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('dev_todo_statuses_position_idx').on(t.position)],
+);
 
 /** Development cycle items (features and bugs) tracked by admins. */
 export const devTodos = pgTable(
@@ -26,7 +44,7 @@ export const devTodos = pgTable(
     title: varchar('title', { length: 200 }).notNull(),
     description: text('description'),
     type: varchar('type', { length: 20 }).$type<DevTodoType>().notNull(),
-    status: varchar('status', { length: 20 }).$type<DevTodoStatus>().notNull(),
+    status: varchar('status', { length: 40 }).$type<DevTodoStatus>().notNull(),
     priority: varchar('priority', { length: 20 })
       .$type<DevTodoPriority>()
       .notNull()
@@ -57,8 +75,8 @@ export const devTodoEvents = pgTable(
       .notNull()
       .references(() => devTodos.id, { onDelete: 'cascade' }),
     eventType: varchar('event_type', { length: 30 }).$type<DevTodoEventType>().notNull(),
-    fromStatus: varchar('from_status', { length: 20 }).$type<DevTodoStatus>(),
-    toStatus: varchar('to_status', { length: 20 }).$type<DevTodoStatus>(),
+    fromStatus: varchar('from_status', { length: 40 }).$type<DevTodoStatus>(),
+    toStatus: varchar('to_status', { length: 40 }).$type<DevTodoStatus>(),
     relatedTodoId: integer('related_todo_id').references(() => devTodos.id, {
       onDelete: 'set null',
     }),

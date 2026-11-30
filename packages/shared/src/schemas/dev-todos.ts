@@ -10,7 +10,29 @@ export const DEV_TODO_STATUSES = [
   'development',
   'published',
 ] as const;
-export type DevTodoStatus = (typeof DEV_TODO_STATUSES)[number];
+export type DevTodoStatus = string;
+
+export const DEV_TODO_STATUS_COLORS = [
+  'slate',
+  'amber',
+  'sky',
+  'indigo',
+  'emerald',
+  'rose',
+  'violet',
+  'orange',
+] as const;
+export type DevTodoStatusColor = (typeof DEV_TODO_STATUS_COLORS)[number];
+
+export interface DevTodoStatusView {
+  id: number;
+  key: string;
+  labelAr: string;
+  color: DevTodoStatusColor;
+  position: number;
+  isInitial: boolean;
+  isTerminal: boolean;
+}
 
 export const DEV_TODO_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 export type DevTodoPriority = (typeof DEV_TODO_PRIORITIES)[number];
@@ -24,8 +46,8 @@ export const DEV_TODO_EVENT_TYPES = [
 ] as const;
 export type DevTodoEventType = (typeof DEV_TODO_EVENT_TYPES)[number];
 
-/** Legal stage transitions for the admin development cycle tracker. */
-export const DEV_TODO_TRANSITIONS: Record<DevTodoStatus, readonly DevTodoStatus[]> = {
+/** Default stage transitions (used as fallback when custom statuses are not loaded). */
+export const DEV_TODO_TRANSITIONS: Record<string, readonly string[]> = {
   draft: ['reported'],
   reported: ['processing', 'draft'],
   processing: ['development', 'reported'],
@@ -35,12 +57,39 @@ export const DEV_TODO_TRANSITIONS: Record<DevTodoStatus, readonly DevTodoStatus[
 
 /** Returns true when transitioning a dev-todo from `from` to `to` is allowed. */
 export function canTransitionDevTodo(from: DevTodoStatus, to: DevTodoStatus): boolean {
-  return DEV_TODO_TRANSITIONS[from].includes(to);
+  return from !== to;
 }
 
 const devTodoTypeSchema = z.enum(DEV_TODO_TYPES);
-const devTodoStatusSchema = z.enum(DEV_TODO_STATUSES);
+const devTodoStatusSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .regex(/^[a-z0-9_-]+$/, 'يجب أن يحتوي مفتاح الحالة على أحرف إنجليزية صغيرة وأرقام فقط');
 const devTodoPrioritySchema = z.enum(DEV_TODO_PRIORITIES);
+const devTodoStatusColorSchema = z.enum(DEV_TODO_STATUS_COLORS);
+
+export const devTodoStatusCreateSchema = z.object({
+  key: devTodoStatusSchema,
+  labelAr: z.string().trim().min(1).max(80),
+  color: devTodoStatusColorSchema.default('slate'),
+  position: z.number().int().min(0).max(1000).optional(),
+  isInitial: z.boolean().default(false),
+  isTerminal: z.boolean().default(false),
+});
+export type DevTodoStatusCreateRequest = z.input<typeof devTodoStatusCreateSchema>;
+export type DevTodoStatusCreateInput = z.infer<typeof devTodoStatusCreateSchema>;
+
+export const devTodoStatusUpdateSchema = z.object({
+  labelAr: z.string().trim().min(1).max(80).optional(),
+  color: devTodoStatusColorSchema.optional(),
+  position: z.number().int().min(0).max(1000).optional(),
+  isInitial: z.boolean().optional(),
+  isTerminal: z.boolean().optional(),
+});
+export type DevTodoStatusUpdateRequest = z.input<typeof devTodoStatusUpdateSchema>;
+export type DevTodoStatusUpdateInput = z.infer<typeof devTodoStatusUpdateSchema>;
 
 const devTodoMutableFields = z.object({
   title: z.string().trim().min(3).max(200),
@@ -51,7 +100,7 @@ const devTodoMutableFields = z.object({
 
 export const devTodoCreateSchema = devTodoMutableFields.extend({
   priority: devTodoPrioritySchema.default('medium'),
-  initialStatus: z.enum(['draft', 'reported']).default('reported'),
+  initialStatus: devTodoStatusSchema.default('reported'),
 });
 export type DevTodoCreateRequest = z.input<typeof devTodoCreateSchema>;
 export type DevTodoCreateInput = z.infer<typeof devTodoCreateSchema>;
@@ -158,5 +207,6 @@ export interface DevTodoDetailView extends DevTodoSummaryView {
 export interface DevTodoListResponse {
   items: DevTodoSummaryView[];
   total: number;
-  countsByStatus: Record<DevTodoStatus, number>;
+  countsByStatus: Record<string, number>;
+  statuses?: DevTodoStatusView[];
 }

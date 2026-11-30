@@ -11,6 +11,8 @@ import {
   type DevTodoListQueryInput,
   type DevTodoPriority,
   type DevTodoStatus,
+  type DevTodoStatusColor,
+  type DevTodoStatusView,
   type DevTodoSummaryView,
   type DevTodoType,
 } from '@oriachad/shared';
@@ -21,10 +23,38 @@ import {
   devTodoAttachments,
   devTodoComments,
   devTodoEvents,
+  devTodoStatuses,
   devTodos,
   files,
   users,
 } from '../db/schema/index';
+
+const DEFAULT_DEV_TODO_STATUSES: Array<{
+  key: string;
+  labelAr: string;
+  color: DevTodoStatusColor;
+  position: number;
+  isInitial: boolean;
+  isTerminal: boolean;
+}> = [
+  { key: 'draft', labelAr: 'مسودة', color: 'slate', position: 0, isInitial: true, isTerminal: false },
+  { key: 'reported', labelAr: 'مُبلّغ عنه', color: 'amber', position: 1, isInitial: true, isTerminal: false },
+  { key: 'processing', labelAr: 'قيد المعالجة', color: 'sky', position: 2, isInitial: false, isTerminal: false },
+  { key: 'development', labelAr: 'قيد التطوير', color: 'indigo', position: 3, isInitial: false, isTerminal: false },
+  { key: 'published', labelAr: 'منشور', color: 'emerald', position: 4, isInitial: false, isTerminal: true },
+];
+
+function toStatusView(r: typeof devTodoStatuses.$inferSelect): DevTodoStatusView {
+  return {
+    id: r.id,
+    key: r.key,
+    labelAr: r.labelAr,
+    color: r.color,
+    position: r.position,
+    isInitial: r.isInitial,
+    isTerminal: r.isTerminal,
+  };
+}
 
 export type DevTodoRow = typeof devTodos.$inferSelect;
 export type DevTodoEventRow = typeof devTodoEvents.$inferSelect;
@@ -186,7 +216,8 @@ export class DevTodosAdminRepository {
   async countByStatus(
     executor: Executor,
     filters: DevTodoCountFilters,
-  ): Promise<Record<DevTodoStatus, number>> {
+    statusKeys: readonly string[] = DEV_TODO_STATUSES,
+  ): Promise<Record<string, number>> {
     const conditions = buildNonStatusConditions(filters);
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -199,15 +230,8 @@ export class DevTodosAdminRepository {
       .where(whereClause)
       .groupBy(devTodos.status);
 
-    const counts: Record<DevTodoStatus, number> = {
-      draft: 0,
-      reported: 0,
-      processing: 0,
-      development: 0,
-      published: 0,
-    };
-
-    for (const status of DEV_TODO_STATUSES) {
+    const counts: Record<string, number> = {};
+    for (const status of statusKeys) {
       counts[status] = 0;
     }
     for (const row of rows) {
@@ -215,6 +239,78 @@ export class DevTodosAdminRepository {
     }
 
     return counts;
+  }
+
+  async ensureDefaultStatuses(executor: Executor): Promise<void> {
+    const [existing] = await executor.select({ id: devTodoStatuses.id }).from(devTodoStatuses).limit(1);
+    if (existing) return;
+    await executor.insert(devTodoStatuses).values(DEFAULT_DEV_TODO_STATUSES).onConflictDoNothing();
+  }
+
+  async listStatuses(executor: Executor): Promise<DevTodoStatusView[]> {
+    await this.ensureDefaultStatuses(executor);
+    const rows = await executor
+      .select()
+      .from(devTodoStatuses)
+      .orderBy(asc(devTodoStatuses.position), asc(devTodoStatuses.id));
+    return rows.map(toStatusView);
+  }
+
+  async findStatusById(executor: Executor, id: number): Promise<DevTodoStatusView | null> {
+    await this.ensureDefaultStatuses(executor);
+    const [row] = await executor
+      .select()
+      .from(devTodoStatuses)
+      .where(eq(devTodoStatuses.id, id))
+      .limit(1);
+    return row ? toStatusView(row) : null;
+  }
+
+  async findStatusByKey(executor: Executor, key: string): Promise<DevTodoStatusView | null> {
+    await this.ensureDefaultStatuses(executor);
+    const [row] = await executor
+      .select()
+      .from(devTodoStatuses)
+      .where(eq(devTodoStatuses.key, key))
+      .limit(1);
+    return row ? toStatusView(row) : null;
+  }
+
+  async insertStatus(
+    executor: Executor,
+    values: typeof devTodoStatuses.$inferInsert,
+  ): Promise<DevTodoStatusView> {
+    const [created] = await executor.insert(devTodoStatuses).values(values).returning();
+    return toStatusView(created!);
+  }
+
+  async updateStatus(
+    executor: Executor,
+    id: number,
+    values: Partial<typeof devTodoStatuses.$inferInsert>,
+  ): Promise<DevTodoStatusView | null> {
+    const [updated] = await executor
+      .update(devTodoStatuses)
+      .set(values)
+      .where(eq(devTodoStatuses.id, id))
+      .returning();
+    return updated ? toStatusView(updated) : null;
+  }
+
+  async deleteStatus(executor: Executor, id: number): Promise<boolean> {
+    const deleted = await executor
+      .delete(devTodoStatuses)
+      .where(eq(devTodoStatuses.id, id))
+      .returning();
+    return deleted.length > 0;
+  }
+
+  async countTodosByStatusKey(executor: Executor, key: string): Promise<number> {
+    const [row] = await executor
+      .select({ cnt: count() })
+      .from(devTodos)
+      .where(eq(devTodos.status, key));
+    return Number(row?.cnt ?? 0);
   }
 
   async findSummaryById(executor: Executor, id: number): Promise<DevTodoSummaryView | null> {

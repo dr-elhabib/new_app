@@ -25,6 +25,9 @@ import {
   type DevTodoListQueryInput,
   type DevTodoListResponse,
   type DevTodoSpawnBugInput,
+  type DevTodoStatusCreateInput,
+  type DevTodoStatusUpdateInput,
+  type DevTodoStatusView,
   type DevTodoTransitionInput,
   type DevTodoUpdateInput,
   ErrorCode,
@@ -33,6 +36,8 @@ import {
   devTodoCreateSchema,
   devTodoListQuerySchema,
   devTodoSpawnBugSchema,
+  devTodoStatusCreateSchema,
+  devTodoStatusUpdateSchema,
   devTodoTransitionSchema,
   devTodoUpdateSchema,
 } from '@oriachad/shared';
@@ -54,6 +59,33 @@ export class DevTodosAdminController {
     @Query(new ZodValidationPipe(devTodoListQuerySchema)) query: DevTodoListQueryInput,
   ): Promise<DevTodoListResponse> {
     return this.service.list(query);
+  }
+
+  @Get('statuses')
+  listStatuses(): Promise<DevTodoStatusView[]> {
+    return this.service.listStatuses();
+  }
+
+  @Post('statuses')
+  @HttpCode(HttpStatus.CREATED)
+  createStatus(
+    @Body(new ZodValidationPipe(devTodoStatusCreateSchema)) body: DevTodoStatusCreateInput,
+  ): Promise<DevTodoStatusView> {
+    return this.service.createStatus(body);
+  }
+
+  @Patch('statuses/:statusId')
+  updateStatus(
+    @Param('statusId', ParseIntPipe) statusId: number,
+    @Body(new ZodValidationPipe(devTodoStatusUpdateSchema)) body: DevTodoStatusUpdateInput,
+  ): Promise<DevTodoStatusView> {
+    return this.service.updateStatus(statusId, body);
+  }
+
+  @Delete('statuses/:statusId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteStatus(@Param('statusId', ParseIntPipe) statusId: number): Promise<void> {
+    await this.service.deleteStatus(statusId);
   }
 
   @Get(':id')

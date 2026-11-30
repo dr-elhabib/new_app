@@ -30,10 +30,10 @@ import { devTodosService } from '@/services/dev-todos.service';
 import {
   DEV_TODO_EVENT_LABELS,
   DEV_TODO_PRIORITY_MAP,
-  DEV_TODO_STAGE_MAP,
-  DEV_TODO_STAGES,
   DEV_TODO_TYPE_MAP,
   formatDevTodoDateTime,
+  resolveStageMeta,
+  toStageMeta,
 } from './dev-todo-stages';
 import { DevTodoAttachmentsSection } from './DevTodoAttachmentsSection';
 import { DevTodoCommentsSection } from './DevTodoCommentsSection';
@@ -129,7 +129,7 @@ export function DevTodoDetailContent({
   onEdit,
   onDeleted,
 }: DevTodoDetailContentProps) {
-  const { updateTodo, deleteTodo } = useDevTodos();
+  const { updateTodo, deleteTodo, statuses } = useDevTodos();
   const [spawnBugOpen, setSpawnBugOpen] = useState(false);
   const [updatingPriority, setUpdatingPriority] = useState(false);
   const [eventFilter, setEventFilter] = useState<'all' | DevTodoEventType>('all');
@@ -161,8 +161,9 @@ export function DevTodoDetailContent({
     }
   };
 
+  const stages = useMemo(() => statuses.map(toStageMeta), [statuses]);
   const currentStageIndex = detail
-    ? DEV_TODO_STAGES.findIndex((stage) => stage.key === detail.status)
+    ? stages.findIndex((stage) => stage.key === detail.status)
     : -1;
   const canSpawnBug = detail !== null && detail.status !== 'draft';
   const itemCode = detail
@@ -219,11 +220,11 @@ export function DevTodoDetailContent({
                   <h2 className="text-xs font-bold text-slate-800">مسار المراحل</h2>
                 </div>
                 <span className="text-[11px] font-medium text-slate-400 tabular-nums">
-                  المرحلة {currentStageIndex + 1} من {DEV_TODO_STAGES.length}
+                  المرحلة {currentStageIndex + 1} من {stages.length}
                 </span>
               </div>
               <ol className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                {DEV_TODO_STAGES.map((stage, idx) => {
+                {stages.map((stage, idx) => {
                   const isCurrent = stage.key === detail.status;
                   const isPassed = currentStageIndex > idx;
                   return (
@@ -313,10 +314,10 @@ export function DevTodoDetailContent({
                       <span
                         className={cn(
                           'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                          DEV_TODO_STAGE_MAP[detail.parent.status].badgeClass,
+                          resolveStageMeta(detail.parent.status, statuses).badgeClass,
                         )}
                       >
-                        {DEV_TODO_STAGE_MAP[detail.parent.status].label}
+                        {resolveStageMeta(detail.parent.status, statuses).label}
                       </span>
                       <ChevronLeft
                         className="size-3.5 text-slate-400 group-hover:text-slate-600"
@@ -380,10 +381,10 @@ export function DevTodoDetailContent({
                             <span
                               className={cn(
                                 'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                                DEV_TODO_STAGE_MAP[bug.status].badgeClass,
+                                resolveStageMeta(bug.status, statuses).badgeClass,
                               )}
                             >
-                              {DEV_TODO_STAGE_MAP[bug.status].label}
+                              {resolveStageMeta(bug.status, statuses).label}
                             </span>
                             <ChevronLeft
                               className="size-3.5 text-slate-400 group-hover:text-slate-600"
@@ -445,17 +446,17 @@ export function DevTodoDetailContent({
                     <span
                       className={cn(
                         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                        DEV_TODO_STAGE_MAP[detail.status].badgeClass,
+                        resolveStageMeta(detail.status, statuses).badgeClass,
                       )}
                     >
                       <span
                         className={cn(
                           'size-1.5 rounded-full',
-                          DEV_TODO_STAGE_MAP[detail.status].dotClass,
+                          resolveStageMeta(detail.status, statuses).dotClass,
                         )}
                         aria-hidden="true"
                       />
-                      <span>{DEV_TODO_STAGE_MAP[detail.status].label}</span>
+                      <span>{resolveStageMeta(detail.status, statuses).label}</span>
                     </span>
                   </dd>
                 </div>
@@ -584,8 +585,8 @@ export function DevTodoDetailContent({
                             <span>{DEV_TODO_EVENT_LABELS[event.eventType]}</span>
                             {event.fromStatus && event.toStatus && (
                               <span className="text-slate-600 font-normal">
-                                ({DEV_TODO_STAGE_MAP[event.fromStatus].label} ←{' '}
-                                {DEV_TODO_STAGE_MAP[event.toStatus].label})
+                                ({resolveStageMeta(event.fromStatus, statuses).label} ←{' '}
+                                {resolveStageMeta(event.toStatus, statuses).label})
                               </span>
                             )}
                             {event.relatedTodoTitle && (

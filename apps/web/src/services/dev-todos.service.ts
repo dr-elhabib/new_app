@@ -5,6 +5,9 @@ import type {
   DevTodoListQueryInput,
   DevTodoListResponse,
   DevTodoSpawnBugRequest,
+  DevTodoStatusCreateRequest,
+  DevTodoStatusUpdateRequest,
+  DevTodoStatusView,
   DevTodoTransitionInput,
   DevTodoUpdateInput,
 } from '@oriachad/shared';
@@ -92,4 +95,24 @@ export const devTodosService = {
 
   attachmentDownloadUrl: (id: number, attachmentId: number, inline = false): string =>
     `/api${BASE_PATH}/${id}/attachments/${attachmentId}/download${inline ? '?inline=1' : ''}`,
+
+  listStatuses: (): Promise<DevTodoStatusView[]> =>
+    apiFetch<DevTodoStatusView[]>(`${BASE_PATH}/statuses`),
+
+  createStatus: (input: DevTodoStatusCreateRequest): Promise<DevTodoStatusView> =>
+    apiFetch<DevTodoStatusView>(`${BASE_PATH}/statuses`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateStatus: (id: number, input: DevTodoStatusUpdateRequest): Promise<DevTodoStatusView> =>
+    apiFetch<DevTodoStatusView>(`${BASE_PATH}/statuses/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  deleteStatus: (id: number): Promise<void> =>
+    apiFetch<void>(`${BASE_PATH}/statuses/${id}`, {
+      method: 'DELETE',
+    }),
 };

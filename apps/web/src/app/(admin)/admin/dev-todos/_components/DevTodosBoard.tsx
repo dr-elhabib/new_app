@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  DEV_TODO_TRANSITIONS,
   type DevTodoStatus,
+  type DevTodoStatusView,
   type DevTodoSummaryView,
 } from '@oriachad/shared';
 import {
@@ -16,21 +16,24 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
+  DEFAULT_DEV_TODO_STATUSES,
   DEV_TODO_PRIORITY_MAP,
-  DEV_TODO_STAGE_MAP,
-  DEV_TODO_STAGES,
   DEV_TODO_TYPE_MAP,
   formatDevTodoDateTime,
+  getTransitionTargets,
+  resolveStageMeta,
+  toStageMeta,
 } from './dev-todo-stages';
 
 export interface DevTodosBoardProps {
   items: DevTodoSummaryView[];
   countsByStatus: Record<DevTodoStatus, number>;
+  statuses?: DevTodoStatusView[];
   loading?: boolean;
   error?: string | null;
   onSelect: (id: number) => void;
   onQuickTransition: (id: number, toStatus: DevTodoStatus) => void;
-  onQuickCreate?: (initialStatus: 'draft' | 'reported') => void;
+  onQuickCreate?: (initialStatus: string) => void;
 }
 
 const SKELETON_COLUMNS = [0, 1, 2, 3, 4];
@@ -39,6 +42,7 @@ const SKELETON_COLUMNS = [0, 1, 2, 3, 4];
 export function DevTodosBoard({
   items,
   countsByStatus,
+  statuses = DEFAULT_DEV_TODO_STATUSES,
   loading = false,
   error = null,
   onSelect,
@@ -76,14 +80,18 @@ export function DevTodosBoard({
     );
   }
 
+  const stages = statuses.map(toStageMeta);
+
   return (
-    <div className="p-4 bg-white">
-      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3 items-start">
-        {DEV_TODO_STAGES.map((stage) => {
+    <div className="p-4 bg-white overflow-x-auto">
+      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr gap-3 items-start min-w-0">
+        {stages.map((stage) => {
+          const statusRow = statuses.find((s) => s.key === stage.key);
           const columnItems = items.filter((item) => item.status === stage.key);
           const count = countsByStatus[stage.key] ?? columnItems.length;
           const canQuickCreate =
-            onQuickCreate && (stage.key === 'draft' || stage.key === 'reported');
+            onQuickCreate &&
+            (statusRow ? statusRow.isInitial : stage.key === 'draft' || stage.key === 'reported');
 
           return (
             <section
@@ -107,7 +115,7 @@ export function DevTodosBoard({
                 {canQuickCreate && (
                   <button
                     type="button"
-                    onClick={() => onQuickCreate(stage.key as 'draft' | 'reported')}
+                    onClick={() => onQuickCreate(stage.key)}
                     aria-label={`إضافة عنصر في ${stage.label}`}
                     className="inline-flex size-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 transition-colors"
                   >
@@ -122,7 +130,7 @@ export function DevTodosBoard({
                   {canQuickCreate && (
                     <button
                       type="button"
-                      onClick={() => onQuickCreate(stage.key as 'draft' | 'reported')}
+                      onClick={() => onQuickCreate(stage.key)}
                       className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-slate-400 hover:bg-white hover:text-slate-900 transition-colors"
                     >
                       <Plus className="size-3" aria-hidden="true" />
@@ -135,8 +143,11 @@ export function DevTodosBoard({
                   {columnItems.map((item) => {
                     const typeMeta = DEV_TODO_TYPE_MAP[item.type];
                     const priorityMeta = DEV_TODO_PRIORITY_MAP[item.priority];
-                    const nextStageKey = DEV_TODO_TRANSITIONS[item.status][0];
-                    const nextStageMeta = nextStageKey ? DEV_TODO_STAGE_MAP[nextStageKey] : null;
+                    const nextStageKey = getTransitionTargets(item.status, statuses)[0];
+                    const nextStageMeta = nextStageKey
+                      ? resolveStageMeta(nextStageKey, statuses)
+                      : null;
+                    const isTerminal = statusRow?.isTerminal ?? item.status === 'published';
                     const TypeIcon = item.type === 'bug' ? Bug : Sparkles;
                     const itemCode = `${item.type === 'bug' ? 'BUG' : 'DEV'}-${item.id}`;
                     const priorityBorderClass =
@@ -213,10 +224,10 @@ export function DevTodosBoard({
                           </div>
                         </button>
 
-                        {item.status === 'published' ? (
+                        {isTerminal ? (
                           <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-700">
                             <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                            <span>تم النشر في الإنتاج</span>
+                            <span>{stage.label}</span>
                           </div>
                         ) : (
                           nextStageMeta && (

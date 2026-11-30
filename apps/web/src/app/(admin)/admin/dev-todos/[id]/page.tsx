@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  DEV_TODO_TRANSITIONS,
   type DevTodoDetailView,
   type DevTodoStatus,
 } from '@oriachad/shared';
@@ -19,7 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ListPage } from '@/components/list-page';
 import { Button } from '@/components/ui/button';
 import { DevTodosProvider, useDevTodos } from '@/context/dev-todos-context';
-import { DEV_TODO_STAGE_MAP } from '../_components/dev-todo-stages';
+import { getTransitionTargets, resolveStageMeta } from '../_components/dev-todo-stages';
 import {
   DevTodoDetailContent,
   useDevTodoDetail,
@@ -29,7 +28,11 @@ import { DevTodoFormModal } from '../_components/DevTodoFormModal';
 function DevTodoDetailPageContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { transitionTodo } = useDevTodos();
+  const { transitionTodo, statuses, refreshStatuses } = useDevTodos();
+
+  useEffect(() => {
+    void refreshStatuses().catch(() => {});
+  }, [refreshStatuses]);
   const parsedId = Number(params.id);
   const validId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
 
@@ -69,7 +72,7 @@ function DevTodoDetailPageContent() {
     };
   }, [menuOpen]);
 
-  const legalTargets = detail ? DEV_TODO_TRANSITIONS[detail.status] : [];
+  const legalTargets = detail ? getTransitionTargets(detail.status, statuses) : [];
   const primaryTarget = legalTargets[0] ?? null;
   const secondaryTargets = legalTargets.slice(1);
 
@@ -87,7 +90,7 @@ function DevTodoDetailPageContent() {
       setMenuOpen(false);
       setAlertMessage({
         type: 'ok',
-        text: `تم نقل العنصر إلى مرحلة "${DEV_TODO_STAGE_MAP[toStatus].label}".`,
+        text: `تم نقل العنصر إلى مرحلة "${resolveStageMeta(toStatus, statuses).label}".`,
       });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'تعذر تغيير المرحلة.');
@@ -155,7 +158,7 @@ function DevTodoDetailPageContent() {
                 <span>
                   {transitioning
                     ? 'جاري النقل…'
-                    : `نقل إلى ${DEV_TODO_STAGE_MAP[primaryTarget].label}`}
+                    : `نقل إلى ${resolveStageMeta(primaryTarget, statuses).label}`}
                 </span>
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
               </Button>
@@ -222,7 +225,7 @@ function DevTodoDetailPageContent() {
                           className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors text-start"
                         >
                           <RotateCcw className="size-3.5 text-slate-400" aria-hidden="true" />
-                          <span>إرجاع إلى {DEV_TODO_STAGE_MAP[target].label}</span>
+                          <span>نقل إلى {resolveStageMeta(target, statuses).label}</span>
                         </button>
                       ))}
                     </div>

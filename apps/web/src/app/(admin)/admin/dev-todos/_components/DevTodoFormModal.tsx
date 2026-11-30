@@ -33,25 +33,12 @@ interface FormState {
   description: string;
   type: DevTodoType;
   priority: DevTodoPriority;
-  initialStatus: 'draft' | 'reported';
+  initialStatus: string;
 }
-
-const INITIAL_STATUS_OPTIONS = [
-  {
-    value: 'reported' as const,
-    label: 'مُبلّغ عنه',
-    hint: 'جاهز للمراجعة والمعالجة',
-  },
-  {
-    value: 'draft' as const,
-    label: 'مسودة',
-    hint: 'حفظ كفكرة قيد الصياغة',
-  },
-];
 
 function initialFormState(
   todo: DevTodoDetailView | null,
-  defaultInitialStatus: 'draft' | 'reported',
+  defaultInitialStatus: string,
 ): FormState {
   if (!todo) {
     return {
@@ -67,7 +54,7 @@ function initialFormState(
     description: todo.description ?? '',
     type: todo.type,
     priority: todo.priority,
-    initialStatus: 'reported',
+    initialStatus: todo.status,
   };
 }
 
@@ -75,7 +62,7 @@ export interface DevTodoFormModalProps {
   open: boolean;
   onClose: () => void;
   todo?: DevTodoDetailView | null;
-  defaultInitialStatus?: 'draft' | 'reported';
+  defaultInitialStatus?: string;
   onSuccess?: () => void;
 }
 
@@ -87,7 +74,9 @@ export function DevTodoFormModal({
   defaultInitialStatus = 'reported',
   onSuccess,
 }: DevTodoFormModalProps) {
-  const { createTodo, updateTodo } = useDevTodos();
+  const { createTodo, updateTodo, statuses } = useDevTodos();
+  const initialOptions = statuses.filter((s) => s.isInitial);
+  const selectableStatuses = initialOptions.length > 0 ? initialOptions : statuses;
   const [form, setForm] = useState<FormState>(() => initialFormState(todo, defaultInitialStatus));
   const [saving, setSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -275,16 +264,16 @@ export function DevTodoFormModal({
                   aria-labelledby="dev-todo-initial-status-label"
                   className="grid grid-cols-2 gap-2.5"
                 >
-                  {INITIAL_STATUS_OPTIONS.map((option) => {
-                    const selected = form.initialStatus === option.value;
+                  {selectableStatuses.map((option) => {
+                    const selected = form.initialStatus === option.key;
                     return (
                       <button
-                        key={option.value}
+                        key={option.key}
                         type="button"
                         role="radio"
                         aria-checked={selected}
                         onClick={() =>
-                          setForm((prev) => ({ ...prev, initialStatus: option.value }))
+                          setForm((prev) => ({ ...prev, initialStatus: option.key }))
                         }
                         className={cn(
                           'flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-start transition-colors',
@@ -293,8 +282,7 @@ export function DevTodoFormModal({
                             : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
                         )}
                       >
-                        <span className="text-xs font-semibold">{option.label}</span>
-                        <span className="text-[11px] text-slate-500">{option.hint}</span>
+                        <span className="text-xs font-bold">{option.labelAr}</span>
                       </button>
                     );
                   })}

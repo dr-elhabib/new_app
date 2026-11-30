@@ -1,9 +1,9 @@
 'use client';
 
 import {
-  DEV_TODO_TRANSITIONS,
   type DevTodoPriority,
   type DevTodoStatus,
+  type DevTodoStatusView,
   type DevTodoSummaryView,
 } from '@oriachad/shared';
 import { ArrowLeft, Bug, CheckCircle2, Eye, Link2, Sparkles } from 'lucide-react';
@@ -11,15 +11,18 @@ import { useMemo, useState } from 'react';
 import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/list-page';
 import { cn } from '@/lib/utils';
 import {
+  DEFAULT_DEV_TODO_STATUSES,
   DEV_TODO_PRIORITY_MAP,
-  DEV_TODO_STAGE_MAP,
-  DEV_TODO_STAGES,
   DEV_TODO_TYPE_MAP,
   formatDevTodoDateTime,
+  getTransitionTargets,
+  resolveStageMeta,
+  toStageMeta,
 } from './dev-todo-stages';
 
 export interface DevTodosTableProps {
   items: DevTodoSummaryView[];
+  statuses?: DevTodoStatusView[];
   loading?: boolean;
   error?: string | null;
   groupByStage?: boolean;
@@ -35,19 +38,12 @@ const PRIORITY_RANK: Record<DevTodoPriority, number> = {
   critical: 3,
 };
 
-const STAGE_RANK: Record<DevTodoStatus, number> = {
-  draft: 0,
-  reported: 1,
-  processing: 2,
-  development: 3,
-  published: 4,
-};
-
 function compareItems(
   a: DevTodoSummaryView,
   b: DevTodoSummaryView,
   sortBy: string,
   sortOrder: 'asc' | 'desc',
+  stageRank: Record<string, number>,
 ): number {
   let cmp = 0;
   switch (sortBy) {
@@ -58,7 +54,7 @@ function compareItems(
       cmp = DEV_TODO_TYPE_MAP[a.type].label.localeCompare(DEV_TODO_TYPE_MAP[b.type].label, 'ar');
       break;
     case 'status':
-      cmp = STAGE_RANK[a.status] - STAGE_RANK[b.status];
+      cmp = (stageRank[a.status] ?? 999) - (stageRank[b.status] ?? 999);
       break;
     case 'priority':
       cmp = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
@@ -77,6 +73,7 @@ function compareItems(
 /** Tabular list view for the admin development cycle tracker. */
 export function DevTodosTable({
   items,
+  statuses = DEFAULT_DEV_TODO_STATUSES,
   loading = false,
   error = null,
   groupByStage = false,
@@ -87,19 +84,27 @@ export function DevTodosTable({
   const [sortBy, setSortBy] = useState<string>('updatedAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
+  const stageRank = useMemo(() => {
+    const rank: Record<string, number> = {};
+    statuses.forEach((s, idx) => {
+      rank[s.key] = idx;
+    });
+    return rank;
+  }, [statuses]);
+
   const sortedItems = useMemo(
-    () => [...items].sort((a, b) => compareItems(a, b, sortBy, sortOrder)),
-    [items, sortBy, sortOrder],
+    () => [...items].sort((a, b) => compareItems(a, b, sortBy, sortOrder, stageRank)),
+    [items, sortBy, sortOrder, stageRank],
   );
 
   const groups = useMemo<ListPageGroup<DevTodoSummaryView>[] | undefined>(() => {
     if (!groupByStage) return undefined;
-    return DEV_TODO_STAGES.map((stage) => ({
+    return statuses.map(toStageMeta).map((stage) => ({
       key: stage.key,
       label: stage.label,
       items: sortedItems.filter((item) => item.status === stage.key),
     })).filter((group) => group.items.length > 0);
-  }, [groupByStage, sortedItems]);
+  }, [groupByStage, sortedItems, statuses]);
 
   const columns: ListPageColumn<DevTodoSummaryView>[] = [
     {
@@ -160,7 +165,7 @@ export function DevTodosTable({
       label: 'المرحلة',
       sortable: true,
       render: (item) => {
-        const meta = DEV_TODO_STAGE_MAP[item.status];
+        const meta = resolveStageMeta(item.status, statuses);
         return (
           <span
             className={cn(
@@ -221,14 +226,16 @@ export function DevTodosTable({
       key: 'actions',
       label: 'إجراءات',
       render: (item) => {
-        const nextStageKey = DEV_TODO_TRANSITIONS[item.status][0];
-        const nextStageMeta = nextStageKey ? DEV_TODO_STAGE_MAP[nextStageKey] : null;
+        const nextStageKey = getTransitionTargets(item.status, statuses)[0];
+        const nextStageMeta = nextStageKey ? resolveStageMeta(nextStageKey, statuses) : null;
+        const isTerminal =
+          statuses.find((s) => s.key === item.status)?.isTerminal ?? item.status === 'published';
         return (
           <div className="flex items-center gap-2 whitespace-nowrap">
-            {item.status === 'published' ? (
+            {isTerminal ? (
               <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                <span>تم النشر</span>
+                <span>{resolveStageMeta(item.status, statuses).label}</span>
               </span>
             ) : (
               nextStageMeta && (

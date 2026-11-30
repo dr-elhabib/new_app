@@ -7,7 +7,7 @@ import {
   type DevTodoStatus,
   type DevTodoType,
 } from '@oriachad/shared';
-import { Bug, CheckCircle2, Code2, FileText, Plus, RotateCcw, Wrench } from 'lucide-react';
+import { Bug, CheckCircle2, Code2, FileText, Plus, RotateCcw, Settings2, Wrench } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { ListPage, type QuickFilterOption } from '@/components/list-page';
@@ -15,11 +15,11 @@ import { Button } from '@/components/ui/button';
 import { DevTodosProvider, useDevTodos } from '@/context/dev-todos-context';
 import {
   DEV_TODO_PRIORITY_MAP,
-  DEV_TODO_STAGE_MAP,
-  DEV_TODO_STAGES,
+  resolveStageMeta,
 } from './_components/dev-todo-stages';
 import { DevTodoFormModal } from './_components/DevTodoFormModal';
 import { DevTodosBoard } from './_components/DevTodosBoard';
+import { DevTodoStatusesModal } from './_components/DevTodoStatusesModal';
 import { DevTodosTable } from './_components/DevTodosTable';
 
 type ViewMode = 'board' | 'list';
@@ -35,7 +35,7 @@ const TYPE_QUICK_FILTERS: QuickFilterOption[] = [
 
 function DevTodosContent() {
   const router = useRouter();
-  const { items, countsByStatus, loading, loadError, loadBoard, loadList, transitionTodo } =
+  const { items, countsByStatus, statuses, loading, loadError, loadBoard, loadList, transitionTodo } =
     useDevTodos();
 
   const [viewMode, setViewMode] = useState<ViewMode>('board');
@@ -45,7 +45,8 @@ function DevTodosContent() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [groupByStage, setGroupByStage] = useState(false);
   const [formModalOpen, setFormModalOpen] = useState(false);
-  const [defaultInitialStatus, setDefaultInitialStatus] = useState<'draft' | 'reported'>('reported');
+  const [statusesModalOpen, setStatusesModalOpen] = useState(false);
+  const [defaultInitialStatus, setDefaultInitialStatus] = useState<string>('reported');
   const [alertMessage, setAlertMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null,
   );
@@ -115,7 +116,7 @@ function DevTodosContent() {
       await transitionTodo(id, { toStatus });
       setAlertMessage({
         type: 'ok',
-        text: `تم نقل العنصر إلى مرحلة "${DEV_TODO_STAGE_MAP[toStatus].label}".`,
+        text: `تم نقل العنصر إلى مرحلة "${resolveStageMeta(toStatus, statuses).label}".`,
       });
     } catch (err: unknown) {
       setAlertMessage({
@@ -132,17 +133,33 @@ function DevTodosContent() {
         subtitle="إدارة المزايا والأخطاء البرمجية عبر مراحل التطوير من المسودة حتى النشر"
         breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'تتبع التطوير والأخطاء' }]}
         actions={
-          <Button
-            type="button"
-            onClick={() => {
-              setDefaultInitialStatus('reported');
-              setFormModalOpen(true);
-            }}
-            className="gap-1.5 rounded-xl"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span>مهمة جديدة</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStatusesModalOpen(true)}
+              className="gap-1.5 rounded-xl bg-white"
+            >
+              <Settings2 className="size-4" aria-hidden="true" />
+              <span>إدارة الحالات</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                const defaultKey =
+                  statuses.find((s) => s.key === 'reported')?.key ??
+                  statuses.find((s) => s.isInitial)?.key ??
+                  statuses[0]?.key ??
+                  'reported';
+                setDefaultInitialStatus(defaultKey);
+                setFormModalOpen(true);
+              }}
+              className="gap-1.5 rounded-xl"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span>مهمة جديدة</span>
+            </Button>
+          </div>
         }
       />
 
@@ -159,7 +176,7 @@ function DevTodosContent() {
         />
         <ListPage.KpiCard
           label="مُبلّغ عنه"
-          value={countsByStatus.reported}
+          value={countsByStatus.reported ?? 0}
           loading={loading}
           tone="amber"
           active={viewMode === 'list' && statusFilter === 'reported'}
@@ -168,7 +185,7 @@ function DevTodosContent() {
         />
         <ListPage.KpiCard
           label="قيد المعالجة"
-          value={countsByStatus.processing}
+          value={countsByStatus.processing ?? 0}
           loading={loading}
           tone="sky"
           active={viewMode === 'list' && statusFilter === 'processing'}
@@ -177,7 +194,7 @@ function DevTodosContent() {
         />
         <ListPage.KpiCard
           label="قيد التطوير"
-          value={countsByStatus.development}
+          value={countsByStatus.development ?? 0}
           loading={loading}
           tone="violet"
           active={viewMode === 'list' && statusFilter === 'development'}
@@ -186,7 +203,7 @@ function DevTodosContent() {
         />
         <ListPage.KpiCard
           label="منشور"
-          value={countsByStatus.published}
+          value={countsByStatus.published ?? 0}
           loading={loading}
           tone="emerald"
           active={viewMode === 'list' && statusFilter === 'published'}
@@ -213,9 +230,9 @@ function DevTodosContent() {
                   className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
                 >
                   <option value="all">كل المراحل</option>
-                  {DEV_TODO_STAGES.map((stage) => (
+                  {statuses.map((stage) => (
                     <option key={stage.key} value={stage.key}>
-                      {stage.label}
+                      {stage.labelAr}
                     </option>
                   ))}
                 </select>
@@ -263,6 +280,7 @@ function DevTodosContent() {
           <DevTodosBoard
             items={items}
             countsByStatus={countsByStatus}
+            statuses={statuses}
             loading={loading}
             error={loadError}
             onSelect={(id) => router.push(`/admin/dev-todos/${id}`)}
@@ -277,6 +295,7 @@ function DevTodosContent() {
         ) : (
           <DevTodosTable
             items={items}
+            statuses={statuses}
             loading={loading}
             error={loadError}
             groupByStage={groupByStage}
@@ -314,6 +333,11 @@ function DevTodosContent() {
             text: 'تم إنشاء العنصر بنجاح.',
           });
         }}
+      />
+
+      <DevTodoStatusesModal
+        open={statusesModalOpen}
+        onClose={() => setStatusesModalOpen(false)}
       />
     </ListPage>
   );

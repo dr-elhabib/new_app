@@ -1,4 +1,6 @@
-import type { DiagnosisSnapshot } from '@oriachad/shared';
+import type { DiagnosisSnapshot, OfficialReportView } from '@oriachad/shared';
+import { eq } from 'drizzle-orm';
+import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { OwnerScope } from '../src/access/scope';
 import {
@@ -12,15 +14,17 @@ import {
   interviews,
   journalEntries,
   programItems,
+  schoolYears,
   students,
   taskStepSnapshots,
   tcCategories,
   technicalCards,
+  terms,
 } from '../src/db/schema/index';
 import { OfficialReportRepository } from '../src/journal/official-report.repository';
 import { createTestApp, type TestApp } from './support/app';
 import { LEVEL_ID, STREAM_ID } from './support/db';
-import { createCurrentYear, createEstablishment, createUser } from './support/users';
+import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 
 describe('OfficialReportRepository', () => {
   let t: TestApp;
@@ -393,5 +397,192 @@ describe('OfficialReportRepository', () => {
       const ctx = await repo.reportContext(repo.executor, { adviserId: user.id, yearId, readOnly: false });
       expect(ctx).toMatchObject({ establishmentSchoolType: null, userSchoolType: 'PRIMARY' });
     });
+  });
+});
+
+describe('GET /api/journal/official-reports/:kind', () => {
+  let t: TestApp;
+  let establishmentId: number;
+  let yearId: number;
+  let seq = 0;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+  beforeEach(async () => {
+    await t.reset();
+    seq = 0;
+    establishmentId = await createEstablishment(t.db);
+    yearId = (await createCurrentYear(t)).currentId;
+  });
+
+  async function adviser(estId = establishmentId) {
+    const { user, password } = await createUser(t.db, { establishmentId: estId });
+    return { id: user.id, fullName: user.fullName, agent: await loginAgent(t, user.email, password) };
+  }
+
+  async function category(code: string, nameAr: string): Promise<number> {
+    const [row] = await t.db
+      .insert(tcCategories)
+      .values({ code, nameAr, nameEn: code })
+      .onConflictDoUpdate({ target: tcCategories.code, set: { nameAr } })
+      .returning();
+    if (!row) throw new Error('category insert failed');
+    return row.id;
+  }
+
+  /** Seeds one adviser's month: an information task, a guidance task, an interview, a repeater, a council. */
+  async function seedMonth(owner: number): Promise<void> {
+    const tci = await category('TCI', 'إعلام');
+    const tc0 = await category('TC0', 'توجيه');
+    const task = async (titleAr: string, categoryId: number) => {
+      const [card] = await t.db
+        .insert(technicalCards)
+        .values({ adviserId: owner, schoolYearId: yearId, origin: 'OWN', titleAr: 'بطاقة', categoryId })
+        .returning();
+      await t.db.insert(programItems).values({
+        adviserId: owner,
+        schoolYearId: yearId,
+        titleAr,
+        plannedStart: '2026-11-05',
+        plannedEnd: '2026-11-20',
+        technicalCardId: card?.id,
+      });
+    };
+    await task('مهمة إعلام', tci);
+    await task('مهمة توجيه', tc0);
+
+    const [cls] = await t.db
+      .insert(classes)
+      .values({ adviserId: owner, schoolYearId: yearId, code: `2AS-${owner}`, levelId: LEVEL_ID['2AS'] as number })
+      .returning();
+    if (!cls) throw new Error('class insert failed');
+    seq += 1;
+    const [stu] = await t.db
+      .insert(students)
+      .values({
+        adviserId: owner,
+        fullName: `طالبة ${seq}`,
+        normalizedName: `s${owner}-${seq}`,
+        birthDate: '2009-01-01',
+        sex: 'F',
+      })
+      .returning();
+    if (!stu) throw new Error('student insert failed');
+    await t.db.insert(enrollments).values({ studentId: stu.id, schoolYearId: yearId, classId: cls.id, repeating: true });
+    await t.db.insert(interviews).values({
+      adviserId: owner,
+      schoolYearId: yearId,
+      number: 1,
+      status: 'DONE',
+      studentId: stu.id,
+      withParent: true,
+      conductedAt: new Date('2026-11-10T09:00:00Z'),
+      notes: 'ملاحظة-خاصة',
+      confidentialNotes: 'سري-جدا',
+    });
+    await t.db.insert(journalEntries).values({
+      adviserId: owner,
+      schoolYearId: yearId,
+      date: '2026-11-12',
+      activityType: 'COUNCIL',
+      titleAr: 'مجلس القسم',
+    });
+  }
+
+  const get = (agent: Agent, path: string) => agent.get(`/api/journal/official-reports/${path}`);
+
+  it("monthly report is filled from the adviser's data", async () => {
+    const a = await adviser();
+    await seedMonth(a.id);
+
+    const res = await get(a.agent, 'monthly?period=2026-11');
+    const body = res.body as OfficialReportView;
+
+    expect(res.status).toBe(200);
+    expect(body.period).toEqual({ label: '2026-11', from: '2026-11-01', to: '2026-11-30' });
+    expect(body.schoolType).toBe('SECONDARY');
+    expect(body.adviserName).toBe(a.fullName);
+    expect(body.information.students[0]?.titleAr).toBe('مهمة إعلام');
+    expect(body.guidance[0]?.titleAr).toBe('مهمة توجيه');
+    expect(body.care.studentInterviews).toEqual(
+      expect.arrayContaining([expect.objectContaining({ levelCode: '2AS', count: 1 })]),
+    );
+    expect(body.care.parentInterviews).toBe(1);
+    expect(body.care.repeaters).toEqual({ total: 1, girls: 1 });
+    expect(body.evaluation.councils[0]?.date).toBe('2026-11-12');
+  });
+
+  it('term and annual use term and year dates', async () => {
+    const a = await adviser();
+    await t.db.insert(terms).values({ schoolYearId: yearId, term: 'T2', startsOn: '2026-01-04', endsOn: '2026-03-19' });
+    const [year] = await t.db.select().from(schoolYears).where(eq(schoolYears.id, yearId));
+
+    const term = await get(a.agent, 'term?period=T2');
+    const annual = await get(a.agent, 'annual');
+
+    expect(term.status).toBe(200);
+    expect(term.body.period).toMatchObject({ from: '2026-01-04', to: '2026-03-19' });
+    expect(annual.status).toBe(200);
+    expect(annual.body.period).toMatchObject({ from: year?.startsOn, to: year?.endsOn });
+  });
+
+  it('rejects unknown kinds and bad periods', async () => {
+    const a = await adviser();
+
+    const daily = await get(a.agent, 'daily');
+    const weekly = await get(a.agent, 'weekly');
+    const bad = await get(a.agent, 'monthly?period=2026-1x');
+    const t4 = await get(a.agent, 'term?period=T4');
+
+    expect(daily.status).toBe(404);
+    expect(daily.body.code).toBe('NOT_FOUND');
+    expect(weekly.status).toBe(404);
+    expect(bad.status).toBe(400);
+    expect(t4.status).toBe(404);
+  });
+
+  it("adviser B sees none of adviser A's data", async () => {
+    const a = await adviser();
+    await seedMonth(a.id);
+    const b = await adviser();
+
+    const res = await get(b.agent, 'monthly?period=2026-11');
+    const body = res.body as OfficialReportView;
+
+    expect(res.status).toBe(200);
+    expect(body.sector.levels).toEqual([]);
+    expect(body.information.students).toEqual([]);
+    expect(body.guidance).toEqual([]);
+    expect(body.care.studentInterviews).toEqual([]);
+    expect(body.care.followUps).toEqual([]);
+    expect(body.care.parentInterviews).toBe(0);
+    expect(body.care.repeaters).toEqual({ total: 0, girls: 0 });
+    expect(body.evaluation).toEqual({ councils: [], otherActivities: [] });
+  });
+
+  it('confidential text never leaves the API', async () => {
+    const a = await adviser();
+    await seedMonth(a.id);
+
+    const res = await get(a.agent, 'monthly?period=2026-11');
+
+    expect(res.status).toBe(200);
+    const text = JSON.stringify(res.body);
+    expect(text).not.toContain('سري-جدا');
+    expect(text).not.toContain('ملاحظة-خاصة');
+  });
+
+  it('middle-school adviser gets the middle layout type', async () => {
+    const middle = await createEstablishment(t.db, 'متوسطة', 'MIDDLE');
+    const a = await adviser(middle);
+
+    const res = await get(a.agent, 'monthly?period=2026-11');
+
+    expect(res.status).toBe(200);
+    expect(res.body.schoolType).toBe('MIDDLE');
   });
 });

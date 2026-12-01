@@ -21,6 +21,8 @@ interface SourceEvent {
 /** Fields an adviser may change on a derived (task / interview) entry. */
 const AUTO_EDITABLE = new Set(['notes', 'durationMinutes', 'audience']);
 
+const TERM_LABELS: ReadonlySet<string> = new Set(['T1', 'T2', 'T3']);
+
 @Injectable()
 export class JournalService implements OnModuleInit {
   constructor(
@@ -98,11 +100,11 @@ export class JournalService implements OnModuleInit {
   }
 
   async report(scope: OwnerScope, kind: JournalReportKind, period?: string): Promise<JournalReport> {
-    const range = await this.range(scope, kind, period);
+    const range = await this.resolvePeriod(scope, kind, period);
     return this.repo.buildReport(this.repo.executor, scope, kind, range);
   }
 
-  private async range(
+  async resolvePeriod(
     scope: OwnerScope,
     kind: JournalReportKind,
     period?: string,
@@ -120,9 +122,12 @@ export class JournalService implements OnModuleInit {
       return { label: month, from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
     }
     if (kind === 'term') {
-      const term = await this.repo.findTermDates(this.repo.executor, scope.yearId, period ?? 'T1');
+      const label = period ?? 'T1';
+      // `terms.term` is a Postgres enum: anything else would surface as a 500.
+      if (!TERM_LABELS.has(label)) throw new AppError(ErrorCode.NOT_FOUND, { field: 'period' });
+      const term = await this.repo.findTermDates(this.repo.executor, scope.yearId, label);
       if (!term) throw new AppError(ErrorCode.NOT_FOUND, { field: 'period' });
-      return { label: period ?? 'T1', from: term.startsOn, to: term.endsOn };
+      return { label, from: term.startsOn, to: term.endsOn };
     }
     const year = await this.repo.findYearInfo(this.repo.executor, scope.yearId);
     if (!year) throw new AppError(ErrorCode.NOT_FOUND);

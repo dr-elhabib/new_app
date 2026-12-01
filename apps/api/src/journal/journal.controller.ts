@@ -21,18 +21,26 @@ import {
   type JournalReportKind,
   type JournalUpdateInput,
   journalUpdateSchema,
+  isOfficialReportKind,
+  type OfficialReportQuery,
+  officialReportQuerySchema,
+  type OfficialReportView,
 } from '@oriachad/shared';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { JournalService } from './journal.service';
+import { OfficialReportService } from './official-report.service';
 
 const KINDS = new Set<JournalReportKind>(['daily', 'monthly', 'term', 'annual']);
 
 @AdviserScoped()
 @Controller('journal')
 export class JournalController {
-  constructor(private readonly journal: JournalService) {}
+  constructor(
+    private readonly journal: JournalService,
+    private readonly officialReports: OfficialReportService,
+  ) {}
 
   @Get()
   @AllowPreviousYear()
@@ -68,6 +76,17 @@ export class JournalController {
   ): Promise<JournalReport> {
     if (!KINDS.has(kind as JournalReportKind)) throw new AppError(ErrorCode.NOT_FOUND);
     return this.journal.report(scope, kind as JournalReportKind, period);
+  }
+
+  @Get('official-reports/:kind')
+  @AllowPreviousYear()
+  officialReport(
+    @Scope() scope: OwnerScope,
+    @Param('kind') kind: string,
+    @Query(new ZodValidationPipe(officialReportQuerySchema)) query: OfficialReportQuery,
+  ): Promise<OfficialReportView> {
+    if (!isOfficialReportKind(kind)) throw new AppError(ErrorCode.NOT_FOUND);
+    return this.officialReports.build(scope, kind, query.period);
   }
 
   @Post()

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BarChart3, Calendar, FileText, Printer } from 'lucide-react';
 import type { ProgramItemView, TechnicalCardRow } from '@oriachad/shared';
 import { ListPage } from '@/components/list-page';
+import { OFFICIAL_REPORT_TITLES } from '@/lib/report-period';
 import { programService } from '@/services/program.service';
 import { technicalCardsService } from '@/services/technical-cards.service';
 
@@ -34,18 +35,18 @@ const REPORT_DOCUMENTS: DocumentEntry[] = [
     href: '/planning/journal/print/daily',
   },
   {
-    title: 'التقرير الشهري للنشاطات',
-    description: 'الحصيلة الشهرية للنشاطات وعدد المستفيدين والساعات',
+    title: OFFICIAL_REPORT_TITLES.monthly,
+    description: 'النموذج الرسمي، مُعبّأ بمعطيات التطبيق',
     href: '/planning/journal/print/monthly',
   },
   {
-    title: 'التقرير الفصلي للنشاطات',
-    description: 'حصيلة النشاطات المنجزة خلال الفصل الدراسي',
+    title: OFFICIAL_REPORT_TITLES.term,
+    description: 'النموذج الرسمي، مُعبّأ بمعطيات التطبيق',
     href: '/planning/journal/print/term',
   },
   {
-    title: 'الحصيلة السنوية للنشاطات',
-    description: 'التقرير السنوي الشامل لنشاطات مستشار التوجيه',
+    title: OFFICIAL_REPORT_TITLES.annual,
+    description: 'النموذج الرسمي، مُعبّأ بمعطيات التطبيق',
     href: '/planning/journal/print/annual',
   },
   {

@@ -253,7 +253,7 @@ export default function JournalPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-muted-foreground">التقارير:</span>
           <Link
-            href={`/journal/print/daily?period=${todayInAlgiers()}`}
+            href={`/planning/journal/print/daily?period=${todayInAlgiers()}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"

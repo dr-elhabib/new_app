@@ -164,8 +164,9 @@ export function toLevelCounts(sessions: CareSessionRow[]): CareLevelCountView[] 
 }
 
 function progressPct(row: ProgramActivityRow): number {
+  if (row.status === 'DONE') return 100;
   if (row.totalSteps > 0) return Math.round((row.doneSteps / row.totalSteps) * 100);
-  return row.status === 'DONE' ? 100 : 0;
+  return 0;
 }
 
 export function toActivityView(row: ProgramActivityRow): OfficialActivityView {

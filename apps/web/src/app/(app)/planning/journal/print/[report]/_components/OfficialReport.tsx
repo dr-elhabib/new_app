@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import {
   todayInAlgiers,
   type JournalReport,
+  type OfficialReportKind,
   type OfficialReportView,
   type PrintHeader,
 } from '@oriachad/shared';
 import { DocumentBlock } from '@/components/print/EditableDocument';
 import { formatDayAr } from '@/lib/dashboard-format';
-import { OFFICIAL_REPORT_TITLES, formatReportPeriodAr } from '@/lib/report-period';
+import { formatReportPeriodAr } from '@/lib/report-period';
 import { ActivityTally } from './ActivityTally';
 import { CareAxis } from './CareAxis';
 import { EvaluationAxis } from './EvaluationAxis';
@@ -30,15 +31,20 @@ function Signatures() {
   );
 }
 
-function Cover({ title, periodAr }: { title: string; periodAr: string }) {
+/** The report title itself is `EditableDocument`'s `documentTitle`, so the cover does not repeat it. */
+function Cover({ periodAr }: { periodAr: string }) {
   return (
     <section className="space-y-8 py-8 text-center">
       <p className="text-start">مركز التوجيه المدرسي والمهني: ....................................</p>
-      <p className="border-2 border-slate-800 px-6 py-8 text-2xl font-bold">{title}</p>
       <p className="text-lg font-semibold">{periodAr}</p>
       <Signatures />
     </section>
   );
+}
+
+/** Template wording: «تقرير نشاطات لشهر "نوفمبر 2026"», «تقرير نشاطات الفصل الأول», «تقرير نشاطات السنة الدراسية …». */
+function subHeaderTitle(kind: OfficialReportKind, periodAr: string): string {
+  return kind === 'monthly' ? `تقرير نشاطات لشهر "${periodAr}"` : `تقرير نشاطات ${periodAr}`;
 }
 
 interface Section {
@@ -98,7 +104,7 @@ export function OfficialReport({
   return (
     <>
       <DocumentBlock label="الغلاف">
-        <Cover title={OFFICIAL_REPORT_TITLES[report.kind]} periodAr={periodAr} />
+        <Cover periodAr={periodAr} />
       </DocumentBlock>
 
       <div className="break-before-page space-y-6">
@@ -107,7 +113,7 @@ export function OfficialReport({
             <span>{header.establishmentName}</span>
             <span>مستشار(ة) التوجيه: {report.adviserName}</span>
           </div>
-          <p className="text-center text-base font-bold">تقرير نشاطات {periodAr}</p>
+          <p className="text-center text-base font-bold">{subHeaderTitle(report.kind, periodAr)}</p>
         </div>
 
         {sections(report, header.schoolYearLabel).map((s, i) => (

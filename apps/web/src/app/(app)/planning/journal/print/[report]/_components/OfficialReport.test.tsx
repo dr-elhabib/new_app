@@ -185,13 +185,34 @@ describe('OfficialReport', () => {
     expect(rowValues(sector, 'ج م ع وتك')).toEqual(['0', '0', '0', '0', '0', '0']);
   });
 
-  it('cover and sub-header carry the official title, adviser and period', () => {
+  it('cover and monthly sub-header carry the adviser and period, not the document title', () => {
     renderReport(makeReport());
 
-    expect(screen.getByText('التقرير الشهري لنشاطات مستشاري التوجيه')).toBeInTheDocument();
+    // The title is EditableDocument's documentTitle (the page h1); the report must not repeat it.
+    expect(screen.queryByText('التقرير الشهري لنشاطات مستشاري التوجيه')).not.toBeInTheDocument();
     expect(screen.getByText('مستشار(ة) التوجيه: سعاد بن علي')).toBeInTheDocument();
-    expect(screen.getByText('تقرير نشاطات نوفمبر 2026')).toBeInTheDocument();
+    expect(screen.getByText('تقرير نشاطات لشهر "نوفمبر 2026"')).toBeInTheDocument();
     expect(screen.getByText(/^الوادي في: /)).toBeInTheDocument();
+  });
+
+  it('term sub-header names the term without «لشهر»', () => {
+    renderReport(
+      makeReport({ kind: 'term', period: { label: 'T1', from: '2026-09-07', to: '2026-12-17' } }),
+    );
+
+    expect(screen.getByText('تقرير نشاطات الفصل الأول')).toBeInTheDocument();
+    expect(screen.queryByText(/لشهر/)).not.toBeInTheDocument();
+  });
+
+  it('middle care axis uses 1AM for the new-students sample and 1AM–4AM interview rows', () => {
+    renderReport(makeReport({ schoolType: SchoolType.MIDDLE }));
+
+    expect(screen.getByRole('table', { name: 'عينة التلاميذ الجدد (أولى متوسط)' })).toBeInTheDocument();
+    const interviews = screen.getByRole('table', { name: 'المقابلات مع التلاميذ' });
+    const levels = within(interviews)
+      .getAllByRole('rowheader')
+      .map((h) => h.textContent);
+    expect(levels).toEqual(['أولى متوسط', 'ثانية متوسط', 'ثالثة متوسط', 'رابعة متوسط', 'مج']);
   });
 
   it('information activities fill the students table', () => {

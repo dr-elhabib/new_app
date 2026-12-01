@@ -144,7 +144,7 @@ Sub-types (names indicative, builder may refine):
     cancelled) whose planned range overlaps the report range, joined via `technical_card_id` →
     `technical_cards.category_id` → `tc_categories.code`. Progress = done steps / total steps from
     `task_step_snapshots` (aggregated in the same query or one `inArray` query — no N+1).
-    Class count = `jsonb_array_length(class_ids)`; audience = distinct level names of those classes.
+    Class count and audience both come from the class ids that resolve to the adviser's own classes (one `inArray` lookup), so they always agree.
   - `studentInterviewsByLevel` — `interviews` with status `DONE`, `conducted_at` in range, `kind`
     `INDIVIDUAL` or `GROUP`, individual ones joined student → enrollment (this year) → class → level; count per level; topics =
     distinct diagnosis titles from `diagnosis_snapshot`. **Counting unit (user decision): every

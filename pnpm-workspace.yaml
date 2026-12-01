@@ -8,3 +8,10 @@ onlyBuiltDependencies:
   - argon2
   - esbuild
   - sharp
+
+# Install native optional binaries for this machine and also for the API's Docker image
+# (node:22-alpine = linux x64 musl), e.g. @myriaddreamin/typst-ts-node-compiler-linux-x64-musl.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current, x64]
+  libc: [current, musl]

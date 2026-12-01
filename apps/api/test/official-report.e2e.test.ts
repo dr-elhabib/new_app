@@ -1,8 +1,16 @@
+import type { DiagnosisSnapshot } from '@oriachad/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { OwnerScope } from '../src/access/scope';
 import {
   classes,
+  diagnoses,
   enrollments,
+  followUps,
+  guidanceGroupMembers,
+  guidanceGroups,
+  interviewAttendance,
+  interviews,
+  journalEntries,
   programItems,
   students,
   taskStepSnapshots,
@@ -185,6 +193,186 @@ describe('OfficialReportRepository', () => {
         doneSteps: 0,
         levelNamesAr: [],
       });
+    });
+  });
+
+  describe('care and journal', () => {
+    let number = 0;
+
+    async function interview(owner: number, over: Partial<typeof interviews.$inferInsert>): Promise<number> {
+      number += 1;
+      const [row] = await t.db
+        .insert(interviews)
+        .values({
+          adviserId: owner,
+          schoolYearId: yearId,
+          number,
+          status: 'DONE',
+          conductedAt: new Date('2026-11-10T09:00:00Z'),
+          ...over,
+        })
+        .returning();
+      if (!row) throw new Error('interview insert failed');
+      return row.id;
+    }
+
+    const snapshot = (titleAr: string): DiagnosisSnapshot => ({
+      id: 1,
+      version: 1,
+      titleAr,
+      categoryAr: 'ف',
+      supports: [],
+      supportStudents: [],
+      supportCounselors: [],
+      requiredProcedures: [],
+      directionSheds: [],
+    });
+
+    async function group(owner: number): Promise<number> {
+      const [g] = await t.db
+        .insert(guidanceGroups)
+        .values({ adviserId: owner, schoolYearId: yearId, nameAr: 'فوج', source: 'LIST' })
+        .returning();
+      if (!g) throw new Error('group insert failed');
+      return g.id;
+    }
+
+    it('interviewSessions returns DONE sessions in range with attendee levels', async () => {
+      const c2 = await makeClass(adviserId, '2AS-1', '2AS');
+      const c1 = await makeClass(adviserId, '1AS-1', '1AS');
+      const c3 = await makeClass(adviserId, '3AS-1', '3AS');
+      const s2 = await enroll(adviserId, c2);
+      const a1 = await enroll(adviserId, c1);
+      const a2 = await enroll(adviserId, c1);
+      const a3 = await enroll(adviserId, c2);
+      const absent = await enroll(adviserId, c3);
+
+      const solo = await interview(adviserId, {
+        kind: 'INDIVIDUAL',
+        studentId: s2,
+        diagnosisSnapshot: snapshot('قلق الامتحان'),
+        notes: 'سري',
+        confidentialNotes: 'سري جدا',
+      });
+      await interview(adviserId, { studentId: s2, status: 'SCHEDULED' });
+      await interview(adviserId, { studentId: s2, conductedAt: new Date('2026-12-02T09:00:00Z') });
+      // 23:30 UTC on 11-30 is already 12-01 in Algiers (UTC+1): out of range.
+      await interview(adviserId, { studentId: s2, conductedAt: new Date('2026-11-30T23:30:00Z') });
+      const grp = await group(adviserId);
+      const groupId = await interview(adviserId, { kind: 'GROUP', groupId: grp });
+      await t.db.insert(interviewAttendance).values([
+        { interviewId: groupId, studentId: a1, present: true },
+        { interviewId: groupId, studentId: a2, present: true },
+        { interviewId: groupId, studentId: a3, present: true },
+        { interviewId: groupId, studentId: absent, present: false },
+      ]);
+      const other = (await createUser(t.db, { establishmentId })).user.id;
+      const otherClass = await makeClass(other, '2AS-1', '2AS');
+      const otherStudent = await enroll(other, otherClass);
+      await interview(other, { studentId: otherStudent });
+
+      const rows = await repo.interviewSessions(repo.executor, scope, { from: '2026-11-01', to: '2026-11-30' });
+
+      expect(rows).toHaveLength(2);
+      expect(rows.find((r) => r.id === solo)).toMatchObject({
+        kind: 'INDIVIDUAL',
+        topicAr: 'قلق الامتحان',
+        withParent: false,
+        levels: [{ levelCode: '2AS' }],
+      });
+      const g = rows.find((r) => r.id === groupId);
+      expect(g?.levels).toHaveLength(3);
+      expect(g?.levels.map((l) => l.levelCode).sort()).toEqual(['1AS', '1AS', '2AS']);
+      for (const row of rows) {
+        expect(row).not.toHaveProperty('notes');
+        expect(row).not.toHaveProperty('confidentialNotes');
+      }
+    });
+
+    it('followUpCases returns cases active during the range', async () => {
+      const c1 = await makeClass(adviserId, '1AS-1', '1AS');
+      const c2 = await makeClass(adviserId, '2AS-1', '2AS');
+      const s1 = await enroll(adviserId, c1);
+      const s2 = await enroll(adviserId, c2);
+      const [diag] = await t.db
+        .insert(diagnoses)
+        .values({ categoryAr: 'ف', titleAr: 'صعوبات التعلم' })
+        .returning();
+      let fuNumber = 0;
+      const followUp = async (over: Partial<typeof followUps.$inferInsert>): Promise<number> => {
+        fuNumber += 1;
+        const [row] = await t.db
+          .insert(followUps)
+          .values({
+            adviserId,
+            schoolYearId: yearId,
+            number: fuNumber,
+            titleAr: 'متابعة',
+            openedOn: '2026-10-01',
+            lastActivityOn: '2026-10-01',
+            studentId: s1,
+            diagnosisId: diag?.id ?? null,
+            ...over,
+          })
+          .returning();
+        if (!row) throw new Error('follow-up insert failed');
+        return row.id;
+      };
+
+      const open = await followUp({});
+      await followUp({ closedOn: '2026-10-20' });
+      await followUp({ openedOn: '2026-12-03' });
+      await followUp({ archivedAt: new Date() });
+      const grp = await group(adviserId);
+      await t.db.insert(guidanceGroupMembers).values([
+        { groupId: grp, studentId: s1 },
+        { groupId: grp, studentId: s2 },
+      ]);
+      const grouped = await followUp({ kind: 'GROUP', studentId: null, groupId: grp, diagnosisId: null });
+      const other = (await createUser(t.db, { establishmentId })).user.id;
+      const otherClass = await makeClass(other, '1AS-1', '1AS');
+      const otherStudent = await enroll(other, otherClass);
+      await t.db.insert(followUps).values({
+        adviserId: other,
+        schoolYearId: yearId,
+        titleAr: 'آخر',
+        openedOn: '2026-10-01',
+        lastActivityOn: '2026-10-01',
+        studentId: otherStudent,
+      });
+
+      const rows = await repo.followUpCases(repo.executor, scope, { from: '2026-11-01', to: '2026-11-30' });
+
+      expect(rows.map((r) => r.id).sort()).toEqual([open, grouped].sort());
+      expect(rows.find((r) => r.id === open)).toMatchObject({
+        kind: 'INDIVIDUAL',
+        withParent: false,
+        topicAr: 'صعوبات التعلم',
+        levels: [{ levelCode: '1AS' }],
+      });
+      const g = rows.find((r) => r.id === grouped);
+      expect(g?.levels).toHaveLength(2);
+      expect(g?.topicAr).toBeNull();
+    });
+
+    it('journalItems filters by type and range', async () => {
+      const entry = async (owner: number, date: string, activityType: 'COUNCIL' | 'MEETING', titleAr: string) => {
+        await t.db
+          .insert(journalEntries)
+          .values({ adviserId: owner, schoolYearId: yearId, date, activityType, titleAr });
+      };
+      await entry(adviserId, '2026-11-12', 'COUNCIL', 'مجلس القسم');
+      await entry(adviserId, '2026-11-15', 'MEETING', 'اجتماع');
+      await entry(adviserId, '2026-12-01', 'COUNCIL', 'خارج المدى');
+      const other = (await createUser(t.db, { establishmentId })).user.id;
+      await entry(other, '2026-11-12', 'COUNCIL', 'مجلس آخر');
+      const range = { from: '2026-11-01', to: '2026-11-30' };
+
+      const councils = await repo.journalItems(repo.executor, scope, range, ['COUNCIL']);
+      const rest = await repo.journalItems(repo.executor, scope, range, ['MEETING', 'OTHER']);
+
+      expect(councils).toEqual([{ date: '2026-11-12', titleAr: 'مجلس القسم' }]);
+      expect(rest).toEqual([{ date: '2026-11-15', titleAr: 'اجتماع' }]);
     });
   });
 

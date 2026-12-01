@@ -1,4 +1,10 @@
-import type { JournalCreateInput, JournalEntryView, JournalReport } from '@oriachad/shared';
+import type {
+  JournalCreateInput,
+  JournalEntryView,
+  JournalReport,
+  OfficialReportKind,
+  OfficialReportView,
+} from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 export interface JournalListParams {
@@ -40,5 +46,11 @@ export const journalService = {
   report: (kind: string, period?: string | null) =>
     apiFetch<JournalReport>(
       `/journal/reports/${kind}${period ? `?period=${encodeURIComponent(period)}` : ''}`,
+    ),
+
+  /** The official monthly/term/annual activity report; `period` selects what it covers. */
+  officialReport: (kind: OfficialReportKind, period?: string | null) =>
+    apiFetch<OfficialReportView>(
+      `/journal/official-reports/${kind}${period ? `?period=${encodeURIComponent(period)}` : ''}`,
     ),
 };

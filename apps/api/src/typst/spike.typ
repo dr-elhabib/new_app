@@ -21,8 +21,8 @@
     .flatten(),
 )
 
-#section("spike.list", (), field("spike.list", data.list, rich: "block"))
+#section("spike.list", false, field("spike.list", data.list, rich: "block"))
 
-#section("spike.hidden", ("spike.hidden",), field("spike.never", data.list, rich: "block"))
+#section("spike.hidden", true, field("spike.never", data.list, rich: "block"))
 
 #field("spike.syntax", data.syntax)

@@ -18,6 +18,7 @@ const FONTS_DIR = path.join(API_DIR, 'assets/fonts');
 const ARTIFACTS_DIR = path.join(API_DIR, 'test-artifacts');
 
 const A4 = { w: 595.28, h: 841.89 };
+const FONT_SIZE_PT = 11; // spike.typ body text size
 const WARM_BUDGET_MS = 150;
 
 type RichRun = { text: string; bold?: boolean; italic?: boolean; underline?: boolean };
@@ -104,6 +105,18 @@ describe('Typst spike', () => {
     }
     expect(boxes.find((b) => b.id === 'spike.list')?.rich).toBe('block');
     expect(boxes.find((b) => b.id === 't.r1.c1')?.rich).toBe('inline');
+  });
+
+  it('sizes boxes to the printed ink, not the cap-height-to-baseline text frame', () => {
+    const boxes = fieldBoxes(compileSpike(0));
+    const height = (id: string) => boxes.find((b) => b.id === id)?.h ?? 0;
+
+    // Two list lines, each with ascending and descending Arabic letters.
+    expect(height('spike.list')).toBeGreaterThanOrEqual(2 * FONT_SIZE_PT);
+    // One line: room for Cairo's ascenders and descenders, not just the 7.7pt text frame.
+    for (const id of ['t.r1.c1', 't.r2.c1', 'spike.syntax']) {
+      expect(height(id)).toBeGreaterThanOrEqual(1.2 * FONT_SIZE_PT);
+    }
   });
 
   it('lays table cells out right-to-left within a row', () => {

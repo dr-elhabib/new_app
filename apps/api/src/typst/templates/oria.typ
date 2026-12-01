@@ -37,25 +37,42 @@
 // `field()` takes a `rich:` parameter, which shadows `rich` inside it.
 #let render-rich = rich
 
+// Glyphs that reach Cairo's highest ink (alef with hamza above) and lowest ink (isolated
+// yeh), plus Latin extremes.
+#let ink-sample = "أيÁg"
+
+// How far ink reaches above the cap height and below the baseline at the current text style.
+// Typst's text frame (and so `measure`) spans cap height to baseline only; field boxes are
+// widened by this much so they cover the printed glyphs. Measuring a sample instead of
+// changing the field's text edges keeps the printed layout unchanged.
+#let ink-overhang() = {
+  let height(top, bottom) = measure(text(top-edge: top, bottom-edge: bottom, ink-sample)).height
+  let frame = height("cap-height", "baseline")
+  (above: height("bounds", "baseline") - frame, below: height("cap-height", "bounds") - frame)
+}
+
 // Records where a field lands: one `<oria-field>` metadata per field carrying its id, its
-// rich-text capability and its box (page, x, y, w, h in pt, x = left edge in any text
+// rich-text capability and its ink box (page, x, y, w, h in pt, x = left edge in any text
 // direction). The marker is placed at the top-left corner of the field's own box, so the
 // position does not depend on the paragraph direction.
 #let field-marker(id, rich, size) = context {
   let origin = here().position()
+  let ink = ink-overhang()
   [#metadata((
     id: id,
     page: origin.page,
     x: origin.x.pt(),
-    y: origin.y.pt(),
+    y: (origin.y - ink.above).pt(),
     w: size.width.pt(),
-    h: size.height.pt(),
+    h: (size.height + ink.above + ink.below).pt(),
     rich: rich,
   ))<oria-field>]
 }
 
 // A printable, editable value. `rich`: "inline" (titles, labels, table cells) is laid out as a
-// box in the surrounding text; "block" (free text, lists) takes the full available width.
+// box; "block" (free text, lists) takes the full available width.
+// `field()` is block-level (it is built on `layout`): use it as a table cell or on its own
+// line, never in the middle of a paragraph, where it would break the paragraph.
 #let field(id, value, rich: "inline") = {
   assert(rich in ("inline", "block"), message: "field rich must be inline or block")
   let body = render-rich(value)
@@ -67,9 +84,9 @@
   })
 }
 
-// A report section that the adviser can hide. `hidden`: the hidden section ids (array) or a
-// boolean.
+// A report section that the adviser can hide. `hidden` is a boolean (the template derives it
+// from the edits, e.g. `id in data.hidden`); `id` names the section for readers of the template.
 #let section(id, hidden, body) = {
-  let is-hidden = if type(hidden) == bool { hidden } else { id in hidden }
-  if not is-hidden { body }
+  assert(type(hidden) == bool, message: "section hidden must be a boolean")
+  if not hidden { body }
 }

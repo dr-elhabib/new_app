@@ -92,6 +92,16 @@ export class OfficialReportRepository {
         doneSteps: sql<number>`count(${taskStepSnapshots.doneOn})::int`.as('done_steps'),
       })
       .from(taskStepSnapshots)
+      .innerJoin(programItems, eq(programItems.id, taskStepSnapshots.programItemId))
+      .where(
+        and(
+          ownedBy(programItems, scope),
+          isNull(programItems.archivedAt),
+          ne(programItems.status, 'CANCELLED'),
+          lte(programItems.plannedStart, range.to),
+          gte(programItems.plannedEnd, range.from),
+        ),
+      )
       .groupBy(taskStepSnapshots.programItemId)
       .as('steps');
 

@@ -57,13 +57,20 @@ export interface OfficialDatedItemView {
   titleAr: string;
 }
 
+/** A manual journal entry of type INFORMATION_SESSION, printed in §2 after the information tasks. */
+export interface OfficialInfoSessionView {
+  date: string;
+  titleAr: string;
+  audienceAr: string | null;
+}
+
 export interface OfficialReportView {
   kind: OfficialReportKind;
   period: JournalReport['period'];
   schoolType: SchoolType;
   adviserName: string;
   sector: { levels: SectorLevelView[] };
-  information: { students: OfficialActivityView[] };
+  information: { students: OfficialActivityView[]; sessions: OfficialInfoSessionView[] };
   guidance: OfficialActivityView[];
   care: {
     studentInterviews: CareLevelCountView[];

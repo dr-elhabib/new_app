@@ -32,7 +32,7 @@ function makeReport(over: Partial<OfficialReportView> = {}): OfficialReportView 
     schoolType: SchoolType.SECONDARY,
     adviserName: 'سعاد بن علي',
     sector: { levels: [] },
-    information: { students: [] },
+    information: { students: [], sessions: [] },
     guidance: [],
     care: {
       studentInterviews: [],
@@ -232,6 +232,7 @@ describe('OfficialReport', () => {
               feedback: 'تفاعل جيد',
             },
           ],
+          sessions: [],
         },
       }),
     );
@@ -242,6 +243,62 @@ describe('OfficialReport', () => {
     expect(within(table).getByText('أولى ثانوي')).toBeInTheDocument();
     expect(within(table).getByText('4')).toBeInTheDocument();
     expect(within(table).getByText('تفاعل جيد')).toBeInTheDocument();
+  });
+
+  it('journal information sessions follow the information tasks in the students table', () => {
+    renderReport(
+      makeReport({
+        information: {
+          students: [
+            {
+              programItemId: 41,
+              titleAr: 'التعريف بالشعب',
+              plannedStart: '2026-11-03',
+              plannedEnd: '2026-11-20',
+              status: TaskStatus.IN_PROGRESS,
+              progressPct: 60,
+              classCount: 4,
+              audienceAr: 'أولى ثانوي',
+              feedback: null,
+            },
+          ],
+          sessions: [
+            { date: '2026-11-18', titleAr: 'حصة الجامعة', audienceAr: 'تلاميذ 3 ثانوي' },
+            { date: '2026-11-25', titleAr: 'حصة الأولياء', audienceAr: null },
+          ],
+        },
+      }),
+    );
+
+    const table = screen.getByRole('table', { name: 'إعلام التلاميذ' });
+    expect(within(table).queryAllByTestId('blank-row')).toHaveLength(0);
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(3);
+    const cells = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((c) => c.textContent ?? '');
+    expect(cells(rows[0]!)[5]).toBe('التعريف بالشعب');
+    const [n, audience, groups, pct, period, content, means, notes] = cells(rows[1]!);
+    expect(n).toBe('2');
+    expect(audience).toBe('تلاميذ 3 ثانوي');
+    expect([groups, pct, means, notes]).toEqual(['', '', '', '']);
+    expect(period).toMatch(/18/);
+    expect(content).toBe('حصة الجامعة');
+    expect(cells(rows[2]!).slice(0, 2)).toEqual(['3', '']);
+    expect(cells(rows[2]!)[5]).toBe('حصة الأولياء');
+  });
+
+  it('information sessions alone fill the students table', () => {
+    renderReport(
+      makeReport({
+        information: { students: [], sessions: [{ date: '2026-11-18', titleAr: 'حصة', audienceAr: null }] },
+      }),
+    );
+
+    const table = screen.getByRole('table', { name: 'إعلام التلاميذ' });
+    expect(within(table).queryAllByTestId('blank-row')).toHaveLength(0);
+    expect(within(table).getByText('حصة')).toBeInTheDocument();
   });
 
   it('care and evaluation data are printed', () => {

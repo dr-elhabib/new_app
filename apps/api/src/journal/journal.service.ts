@@ -116,7 +116,7 @@ export class JournalService implements OnModuleInit {
     }
     if (kind === 'monthly') {
       const month = period ?? todayInAlgiers().slice(0, 7);
-      const m = /^(\d{4})-(\d{2})$/.exec(month);
+      const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
       if (!m) throw new AppError(ErrorCode.VALIDATION, { field: 'period' });
       const last = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
       return { label: month, from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };

@@ -200,6 +200,70 @@ describe('OfficialReportRepository', () => {
     });
   });
 
+  describe('programActivities as of the period end', () => {
+    const range = { from: '2026-11-01', to: '2026-11-30' };
+
+    async function item(over: Partial<typeof programItems.$inferInsert>): Promise<number> {
+      const [row] = await t.db
+        .insert(programItems)
+        .values({
+          adviserId,
+          schoolYearId: yearId,
+          titleAr: 'نشاط',
+          plannedStart: '2026-11-05',
+          plannedEnd: '2026-11-20',
+          ...over,
+        })
+        .returning();
+      if (!row) throw new Error('program item insert failed');
+      return row.id;
+    }
+
+    it('counts only steps done by the period end', async () => {
+      const id = await item({ status: 'IN_PROGRESS' });
+      await t.db.insert(taskStepSnapshots).values([
+        { programItemId: id, position: 1, titleAr: 'أ', kind: 'MANUAL', doneOn: '2026-11-30' },
+        { programItemId: id, position: 2, titleAr: 'ب', kind: 'MANUAL', doneOn: '2026-12-01' },
+        { programItemId: id, position: 3, titleAr: 'ج', kind: 'MANUAL' },
+      ]);
+
+      const [row] = await repo.programActivities(repo.executor, scope, range);
+
+      expect(row).toMatchObject({ totalSteps: 3, doneSteps: 1, doneByPeriodEnd: false });
+    });
+
+    it('a task marked DONE after the period end is not done by the period end', async () => {
+      // 23:30 UTC on 11-30 is already 12-01 in Algiers (UTC+1).
+      const later = await item({ titleAr: 'لاحقا', status: 'DONE', doneAt: new Date('2026-11-30T23:30:00Z') });
+      const inTime = await item({ titleAr: 'في الوقت', status: 'DONE', doneAt: new Date('2026-11-30T22:30:00Z') });
+
+      const rows = await repo.programActivities(repo.executor, scope, range);
+
+      expect(rows.find((r) => r.programItemId === later)?.doneByPeriodEnd).toBe(false);
+      expect(rows.find((r) => r.programItemId === inTime)?.doneByPeriodEnd).toBe(true);
+    });
+
+    it('drops NOT_COMPLETED tasks', async () => {
+      await item({ titleAr: 'لم ينجز', status: 'NOT_COMPLETED' });
+      const kept = await item({ titleAr: 'مخطط' });
+
+      const rows = await repo.programActivities(repo.executor, scope, range);
+
+      expect(rows.map((r) => r.programItemId)).toEqual([kept]);
+    });
+
+    it("counts only the adviser's own classes, matching the audience", async () => {
+      const own = await makeClass(adviserId, '1AS-1', '1AS');
+      const other = (await createUser(t.db, { establishmentId })).user.id;
+      const foreign = await makeClass(other, '2AS-1', '2AS');
+      await item({ classIds: [own, foreign] });
+
+      const [row] = await repo.programActivities(repo.executor, scope, range);
+
+      expect(row).toMatchObject({ classCount: 1, levelNamesAr: ['أولى ثانوي'] });
+    });
+  });
+
   describe('care and journal', () => {
     let number = 0;
 
@@ -378,6 +442,35 @@ describe('OfficialReportRepository', () => {
       expect(councils).toEqual([{ date: '2026-11-12', titleAr: 'مجلس القسم' }]);
       expect(rest).toEqual([{ date: '2026-11-15', titleAr: 'اجتماع' }]);
     });
+
+    it('informationSessions returns owned sessions in range with their audience, never notes', async () => {
+      const session = async (owner: number, date: string, titleAr: string, audience: string | null) => {
+        await t.db.insert(journalEntries).values({
+          adviserId: owner,
+          schoolYearId: yearId,
+          date,
+          activityType: 'INFORMATION_SESSION',
+          titleAr,
+          audience,
+          notes: 'ملاحظة',
+        });
+      };
+      await session(adviserId, '2026-11-20', 'الشعب', null);
+      await session(adviserId, '2026-11-08', 'الجامعة', 'تلاميذ 3 ثانوي');
+      await session(adviserId, '2026-10-30', 'خارج المدى', null);
+      await t.db
+        .insert(journalEntries)
+        .values({ adviserId, schoolYearId: yearId, date: '2026-11-09', activityType: 'MEETING', titleAr: 'اجتماع' });
+      const other = (await createUser(t.db, { establishmentId })).user.id;
+      await session(other, '2026-11-10', 'آخر', null);
+
+      const rows = await repo.informationSessions(repo.executor, scope, { from: '2026-11-01', to: '2026-11-30' });
+
+      expect(rows).toEqual([
+        { date: '2026-11-08', titleAr: 'الجامعة', audienceAr: 'تلاميذ 3 ثانوي' },
+        { date: '2026-11-20', titleAr: 'الشعب', audienceAr: null },
+      ]);
+    });
   });
 
   describe('reportContext', () => {
@@ -434,11 +527,11 @@ describe('GET /api/journal/official-reports/:kind', () => {
     return row.id;
   }
 
-  /** Seeds one adviser's month: an information task, a guidance task, an interview, a repeater, a council. */
+  /** Seeds one adviser's month: an information task, a done guidance task, an interview, a repeater, a council. */
   async function seedMonth(owner: number): Promise<void> {
     const tci = await category('TCI', 'إعلام');
     const tc0 = await category('TC0', 'توجيه');
-    const task = async (titleAr: string, categoryId: number) => {
+    const task = async (titleAr: string, categoryId: number, over: Partial<typeof programItems.$inferInsert> = {}) => {
       const [card] = await t.db
         .insert(technicalCards)
         .values({ adviserId: owner, schoolYearId: yearId, origin: 'OWN', titleAr: 'بطاقة', categoryId })
@@ -450,10 +543,12 @@ describe('GET /api/journal/official-reports/:kind', () => {
         plannedStart: '2026-11-05',
         plannedEnd: '2026-11-20',
         technicalCardId: card?.id,
+        ...over,
       });
     };
     await task('مهمة إعلام', tci);
-    await task('مهمة توجيه', tc0);
+    // §3 prints a guidance task only once it was worked on by the period end.
+    await task('مهمة توجيه', tc0, { status: 'DONE', doneAt: new Date('2026-11-18T10:00:00Z') });
 
     const [cls] = await t.db
       .insert(classes)
@@ -514,6 +609,43 @@ describe('GET /api/journal/official-reports/:kind', () => {
     expect(body.care.parentInterviews).toBe(1);
     expect(body.care.repeaters).toEqual({ total: 1, girls: 1 });
     expect(body.evaluation.councils[0]?.date).toBe('2026-11-12');
+    expect(body.information.sessions).toEqual([]);
+  });
+
+  it('prints information sessions and progress as of the period end', async () => {
+    const a = await adviser();
+    const tci = await category('TCI', 'إعلام');
+    const [card] = await t.db
+      .insert(technicalCards)
+      .values({ adviserId: a.id, schoolYearId: yearId, origin: 'OWN', titleAr: 'بطاقة', categoryId: tci })
+      .returning();
+    await t.db.insert(programItems).values({
+      adviserId: a.id,
+      schoolYearId: yearId,
+      titleAr: 'أنجزت لاحقا',
+      plannedStart: '2026-11-05',
+      plannedEnd: '2026-11-20',
+      status: 'DONE',
+      doneAt: new Date('2026-12-03T10:00:00Z'),
+      technicalCardId: card?.id,
+    });
+    await t.db.insert(journalEntries).values({
+      adviserId: a.id,
+      schoolYearId: yearId,
+      date: '2026-11-18',
+      activityType: 'INFORMATION_SESSION',
+      titleAr: 'حصة إعلامية',
+      audience: 'أولياء',
+    });
+
+    const res = await get(a.agent, 'monthly?period=2026-11');
+    const body = res.body as OfficialReportView;
+
+    expect(res.status).toBe(200);
+    expect(body.information.students).toEqual([
+      expect.objectContaining({ titleAr: 'أنجزت لاحقا', status: 'DONE', progressPct: 0 }),
+    ]);
+    expect(body.information.sessions).toEqual([{ date: '2026-11-18', titleAr: 'حصة إعلامية', audienceAr: 'أولياء' }]);
   });
 
   it('term and annual use term and year dates', async () => {
@@ -537,12 +669,18 @@ describe('GET /api/journal/official-reports/:kind', () => {
     const weekly = await get(a.agent, 'weekly');
     const bad = await get(a.agent, 'monthly?period=2026-1x');
     const t4 = await get(a.agent, 'term?period=T4');
+    const month13 = await get(a.agent, 'monthly?period=2026-13');
+    const month00 = await get(a.agent, 'monthly?period=2026-00');
 
     expect(daily.status).toBe(404);
     expect(daily.body.code).toBe('NOT_FOUND');
     expect(weekly.status).toBe(404);
     expect(bad.status).toBe(400);
     expect(t4.status).toBe(404);
+    for (const res of [month13, month00]) {
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('VALIDATION');
+    }
   });
 
   it("adviser B sees none of adviser A's data", async () => {
@@ -555,7 +693,7 @@ describe('GET /api/journal/official-reports/:kind', () => {
 
     expect(res.status).toBe(200);
     expect(body.sector.levels).toEqual([]);
-    expect(body.information.students).toEqual([]);
+    expect(body.information).toEqual({ students: [], sessions: [] });
     expect(body.guidance).toEqual([]);
     expect(body.care.studentInterviews).toEqual([]);
     expect(body.care.followUps).toEqual([]);

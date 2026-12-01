@@ -1,6 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { JournalActivityType, OfficialDatedItemView, SchoolType } from '@oriachad/shared';
-import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import type {
+  JournalActivityType,
+  OfficialDatedItemView,
+  OfficialInfoSessionView,
+  SchoolType,
+  TaskStatus,
+} from '@oriachad/shared';
+import { and, asc, eq, gte, inArray, isNull, lte, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { ownedBy, type OwnerScope } from '../access/scope';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
@@ -95,28 +101,13 @@ export class OfficialReportRepository {
       .orderBy(asc(levels.orderIndex), asc(streams.code), asc(students.sex), asc(enrollments.repeating));
   }
 
-  /** Non-cancelled program items overlapping the range, with category, step progress and levels. */
+  /**
+   * Program items active in the range, with category, levels and progress as of the period end:
+   * steps count only when done by `range.to`, and DONE only when `done_at` falls by then.
+   */
   async programActivities(executor: Executor, scope: OwnerScope, range: DateRange): Promise<ProgramActivityRow[]> {
-    const steps = executor
-      .select({
-        programItemId: taskStepSnapshots.programItemId,
-        totalSteps: sql<number>`count(*)::int`.as('total_steps'),
-        doneSteps: sql<number>`count(${taskStepSnapshots.doneOn})::int`.as('done_steps'),
-      })
-      .from(taskStepSnapshots)
-      .innerJoin(programItems, eq(programItems.id, taskStepSnapshots.programItemId))
-      .where(
-        and(
-          ownedBy(programItems, scope),
-          isNull(programItems.archivedAt),
-          ne(programItems.status, 'CANCELLED'),
-          lte(programItems.plannedStart, range.to),
-          gte(programItems.plannedEnd, range.from),
-        ),
-      )
-      .groupBy(taskStepSnapshots.programItemId)
-      .as('steps');
-
+    const steps = this.stepProgress(executor, scope, range);
+    const doneAtDay = sql`(${programItems.doneAt} AT TIME ZONE 'Africa/Algiers')::date`;
     const items = await executor
       .select({
         programItemId: programItems.id,
@@ -126,37 +117,37 @@ export class OfficialReportRepository {
         status: programItems.status,
         categoryCode: tcCategories.code,
         classIds: programItems.classIds,
-        classCount: sql<number>`jsonb_array_length(${programItems.classIds})::int`,
         totalSteps: sql<number>`coalesce(${steps.totalSteps}, 0)::int`,
         doneSteps: sql<number>`coalesce(${steps.doneSteps}, 0)::int`,
+        doneByPeriodEnd: sql<boolean>`coalesce(${programItems.status} = 'DONE' and ${doneAtDay} <= ${range.to}::date, false)`,
         feedback: programItems.feedback,
       })
       .from(programItems)
       .leftJoin(technicalCards, eq(technicalCards.id, programItems.technicalCardId))
       .leftJoin(tcCategories, eq(tcCategories.id, technicalCards.categoryId))
       .leftJoin(steps, eq(steps.programItemId, programItems.id))
-      .where(
-        and(
-          ownedBy(programItems, scope),
-          isNull(programItems.archivedAt),
-          ne(programItems.status, 'CANCELLED'),
-          lte(programItems.plannedStart, range.to),
-          gte(programItems.plannedEnd, range.from),
-        ),
-      )
+      .where(activeInRange(scope, range))
       .orderBy(asc(programItems.plannedStart), asc(programItems.id));
 
     const levelByClass = await this.levelNamesByClass(executor, scope, items.flatMap((i) => i.classIds));
+    return items.map(({ classIds, ...item }) => ({ ...item, ...audienceOf(classIds, levelByClass) }));
+  }
 
-    return items.map(({ classIds, ...item }) => {
-      const unique = new Map<string, number>();
-      for (const id of classIds) {
-        const level = levelByClass.get(id);
-        if (level) unique.set(level.nameAr, level.order);
-      }
-      const levelNamesAr = [...unique].sort((a, b) => a[1] - b[1]).map(([name]) => name);
-      return { ...item, levelNamesAr };
-    });
+  /** Per active item: all its steps, and those done on or before the period end. */
+  private stepProgress(executor: Executor, scope: OwnerScope, range: DateRange) {
+    return executor
+      .select({
+        programItemId: taskStepSnapshots.programItemId,
+        totalSteps: sql<number>`count(*)::int`.as('total_steps'),
+        doneSteps: sql<number>`(count(*) filter (where ${taskStepSnapshots.doneOn} <= ${range.to}::date))::int`.as(
+          'done_steps',
+        ),
+      })
+      .from(taskStepSnapshots)
+      .innerJoin(programItems, eq(programItems.id, taskStepSnapshots.programItemId))
+      .where(activeInRange(scope, range))
+      .groupBy(taskStepSnapshots.programItemId)
+      .as('steps');
   }
 
   /** DONE interviews held in the range; group sessions list one level per present attendee. */
@@ -249,14 +240,16 @@ export class OfficialReportRepository {
     return executor
       .select({ date: journalEntries.date, titleAr: journalEntries.titleAr })
       .from(journalEntries)
-      .where(
-        and(
-          ownedBy(journalEntries, scope),
-          gte(journalEntries.date, range.from),
-          lte(journalEntries.date, range.to),
-          inArray(journalEntries.activityType, [...types]),
-        ),
-      )
+      .where(journalInRange(scope, range, types))
+      .orderBy(asc(journalEntries.date), asc(journalEntries.id));
+  }
+
+  /** Information sessions logged in the journal within the range; never their notes. */
+  async informationSessions(executor: Executor, scope: OwnerScope, range: DateRange): Promise<OfficialInfoSessionView[]> {
+    return executor
+      .select({ date: journalEntries.date, titleAr: journalEntries.titleAr, audienceAr: journalEntries.audience })
+      .from(journalEntries)
+      .where(journalInRange(scope, range, ['INFORMATION_SESSION']))
       .orderBy(asc(journalEntries.date), asc(journalEntries.id));
   }
 
@@ -349,6 +342,44 @@ export class OfficialReportRepository {
 interface NamedLevel {
   nameAr: string;
   order: number;
+}
+
+/** Statuses whose tasks are never printed as activities. */
+const UNPRINTED_STATUSES: TaskStatus[] = ['CANCELLED', 'NOT_COMPLETED'];
+
+/** The one definition of a program item reported for the range; the step subquery shares it. */
+function activeInRange(scope: OwnerScope, range: DateRange): SQL | undefined {
+  return and(
+    ownedBy(programItems, scope),
+    isNull(programItems.archivedAt),
+    notInArray(programItems.status, UNPRINTED_STATUSES),
+    lte(programItems.plannedStart, range.to),
+    gte(programItems.plannedEnd, range.from),
+  );
+}
+
+function journalInRange(scope: OwnerScope, range: DateRange, types: readonly JournalActivityType[]): SQL | undefined {
+  return and(
+    ownedBy(journalEntries, scope),
+    gte(journalEntries.date, range.from),
+    lte(journalEntries.date, range.to),
+    inArray(journalEntries.activityType, [...types]),
+  );
+}
+
+/** Count and level names from the same owned classes, so the two always agree. */
+function audienceOf(
+  classIds: number[],
+  levelByClass: Map<number, NamedLevel>,
+): { classCount: number; levelNamesAr: string[] } {
+  const owned = [...new Set(classIds)].flatMap((id) => {
+    const level = levelByClass.get(id);
+    return level ? [level] : [];
+  });
+  const unique = new Map<string, number>();
+  for (const level of owned) unique.set(level.nameAr, level.order);
+  const levelNamesAr = [...unique].sort((a, b) => a[1] - b[1]).map(([name]) => name);
+  return { classCount: owned.length, levelNamesAr };
 }
 
 function groupIdsByOwner(rows: { owner: number; studentId: number }[]): Map<number, number[]> {

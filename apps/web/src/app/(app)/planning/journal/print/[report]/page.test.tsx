@@ -56,7 +56,7 @@ const official: OfficialReportView = {
   schoolType: SchoolType.SECONDARY,
   adviserName: 'سعاد بن علي',
   sector: { levels: [] },
-  information: { students: [] },
+  information: { students: [], sessions: [] },
   guidance: [],
   care: {
     studentInterviews: [],

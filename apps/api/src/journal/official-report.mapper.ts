@@ -30,9 +30,13 @@ export interface ProgramActivityRow {
   plannedEnd: string;
   status: TaskStatus;
   categoryCode: string | null;
+  /** Distinct owned classes the task targets (the same classes `levelNamesAr` names). */
   classCount: number;
+  /** Steps done on or before the period end. */
   doneSteps: number;
   totalSteps: number;
+  /** DONE, with `done_at` (an Africa/Algiers day) on or before the period end. */
+  doneByPeriodEnd: boolean;
   levelNamesAr: string[];
   feedback: string | null;
 }
@@ -163,8 +167,9 @@ export function toLevelCounts(sessions: CareSessionRow[]): CareLevelCountView[] 
     }));
 }
 
-function progressPct(row: ProgramActivityRow): number {
-  if (row.status === 'DONE') return 100;
+/** Progress as of the period end: a task finished later counts by its steps done in time. */
+export function progressPct(row: ProgramActivityRow): number {
+  if (row.status === 'DONE' && row.doneByPeriodEnd) return 100;
   if (row.totalSteps > 0) return Math.round((row.doneSteps / row.totalSteps) * 100);
   return 0;
 }

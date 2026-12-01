@@ -63,7 +63,7 @@ function sections(report: OfficialReportView, yearLabel: string): Section[] {
     {
       key: 'information',
       heading: 'محور الإعلام',
-      body: <InformationAxis students={report.information.students} />,
+      body: <InformationAxis {...report.information} />,
     },
     {
       key: 'guidance',

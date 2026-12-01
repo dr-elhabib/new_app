@@ -132,15 +132,21 @@ describe('toActivityView', () => {
     classCount: 2,
     doneSteps: 0,
     totalSteps: 0,
+    doneByPeriodEnd: false,
     levelNamesAr: [],
     feedback: null,
   };
-  it('treats DONE with no steps as 100%', () => {
-    expect(toActivityView({ ...base, status: 'DONE' }).progressPct).toBe(100);
+  it('treats DONE by period end with no steps as 100%', () => {
+    expect(toActivityView({ ...base, status: 'DONE', doneByPeriodEnd: true }).progressPct).toBe(100);
   });
-  it('treats DONE as 100% even when steps are incomplete', () => {
-    const done = { ...base, status: 'DONE' as const, doneSteps: 1, totalSteps: 3 };
+  it('treats DONE by period end as 100% even when steps are incomplete', () => {
+    const done = { ...base, status: 'DONE' as const, doneByPeriodEnd: true, doneSteps: 1, totalSteps: 3 };
     expect(toActivityView(done).progressPct).toBe(100);
+  });
+  it('uses the step ratio for a task marked DONE only after the period end', () => {
+    const later = { ...base, status: 'DONE' as const, doneByPeriodEnd: false, doneSteps: 1, totalSteps: 3 };
+    expect(toActivityView(later).progressPct).toBe(33);
+    expect(toActivityView({ ...later, doneSteps: 0, totalSteps: 0 }).progressPct).toBe(0);
   });
   it('treats PLANNED with no steps as 0%', () => {
     expect(toActivityView(base).progressPct).toBe(0);

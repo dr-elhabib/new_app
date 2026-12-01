@@ -54,6 +54,9 @@ export const ErrorCode = {
   STEP_BLOCKED: 'STEP_BLOCKED',
   STEPS_PENDING: 'STEPS_PENDING',
   DIAGNOSIS_IN_USE: 'DIAGNOSIS_IN_USE',
+
+  // reports
+  RENDER_FAILED: 'RENDER_FAILED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

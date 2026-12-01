@@ -47,6 +47,7 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.STEP_BLOCKED]: 'لا يمكن إنجاز هذه الخطوة بعد: أنجز الخطوات التي تعتمد عليها أولًا.',
   [ErrorCode.DIAGNOSIS_IN_USE]: 'هذا التشخيص مرتبط بشروط تحليل نشطة: أرشف الشروط أو غيّرها أولًا.',
   [ErrorCode.STEPS_PENDING]: 'لا يمكن إنهاء المهمة: بعض الخطوات لم تُنجز بعد.',
+  [ErrorCode.RENDER_FAILED]: 'تعذر تجهيز التقرير.',
 };
 
 export function errorMessageAr(code: ErrorCode): string {

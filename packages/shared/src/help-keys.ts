@@ -61,6 +61,7 @@ export const HELP_EXEMPT_ROUTES = [
   '/analyses/cards/specialty',
   '/analyses/cards/subject',
   '/analyses/cards/establishment',
+  '/planning/journal/typst/[report]',
 ];
 
 const PATTERNS = Object.entries(HELP_SCREENS).map(([route, key]) => ({

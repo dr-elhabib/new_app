@@ -1,0 +1,78 @@
+import { Injectable } from '@nestjs/common';
+import {
+  AppError,
+  ErrorCode,
+  type OfficialReportKind,
+  type RenderReportRequest,
+  type RenderedReportView,
+} from '@oriachad/shared';
+import type { OwnerScope } from '../access/scope';
+import { ProfileService } from '../profile/profile.service';
+import { SupersededError, TypstRenderer, type CompileOutput } from '../typst/typst-renderer';
+import { OfficialReportService } from './official-report.service';
+import { OFFICIAL_REPORT_TITLES } from './report-labels';
+import { applyOverrides, buildDefaults, type ReportDefaults } from './report-template-input';
+
+@Injectable()
+export class TypstReportService {
+  constructor(
+    private readonly officialReports: OfficialReportService,
+    private readonly profile: ProfileService,
+    private readonly renderer: TypstRenderer,
+  ) {}
+
+  async render(
+    scope: OwnerScope,
+    kind: OfficialReportKind,
+    req: RenderReportRequest,
+  ): Promise<RenderedReportView> {
+    const { defaults, output } = await this.compileReport(scope, kind, req, false);
+    return {
+      pages: output.pages,
+      pageSize: output.pageSize,
+      fields: output.fields,
+      defaults: defaults.values,
+    };
+  }
+
+  async pdf(
+    scope: OwnerScope,
+    kind: OfficialReportKind,
+    req: RenderReportRequest,
+  ): Promise<{ bytes: Buffer; filename: string }> {
+    const { periodLabel, output } = await this.compileReport(scope, kind, req, true);
+    if (!output.pdf) throw new AppError(ErrorCode.RENDER_FAILED);
+    const safePeriod = periodLabel.replace(/[^a-zA-Z0-9_-]/g, '-');
+    return {
+      bytes: output.pdf,
+      filename: `official-report-${kind}-${safePeriod}.pdf`,
+    };
+  }
+
+  private async compileReport(
+    scope: OwnerScope,
+    kind: OfficialReportKind,
+    req: RenderReportRequest,
+    pdf: boolean,
+  ): Promise<{ defaults: ReportDefaults; periodLabel: string; output: CompileOutput }> {
+    const [view, header] = await Promise.all([
+      this.officialReports.build(scope, kind, req.period),
+      this.profile.getPrintHeader(scope.adviserId, scope.yearId),
+    ]);
+    const defaults = buildDefaults(view, { ...header, documentTitle: OFFICIAL_REPORT_TITLES[kind] }, kind);
+    const input = applyOverrides(defaults, req.edits);
+    const key = `${scope.adviserId}:${pdf ? 'pdf' : 'render'}`;
+    try {
+      const output = await this.renderer.compile({
+        key,
+        template: 'official-report.typ',
+        data: input,
+        pdf,
+      });
+      return { defaults, periodLabel: view.period.label, output };
+    } catch (err) {
+      if (err instanceof SupersededError) throw new AppError(ErrorCode.CONFLICT);
+      throw err;
+    }
+  }
+}

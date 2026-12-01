@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { isOfficialReportKind } from '@oriachad/shared';
 import { EditableDocument } from '@/components/print/EditableDocument';
@@ -20,10 +21,21 @@ function LoadedReport({ kind, period }: { kind: string; period: string | null })
 
   const { header, tally, official } = data;
   if (official && isOfficialReportKind(kind)) {
+    const typstHref = `/planning/journal/typst/${kind}${period ? `?period=${encodeURIComponent(period)}` : ''}`;
     return (
-      <EditableDocument header={{ ...header, documentTitle: OFFICIAL_REPORT_TITLES[kind] }}>
-        <OfficialReport report={official} header={header} tally={tally} />
-      </EditableDocument>
+      <>
+        <div className="print:hidden border-b border-slate-200 bg-slate-50 px-4 py-2 text-end">
+          <Link
+            href={typstHref}
+            className="inline-flex items-center rounded-md border border-sky-300 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800 hover:bg-sky-100"
+          >
+            النسخة الجديدة (تجريبية)
+          </Link>
+        </div>
+        <EditableDocument header={{ ...header, documentTitle: OFFICIAL_REPORT_TITLES[kind] }}>
+          <OfficialReport report={official} header={header} tally={tally} />
+        </EditableDocument>
+      </>
     );
   }
 

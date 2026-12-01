@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   AppError,
@@ -25,12 +26,17 @@ import {
   type OfficialReportQuery,
   officialReportQuerySchema,
   type OfficialReportView,
+  type RenderReportRequest,
+  renderReportRequestSchema,
+  type RenderedReportView,
 } from '@oriachad/shared';
+import type { Response } from 'express';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { JournalService } from './journal.service';
 import { OfficialReportService } from './official-report.service';
+import { TypstReportService } from './typst-report.service';
 
 const KINDS = new Set<JournalReportKind>(['daily', 'monthly', 'term', 'annual']);
 
@@ -40,6 +46,7 @@ export class JournalController {
   constructor(
     private readonly journal: JournalService,
     private readonly officialReports: OfficialReportService,
+    private readonly typstReports: TypstReportService,
   ) {}
 
   @Get()
@@ -87,6 +94,34 @@ export class JournalController {
   ): Promise<OfficialReportView> {
     if (!isOfficialReportKind(kind)) throw new AppError(ErrorCode.NOT_FOUND);
     return this.officialReports.build(scope, kind, query.period);
+  }
+
+  @Post('official-reports/:kind/render')
+  @AllowPreviousYear()
+  @HttpCode(HttpStatus.OK)
+  renderOfficialReport(
+    @Scope() scope: OwnerScope,
+    @Param('kind') kind: string,
+    @Body(new ZodValidationPipe(renderReportRequestSchema)) body: RenderReportRequest,
+  ): Promise<RenderedReportView> {
+    if (!isOfficialReportKind(kind)) throw new AppError(ErrorCode.NOT_FOUND);
+    return this.typstReports.render(scope, kind, body);
+  }
+
+  @Post('official-reports/:kind/pdf')
+  @AllowPreviousYear()
+  @HttpCode(HttpStatus.OK)
+  async pdfOfficialReport(
+    @Scope() scope: OwnerScope,
+    @Param('kind') kind: string,
+    @Body(new ZodValidationPipe(renderReportRequestSchema)) body: RenderReportRequest,
+    @Res() res: Response,
+  ): Promise<void> {
+    if (!isOfficialReportKind(kind)) throw new AppError(ErrorCode.NOT_FOUND);
+    const { bytes, filename } = await this.typstReports.pdf(scope, kind, body);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.send(bytes);
   }
 
   @Post()

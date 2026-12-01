@@ -59,12 +59,7 @@ async function toError(res: Response): Promise<ApiClientError> {
   );
 }
 
-/**
- * Fetch wrapper for the API. Adds the CSRF header and the selected school year;
- * on an expired session it refreshes once and retries; if that fails it sends
- * the user to sign in with "انتهت الجلسة".
- */
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestRaw(path: string, init?: RequestInit): Promise<Response> {
   const doFetch = () =>
     fetch(`/api${path}`, { ...init, headers: buildHeaders(init), credentials: 'include' });
 
@@ -93,6 +88,22 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
 
   if (!res.ok) throw await toError(res);
+  return res;
+}
+
+/**
+ * Fetch wrapper for the API. Adds the CSRF header and the selected school year;
+ * on an expired session it refreshes once and retries; if that fails it sends
+ * the user to sign in with "انتهت الجلسة".
+ */
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await requestRaw(path, init);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Fetch wrapper for binary/blob responses (e.g. PDF downloads). */
+export async function apiFetchBlob(path: string, init?: RequestInit): Promise<Blob> {
+  const res = await requestRaw(path, init);
+  return res.blob();
 }

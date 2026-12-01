@@ -1,6 +1,6 @@
 // Spike document for typst-spike.test.ts: Arabic paragraph with Western digits, an RTL 3×3
 // table of inline fields, a block field with a list, and a value full of Typst syntax.
-#import "templates/oria.typ": field, section
+#import "oria.typ": field, section
 
 #let data = json(bytes(sys.inputs.data))
 

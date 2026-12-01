@@ -12,8 +12,8 @@ import { z } from 'zod';
  * warm compiles stay inside the live-preview budget. Real compiler, no mocks.
  */
 
-const TYPST_DIR = __dirname;
-const API_DIR = path.resolve(TYPST_DIR, '../..');
+const TEMPLATES_DIR = path.join(__dirname, 'templates');
+const API_DIR = path.resolve(__dirname, '../..');
 const FONTS_DIR = path.join(API_DIR, 'assets/fonts');
 const ARTIFACTS_DIR = path.join(API_DIR, 'test-artifacts');
 
@@ -60,7 +60,7 @@ describe('Typst spike', () => {
   function compileSpike(variant: number): NodeTypstDocument {
     const result = compiler.compile({
       // Resolved against the process cwd, not the workspace: pass it absolute.
-      mainFilePath: path.join(TYPST_DIR, 'spike.typ'),
+      mainFilePath: path.join(TEMPLATES_DIR, 'spike.typ'),
       inputs: { data: JSON.stringify(spikeData(variant)) },
     });
     const error = result.takeError();
@@ -76,7 +76,7 @@ describe('Typst spike', () => {
   }
 
   beforeAll(() => {
-    compiler = NodeCompiler.create({ workspace: TYPST_DIR, fontArgs: [{ fontPaths: [FONTS_DIR] }] });
+    compiler = NodeCompiler.create({ workspace: TEMPLATES_DIR, fontArgs: [{ fontPaths: [FONTS_DIR] }] });
   });
 
   it('compiles the spike to one A4 page and writes the PDF artifact', () => {

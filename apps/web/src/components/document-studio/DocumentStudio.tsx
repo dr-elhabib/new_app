@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { plainText, type RichText } from '@oriachad/shared';
 import { documentDraftKey } from '@/lib/document-drafts';
 import { downloadBlob, printPdf } from '@/lib/print-pdf';
@@ -66,6 +66,45 @@ function DocumentStudioView({
 
   useUndoShortcuts(activeId === null, dispatch);
 
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const remeasureAnchor = useCallback(() => {
+    if (!activeId) return;
+    const next = anchorForField(activeId);
+    setActiveAnchor((prev) =>
+      prev &&
+      prev.top === next.top &&
+      prev.left === next.left &&
+      prev.width === next.width &&
+      prev.height === next.height
+        ? prev
+        : next,
+    );
+  }, [activeId]);
+
+  useEffect(() => {
+    if (mode !== 'edit' || !activeId) return;
+    const stage = stageScrollRef.current;
+    const raf = requestAnimationFrame(remeasureAnchor);
+
+    window.addEventListener('resize', remeasureAnchor);
+    stage?.addEventListener('scroll', remeasureAnchor, { passive: true });
+    stage?.addEventListener('scrollend', remeasureAnchor, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', remeasureAnchor);
+      stage?.removeEventListener('scroll', remeasureAnchor);
+      stage?.removeEventListener('scrollend', remeasureAnchor);
+    };
+  }, [mode, activeId, zoom, inspectorOpen, view, remeasureAnchor]);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    };
+  }, []);
+
   const selectField = useCallback((id: string, anchor?: DOMRect) => {
     setActiveAnchor(anchor ?? anchorForField(id));
     setActiveId(id);
@@ -74,6 +113,11 @@ function DocumentStudioView({
       if (el && typeof el.scrollIntoView === 'function') {
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = setTimeout(() => {
+        const settled = anchorForField(id);
+        setActiveAnchor(settled);
+      }, 350);
     }
   }, []);
 

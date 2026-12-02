@@ -69,4 +69,65 @@ describe('DocumentStudio', () => {
     });
     expect(screen.getByLabelText('المحتوى')).toBeChecked();
   });
+
+  it('re-measures the format bar anchor on scroll, resize, zoom, and after Tab smooth scroll settles', async () => {
+    const twoFieldsView: RenderedDocumentView = {
+      ...VIEW,
+      fields: [
+        { id: 'title.main', page: 1, x: 100, y: 50, w: 200, h: 16, rich: 'inline' },
+        { id: 'body.text', page: 1, x: 100, y: 250, w: 200, h: 16, rich: 'inline' },
+      ],
+      defaults: {
+        'title.main': [{ kind: 'p', runs: [{ text: 'العنوان' }] }],
+        'body.text': [{ kind: 'p', runs: [{ text: 'النص' }] }],
+      },
+    };
+    const renderView = vi.fn<RenderFn>().mockResolvedValue(twoFieldsView);
+    render(<DocumentStudio {...baseProps(renderView)} />);
+    await screen.findByRole('img', { name: 'الصفحة 1' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'تعديل' }));
+
+    const fieldBtn = screen.getByRole('button', { name: 'العنوان' });
+    fieldBtn.getBoundingClientRect = () => new DOMRect(300, 400, 200, 24);
+    fireEvent.click(fieldBtn);
+
+    const toolbar = await screen.findByRole('toolbar', { name: 'شريط تنسيق الحقل' });
+    // Anchor at top=400 -> fits above: 400 - 44 - 10 = 346
+    expect(toolbar).toHaveStyle({ top: '346px' });
+
+    // Active editor replaces button; simulate stage scroll moving it to top=500
+    const editor = screen.getByRole('textbox', { name: 'تحرير title.main' });
+    let currentTop = 500;
+    editor.getBoundingClientRect = () => new DOMRect(300, currentTop, 200, 24);
+
+    const stage = editor.closest('.overflow-auto')!;
+    fireEvent.scroll(stage);
+    await waitFor(() => expect(toolbar).toHaveStyle({ top: '446px' }));
+
+    // Simulate window resize moving it to top=600
+    currentTop = 600;
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => expect(toolbar).toHaveStyle({ top: '546px' }));
+
+    // Simulate zoom change moving it to top=520
+    currentTop = 520;
+    fireEvent.click(screen.getByRole('button', { name: 'تكبير' }));
+    await waitFor(() => expect(toolbar).toHaveStyle({ top: '466px' }));
+
+    // Simulate Tab navigation to next field with smooth scroll settling
+    const secondBtn = screen.getByRole('button', { name: 'النص' });
+    let secondTop = 700;
+    secondBtn.scrollIntoView = vi.fn();
+    secondBtn.getBoundingClientRect = () => new DOMRect(300, secondTop, 200, 24);
+
+    fireEvent.keyDown(editor, { key: 'Tab' });
+    const secondEditor = await screen.findByRole('textbox', { name: 'تحرير body.text' });
+    secondEditor.getBoundingClientRect = () => new DOMRect(300, secondTop, 200, 24);
+
+    // Smooth scroll settles at top=300
+    secondTop = 300;
+    fireEvent(stage, new Event('scrollend'));
+    await waitFor(() => expect(screen.getByRole('toolbar', { name: 'شريط تنسيق الحقل' })).toHaveStyle({ top: '246px' }));
+  });
 });

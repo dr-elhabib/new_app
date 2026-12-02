@@ -180,6 +180,7 @@ function InlineBoxEditor({
   return (
     <div
       ref={ref}
+      data-field-id={field.id}
       role="textbox"
       aria-label={`تحرير ${field.id}`}
       aria-multiline={field.rich === 'block'}

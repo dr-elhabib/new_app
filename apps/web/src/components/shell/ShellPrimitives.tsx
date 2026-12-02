@@ -155,6 +155,7 @@ export function ShellFrame({
   setDrawerOpen,
   menuButtonRef,
   afterMain,
+  fullBleed = false,
   children,
 }: {
   items: MenuItem[];
@@ -164,6 +165,7 @@ export function ShellFrame({
   setDrawerOpen: (open: boolean) => void;
   menuButtonRef: RefObject<HTMLButtonElement | null>;
   afterMain?: ReactNode;
+  fullBleed?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -200,7 +202,15 @@ export function ShellFrame({
 
         {afterMain}
 
-        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 lg:p-6 max-w-[1440px] mx-auto w-full">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={
+            fullBleed
+              ? 'flex-1 min-w-0 w-full'
+              : 'flex-1 min-w-0 p-4 lg:p-6 max-w-[1440px] mx-auto w-full'
+          }
+        >
           {children}
         </main>
       </div>

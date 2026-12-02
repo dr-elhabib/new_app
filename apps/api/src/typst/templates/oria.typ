@@ -1,4 +1,4 @@
-// Oriachad template helpers. Every printable text is data (RichText JSON from
+amke re// Oriachad template helpers. Every printable text is data (RichText JSON from
 // `sys.inputs.data`); nothing here evaluates a string as markup.
 //
 // RichText = array of blocks (kind: "p" | "li", runs: array of
@@ -15,22 +15,33 @@
 
 #let rich-runs(runs) = runs.map(rich-run).join()
 
-// Renders a RichText value: "p" blocks become paragraphs, consecutive "li" blocks one list.
+// Renders a RichText value: "p" blocks become paragraphs, consecutive "li" blocks a bullet
+// list, and consecutive "ol" blocks a numbered list.
 #let rich(value) = {
   let parts = ()
   let items = ()
+  let list-kind = none
+
+  let flush-list(parts, items, list-kind) = {
+    if items.len() == 0 { return (parts, (), none) }
+    let node = if list-kind == "ol" { enum(..items) } else { list(..items) }
+    parts.push(node)
+    (parts, (), none)
+  }
+
   for block in value {
-    if block.kind == "li" {
+    if block.kind == "li" or block.kind == "ol" {
+      if list-kind != none and list-kind != block.kind {
+        (parts, items, list-kind) = flush-list(parts, items, list-kind)
+      }
+      list-kind = block.kind
       items.push(rich-runs(block.runs))
     } else {
-      if items.len() > 0 {
-        parts.push(list(..items))
-        items = ()
-      }
+      (parts, items, list-kind) = flush-list(parts, items, list-kind)
       parts.push(rich-runs(block.runs))
     }
   }
-  if items.len() > 0 { parts.push(list(..items)) }
+  (parts, items, list-kind) = flush-list(parts, items, list-kind)
   parts.join(parbreak())
 }
 
@@ -73,14 +84,26 @@
 // box; "block" (free text, lists) takes the full available width.
 // `field()` is block-level (it is built on `layout`): use it as a table cell or on its own
 // line, never in the middle of a paragraph, where it would break the paragraph.
-#let field(id, value, rich: "inline") = {
+#let field(id, value, rich: "inline", align-override: auto, size-delta: 0) = {
   assert(rich in ("inline", "block"), message: "field rich must be inline or block")
-  let body = render-rich(value)
+  let styled = {
+    let inner = render-rich(value)
+    if align-override != auto { inner = align(align-override, inner) }
+    if size-delta != 0 {
+      context {
+        let next-size = calc.max(7pt, text.size + size-delta * 1pt)
+        set text(size: next-size)
+        inner
+      }
+    } else {
+      inner
+    }
+  }
   layout(region => {
-    let shown = if rich == "block" { block(width: 100%, body) } else { box(body) }
+    let shown = if rich == "block" { block(width: 100%, styled) } else { box(styled) }
     let size = measure(shown, width: region.width)
     let marker = place(top + left, field-marker(id, rich, size))
-    if rich == "block" { block(width: 100%, marker + body) } else { box(marker + body) }
+    if rich == "block" { block(width: 100%, marker + styled) } else { box(marker + styled) }
   })
 }
 
@@ -89,4 +112,34 @@
 #let section(id, hidden, body) = {
   assert(type(hidden) == bool, message: "section hidden must be a boolean")
   if not hidden { body }
+}
+
+// Self-describing helpers for generic template-only documents.
+// Templates using these helpers automatically expose `defaults`, `sections`, and `tables`
+// without requiring a separate TypeScript input builder.
+#let doc-field(id, default-val, edits, rich: "inline") = {
+  [#metadata((id: id, value: default-val))<oria-default>]
+  let overrides = edits.at("overrides", default: (:))
+  let styles = edits.at("fieldStyles", default: (:))
+  let val = overrides.at(id, default: default-val)
+  let s = styles.at(id, default: (:))
+  let a = s.at("align", default: none)
+  let align-val = if a == "center" { center } else if a == "left" { left } else if a == "right" { right } else { auto }
+  let delta = s.at("fontSizeDelta", default: 0)
+  field(id, val, rich: rich, align-override: align-val, size-delta: delta)
+}
+
+#let doc-section(id, label, edits, body, anchor-field-id: none) = {
+  [#metadata((id: id, label: label, anchorFieldId: anchor-field-id))<oria-section>]
+  let hidden = id in edits.at("hidden", default: ())
+  if not hidden {
+    let breaks = edits.at("pageBreaksBefore", default: (:))
+    if breaks.at(id, default: false) { pagebreak(weak: true) }
+    body
+  }
+}
+
+#let doc-table(id, label, cols, body) = {
+  [#metadata((id: id, label: label, cols: cols))<oria-table>]
+  body
 }

@@ -45,6 +45,15 @@ export class ProfileRepository {
     return { schoolType: user.schoolType, establishmentName, wilaya };
   }
 
+  async findAdviserName(executor: Executor = this.db, adviserId: number): Promise<string | undefined> {
+    const [user] = await executor
+      .select({ fullName: users.fullName })
+      .from(users)
+      .where(eq(users.id, adviserId))
+      .limit(1);
+    return user?.fullName ?? undefined;
+  }
+
   async findSchoolProfile(executor: Executor = this.db, adviserId: number) {
     const [profile] = await executor
       .select()

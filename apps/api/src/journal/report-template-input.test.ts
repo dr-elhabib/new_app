@@ -5,7 +5,7 @@ import {
   TaskStatus,
   type OfficialReportView,
   type PrintHeader,
-  type ReportEdits,
+  type DocumentEdits,
   type RichText,
 } from '@oriachad/shared';
 import { describe, expect, it } from 'vitest';
@@ -87,7 +87,7 @@ function makeSecondaryView(): OfficialReportView {
 }
 
 const plain = (text: string): RichText => [{ kind: 'p', runs: [{ text }] }];
-const EMPTY_EDITS: ReportEdits = { overrides: {}, hidden: [] };
+const EMPTY_EDITS: DocumentEdits = { overrides: {}, hidden: [] };
 
 describe('report-template-input', () => {
   it('builds defaults with title.main, sector cells, and Western-digit numbers', () => {

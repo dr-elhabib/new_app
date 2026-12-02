@@ -2,7 +2,7 @@
 
 import { menuFor, type SessionInfo, UserRole } from '@oriachad/shared';
 import { Menu, Search } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CommandPalette } from '@/components/odoo/CommandPalette';
 import { Button } from '@/components/ui/button';
@@ -105,6 +105,9 @@ export function AppShellView({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const fullBleed =
+    (pathname?.startsWith('/planning/journal/typst') || pathname?.startsWith('/documents/studio')) ?? false;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -160,6 +163,7 @@ export function AppShellView({
   return (
     <ShellFrame
       items={items}
+      fullBleed={fullBleed}
       drawerOpen={drawerOpen}
       setDrawerOpen={setDrawerOpen}
       menuButtonRef={menuButtonRef}

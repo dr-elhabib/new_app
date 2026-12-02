@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Archive,
@@ -119,7 +120,7 @@ export default function AdviserCardPage() {
           </Link>
 
           <Link
-            href={`/casework/cards/${id}/print`}
+            href={studioUrl('card-detail', `/cards/${id}`, 'بطاقة تقنية', `/casework/cards/${id}`)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3.5 text-xs font-semibold hover:bg-muted transition-colors text-foreground"

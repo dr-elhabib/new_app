@@ -3,7 +3,16 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
-import { AppError, ErrorCode, type FieldBox, type FieldCapability } from '@oriachad/shared';
+import {
+  AppError,
+  ErrorCode,
+  richTextSchema,
+  type DocumentSectionMeta,
+  type DocumentTableMeta,
+  type FieldBox,
+  type FieldCapability,
+  type RichText,
+} from '@oriachad/shared';
 import { z } from 'zod';
 
 export interface CompileJob {
@@ -21,6 +30,9 @@ export interface CompileOutput {
   pages: string[];
   fields: Array<Omit<FieldBox, 'rich'> & { rich: FieldCapability }>;
   pageSize: { w: number; h: number };
+  defaults?: Record<string, RichText>;
+  sections?: DocumentSectionMeta[];
+  tables?: DocumentTableMeta[];
   pdf?: Buffer;
 }
 
@@ -54,6 +66,14 @@ const fieldBoxSchema = z.object({
   rich: z.enum(['inline', 'block']),
 }) satisfies z.ZodType<FieldBox>;
 
+const defaultMetaSchema = z.object({ id: z.string(), value: richTextSchema });
+const sectionMetaSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  anchorFieldId: z.string().nullish().transform((v) => v ?? undefined),
+});
+const tableMetaSchema = z.object({ id: z.string(), label: z.string(), cols: z.number() });
+
 const workerReplySchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('started'), id: z.number() }),
   z.object({
@@ -61,6 +81,9 @@ const workerReplySchema = z.discriminatedUnion('type', [
     id: z.number(),
     svg: z.string(),
     fields: z.array(fieldBoxSchema),
+    defaults: z.array(defaultMetaSchema).optional(),
+    sections: z.array(sectionMetaSchema).optional(),
+    tables: z.array(tableMetaSchema).optional(),
     pdf: z.instanceof(Uint8Array).optional(),
   }),
   z.object({ type: z.literal('failed'), id: z.number() }),
@@ -203,6 +226,11 @@ export class TypstRenderer implements OnModuleDestroy {
     try {
       const { pages, pageSize } = splitSvgPages(reply.svg);
       output = { pages, pageSize, fields: reply.fields };
+      if (reply.defaults && reply.defaults.length > 0) {
+        output.defaults = Object.fromEntries(reply.defaults.map((d) => [d.id, d.value]));
+      }
+      if (reply.sections && reply.sections.length > 0) output.sections = reply.sections;
+      if (reply.tables && reply.tables.length > 0) output.tables = reply.tables;
       if (reply.pdf) output.pdf = Buffer.from(reply.pdf.buffer, reply.pdf.byteOffset, reply.pdf.byteLength);
     } catch {
       this.fail(running, 'invalid output');

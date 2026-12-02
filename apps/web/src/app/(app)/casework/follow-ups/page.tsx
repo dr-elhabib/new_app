@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, FileText, FolderClosed, Plus, Radio, Users } from 'lucide-react';
 import type { FollowUpRow } from '@oriachad/shared';
@@ -305,7 +306,7 @@ export default function FollowUpsPage() {
         actions={
           <>
             <Link
-              href="/casework/follow-ups/print"
+              href={studioUrl('follow-ups-report', '/follow-ups?limit=100', 'تقرير حالات المتابعة', '/casework/follow-ups')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"

@@ -1,4 +1,4 @@
-import type { OfficialReportKind, RenderReportRequest, RenderedReportView } from '@oriachad/shared';
+import type { OfficialReportKind, RenderReportRequest, RenderedDocumentView } from '@oriachad/shared';
 import { apiFetch, apiFetchBlob } from '@/lib/api';
 
 export const typstReportService = {
@@ -6,8 +6,8 @@ export const typstReportService = {
     kind: OfficialReportKind,
     req: RenderReportRequest,
     signal?: AbortSignal,
-  ): Promise<RenderedReportView> {
-    return apiFetch<RenderedReportView>(`/journal/official-reports/${kind}/render`, {
+  ): Promise<RenderedDocumentView> {
+    return apiFetch<RenderedDocumentView>(`/journal/official-reports/${kind}/render`, {
       method: 'POST',
       body: JSON.stringify(req),
       signal,

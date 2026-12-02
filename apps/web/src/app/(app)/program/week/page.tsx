@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { PERIOD_TIMES, type Period, type ProgramItemView } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
@@ -119,7 +120,7 @@ export default function WeekProgramPage() {
                   نسخ الأسبوع السابق
                 </button>
                 <Link
-                  href={`/program/week/print?week=${week}`}
+                  href={studioUrl('program-week', `/program/week/${week}`, `البرنامج الأسبوعي - الأسبوع ${week}`, '/program/week')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors"

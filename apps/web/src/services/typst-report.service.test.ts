@@ -1,4 +1,4 @@
-import type { RenderReportRequest, RenderedReportView } from '@oriachad/shared';
+import type { RenderReportRequest, RenderedDocumentView } from '@oriachad/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch, apiFetchBlob } from '@/lib/api';
 import { typstReportService } from './typst-report.service';
@@ -14,7 +14,7 @@ describe('typstReportService', () => {
   });
 
   it('calls render endpoint with request body and signal', async () => {
-    const mockView: RenderedReportView = {
+    const mockView: RenderedDocumentView = {
       pages: ['<svg></svg>'],
       pageSize: { w: 596, h: 842 },
       fields: [{ id: 'title.main', page: 1, x: 10, y: 20, w: 100, h: 14, rich: 'inline' }],

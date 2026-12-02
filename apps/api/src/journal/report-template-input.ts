@@ -1,5 +1,6 @@
 import {
   AppError,
+  DEFAULT_DOCUMENT_LAYOUT,
   ErrorCode,
   LEVELS_BY_SCHOOL_TYPE,
   Level,
@@ -7,15 +8,19 @@ import {
   formatLevelAr,
   todayInAlgiers,
   type CareLevelCountView,
+  type CustomDocumentBlock,
   type FieldCapability,
+  type FieldStyle,
   type OfficialDatedItemView,
   type OfficialReportKind,
   type OfficialReportView,
   type PrintHeader,
-  type ReportEdits,
+  type DocumentEdits,
+  type DocumentLayoutSettings,
   type RichText,
   type SectorGroupView,
   type SectorLevelView,
+  type TableEdit,
 } from '@oriachad/shared';
 import {
   CARE_BLANK_ITEMS,
@@ -78,6 +83,10 @@ export interface ReportDefaults {
 
 export interface TemplateInput extends ReportDefaults {
   hidden: string[];
+  styles: Record<string, FieldStyle>;
+  customBlocks: Record<string, CustomDocumentBlock[]>;
+  pageBreaksBefore: Record<string, boolean>;
+  layout: DocumentLayoutSettings;
 }
 
 type CountKey = 'girls' | 'boys' | 'total' | 'repeatGirls' | 'repeatBoys' | 'repeatTotal';
@@ -185,9 +194,13 @@ function buildStaticAndCoverFields(
   const periodAr = formatReportPeriodAr(kind, view.period.label);
   const dateAr = formatDayAr(today);
 
+  const wilaya = header.wilaya.trim();
+  const directorate = wilaya.startsWith('مديرية التربية') ? wilaya : `مديرية التربية لولاية ${wilaya}`;
+  const wilayaCity = wilaya.replace(/^مديرية التربية لولاية\s+/, '');
+
   reg.inline('cover.ministry', REPORT_STATIC_LABELS.ministry);
   reg.inline('cover.education', REPORT_STATIC_LABELS.education);
-  reg.inline('cover.wilaya', `مديرية التربية لولاية ${header.wilaya}`);
+  reg.inline('cover.wilaya', directorate);
   reg.inline('cover.establishment', header.establishmentName);
   reg.inline('cover.year', `السنة الدراسية: ${header.schoolYearLabel}`);
   reg.inline('cover.title', OFFICIAL_REPORT_TITLES[kind]);
@@ -213,7 +226,7 @@ function buildStaticAndCoverFields(
   reg.inline('free.difficulties.label', REPORT_STATIC_LABELS.freeDifficultiesLabel);
   reg.block('free.difficulties', plain(''));
 
-  reg.inline('sign.place', `${header.wilaya} في:`);
+  reg.inline('sign.place', `حرر بـ ${wilayaCity} في:`);
   reg.inline('sign.date', dateAr);
   reg.inline('sign.director', REPORT_STATIC_LABELS.directorSign);
   reg.inline('sign.adviser', REPORT_STATIC_LABELS.adviserSign);
@@ -544,11 +557,100 @@ function isValidInlineValue(value: RichText): boolean {
   return value.length <= 1 && value.every((block) => block.kind === 'p');
 }
 
-export function applyOverrides(defaults: ReportDefaults, edits: ReportEdits): TemplateInput {
+function applyTableEditToRows(
+  tableId: string,
+  baseRows: string[][],
+  colCount: number,
+  edit: TableEdit | undefined,
+  values: Record<string, RichText>,
+  caps: Record<string, FieldCapability>,
+): string[][] {
+  if (!edit) return baseRows;
+  const deleted = new Set(edit.deletedRowIds);
+  const kept = baseRows.filter((row, idx) => !deleted.has(`row-${idx}`) && !(row[0] && deleted.has(row[0])));
+  const added = edit.addedRows.map((row) =>
+    Array.from({ length: colCount }, (_, colIdx) => {
+      const cellId = `added.${tableId}.${row.id}.${colIdx + 1}`;
+      const val = row.cells[String(colIdx)] ?? plain('');
+      values[cellId] = values[cellId] ?? val;
+      caps[cellId] = 'inline';
+      return cellId;
+    }),
+  );
+  return [...kept, ...added];
+}
+
+function applySectorTableEdits(
+  baseRows: SectorTemplateRow[],
+  sectorByStream: boolean,
+  edit: TableEdit | undefined,
+  values: Record<string, RichText>,
+  caps: Record<string, FieldCapability>,
+): SectorTemplateRow[] {
+  if (!edit) return baseRows;
+  const deleted = new Set(edit.deletedRowIds);
+  const kept = baseRows.filter((r) => !(r.cells[0] && deleted.has(r.cells[0])) && !deleted.has(r.streamLabelId));
+
+  // Recompute isFirstInLevel and levelRowSpan after row deletions
+  const countsByLevel = new Map<string, number>();
+  for (const r of kept) countsByLevel.set(r.levelCode, (countsByLevel.get(r.levelCode) ?? 0) + 1);
+  const seenLevel = new Set<string>();
+  const normalized: SectorTemplateRow[] = kept.map((r) => {
+    const isFirst = !seenLevel.has(r.levelCode);
+    seenLevel.add(r.levelCode);
+    return {
+      ...r,
+      isFirstInLevel: isFirst,
+      levelRowSpan: countsByLevel.get(r.levelCode) ?? 1,
+    };
+  });
+
+  const added: SectorTemplateRow[] = edit.addedRows.map((row) => {
+    const levelLabelId = `added.sector.${row.id}.1`;
+    const streamLabelId = sectorByStream ? `added.sector.${row.id}.2` : levelLabelId;
+    values[levelLabelId] = values[levelLabelId] ?? row.cells['0'] ?? plain('');
+    caps[levelLabelId] = 'inline';
+    if (sectorByStream) {
+      values[streamLabelId] = values[streamLabelId] ?? row.cells['1'] ?? plain('');
+      caps[streamLabelId] = 'inline';
+    }
+    const startCol = sectorByStream ? 2 : 1;
+    const cells = Array.from({ length: 6 }, (_, i) => {
+      const cellId = `added.sector.${row.id}.${startCol + i + 1}`;
+      values[cellId] = values[cellId] ?? row.cells[String(startCol + i)] ?? plain('0');
+      caps[cellId] = 'inline';
+      return cellId;
+    });
+    return {
+      levelCode: `added-${row.id}`,
+      levelLabelId,
+      isFirstInLevel: true,
+      levelRowSpan: 1,
+      streamLabelId,
+      cells,
+    };
+  });
+
+  return [...normalized, ...added];
+}
+
+export function applyOverrides(defaults: ReportDefaults, edits: DocumentEdits): TemplateInput {
   const values: Record<string, RichText> = { ...defaults.values };
+  const caps: Record<string, FieldCapability> = { ...defaults.caps };
+
+  const tableEdits = edits.tableEdits ?? {};
+  const rows: TemplateRows = {
+    ...defaults.rows,
+    sector: applySectorTableEdits(defaults.rows.sector, defaults.rows.sectorByStream, tableEdits['sector'], values, caps),
+    infoStudents: applyTableEditToRows('info-students', defaults.rows.infoStudents, 8, tableEdits['info-students'], values, caps),
+    infoTeachers: applyTableEditToRows('info-teachers', defaults.rows.infoTeachers, 6, tableEdits['info-teachers'], values, caps),
+    guidance: applyTableEditToRows('guidance', defaults.rows.guidance, 3, tableEdits['guidance'], values, caps),
+    careSample: applyTableEditToRows('care-sample', defaults.rows.careSample, 3, tableEdits['care-sample'], values, caps),
+    examRows: applyTableEditToRows('eval-exam', defaults.rows.examRows, 4, tableEdits['eval-exam'], values, caps),
+  };
 
   for (const [id, overrideValue] of Object.entries(edits.overrides)) {
-    const cap = defaults.caps[id];
+    const cap = caps[id];
     if (!cap) continue;
     if (cap === 'inline' && !isValidInlineValue(overrideValue)) {
       throw new AppError(ErrorCode.VALIDATION, { field: id });
@@ -561,7 +663,11 @@ export function applyOverrides(defaults: ReportDefaults, edits: ReportEdits): Te
     kind: defaults.kind,
     hidden: [...edits.hidden],
     values,
-    caps: defaults.caps,
-    rows: defaults.rows,
+    caps,
+    rows,
+    styles: edits.fieldStyles ?? {},
+    customBlocks: edits.customBlocks ?? {},
+    pageBreaksBefore: edits.pageBreaksBefore ?? {},
+    layout: edits.layout ?? DEFAULT_DOCUMENT_LAYOUT,
   };
 }

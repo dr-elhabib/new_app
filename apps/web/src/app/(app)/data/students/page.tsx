@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Eye, Plus, Upload, Users, UserCheck, UserMinus, RotateCcw } from 'lucide-react';
 import {
@@ -334,7 +335,7 @@ function StudentsContent() {
         actions={
           <>
             <Link
-              href="/documents/statistics/students-mains"
+              href={studioUrl('stats-students-mains', '/statistics/students/mains', 'إحصائيات التلاميذ حسب الأقسام', '/data/students')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"

@@ -93,6 +93,10 @@ export class ProfileService {
     };
   }
 
+  getAdviserName(adviserId: number): Promise<string | undefined> {
+    return this.repo.findAdviserName(this.repo.executor, adviserId);
+  }
+
   listStaff(scope: OwnerScope): Promise<StaffMemberView[]> {
     return this.repo.listStaffViews(this.repo.executor, scope.adviserId, scope.yearId);
   }

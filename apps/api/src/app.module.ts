@@ -28,6 +28,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { CardsModule } from './cards/cards.module';
 import { ProgramsModule } from './programs/programs.module';
 import { JournalModule } from './journal/journal.module';
+import { TypstModule } from './typst/typst.module';
 import { AnalysesModule } from './analyses/analyses.module';
 import { HelpModule } from './help/help.module';
 import { DashboardModule } from './dashboard/dashboard.module';
@@ -59,6 +60,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     CardsModule,
     ProgramsModule,
     JournalModule,
+    TypstModule,
     AnalysesModule,
     HelpModule,
     DashboardModule,

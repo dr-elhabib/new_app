@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { useRouter } from 'next/navigation';
 import { BookOpen, Copy, Edit3, FileText, FolderClosed, Plus, Printer } from 'lucide-react';
 import type { TechnicalCardOrigin, TechnicalCardRow } from '@oriachad/shared';
@@ -185,7 +186,7 @@ function CardsContent() {
           menuItems={[
             {
               label: 'طباعة',
-              href: `/casework/cards/${card.id}/print`,
+              href: studioUrl('card-detail', `/cards/${card.id}`, card.titleAr, '/casework/cards'),
               target: '_blank',
               rel: 'noopener noreferrer',
               icon: <Printer className="size-3.5 text-slate-400" />,
@@ -210,7 +211,7 @@ function CardsContent() {
         actions={
           <>
             <Link
-              href="/casework/cards/print"
+              href={studioUrl('cards-index', '/cards', 'فهرس البطاقات التقنية', '/casework/cards')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"

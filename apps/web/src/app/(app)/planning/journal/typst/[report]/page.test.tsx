@@ -1,5 +1,5 @@
-import type { RenderedReportView } from '@oriachad/shared';
-import { render, screen, waitFor } from '@testing-library/react';
+import type { RenderedDocumentView } from '@oriachad/shared';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { typstReportService } from '@/services/typst-report.service';
 import TypstReportPage from './page';
@@ -22,7 +22,7 @@ describe('TypstReportPage', () => {
   });
 
   it('renders loading then PageCanvas with mocked service', async () => {
-    const view: RenderedReportView = {
+    const view: RenderedDocumentView = {
       pages: ['<svg></svg>'],
       pageSize: { w: 596, h: 842 },
       fields: [{ id: 'title.main', page: 1, x: 20, y: 20, w: 100, h: 14, rich: 'inline' }],
@@ -36,6 +36,9 @@ describe('TypstReportPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('img', { name: 'الصفحة 1' })).toBeInTheDocument();
     });
+    expect(screen.queryByRole('button', { name: 'تقرير نشاطات' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'تعديل' }));
     expect(screen.getByRole('button', { name: 'تقرير نشاطات' })).toBeInTheDocument();
   });
 });

@@ -15,16 +15,26 @@ interface DocumentEntry {
   href: string;
 }
 
+function studioUrl(template: string, source: string, title: string, extra?: Record<string, string>): string {
+  const params = new URLSearchParams({
+    source,
+    title,
+    back: '/documents',
+    ...extra,
+  });
+  return `/documents/studio/${template}?${params.toString()}`;
+}
+
 const PROGRAM_DOCUMENTS: DocumentEntry[] = [
   {
     title: 'البرنامج السنوي',
     description: 'جدول المهام والأنشطة المبرمجة للموسم الدراسي',
-    href: '/program/year/print',
+    href: studioUrl('program-year', '/program/year', 'البرنامج السنوي'),
   },
   {
     title: 'فهرس البطاقات التقنية',
     description: 'قائمة جميع البطاقات التقنية المعتمدة والخاصة',
-    href: '/casework/cards/print',
+    href: studioUrl('cards-index', '/cards', 'فهرس البطاقات التقنية'),
   },
 ];
 
@@ -32,32 +42,32 @@ const REPORT_DOCUMENTS: DocumentEntry[] = [
   {
     title: 'التقرير اليومي للنشاطات',
     description: 'حصيلة وتفصيل النشاطات اليومية من سجل النشاطات',
-    href: '/planning/journal/print/daily',
+    href: studioUrl('journal-daily', '/journal/reports/daily', 'التقرير اليومي للنشاطات'),
   },
   {
     title: OFFICIAL_REPORT_TITLES.monthly,
     description: 'النموذج الرسمي، مُعبّأ بمعطيات التطبيق',
-    href: '/planning/journal/print/monthly',
+    href: '/planning/journal/typst/monthly',
   },
   {
     title: OFFICIAL_REPORT_TITLES.term,
     description: 'النموذج الرسمي، مُعبّأ بمعطيات التطبيق',
-    href: '/planning/journal/print/term',
+    href: '/planning/journal/typst/term',
   },
   {
     title: OFFICIAL_REPORT_TITLES.annual,
     description: 'النموذج الرسمي، مُعبّأ بمعطيات التطبيق',
-    href: '/planning/journal/print/annual',
+    href: '/planning/journal/typst/annual',
   },
   {
     title: 'تقرير المقابلات الإرشادية',
     description: 'إحصاء وجدول المقابلات الفردية والجماعية (دون الملاحظات السرية)',
-    href: '/casework/interviews/print',
+    href: studioUrl('interviews-report', '/interviews?limit=100', 'تقرير المقابلات الإرشادية'),
   },
   {
     title: 'تقرير حالات المتابعة',
     description: 'إحصاء وجدول حالات المتابعة المفتوحة والمغلقة',
-    href: '/casework/follow-ups/print',
+    href: studioUrl('follow-ups-report', '/follow-ups?limit=100', 'تقرير حالات المتابعة'),
   },
 ];
 
@@ -65,47 +75,47 @@ const STATISTICS_DOCUMENTS: DocumentEntry[] = [
   {
     title: 'الإحصائيات العامة للمؤسسة',
     description: 'نظرة شاملة على الأقسام، التلاميذ، الأساتذة، المقابلات والمتابعات',
-    href: '/documents/statistics/general',
+    href: studioUrl('stats-general', '/statistics/general', 'الإحصائيات العامة للمؤسسة'),
   },
   {
     title: 'إحصائيات التلاميذ حسب الأقسام',
     description: 'توزيع التلاميذ المتمدرسين حسب القسم، المستوى، الجنس والإعادة',
-    href: '/documents/statistics/students-mains',
+    href: studioUrl('stats-students-mains', '/statistics/students/mains', 'إحصائيات التلاميذ حسب الأقسام'),
   },
   {
     title: 'التلاميذ المنقطعون والمحوّلون',
     description: 'قائمة التلاميذ المشطوبين والمحوّلين وتاريخ المغادرة',
-    href: '/documents/statistics/students-breaks',
+    href: studioUrl('stats-students-list', '/statistics/students/breaks', 'التلاميذ المنقطعون والمحوّلون', { detailHeader: 'الوضعية' }),
   },
   {
     title: 'التلاميذ ذوو الأمراض المزمنة',
     description: 'قائمة التلاميذ المسجلين بأمراض مزمنة وملاحظاتهم الصحية',
-    href: '/documents/statistics/students-diseases',
+    href: studioUrl('stats-students-list', '/statistics/students/diseases', 'التلاميذ ذوو الأمراض المزمنة', { detailHeader: 'الحالة الصحية' }),
   },
   {
     title: 'ذوو الاحتياجات الخاصة والمعوزون',
     description: 'قائمة التلاميذ ذوي الاحتياجات الخاصة والحالات الاجتماعية',
-    href: '/documents/statistics/students-needs',
+    href: studioUrl('stats-students-list', '/statistics/students/needs', 'ذوو الاحتياجات الخاصة والمعوزون', { detailHeader: 'التفاصيل' }),
   },
   {
     title: 'قائمة التلاميذ الأيتام',
     description: 'إحصاء وقائمة التلاميذ الأيتام حسب القسم',
-    href: '/documents/statistics/students-orphans',
+    href: studioUrl('stats-students-list', '/statistics/students/orphans', 'قائمة التلاميذ الأيتام', { detailHeader: 'صفة اليتم' }),
   },
   {
     title: 'إحصائيات الأساتذة',
     description: 'قائمة الأساتذة حسب المادة وعدد الأقسام المسندة',
-    href: '/documents/statistics/professors-mains',
+    href: studioUrl('stats-professors-mains', '/statistics/professors/mains', 'إحصائيات الأساتذة'),
   },
   {
     title: 'توزيع ساعات الفراغ للأساتذة',
     description: 'ساعات الفراغ المسجلة للأساتذة خلال الأسبوع',
-    href: '/documents/statistics/professors-breaks',
+    href: studioUrl('stats-professors-list', '/statistics/professors/breaks', 'توزيع ساعات الفراغ للأساتذة', { detailHeader: 'ساعات الفراغ' }),
   },
   {
     title: 'قائمة الأساتذة المنسقين',
     description: 'الأساتذة المنسقون للمواد التربوية',
-    href: '/documents/statistics/professors-coordinators',
+    href: studioUrl('stats-professors-list', '/statistics/professors/coordinators', 'قائمة الأساتذة المنسقين', { detailHeader: 'الصفة' }),
   },
 ];
 
@@ -195,7 +205,7 @@ export default function DocumentsCenterPage() {
               </div>
               <div className="mt-4 flex justify-end">
                 <Link
-                  href={`/program/week/print?week=${weekNum}`}
+                  href={studioUrl('program-week', `/program/week/${weekNum}`, `البرنامج الأسبوعي - الأسبوع ${weekNum}`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
@@ -230,7 +240,7 @@ export default function DocumentsCenterPage() {
               <div className="mt-4 flex justify-end">
                 {selectedCardId ? (
                   <Link
-                    href={`/casework/cards/${selectedCardId}/print`}
+                    href={studioUrl('card-detail', `/cards/${selectedCardId}`, 'بطاقة تقنية')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
@@ -268,7 +278,7 @@ export default function DocumentsCenterPage() {
               <div className="mt-4 flex justify-end">
                 {selectedTaskId ? (
                   <Link
-                    href={`/program/tasks/${selectedTaskId}/print`}
+                    href={studioUrl('task-report', `/tasks/${selectedTaskId}`, 'تقرير إنجاز مهمة')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"

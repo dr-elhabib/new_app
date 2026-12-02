@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { CalendarDays, FileText, Layers, Printer } from 'lucide-react';
 import type { SchoolYearDto } from '@oriachad/shared';
 
@@ -49,7 +50,7 @@ export function YearProgramHeader({ year, onBuild }: YearProgramHeaderProps) {
           <span>البرنامج الأسبوعي</span>
         </Link>
         <Link
-          href="/program/year/print"
+          href={studioUrl('program-year', '/program/year', 'البرنامج السنوي', '/program/year')}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-2xs"

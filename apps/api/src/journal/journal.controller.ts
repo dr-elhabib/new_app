@@ -28,7 +28,7 @@ import {
   type OfficialReportView,
   type RenderReportRequest,
   renderReportRequestSchema,
-  type RenderedReportView,
+  type RenderedDocumentView,
 } from '@oriachad/shared';
 import type { Response } from 'express';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
@@ -103,7 +103,7 @@ export class JournalController {
     @Scope() scope: OwnerScope,
     @Param('kind') kind: string,
     @Body(new ZodValidationPipe(renderReportRequestSchema)) body: RenderReportRequest,
-  ): Promise<RenderedReportView> {
+  ): Promise<RenderedDocumentView> {
     if (!isOfficialReportKind(kind)) throw new AppError(ErrorCode.NOT_FOUND);
     return this.typstReports.render(scope, kind, body);
   }

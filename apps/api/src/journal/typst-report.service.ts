@@ -4,7 +4,7 @@ import {
   ErrorCode,
   type OfficialReportKind,
   type RenderReportRequest,
-  type RenderedReportView,
+  type RenderedDocumentView,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 import { ProfileService } from '../profile/profile.service';
@@ -25,7 +25,7 @@ export class TypstReportService {
     scope: OwnerScope,
     kind: OfficialReportKind,
     req: RenderReportRequest,
-  ): Promise<RenderedReportView> {
+  ): Promise<RenderedDocumentView> {
     const { defaults, output } = await this.compileReport(scope, kind, req, false);
     return {
       pages: output.pages,

@@ -29,7 +29,16 @@ const compileRequestSchema = z.object({
 type CompileRequest = z.infer<typeof compileRequestSchema>;
 
 type CompileReply =
-  | { type: 'done'; id: number; svg: string; fields: unknown; pdf?: Buffer }
+  | {
+      type: 'done';
+      id: number;
+      svg: string;
+      fields: unknown;
+      defaults?: unknown;
+      sections?: unknown;
+      tables?: unknown;
+      pdf?: Buffer;
+    }
   | { type: 'failed'; id: number };
 
 const { templatesDir, fontsDir } = workerDataSchema.parse(workerData);
@@ -55,8 +64,11 @@ function compile(request: CompileRequest): CompileReply {
 
   const svg = compiler.svg(doc);
   const fields: unknown = compiler.query(doc, { selector: '<oria-field>', field: 'value' });
+  const defaults: unknown = compiler.query(doc, { selector: '<oria-default>', field: 'value' });
+  const sections: unknown = compiler.query(doc, { selector: '<oria-section>', field: 'value' });
+  const tables: unknown = compiler.query(doc, { selector: '<oria-table>', field: 'value' });
   const pdf = request.pdf ? compiler.pdf(doc) : undefined;
-  return { type: 'done', id: request.id, svg, fields, pdf };
+  return { type: 'done', id: request.id, svg, fields, defaults, sections, tables, pdf };
 }
 
 const port = parentPort;

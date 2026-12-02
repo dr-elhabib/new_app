@@ -2,6 +2,7 @@
 
 import { Fragment } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { ChevronDown, ChevronLeft, FileText, Printer, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { ProgramItemView, SchoolTermView, TermType } from '@oriachad/shared';
 import { ListPage, type RowActionMenuItem } from '@/components/list-page';
@@ -204,7 +205,7 @@ export function YearListView({
                           menuItems={[
                             {
                               label: 'طباعة',
-                              href: `/program/tasks/${item.id}/print`,
+                              href: studioUrl('task-report', `/tasks/${item.id}`, item.titleAr, '/program/year'),
                               target: '_blank',
                               rel: 'noopener noreferrer',
                               icon: <Printer className="size-3.5" aria-hidden />,

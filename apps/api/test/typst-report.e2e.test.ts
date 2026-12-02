@@ -1,4 +1,4 @@
-import type { RenderedReportView, RichText } from '@oriachad/shared';
+import type { RenderedDocumentView, RichText } from '@oriachad/shared';
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './support/app';
@@ -40,7 +40,7 @@ describe('POST /api/journal/official-reports/:kind/(render|pdf)', () => {
       .send({ period: '2026-11', ...EMPTY_BODY });
 
     expect(res.status).toBe(200);
-    const body = res.body as RenderedReportView;
+    const body = res.body as RenderedDocumentView;
     expect(body.pages.length).toBeGreaterThanOrEqual(1);
     expect(body.pages[0]).toContain('<svg');
     expect(body.fields.length).toBeGreaterThan(0);
@@ -102,8 +102,8 @@ describe('POST /api/journal/official-reports/:kind/(render|pdf)', () => {
 
     expect(resA.status).toBe(200);
     expect(resB.status).toBe(200);
-    expect((resA.body as RenderedReportView).defaults['cover.establishment']).toEqual(plain('ثانوية أ'));
-    expect((resB.body as RenderedReportView).defaults['cover.establishment']).toEqual(plain('ثانوية ب'));
+    expect((resA.body as RenderedDocumentView).defaults['cover.establishment']).toEqual(plain('ثانوية أ'));
+    expect((resB.body as RenderedDocumentView).defaults['cover.establishment']).toEqual(plain('ثانوية ب'));
     expect(JSON.stringify(resB.body)).not.toContain('ثانوية أ');
   });
 
@@ -116,6 +116,6 @@ describe('POST /api/journal/official-reports/:kind/(render|pdf)', () => {
       .send(EMPTY_BODY);
 
     expect(res.status).toBe(200);
-    expect((res.body as RenderedReportView).pages.length).toBeGreaterThanOrEqual(1);
+    expect((res.body as RenderedDocumentView).pages.length).toBeGreaterThanOrEqual(1);
   });
 });

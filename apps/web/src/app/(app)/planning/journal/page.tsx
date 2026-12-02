@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import {
   JOURNAL_ACTIVITY_AR,
   JOURNAL_ACTIVITY_TYPES,
@@ -253,7 +254,7 @@ export default function JournalPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-muted-foreground">التقارير:</span>
           <Link
-            href={`/planning/journal/print/daily?period=${todayInAlgiers()}`}
+            href={studioUrl('journal-daily', `/journal/reports/daily?period=${todayInAlgiers()}`, 'التقرير اليومي للنشاطات', '/planning/journal')}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
@@ -261,7 +262,7 @@ export default function JournalPage() {
             اليومي
           </Link>
           <Link
-            href={`/planning/journal/print/monthly?period=${month}`}
+            href={`/planning/journal/typst/monthly?period=${month}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
@@ -269,7 +270,7 @@ export default function JournalPage() {
             الشهري
           </Link>
           <Link
-            href="/planning/journal/print/term?period=T1"
+            href="/planning/journal/typst/term?period=T1"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
@@ -277,7 +278,7 @@ export default function JournalPage() {
             الفصل 1
           </Link>
           <Link
-            href="/planning/journal/print/term?period=T2"
+            href="/planning/journal/typst/term?period=T2"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
@@ -285,7 +286,7 @@ export default function JournalPage() {
             الفصل 2
           </Link>
           <Link
-            href="/planning/journal/print/term?period=T3"
+            href="/planning/journal/typst/term?period=T3"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"
@@ -293,7 +294,7 @@ export default function JournalPage() {
             الفصل 3
           </Link>
           <Link
-            href="/planning/journal/print/annual"
+            href="/planning/journal/typst/annual"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/80 transition-colors"

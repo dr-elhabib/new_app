@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { useParams } from 'next/navigation';
 import {
   ArrowRight,
@@ -102,7 +103,7 @@ export default function TaskPage() {
 
         <div className="flex items-center gap-2">
           <Link
-            href={`/program/tasks/${id}/print`}
+            href={studioUrl('task-report', `/tasks/${id}`, 'تقرير إنجاز مهمة', `/program/tasks/${id}`)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-3.5 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-xs"

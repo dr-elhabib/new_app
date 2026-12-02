@@ -20,7 +20,7 @@ export * from './schemas/diagnosis-resources';
 export * from './schemas/programs';
 export * from './schemas/journal';
 export * from './schemas/official-report';
-export * from './schemas/typst-report';
+export * from './schemas/typst-document';
 export * from './schemas/analysis-rules';
 export * from './schemas/analysis-cards';
 export * from './schemas/help';

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { studioUrl } from '@/lib/studio-url';
 import { useRouter } from 'next/navigation';
 import {
   ArrowUpLeft,
@@ -531,7 +532,7 @@ export default function InterviewsListPage() {
         actions={
           <>
             <Link
-              href="/casework/interviews/print"
+              href={studioUrl('interviews-report', '/interviews?limit=100', 'تقرير المقابلات الإرشادية', '/casework/interviews')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"

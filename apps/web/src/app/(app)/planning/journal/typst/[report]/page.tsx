@@ -1,169 +1,66 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { isOfficialReportKind, plainText, type OfficialReportKind, type RichText } from '@oriachad/shared';
-import { printPdf } from '@/lib/print-pdf';
+import { isOfficialReportKind, type OfficialReportKind, type DocumentEdits } from '@oriachad/shared';
+import {
+  DocumentStudio,
+  type DocumentSectionDef,
+  type DocumentTableDef,
+} from '@/components/document-studio/DocumentStudio';
+import { formatReportPeriodAr, OFFICIAL_REPORT_TITLES } from '@/lib/report-period';
 import { typstReportService } from '@/services/typst-report.service';
-import { FieldEditor } from './_components/FieldEditor';
-import { PageCanvas } from './_components/PageCanvas';
-import { fieldOrder, ReportSidePanel } from './_components/ReportSidePanel';
-import { useRenderedReport } from './_components/useRenderedReport';
-import { useReportEdits } from './_components/useReportEdits';
 
-const SECTIONS = ['cover', 'sector', 'information', 'guidance', 'care', 'evaluation', 'free-text', 'signatures'] as const;
+const OFFICIAL_SECTIONS: readonly DocumentSectionDef[] = [
+  { id: 'cover', label: 'الغلاف', anchorFieldId: 'cover.title' },
+  { id: 'sector', label: 'إحصائيات قطاع التدخل', anchorFieldId: 'axis1.heading' },
+  { id: 'information', label: 'محور الإعلام', anchorFieldId: 'axis2.heading' },
+  { id: 'guidance', label: 'محور التوجيه المدرسي', anchorFieldId: 'axis3.heading' },
+  { id: 'care', label: 'محور التكفل النفسي', anchorFieldId: 'axis4.heading' },
+  { id: 'evaluation', label: 'محور التقويم', anchorFieldId: 'axis5.heading' },
+  { id: 'free-text', label: 'ملاحظات واقتراحات', anchorFieldId: 'free.heading' },
+  { id: 'signatures', label: 'التوقيعات', anchorFieldId: 'sign.place' },
+];
 
-function anchorForField(id: string): DOMRect {
-  const el = document.querySelector(`[data-field-id="${CSS.escape(id)}"]`);
-  return el ? el.getBoundingClientRect() : new DOMRect(100, 100, 120, 20);
-}
+const OFFICIAL_TABLES: readonly DocumentTableDef[] = [
+  { id: 'sector', label: 'جدول قطاع التدخل', cols: 8 },
+  { id: 'info-students', label: 'جدول إعلام التلاميذ', cols: 8 },
+  { id: 'info-teachers', label: 'جدول إعلام الأساتذة', cols: 6 },
+  { id: 'guidance', label: 'جدول التوجيه المدرسي', cols: 3 },
+  { id: 'care-sample', label: 'جدول عينة التلاميذ الجدد', cols: 3 },
+];
 
-function TypstReportView({ kind, period }: { kind: OfficialReportKind; period?: string }) {
-  const { state, dispatch } = useReportEdits(`${kind}:${period ?? ''}`);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ id: string; value: RichText } | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+const NARRATIVE_SECTIONS = ['information', 'guidance', 'care', 'evaluation', 'free-text'] as const;
 
-  const { view, status, retry } = useRenderedReport(kind, period, state.edits, draft);
-  const editedIds = useMemo(() => new Set(Object.keys(state.edits.overrides)), [state.edits.overrides]);
-  const orderedIds = useMemo(() => (view ? fieldOrder(view.fields) : []), [view]);
-
-  useEffect(() => {
-    if (activeId !== null) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
-      e.preventDefault();
-      dispatch({ type: e.shiftKey ? 'redo' : 'undo' });
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeId, dispatch]);
-
-  const selectField = useCallback((id: string) => {
-    setDraft(undefined);
-    setActiveId(id);
-  }, []);
-
-  const navigateField = useCallback(
-    (dir: 1 | -1) => {
-      if (!activeId || orderedIds.length === 0) return;
-      const idx = orderedIds.indexOf(activeId);
-      if (idx === -1) return;
-      const next = orderedIds[(idx + dir + orderedIds.length) % orderedIds.length];
-      if (next) selectField(next);
-    },
-    [activeId, orderedIds, selectField],
+function OfficialDocumentStudio({ kind, period }: { kind: OfficialReportKind; period?: string }) {
+  const renderView = useCallback(
+    (edits: DocumentEdits, signal?: AbortSignal) =>
+      typstReportService.render(kind, { ...(period ? { period } : {}), edits }, signal),
+    [kind, period],
   );
 
-  const handleDownload = async () => {
-    setBusy(true);
-    setActionError(null);
-    try {
-      const blob = await typstReportService.pdf(kind, { ...(period ? { period } : {}), edits: state.edits });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `official-report-${kind}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'تعذر تجهيز التقرير.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const exportPdf = useCallback(
+    (edits: DocumentEdits) => typstReportService.pdf(kind, { ...(period ? { period } : {}), edits }),
+    [kind, period],
+  );
 
-  const handlePrint = async () => {
-    setBusy(true);
-    setActionError(null);
-    try {
-      const blob = await typstReportService.pdf(kind, { ...(period ? { period } : {}), edits: state.edits });
-      await printPdf(blob);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'تعذر تجهيز التقرير.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (status === 'loading' && !view) {
-    return <p className="p-12 text-center text-sm text-slate-600">جارٍ تحديث الصفحات…</p>;
-  }
-
-  if (status === 'error' && !view) {
-    return (
-      <div className="flex flex-col items-center gap-3 p-12 text-center">
-        <p className="text-sm text-destructive">تعذر تجهيز التقرير.</p>
-        <button
-          type="button"
-          onClick={retry}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm text-white hover:bg-slate-800"
-        >
-          إعادة المحاولة
-        </button>
-      </div>
-    );
-  }
-
-  if (!view) return null;
-
-  const activeField = activeId ? view.fields.find((f) => f.id === activeId) ?? null : null;
-  const activeValue = activeId
-    ? state.edits.overrides[activeId] ?? view.defaults[activeId] ?? [{ kind: 'p', runs: [{ text: '' }] }]
-    : [];
-  const changes = Object.entries(state.edits.overrides).map(([id, val]) => ({
-    id,
-    label: plainText(val).trim() || id,
-  }));
+  const subtitleParts = ['استوديو المستندات', 'معاينة تفاعلية قابلة للتحرير المباشر'];
+  if (period) subtitleParts.push(formatReportPeriodAr(kind, period));
 
   return (
-    <div className="flex flex-col gap-6 p-4 lg:flex-row lg:items-start">
-      <ReportSidePanel
-        sections={SECTIONS}
-        hidden={state.edits.hidden}
-        changes={changes}
-        onToggleSection={(id) => dispatch({ type: 'toggleSection', id })}
-        onJump={selectField}
-        onRestoreAll={() => dispatch({ type: 'restoreAll' })}
-        onDownload={() => void handleDownload()}
-        onPrint={() => void handlePrint()}
-        busy={busy}
-      />
-
-      <div className="min-w-0 flex-1">
-        {status === 'updating' && (
-          <p className="mb-2 text-center text-xs text-slate-600">جارٍ تحديث الصفحات…</p>
-        )}
-        {actionError && <p className="mb-2 text-center text-xs text-destructive">{actionError}</p>}
-        <PageCanvas view={view} edited={editedIds} activeId={activeId} onSelect={selectField} />
-      </div>
-
-      {activeField && (
-        <FieldEditor
-          field={activeField}
-          value={activeValue}
-          anchor={anchorForField(activeField.id)}
-          isOverridden={editedIds.has(activeField.id)}
-          onDraft={(value) => setDraft({ id: activeField.id, value })}
-          onApply={(value) => {
-            dispatch({ type: 'apply', id: activeField.id, value });
-            setDraft(undefined);
-            setActiveId(null);
-          }}
-          onCancel={() => {
-            setDraft(undefined);
-            setActiveId(null);
-          }}
-          onRestore={() => {
-            dispatch({ type: 'restore', id: activeField.id });
-            setDraft(undefined);
-            setActiveId(null);
-          }}
-          onNavigate={navigateField}
-        />
-      )}
-    </div>
+    <DocumentStudio
+      title={OFFICIAL_REPORT_TITLES[kind]}
+      subtitle={subtitleParts.join(' • ')}
+      backHref="/planning/journal"
+      backLabel="العودة للتقارير"
+      documentKey={`${kind}:${period ?? ''}`}
+      sections={OFFICIAL_SECTIONS}
+      editableTables={OFFICIAL_TABLES}
+      narrativeSections={NARRATIVE_SECTIONS}
+      pdfFilename={`official-report-${kind}.pdf`}
+      renderView={renderView}
+      exportPdf={exportPdf}
+    />
   );
 }
 
@@ -175,7 +72,7 @@ function ReportRoute() {
     return <p className="p-12 text-center text-sm">تقرير غير معروف.</p>;
   }
 
-  return <TypstReportView kind={report} period={period} />;
+  return <OfficialDocumentStudio kind={report} period={period} />;
 }
 
 export default function TypstReportPage() {

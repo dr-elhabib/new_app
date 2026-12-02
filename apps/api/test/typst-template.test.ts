@@ -9,7 +9,7 @@ import {
   type FieldBox,
   type OfficialReportView,
   type PrintHeader,
-  type ReportEdits,
+  type DocumentEdits,
   type RichText,
 } from '@oriachad/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -107,7 +107,7 @@ function secondaryFixture(): OfficialReportView {
 }
 
 const plain = (text: string): RichText => [{ kind: 'p', runs: [{ text }] }];
-const EMPTY_EDITS: ReportEdits = { overrides: {}, hidden: [] };
+const EMPTY_EDITS: DocumentEdits = { overrides: {}, hidden: [] };
 
 describe('official-report.typ', () => {
   let compiler: NodeCompiler;
@@ -116,7 +116,7 @@ describe('official-report.typ', () => {
     compiler = NodeCompiler.create({ workspace: TEMPLATES_DIR, fontArgs: [{ fontPaths: [FONTS_DIR] }] });
   });
 
-  function compileReport(view: OfficialReportView, edits: ReportEdits): NodeTypstDocument {
+  function compileReport(view: OfficialReportView, edits: DocumentEdits): NodeTypstDocument {
     const defaults = buildDefaults(view, HEADER, view.kind, '2026-11-30');
     const data = applyOverrides(defaults, edits);
     const result = compiler.compile({

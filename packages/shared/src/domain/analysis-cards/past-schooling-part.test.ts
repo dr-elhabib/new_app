@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardComputeInput, PastSchoolingPartData } from '../../schemas/analysis-cards';
-import type { Finding, RuleTarget } from '../past-schooling/calculate';
+import type { Finding, RuleTarget } from '../findings';
 import { pastSchoolingPart } from './past-schooling-part';
 
 const finding = (kind: RuleTarget, id: number, diagnosisId: number, whyAr: string): Finding => ({

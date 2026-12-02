@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Condition,
+  conditionSchema,
   evaluateCondition,
   evaluateRule,
+  formatCondition,
+  formatMetricValue,
   formatRule,
   type MetricValues,
   type RuleLogic,
@@ -97,5 +100,44 @@ describe('formatRule', () => {
         names,
       ),
     ).toBe('الرياضيات < 10');
+  });
+});
+
+describe('term-analysis metrics (D8)', () => {
+  it('PROGRESS and PASS_RATE read their own values; absent = unknown', () => {
+    const v: MetricValues = {
+      subjects: {},
+      general: 12,
+      progress: { general: -2.5, subjects: { MATH: 1 } },
+      passRate: { general: 40, subjects: {} },
+    };
+    expect(evaluateCondition({ metric: { kind: 'PROGRESS' }, max: { value: -2, inclusive: true } }, v)).toBe(true);
+    expect(
+      evaluateCondition({ metric: { kind: 'PROGRESS', subject: 'MATH' }, min: { value: 0, inclusive: false } }, v),
+    ).toBe(true);
+    expect(evaluateCondition({ metric: { kind: 'PASS_RATE' }, max: { value: 50, inclusive: false } }, v)).toBe(true);
+    expect(
+      evaluateCondition({ metric: { kind: 'PROGRESS' }, max: { value: -2, inclusive: true } }, { subjects: {}, general: 12 }),
+    ).toBeNull();
+  });
+
+  it('bounds are checked against each metric range', () => {
+    expect(conditionSchema.safeParse({ metric: { kind: 'PROGRESS' }, max: { value: -3, inclusive: true } }).success).toBe(true);
+    expect(conditionSchema.safeParse({ metric: { kind: 'PASS_RATE' }, max: { value: 60, inclusive: false } }).success).toBe(true);
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 21, inclusive: false } }).success,
+    ).toBe(false);
+  });
+
+  it('labels and formats the new metrics', () => {
+    expect(formatCondition({ metric: { kind: 'PASS_RATE' }, max: { value: 50, inclusive: false } }, {})).toBe(
+      'نسبة النجاح < 50%',
+    );
+    expect(
+      formatCondition({ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 10, inclusive: false } }, {}, {
+        generalAr: 'معدل الفصل',
+      }),
+    ).toBe('معدل الفصل < 10');
+    expect(formatMetricValue({ kind: 'PROGRESS' }, -2)).toBe('-2.00');
   });
 });

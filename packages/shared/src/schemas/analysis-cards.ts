@@ -1,4 +1,4 @@
-import type { Finding } from '../domain/past-schooling/calculate';
+import type { Finding } from '../domain/findings';
 
 export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'SPECIALTY' | 'ESTABLISHMENT';
 

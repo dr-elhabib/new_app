@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { conditionSchema, type Condition } from '../domain/conditions';
+import { conditionSchema, type Condition, TERM_ONLY_METRICS } from '../domain/conditions';
 import { AnalysisCode } from '../domain/enums';
-import type { RuleTarget } from '../domain/past-schooling/calculate';
+import type { RuleTarget } from '../domain/findings';
 
 const RULE_TARGETS = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'SUBJECT', 'PROFESSOR'] as const;
 
@@ -14,16 +14,30 @@ export const RULE_TARGET_AR: Record<RuleTarget, string> = {
   PROFESSOR: 'الأستاذ',
 };
 
-/** A rule always leads to a diagnosis of the catalogue (diagnosisId is required). */
-export const analysisRuleInputSchema = z.object({
-  analysis: z.enum(Object.values(AnalysisCode) as [string, ...string[]]),
-  schoolType: z.enum(['ALL', 'PRIMARY', 'MIDDLE', 'SECONDARY']),
-  target: z.enum(RULE_TARGETS),
-  combine: z.enum(['AND', 'OR']),
-  conditions: z.array(conditionSchema).min(1).max(10),
-  diagnosisId: z.number().int().positive(),
-  proposeGroup: z.boolean().default(false),
-});
+/**
+ * A rule always leads to a diagnosis of the catalogue (diagnosisId is required).
+ * Progress and pass rate exist only in the term analysis, and a pass rate only for groups (D8).
+ */
+export const analysisRuleInputSchema = z
+  .object({
+    analysis: z.enum(Object.values(AnalysisCode) as [string, ...string[]]),
+    schoolType: z.enum(['ALL', 'PRIMARY', 'MIDDLE', 'SECONDARY']),
+    target: z.enum(RULE_TARGETS),
+    combine: z.enum(['AND', 'OR']),
+    conditions: z.array(conditionSchema).min(1).max(10),
+    diagnosisId: z.number().int().positive(),
+    proposeGroup: z.boolean().default(false),
+  })
+  .superRefine((r, ctx) => {
+    r.conditions.forEach((c, i) => {
+      if (TERM_ONLY_METRICS.has(c.metric.kind) && r.analysis !== AnalysisCode.TERM_ANALYSIS) {
+        ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
+      }
+      if (c.metric.kind === 'PASS_RATE' && r.target === 'STUDENT') {
+        ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
+      }
+    });
+  });
 export type AnalysisRuleInput = z.infer<typeof analysisRuleInputSchema>;
 
 export interface AnalysisRuleView {

@@ -1,29 +1,21 @@
-import type { DiagnosisSnapshot } from '../../schemas/casework';
+import { evaluateRule, type MetricValues, type RuleLogic } from '../conditions';
 import {
-  type Condition,
-  evaluateRule,
-  formatCondition,
-  type MetricValues,
-  metricNameAr,
-  type RuleLogic,
-  type ValueInBand,
-} from '../conditions';
+  type DiagnosisGroup,
+  type Finding,
+  groupFindingsByDiagnosis,
+  type ProposedGroup,
+  type ResolvedRule,
+  whyLine,
+} from '../findings';
+
+// Kept importable from here for the past-schooling modules (report.ts) that predate domain/findings.
+export type { Finding, ResolvedRule, RuleTarget } from '../findings';
 
 /**
  * Past schooling (الماضي الدراسي, 2.26): last year's annual marks of this year's
  * students, checked against the admin's band rules. Every rule leads to a
  * diagnosis of the catalogue. Pure: no database, no adviser or year id, no "today".
  */
-
-export type RuleTarget = 'STUDENT' | 'CLASS' | 'LEVEL' | 'STREAM' | 'SUBJECT' | 'PROFESSOR';
-
-export interface ResolvedRule extends RuleLogic {
-  id: number;
-  target: RuleTarget;
-  proposeGroup: boolean;
-  /** Copy of the linked catalogue entry, carried by every finding. */
-  diagnosis: DiagnosisSnapshot;
-}
 
 export interface PastSchoolingInput {
   subjectNamesAr: Record<string, string>;
@@ -35,23 +27,11 @@ export interface PastSchoolingInput {
   professorClasses: { professorId: number; nameAr: string; subjectCode: string; studentIds: number[] }[];
 }
 
-export interface Finding {
-  target: { kind: RuleTarget; id: number | string; labelAr: string };
-  ruleId: number;
-  diagnosis: DiagnosisSnapshot;
-  values: ValueInBand[];
-  whyAr: string;
-}
-
 export interface PastSchoolingResult {
   findings: Finding[];
   /** Findings grouped by diagnosis; a student matched by several rules appears once. */
-  byDiagnosis: Array<{
-    diagnosis: DiagnosisSnapshot;
-    students: Array<{ studentId: number; nameAr: string; whyAr: string[] }>;
-    others: Finding[];
-  }>;
-  proposedGroups: Array<{ ruleId: number; nameAr: string; diagnosisId: number; studentIds: number[] }>;
+  byDiagnosis: DiagnosisGroup[];
+  proposedGroups: ProposedGroup[];
   /** Students with no mark at all last year: listed apart, never counted as 0. */
   noData: { studentIds: number[] };
 }
@@ -88,17 +68,6 @@ function groupValues(students: Student[]): MetricValues {
   };
 }
 
-function why(rule: RuleLogic, values: ValueInBand[], names: Record<string, string>): string {
-  return values
-    .map((v, i) => {
-      const c = rule.conditions[i] as Condition;
-      const shown = v.value === null ? 'لا توجد علامة' : v.value.toFixed(2);
-      const mark = v.inBand === null ? '؟' : v.inBand ? '✓' : '✗';
-      return `${metricNameAr(v.metric, names)} ${shown} ${mark} (${formatCondition(c, names)})`;
-    })
-    .join(rule.combine === 'OR' ? ' أو ' : ' و ');
-}
-
 export function calculatePastSchooling(
   input: PastSchoolingInput,
   rules: ResolvedRule[],
@@ -118,7 +87,7 @@ export function calculatePastSchooling(
   ): boolean => {
     const r = evaluateRule(logic, values);
     if (r.match !== true) return false;
-    findings.push({ target, ruleId: rule.id, diagnosis: rule.diagnosis, values: r.values, whyAr: why(logic, r.values, names) });
+    findings.push({ target, ruleId: rule.id, diagnosis: rule.diagnosis, values: r.values, whyAr: whyLine(logic, r.values, names) });
     return true;
   };
 
@@ -207,18 +176,10 @@ export function calculatePastSchooling(
     }
   }
 
-  const byDiagnosis = new Map<number, PastSchoolingResult['byDiagnosis'][number]>();
-  for (const f of findings) {
-    const entry = byDiagnosis.get(f.diagnosis.id) ?? { diagnosis: f.diagnosis, students: [], others: [] };
-    if (f.target.kind === 'STUDENT') {
-      const existing = entry.students.find((s) => s.studentId === f.target.id);
-      if (existing) existing.whyAr.push(f.whyAr);
-      else entry.students.push({ studentId: Number(f.target.id), nameAr: f.target.labelAr, whyAr: [f.whyAr] });
-    } else {
-      entry.others.push(f);
-    }
-    byDiagnosis.set(f.diagnosis.id, entry);
-  }
-
-  return { findings, byDiagnosis: [...byDiagnosis.values()], proposedGroups, noData: { studentIds: noData } };
+  return {
+    findings,
+    byDiagnosis: groupFindingsByDiagnosis(findings),
+    proposedGroups,
+    noData: { studentIds: noData },
+  };
 }

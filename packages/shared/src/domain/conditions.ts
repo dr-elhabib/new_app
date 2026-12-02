@@ -1,12 +1,32 @@
 import { z } from 'zod';
 
 /**
- * Average-band conditions shared by the analyses (decision 0.14): a band on one
- * subject's average or on the general average, combined with AND / OR. A missing
- * mark makes a condition unknown (`null`), never 0.
+ * Band conditions shared by the analyses (decision 0.14): a band on one subject's
+ * average or on the general average, combined with AND / OR. The term analysis adds
+ * progress since the previous term and the pass rate of a group (decision D8). A
+ * missing value makes a condition unknown (`null`), never 0.
  */
 
-export type Metric = { kind: 'SUBJECT_AVERAGE'; subject: string } | { kind: 'GENERAL_AVERAGE' };
+export type Metric =
+  | { kind: 'SUBJECT_AVERAGE'; subject: string }
+  | { kind: 'GENERAL_AVERAGE' }
+  /** Change since the previous term, in points: of the general average, or of one subject. */
+  | { kind: 'PROGRESS'; subject?: string }
+  /** Share of marks ≥ 10, in %: of the general averages, or of one subject's marks. Groups only. */
+  | { kind: 'PASS_RATE'; subject?: string };
+
+export type MetricKind = Metric['kind'];
+
+/** Metrics only the term analysis can evaluate (D8). */
+export const TERM_ONLY_METRICS: ReadonlySet<MetricKind> = new Set(['PROGRESS', 'PASS_RATE']);
+
+/** The range a bound may take, by metric: averages and marks /20, progress ±20 points, pass rate %. */
+export const METRIC_BOUND_RANGE: Record<MetricKind, { min: number; max: number }> = {
+  SUBJECT_AVERAGE: { min: 0, max: 20 },
+  GENERAL_AVERAGE: { min: 0, max: 20 },
+  PROGRESS: { min: -20, max: 20 },
+  PASS_RATE: { min: 0, max: 100 },
+};
 export interface Bound {
   value: number;
   inclusive: boolean;
@@ -20,10 +40,16 @@ export interface RuleLogic {
   combine: 'AND' | 'OR';
   conditions: Condition[];
 }
-/** The values a rule is evaluated on; null or absent = no mark. */
+type ValuesBySubject = Record<string, number | null | undefined>;
+
+/** The values a rule is evaluated on; null or absent = no value (unknown). */
 export interface MetricValues {
-  subjects: Record<string, number | null | undefined>;
+  subjects: ValuesBySubject;
   general: number | null;
+  /** Change since the previous term; absent when the analysis has no previous term. */
+  progress?: { general: number | null; subjects: ValuesBySubject };
+  /** Pass rate in %; only groups have one. */
+  passRate?: { general: number | null; subjects: ValuesBySubject };
 }
 export interface ValueInBand {
   metric: Metric;
@@ -31,12 +57,15 @@ export interface ValueInBand {
   inBand: boolean | null;
 }
 
-const boundSchema = z.object({ value: z.number().min(0).max(20), inclusive: z.boolean() });
+const boundSchema = z.object({ value: z.number().finite(), inclusive: z.boolean() });
+const subjectCode = z.string().min(1).max(10);
 export const conditionSchema = z
   .object({
     metric: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('SUBJECT_AVERAGE'), subject: z.string().min(1).max(10) }),
+      z.object({ kind: z.literal('SUBJECT_AVERAGE'), subject: subjectCode }),
       z.object({ kind: z.literal('GENERAL_AVERAGE') }),
+      z.object({ kind: z.literal('PROGRESS'), subject: subjectCode.optional() }),
+      z.object({ kind: z.literal('PASS_RATE'), subject: subjectCode.optional() }),
     ]),
     min: boundSchema.optional(),
     max: boundSchema.optional(),
@@ -46,10 +75,35 @@ export const conditionSchema = z
     if (c.min && c.max && c.min.value > c.max.value) {
       ctx.addIssue({ code: 'custom', path: ['max'], message: 'MIN_ABOVE_MAX' });
     }
+    const range = METRIC_BOUND_RANGE[c.metric.kind];
+    for (const side of ['min', 'max'] as const) {
+      const b = c[side];
+      if (b && (b.value < range.min || b.value > range.max)) {
+        ctx.addIssue({ code: 'custom', path: [side, 'value'], message: 'BOUND_OUT_OF_RANGE' });
+      }
+    }
   });
 
+function pick(general: number | null | undefined, subjects: ValuesBySubject | undefined, subject?: string) {
+  return subject === undefined ? general : subjects?.[subject];
+}
+
 function valueOf(metric: Metric, values: MetricValues): number | null {
-  const v = metric.kind === 'GENERAL_AVERAGE' ? values.general : values.subjects[metric.subject];
+  let v: number | null | undefined;
+  switch (metric.kind) {
+    case 'GENERAL_AVERAGE':
+      v = values.general;
+      break;
+    case 'SUBJECT_AVERAGE':
+      v = values.subjects[metric.subject];
+      break;
+    case 'PROGRESS':
+      v = pick(values.progress?.general, values.progress?.subjects, metric.subject);
+      break;
+    case 'PASS_RATE':
+      v = pick(values.passRate?.general, values.passRate?.subjects, metric.subject);
+      break;
+  }
   return v === undefined || v === null || Number.isNaN(v) ? null : v;
 }
 
@@ -85,24 +139,61 @@ export function evaluateRule(
   return { match, values: results };
 }
 
-export function metricNameAr(metric: Metric, subjectNamesAr: Record<string, string>): string {
-  return metric.kind === 'GENERAL_AVERAGE'
-    ? 'المعدل العام'
-    : (subjectNamesAr[metric.subject] ?? metric.subject);
+/** How the general average is named: «المعدل العام» (past schooling) or «معدل الفصل» (term analysis). */
+export interface MetricLabelOptions {
+  generalAr?: string;
+}
+
+export function metricNameAr(
+  metric: Metric,
+  subjectNamesAr: Record<string, string>,
+  opts: MetricLabelOptions = {},
+): string {
+  const general = opts.generalAr ?? 'المعدل العام';
+  const subjectName = (code: string) => subjectNamesAr[code] ?? code;
+  switch (metric.kind) {
+    case 'GENERAL_AVERAGE':
+      return general;
+    case 'SUBJECT_AVERAGE':
+      return subjectName(metric.subject);
+    case 'PROGRESS':
+      return `تطور ${metric.subject === undefined ? general : subjectName(metric.subject)}`;
+    case 'PASS_RATE':
+      return metric.subject === undefined
+        ? 'نسبة النجاح'
+        : `نسبة النجاح في ${subjectName(metric.subject)}`;
+  }
 }
 
 const num = (n: number) => String(Number(n.toFixed(2)));
+const unit = (metric: Metric) => (metric.kind === 'PASS_RATE' ? '%' : '');
+
+/** A value as the "why" line shows it: `12.50`, `+1.25` / `-2.00` for progress, `45.5%` for a pass rate. */
+export function formatMetricValue(metric: Metric, value: number): string {
+  if (metric.kind === 'PROGRESS') return `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
+  if (metric.kind === 'PASS_RATE') return `${num(value)}%`;
+  return value.toFixed(2);
+}
 
 /** `10 < الرياضيات ≤ 14 أو 10 < العربية ≤ 14` */
-export function formatCondition(c: Condition, subjectNamesAr: Record<string, string>): string {
-  const name = metricNameAr(c.metric, subjectNamesAr);
-  const left = c.min ? `${num(c.min.value)} ${c.min.inclusive ? '≤' : '<'} ` : '';
-  const right = c.max ? ` ${c.max.inclusive ? '≤' : '<'} ${num(c.max.value)}` : '';
+export function formatCondition(
+  c: Condition,
+  subjectNamesAr: Record<string, string>,
+  opts: MetricLabelOptions = {},
+): string {
+  const name = metricNameAr(c.metric, subjectNamesAr, opts);
+  const u = unit(c.metric);
+  const left = c.min ? `${num(c.min.value)}${u} ${c.min.inclusive ? '≤' : '<'} ` : '';
+  const right = c.max ? ` ${c.max.inclusive ? '≤' : '<'} ${num(c.max.value)}${u}` : '';
   return `${left}${name}${right}`;
 }
 
-export function formatRule(rule: RuleLogic, subjectNamesAr: Record<string, string>): string {
+export function formatRule(
+  rule: RuleLogic,
+  subjectNamesAr: Record<string, string>,
+  opts: MetricLabelOptions = {},
+): string {
   return rule.conditions
-    .map((c) => formatCondition(c, subjectNamesAr))
+    .map((c) => formatCondition(c, subjectNamesAr, opts))
     .join(rule.combine === 'OR' ? ' أو ' : ' و ');
 }

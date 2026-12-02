@@ -5,7 +5,7 @@ import type {
   PartsByEntity,
   PastSchoolingPartData,
 } from '../../schemas/analysis-cards';
-import type { Finding } from '../past-schooling/calculate';
+import type { Finding } from '../findings';
 
 /**
  * PAST_SCHOOLING card part: the past-schooling findings as per-entity guidance.

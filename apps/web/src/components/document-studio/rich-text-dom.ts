@@ -78,32 +78,85 @@ function pushRun(runs: RichRun[], text: string, flags: TextFlags): void {
   }
 }
 
-function collectInlineRuns(node: Node, flags: TextFlags, out: RichRun[]): void {
-  if (node.nodeType === 3 /* TEXT_NODE */) {
-    pushRun(out, node.textContent ?? '', flags);
-    return;
+type BlockKind = RichBlock['kind'];
+
+/** Elements that start their own block (paragraph or list item) in a block field. */
+const BLOCK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'section', 'article', 'pre']);
+
+/**
+ * Walks an editor's DOM into blocks. Inline formatting carries down through any element, so a
+ * list wrapped in a `<div>` or `<span>` stays a list. In a block field `<br>` ends the current
+ * block (a trailing `<br>` is the browser's caret placeholder and adds nothing); in an inline
+ * field it is a space.
+ */
+class BlockCollector {
+  readonly blocks: RichBlock[] = [];
+  private runs: RichRun[] = [];
+  private endedByBreak = false;
+
+  constructor(private readonly cap: FieldCapability) {}
+
+  /** Ends the current block; `force` keeps it even when empty (a line break). */
+  flush(kind: BlockKind, force = false): void {
+    if (this.runs.length > 0 || force) {
+      this.blocks.push({ kind, runs: this.runs.length > 0 ? this.runs : [{ text: '' }] });
+    }
+    this.runs = [];
   }
-  if (node.nodeType !== 1 /* ELEMENT_NODE */) return;
 
-  const el = node as HTMLElement;
-  const tag = el.tagName.toLowerCase();
-  if (tag === 'br') return;
+  walk(node: Node, flags: TextFlags, kind: BlockKind): void {
+    if (node.nodeType === 3 /* TEXT_NODE */) {
+      const text = node.textContent ?? '';
+      if (text) this.endedByBreak = false;
+      pushRun(this.runs, text, flags);
+      return;
+    }
+    if (node.nodeType !== 1 /* ELEMENT_NODE */) return;
 
-  const nextFlags: TextFlags = {
-    bold: flags.bold || tag === 'strong' || tag === 'b',
-    italic: flags.italic || tag === 'em' || tag === 'i',
-    underline: flags.underline || tag === 'u',
-  };
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
 
-  for (const child of Array.from(el.childNodes)) {
-    collectInlineRuns(child, nextFlags, out);
+    if (tag === 'br') {
+      if (this.cap === 'inline') {
+        pushRun(this.runs, ' ', flags);
+      } else {
+        this.flush(kind, true);
+        this.endedByBreak = true;
+      }
+      return;
+    }
+
+    const nextFlags: TextFlags = {
+      bold: flags.bold || tag === 'strong' || tag === 'b',
+      italic: flags.italic || tag === 'em' || tag === 'i',
+      underline: flags.underline || tag === 'u',
+    };
+
+    if (tag === 'ul' || tag === 'ol') {
+      this.walkBlock(el, nextFlags, tag === 'ol' ? 'ol' : 'li', false);
+    } else if (tag === 'li') {
+      this.walkBlock(el, nextFlags, kind === 'p' ? 'li' : kind, true);
+    } else if (BLOCK_TAGS.has(tag)) {
+      this.walkBlock(el, nextFlags, kind, true);
+    } else {
+      for (const child of Array.from(el.childNodes)) this.walk(child, nextFlags, kind);
+    }
   }
-}
 
-function runsOf(node: Node): RichRun[] {
-  const runs: RichRun[] = [];
-  collectInlineRuns(node, {}, runs);
-  return runs.length > 0 ? runs : [{ text: '' }];
+  /** Walks a block element; `ownBlock` makes it yield at least one (possibly empty) block. */
+  private walkBlock(el: HTMLElement, flags: TextFlags, kind: BlockKind, ownBlock: boolean): void {
+    this.flush(kind);
+    const before = this.blocks.length;
+    this.endedByBreak = false;
+    for (const child of Array.from(el.childNodes)) this.walk(child, flags, kind);
+    const trailingBreak = this.endedByBreak && this.runs.length === 0;
+    this.flush(kind, ownBlock && this.blocks.length === before && !trailingBreak);
+    this.endedByBreak = false;
+  }
+
+  finish(): void {
+    this.flush('p');
+  }
 }
 
 function normalizeInline(blocks: RichBlock[]): RichText {
@@ -118,43 +171,10 @@ function normalizeInline(blocks: RichBlock[]): RichText {
 }
 
 export function domToRichText(root: HTMLElement, cap: FieldCapability): RichText {
-  const blocks: RichBlock[] = [];
-  let inlineBuffer: RichRun[] = [];
-
-  const flushInline = () => {
-    if (inlineBuffer.length > 0) {
-      blocks.push({ kind: 'p', runs: inlineBuffer });
-      inlineBuffer = [];
-    }
-  };
-
-  for (const child of Array.from(root.childNodes)) {
-    if (child.nodeType === 3) {
-      collectInlineRuns(child, {}, inlineBuffer);
-      continue;
-    }
-    if (child.nodeType !== 1) continue;
-    const tag = (child as HTMLElement).tagName.toLowerCase();
-
-    if (tag === 'ul' || tag === 'ol') {
-      flushInline();
-      const kind = tag === 'ol' ? 'ol' : 'li';
-      for (const item of Array.from(child.childNodes)) {
-        if (item.nodeType === 1 && (item as HTMLElement).tagName.toLowerCase() === 'li') {
-          blocks.push({ kind, runs: runsOf(item) });
-        }
-      }
-    } else if (tag === 'li') {
-      flushInline();
-      blocks.push({ kind: 'li', runs: runsOf(child) });
-    } else if (tag === 'p' || tag === 'div') {
-      flushInline();
-      blocks.push({ kind: 'p', runs: runsOf(child) });
-    } else {
-      collectInlineRuns(child, {}, inlineBuffer);
-    }
-  }
-  flushInline();
+  const collector = new BlockCollector(cap);
+  for (const child of Array.from(root.childNodes)) collector.walk(child, {}, 'p');
+  collector.finish();
+  const { blocks } = collector;
 
   if (cap === 'inline') return normalizeInline(blocks);
   return blocks.length > 0 ? blocks : [{ kind: 'p', runs: [{ text: '' }] }];

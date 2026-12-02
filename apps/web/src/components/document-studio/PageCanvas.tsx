@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { plainText, type CustomDocumentBlock, type FieldBox, type FieldStyle, type RenderedDocumentView, type RichText } from '@oriachad/shared';
 import type { ActiveFormatState } from './FloatingFormatBar';
 import { OnPageActions } from './OnPageActions';
+import { insertPlainText } from './plain-paste';
 import { domToRichText, richTextToDom } from './rich-text-dom';
 import type { DocumentSectionDef, DocumentTableDef } from './types';
 
@@ -189,6 +190,12 @@ function InlineBoxEditor({
       onKeyUp={syncFormats}
       onMouseUp={syncFormats}
       onKeyDown={handleKeyDown}
+      onPaste={(e) => {
+        e.preventDefault();
+        if (!ref.current) return;
+        insertPlainText(ref.current, e.clipboardData.getData('text/plain'), field.rich);
+        syncFormats();
+      }}
       onBlur={() => {
         if (cancelledRef.current) return;
         onCommit(readCurrent());
@@ -295,7 +302,7 @@ export function PageCanvas({
                       overrides[field.id] ?? view.defaults[field.id] ?? [{ kind: 'p', runs: [{ text: '' }] }];
                     return (
                       <InlineBoxEditor
-                        key={`${field.id}-${fieldIndex}-editor`}
+                        key={field.id}
                         field={field}
                         value={activeValue}
                         fieldStyle={fieldStyles[field.id]}

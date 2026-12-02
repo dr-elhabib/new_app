@@ -5,10 +5,15 @@ export const TEMPLATE_NAME_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 const MAX_OVERRIDES = 300;
 const MAX_BLOCKS_PER_FIELD = 50;
+const MAX_RUNS_PER_BLOCK = 200;
 const MAX_RUN_TEXT = 2000;
+/** Every edited text together: overrides, custom blocks and added table cells. */
 const MAX_TOTAL_TEXT = 20_000;
 const MAX_HIDDEN_SECTIONS = 20;
+const MAX_EDITED_TABLES = 20;
 const MAX_ADDED_ROWS_PER_TABLE = 30;
+const MAX_CELLS_PER_ROW = 30;
+const MAX_CUSTOM_BLOCK_SECTIONS = 20;
 const MAX_CUSTOM_BLOCKS_PER_SECTION = 20;
 
 export const richRunSchema = z
@@ -24,7 +29,7 @@ export type RichRun = z.infer<typeof richRunSchema>;
 export const richBlockSchema = z
   .object({
     kind: z.enum(['p', 'li', 'ol']),
-    runs: z.array(richRunSchema),
+    runs: z.array(richRunSchema).max(MAX_RUNS_PER_BLOCK),
   })
   .strict();
 export type RichBlock = z.infer<typeof richBlockSchema>;
@@ -33,6 +38,13 @@ export const richTextSchema = z.array(richBlockSchema).max(MAX_BLOCKS_PER_FIELD)
 export type RichText = z.infer<typeof richTextSchema>;
 
 const fieldIdSchema = z.string().regex(FIELD_ID_PATTERN);
+
+/** A record keyed by field id, with at most `max` keys. */
+function boundedRecord<T extends z.ZodTypeAny>(value: T, max: number, what: string) {
+  return z.record(fieldIdSchema, value).refine((r) => Object.keys(r).length <= max, {
+    message: `at most ${max} ${what}`,
+  });
+}
 
 export const fieldStyleSchema = z
   .object({
@@ -45,7 +57,7 @@ export type FieldStyle = z.infer<typeof fieldStyleSchema>;
 export const tableAddedRowSchema = z
   .object({
     id: z.string().min(1).max(60),
-    cells: z.record(fieldIdSchema, richTextSchema),
+    cells: boundedRecord(richTextSchema, MAX_CELLS_PER_ROW, 'cells per row'),
     afterRowId: z.string().min(1).max(60).optional(),
   })
   .strict();
@@ -87,11 +99,28 @@ export const DEFAULT_DOCUMENT_LAYOUT: DocumentLayoutSettings = {
   showPageNumbers: true,
 };
 
-function totalTextLength(overrides: Record<string, RichText>): number {
+function richTextLength(value: RichText): number {
   let total = 0;
-  for (const blocks of Object.values(overrides)) {
-    for (const block of blocks) {
-      for (const run of block.runs) total += run.text.length;
+  for (const block of value) {
+    for (const run of block.runs) total += run.text.length;
+  }
+  return total;
+}
+
+/** The length of every text an edit carries: overrides, custom blocks and added table cells. */
+function totalTextLength(edits: {
+  overrides: Record<string, RichText>;
+  customBlocks?: Record<string, CustomDocumentBlock[]>;
+  tableEdits?: Record<string, TableEdit>;
+}): number {
+  let total = 0;
+  for (const value of Object.values(edits.overrides)) total += richTextLength(value);
+  for (const blocks of Object.values(edits.customBlocks ?? {})) {
+    for (const block of blocks) total += richTextLength(block.content);
+  }
+  for (const table of Object.values(edits.tableEdits ?? {})) {
+    for (const row of table.addedRows) {
+      for (const cell of Object.values(row.cells)) total += richTextLength(cell);
     }
   }
   return total;
@@ -99,24 +128,22 @@ function totalTextLength(overrides: Record<string, RichText>): number {
 
 export const documentEditsSchema = z
   .object({
-    overrides: z
-      .record(fieldIdSchema, richTextSchema)
-      .refine((o) => Object.keys(o).length <= MAX_OVERRIDES, {
-        message: `at most ${MAX_OVERRIDES} overrides`,
-      })
-      .refine((o) => totalTextLength(o) <= MAX_TOTAL_TEXT, {
-        message: `override text must not exceed ${MAX_TOTAL_TEXT} characters in total`,
-      }),
+    overrides: boundedRecord(richTextSchema, MAX_OVERRIDES, 'overrides'),
     hidden: z.array(fieldIdSchema).max(MAX_HIDDEN_SECTIONS),
-    fieldStyles: z.record(fieldIdSchema, fieldStyleSchema).optional(),
-    tableEdits: z.record(fieldIdSchema, tableEditSchema).optional(),
-    customBlocks: z
-      .record(fieldIdSchema, z.array(customBlockSchema).max(MAX_CUSTOM_BLOCKS_PER_SECTION))
-      .optional(),
-    pageBreaksBefore: z.record(fieldIdSchema, z.boolean()).optional(),
+    fieldStyles: boundedRecord(fieldStyleSchema, MAX_OVERRIDES, 'field styles').optional(),
+    tableEdits: boundedRecord(tableEditSchema, MAX_EDITED_TABLES, 'edited tables').optional(),
+    customBlocks: boundedRecord(
+      z.array(customBlockSchema).max(MAX_CUSTOM_BLOCKS_PER_SECTION),
+      MAX_CUSTOM_BLOCK_SECTIONS,
+      'sections with custom blocks',
+    ).optional(),
+    pageBreaksBefore: boundedRecord(z.boolean(), MAX_OVERRIDES, 'page breaks').optional(),
     layout: documentLayoutSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((edits) => totalTextLength(edits) <= MAX_TOTAL_TEXT, {
+    message: `edited text must not exceed ${MAX_TOTAL_TEXT} characters in total`,
+  });
 export type DocumentEdits = z.infer<typeof documentEditsSchema>;
 
 export const renderReportRequestSchema = z

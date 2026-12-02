@@ -74,7 +74,7 @@ describe('menuFor', () => {
       menuFor('ADVISER', 'PRIMARY')
         .filter((i) => i.available)
         .map((i) => i.key),
-    ).toEqual(['home', 'students', 'classes', 'professors', 'grades', 'documents', 'help']);
+    ).toEqual(['home', 'students', 'classes', 'professors', 'grades', 'term-analysis', 'documents', 'help']);
     for (const menu of [menuFor('ADVISER', 'MIDDLE'), menuFor('ADVISER', 'SECONDARY')]) {
       expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual([
         'home',

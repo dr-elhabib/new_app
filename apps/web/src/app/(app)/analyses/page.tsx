@@ -12,10 +12,10 @@ const ANALYSES = [
     available: true,
   },
   {
-    href: '/soon',
+    href: '/analyses/term-analysis',
     titleAr: 'تحليل النتائج',
     descriptionAr: 'تحليل نتائج الفصل واكتشاف الفروق والتحصيل.',
-    available: false,
+    available: true,
   },
   {
     href: '/soon',

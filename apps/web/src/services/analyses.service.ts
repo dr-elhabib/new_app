@@ -6,6 +6,11 @@ import type {
   PastSchoolingGroupInput,
   PastSchoolingInterviewInput,
   PastSchoolingResponse,
+  TermAnalysisGroupInput,
+  TermAnalysisInterviewInput,
+  TermAnalysisResponse,
+  TermAnalysisSaveInput,
+  TermKey,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -38,6 +43,31 @@ export const analysesService = {
   /** Plan an interview for one student a rule flagged. */
   interviewFromRule: (input: PastSchoolingInterviewInput) =>
     apiFetch<InterviewView>('/analyses/past-schooling/interviews', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  /** Live term analysis (or the saved copy, for a past year). */
+  termAnalysis: (term: TermKey) =>
+    apiFetch<TermAnalysisResponse>(`/analyses/term-analysis?term=${term}`),
+
+  /** Save a dated copy of the term's result; completes the term's analysis step. */
+  saveTermAnalysis: (input: TermAnalysisSaveInput) =>
+    apiFetch<{ savedAt: string }>('/analyses/term-analysis/save', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  /** Turn a term-analysis rule's proposed group (from the saved copy) into a guidance group. */
+  termGroupFromRule: (input: TermAnalysisGroupInput) =>
+    apiFetch<GroupView>('/analyses/term-analysis/groups', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  /** Plan an interview for a student a term-analysis rule matched; a retry with the same id is a no-op. */
+  termInterviewFromRule: (input: TermAnalysisInterviewInput) =>
+    apiFetch<InterviewView>('/analyses/term-analysis/interviews', {
       method: 'POST',
       body: JSON.stringify(input),
     }),

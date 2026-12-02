@@ -19,6 +19,17 @@ export function formatPercentAr(value: number): string {
   return `${PERCENT.format(value)}%`;
 }
 
+/** A change in points with its sign (`+1.25`, `-0.50`), or `—` when there is no previous value. */
+export function formatDeltaAr(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  return `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
+}
+
+/** An average or a mark /20 with two decimals (`12.50`), or `—` when there is none. */
+export function formatAverageAr(value: number | null | undefined): string {
+  return value === null || value === undefined ? '—' : value.toFixed(2);
+}
+
 /** Whole calendar days between two YYYY-MM-DD dates (positive when toIso > fromIso). */
 export function diffDays(fromIso: string, toIso: string): number {
   const from = parseDay(fromIso).getTime();

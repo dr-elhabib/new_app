@@ -20,7 +20,7 @@ function formatStylePreview(style: FieldStyle | undefined): string {
   if (style.align === 'right') parts.push('محاذاة: يمين');
   else if (style.align === 'center') parts.push('محاذاة: وسط');
   else if (style.align === 'left') parts.push('محاذاة: يسار');
-  if (style.fontSizeDelta && style.fontSizeDelta !== 0) {
+  if (style.fontSizeDelta) {
     parts.push(`حجم الخط: ${style.fontSizeDelta > 0 ? `+${style.fontSizeDelta}` : style.fontSizeDelta}`);
   }
   return parts.join(' • ') || 'تنسيق مخصص';

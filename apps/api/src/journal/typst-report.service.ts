@@ -55,11 +55,12 @@ export class TypstReportService {
     req: RenderReportRequest,
     pdf: boolean,
   ): Promise<{ defaults: ReportDefaults; periodLabel: string; output: CompileOutput }> {
-    const [view, header] = await Promise.all([
+    const [view, tally, header] = await Promise.all([
       this.officialReports.build(scope, kind, req.period),
+      this.officialReports.tally(scope, kind, req.period),
       this.profile.getPrintHeader(scope.adviserId, scope.yearId),
     ]);
-    const defaults = buildDefaults(view, { ...header, documentTitle: OFFICIAL_REPORT_TITLES[kind] }, kind);
+    const defaults = buildDefaults(view, tally, { ...header, documentTitle: OFFICIAL_REPORT_TITLES[kind] }, kind);
     const input = applyOverrides(defaults, req.edits);
     const key = `${scope.adviserId}:${pdf ? 'pdf' : 'render'}`;
     try {

@@ -7,6 +7,7 @@ import {
   SchoolType,
   TaskStatus,
   type FieldBox,
+  type JournalReport,
   type OfficialReportView,
   type PrintHeader,
   type DocumentEdits,
@@ -106,6 +107,13 @@ function secondaryFixture(): OfficialReportView {
   };
 }
 
+const TALLY: JournalReport = {
+  kind: 'monthly',
+  period: { label: '2026-11', from: '2026-11-01', to: '2026-11-30' },
+  rows: [{ activityType: 'INTERVIEW', count: 14, beneficiaries: 14, minutes: 420 }],
+  entries: [],
+};
+
 const plain = (text: string): RichText => [{ kind: 'p', runs: [{ text }] }];
 const EMPTY_EDITS: DocumentEdits = { overrides: {}, hidden: [] };
 
@@ -117,7 +125,7 @@ describe('official-report.typ', () => {
   });
 
   function compileReport(view: OfficialReportView, edits: DocumentEdits): NodeTypstDocument {
-    const defaults = buildDefaults(view, HEADER, view.kind, '2026-11-30');
+    const defaults = buildDefaults(view, TALLY, HEADER, view.kind, '2026-11-30');
     const data = applyOverrides(defaults, edits);
     const result = compiler.compile({
       mainFilePath: path.join(TEMPLATES_DIR, 'official-report.typ'),

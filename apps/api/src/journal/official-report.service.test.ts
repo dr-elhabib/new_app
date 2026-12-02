@@ -1,7 +1,7 @@
 import { AppEvents } from '../common/events.service';
 import type { Database } from '../db/client';
 import type { OwnerScope } from '../access/scope';
-import type { OfficialDatedItemView, OfficialInfoSessionView } from '@oriachad/shared';
+import type { JournalReport, OfficialDatedItemView, OfficialInfoSessionView } from '@oriachad/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JournalRepository } from './journal.repository';
 import { JournalService } from './journal.service';
@@ -80,6 +80,19 @@ describe('OfficialReportService', () => {
     expect(repo.informationSessions).toHaveBeenCalledWith(db, scope, range);
     expect(report.period).toEqual(range);
     expect(report.kind).toBe('monthly');
+  });
+
+  it('tally is the journal report of the same kind and period, owner-scoped', async () => {
+    const tally: JournalReport = {
+      kind: 'monthly',
+      period: range,
+      rows: [{ activityType: 'MEETING', count: 2, beneficiaries: 9, minutes: 120 }],
+      entries: [],
+    };
+    vi.spyOn(journal, 'report').mockResolvedValue(tally);
+
+    await expect(service.tally(scope, 'monthly', '2026-11')).resolves.toBe(tally);
+    expect(journal.report).toHaveBeenCalledWith(scope, 'monthly', '2026-11');
   });
 
   it('routes tasks to their axis by category', async () => {

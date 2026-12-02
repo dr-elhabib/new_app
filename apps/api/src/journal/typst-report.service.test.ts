@@ -1,4 +1,11 @@
-import { ErrorCode, SchoolType, type OfficialReportView, type PrintHeader, type RichText } from '@oriachad/shared';
+import {
+  ErrorCode,
+  SchoolType,
+  type JournalReport,
+  type OfficialReportView,
+  type PrintHeader,
+  type RichText,
+} from '@oriachad/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { OwnerScope } from '../access/scope';
 import type { ProfileService } from '../profile/profile.service';
@@ -32,10 +39,20 @@ const VIEW: OfficialReportView = {
   evaluation: { councils: [], otherActivities: [] },
 };
 
+const TALLY: JournalReport = {
+  kind: 'monthly',
+  period: { label: '2026-11', from: '2026-11-01', to: '2026-11-30' },
+  rows: [{ activityType: 'COUNCIL', count: 4, beneficiaries: 0, minutes: 240 }],
+  entries: [],
+};
+
 const plain = (text: string): RichText => [{ kind: 'p', runs: [{ text }] }];
 
 function makeDeps(compileImpl: () => Promise<CompileOutput>) {
-  const officialReports = { build: vi.fn().mockResolvedValue(VIEW) } as unknown as OfficialReportService;
+  const officialReports = {
+    build: vi.fn().mockResolvedValue(VIEW),
+    tally: vi.fn().mockResolvedValue(TALLY),
+  } as unknown as OfficialReportService;
   const profile = { getPrintHeader: vi.fn().mockResolvedValue(HEADER) } as unknown as ProfileService;
   const renderer = { compile: vi.fn().mockImplementation(compileImpl) } as unknown as TypstRenderer;
   const service = new TypstReportService(officialReports, profile, renderer);
@@ -49,7 +66,7 @@ describe('TypstReportService', () => {
       pageSize: { w: 596, h: 842 },
       fields: [{ id: 'title.main', page: 1, x: 10, y: 20, w: 100, h: 14, rich: 'inline' }],
     };
-    const { service, renderer } = makeDeps(async () => compileOutput);
+    const { service, renderer, officialReports } = makeDeps(async () => compileOutput);
 
     const res = await service.render(SCOPE, 'monthly', {
       period: '2026-11',
@@ -66,6 +83,9 @@ describe('TypstReportService', () => {
     expect(res.pages).toEqual(['<svg></svg>']);
     expect(res.defaults['title.main']).toEqual(plain('تقرير نشاطات لشهر "نوفمبر 2026"'));
     expect(res.defaults['cover.establishment']).toEqual(plain('ثانوية باستور'));
+    expect(officialReports.tally).toHaveBeenCalledWith(SCOPE, 'monthly', '2026-11');
+    expect(res.defaults['tally.council.count']).toEqual(plain('4'));
+    expect(res.defaults['tally.council.hours']).toEqual(plain('4.0'));
   });
 
   it('maps SupersededError to AppError(CONFLICT)', async () => {

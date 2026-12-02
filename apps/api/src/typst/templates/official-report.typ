@@ -442,3 +442,17 @@
     align(center, text(weight: "bold", fill: brand-navy, f-inline("sign.adviser"))),
   )
 })
+
+// --- Appendix: the journal tally by activity type, on its own page ---
+#section("tally", is-hidden("tally"), {
+  pagebreak(weak: true)
+  section-heading("tally.heading")
+  let heads = ("tally.h.type", "tally.h.count", "tally.h.beneficiaries", "tally.h.hours")
+  report-table(
+    columns: (2fr, 1fr, 1fr, 1fr),
+    table.header(..heads.map(id => strong(f-inline(id))), repeat: true),
+    ..rows.tally.map(row => row.map(id => f-inline(id))).flatten(),
+    ..rows.tallyTotal.map(id => table.cell(fill: brand-soft, text(fill: brand-navy, strong(f-inline(id))))),
+  )
+  render-custom-blocks("tally")
+})

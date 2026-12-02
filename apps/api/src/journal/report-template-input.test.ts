@@ -3,6 +3,7 @@ import {
   Level,
   SchoolType,
   TaskStatus,
+  type JournalReport,
   type OfficialReportView,
   type PrintHeader,
   type DocumentEdits,
@@ -16,6 +17,16 @@ const HEADER: PrintHeader = {
   establishmentName: 'ثانوية الأمير عبد القادر',
   schoolYearLabel: '2026/2027',
   documentTitle: 'التقرير الشهري لنشاطات مستشاري التوجيه',
+};
+
+const TALLY: JournalReport = {
+  kind: 'monthly',
+  period: { label: '2026-11', from: '2026-11-01', to: '2026-11-30' },
+  rows: [
+    { activityType: 'INTERVIEW', count: 12, beneficiaries: 12, minutes: 330 },
+    { activityType: 'INFORMATION_SESSION', count: 3, beneficiaries: 95, minutes: 160 },
+  ],
+  entries: [],
 };
 
 function makeSecondaryView(): OfficialReportView {
@@ -91,7 +102,7 @@ const EMPTY_EDITS: DocumentEdits = { overrides: {}, hidden: [] };
 
 describe('report-template-input', () => {
   it('builds defaults with title.main, sector cells, and Western-digit numbers', () => {
-    const defaults = buildDefaults(makeSecondaryView(), HEADER, 'monthly', '2026-11-30');
+    const defaults = buildDefaults(makeSecondaryView(), TALLY, HEADER, 'monthly', '2026-11-30');
     expect(defaults.values['title.main']).toEqual(plain('تقرير نشاطات لشهر "نوفمبر 2026"'));
     expect(defaults.values['cover.establishment']).toEqual(plain('ثانوية الأمير عبد القادر'));
     expect(defaults.values['sector.1as.st.girls']).toEqual(plain('120'));
@@ -102,10 +113,23 @@ describe('report-template-input', () => {
     expect(defaults.caps['free.comment']).toBe('block');
     expect(SECTION_IDS).toContain('cover');
     expect(SECTION_IDS).toContain('signatures');
+    expect(SECTION_IDS).toContain('tally');
+  });
+
+  it('builds the tally appendix: one row per activity type, hours with one decimal, and a total', () => {
+    const defaults = buildDefaults(makeSecondaryView(), TALLY, HEADER, 'monthly', '2026-11-30');
+    const text = (row: readonly string[]) => row.map((id) => defaults.values[id]?.[0]?.runs[0]?.text);
+    expect(defaults.values['tally.heading']).toEqual(plain('حصيلة النشاطات حسب النوع'));
+    expect(defaults.rows.tally.map(text)).toEqual([
+      ['مقابلة فردية', '12', '12', '5.5'],
+      ['حصة إعلامية', '3', '95', '2.7'],
+    ]);
+    expect(text(defaults.rows.tallyTotal)).toEqual(['المجموع', '15', '107', '8.2']);
+    expect(defaults.caps['tally.interview.count']).toBe('inline');
   });
 
   it('ignores unknown override ids', () => {
-    const defaults = buildDefaults(makeSecondaryView(), HEADER, 'monthly', '2026-11-30');
+    const defaults = buildDefaults(makeSecondaryView(), TALLY, HEADER, 'monthly', '2026-11-30');
     const input = applyOverrides(defaults, {
       overrides: { 'nonexistent.field.id': plain('ignored') },
       hidden: [],
@@ -114,7 +138,7 @@ describe('report-template-input', () => {
   });
 
   it('replaces default value when override id exists', () => {
-    const defaults = buildDefaults(makeSecondaryView(), HEADER, 'monthly', '2026-11-30');
+    const defaults = buildDefaults(makeSecondaryView(), TALLY, HEADER, 'monthly', '2026-11-30');
     const custom = plain('عنوان مخصص');
     const input = applyOverrides(defaults, {
       overrides: { 'title.main': custom },
@@ -124,7 +148,7 @@ describe('report-template-input', () => {
   });
 
   it('throws VALIDATION when block content is sent for an inline field', () => {
-    const defaults = buildDefaults(makeSecondaryView(), HEADER, 'monthly', '2026-11-30');
+    const defaults = buildDefaults(makeSecondaryView(), TALLY, HEADER, 'monthly', '2026-11-30');
     expect(() =>
       applyOverrides(defaults, {
         overrides: {
@@ -148,7 +172,7 @@ describe('report-template-input', () => {
   });
 
   it('passes hidden sections through', () => {
-    const defaults = buildDefaults(makeSecondaryView(), HEADER, 'monthly', '2026-11-30');
+    const defaults = buildDefaults(makeSecondaryView(), TALLY, HEADER, 'monthly', '2026-11-30');
     const input = applyOverrides(defaults, { ...EMPTY_EDITS, hidden: ['cover', 'signatures'] });
     expect(input.hidden).toEqual(['cover', 'signatures']);
   });
@@ -178,7 +202,7 @@ describe('report-template-input', () => {
         ],
       },
     };
-    const defaults = buildDefaults(view, HEADER, 'term', '2026-11-30');
+    const defaults = buildDefaults(view, TALLY, HEADER, 'term', '2026-11-30');
     expect(defaults.rows.sectorByStream).toBe(false);
     expect(defaults.rows.sector.map((r) => r.levelCode)).toEqual(['1AM', '2AM', '3AM', '4AM']);
     expect(defaults.values['sector.1am.all.total']).toEqual(plain('155'));

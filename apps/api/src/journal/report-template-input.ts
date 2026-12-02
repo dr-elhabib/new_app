@@ -2,6 +2,7 @@ import {
   AppError,
   DEFAULT_DOCUMENT_LAYOUT,
   ErrorCode,
+  JOURNAL_ACTIVITY_AR,
   LEVELS_BY_SCHOOL_TYPE,
   Level,
   SchoolType,
@@ -11,6 +12,7 @@ import {
   type CustomDocumentBlock,
   type FieldCapability,
   type FieldStyle,
+  type JournalReport,
   type OfficialDatedItemView,
   type OfficialReportKind,
   type OfficialReportView,
@@ -30,6 +32,7 @@ import {
   REPORT_STATIC_LABELS,
   formatDateRangeAr,
   formatDayAr,
+  formatHours,
   formatPercentAr,
   formatReportPeriodAr,
   previousYearLabel,
@@ -45,6 +48,7 @@ export const SECTION_IDS = [
   'evaluation',
   'free-text',
   'signatures',
+  'tally',
 ] as const;
 
 export interface SectorTemplateRow {
@@ -71,6 +75,9 @@ export interface TemplateRows {
   examHeaderIds: string[];
   examRows: string[][];
   evalItems: Array<{ titleId: string; bodyId: string; lines: number }>;
+  /** Appendix: the journal tally, one row per activity type (type, count, beneficiaries, hours). */
+  tally: string[][];
+  tallyTotal: string[];
 }
 
 export interface ReportDefaults {
@@ -524,8 +531,43 @@ function buildEvaluationFields(
   return { hasExam: Boolean(exam), examHeaderIds, examRows, evalItems };
 }
 
+/** The appendix «حصيلة النشاطات حسب النوع»: the journal tally over the report's period. */
+function buildTallyRows(reg: FieldRegistry, tally: JournalReport): Pick<TemplateRows, 'tally' | 'tallyTotal'> {
+  reg.inline('tally.heading', REPORT_STATIC_LABELS.tallyHeading);
+  reg.inline('tally.h.type', REPORT_STATIC_LABELS.tallyType);
+  reg.inline('tally.h.count', REPORT_STATIC_LABELS.tallyCount);
+  reg.inline('tally.h.beneficiaries', REPORT_STATIC_LABELS.tallyBeneficiaries);
+  reg.inline('tally.h.hours', REPORT_STATIC_LABELS.tallyHours);
+
+  const rows = tally.rows.map((r) => {
+    const p = `tally.${slugId(r.activityType)}`;
+    return [
+      reg.inline(`${p}.type`, JOURNAL_ACTIVITY_AR[r.activityType]),
+      reg.inline(`${p}.count`, String(r.count)),
+      reg.inline(`${p}.beneficiaries`, String(r.beneficiaries)),
+      reg.inline(`${p}.hours`, formatHours(r.minutes)),
+    ];
+  });
+  const total = tally.rows.reduce(
+    (acc, r) => ({
+      count: acc.count + r.count,
+      beneficiaries: acc.beneficiaries + r.beneficiaries,
+      minutes: acc.minutes + r.minutes,
+    }),
+    { count: 0, beneficiaries: 0, minutes: 0 },
+  );
+  const tallyTotal = [
+    reg.inline('tally.total.type', REPORT_STATIC_LABELS.tallyTotal),
+    reg.inline('tally.total.count', String(total.count)),
+    reg.inline('tally.total.beneficiaries', String(total.beneficiaries)),
+    reg.inline('tally.total.hours', formatHours(total.minutes)),
+  ];
+  return { tally: rows, tallyTotal };
+}
+
 export function buildDefaults(
   view: OfficialReportView,
+  tally: JournalReport,
   header: PrintHeader,
   kind: OfficialReportKind,
   today = todayInAlgiers(),
@@ -537,6 +579,7 @@ export function buildDefaults(
   const guidance = buildGuidanceRows(reg, view.guidance);
   const care = buildCareFields(reg, view);
   const evaluation = buildEvaluationFields(reg, view, header.schoolYearLabel);
+  const appendix = buildTallyRows(reg, tally);
 
   return {
     schoolType: view.schoolType,
@@ -549,6 +592,7 @@ export function buildDefaults(
       guidance,
       ...care,
       ...evaluation,
+      ...appendix,
     },
   };
 }

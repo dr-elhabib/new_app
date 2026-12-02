@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  JournalReport,
   OfficialActivityView,
   OfficialDatedItemView,
   OfficialReportKind,
@@ -49,6 +50,11 @@ export class OfficialReportService {
     private readonly repo: OfficialReportRepository,
     private readonly journal: JournalService,
   ) {}
+
+  /** The journal tally by activity type over the report's period: the report's appendix. */
+  tally(scope: OwnerScope, kind: OfficialReportKind, period?: string): Promise<JournalReport> {
+    return this.journal.report(scope, kind, period);
+  }
 
   async build(scope: OwnerScope, kind: OfficialReportKind, period?: string): Promise<OfficialReportView> {
     const range = await this.journal.resolvePeriod(scope, kind, period);

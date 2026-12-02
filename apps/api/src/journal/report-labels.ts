@@ -119,7 +119,18 @@ export const REPORT_STATIC_LABELS = {
   evalActivities: 'المشاركة في بعض النشاطات',
   freeCommentLabel: 'ملاحظات عامة:',
   freeDifficultiesLabel: 'الصعوبات المعترضة والاقتراحات:',
+  tallyHeading: 'حصيلة النشاطات حسب النوع',
+  tallyType: 'نوع النشاط',
+  tallyCount: 'العدد',
+  tallyBeneficiaries: 'المستفيدون',
+  tallyHours: 'الساعات',
+  tallyTotal: 'المجموع',
 } as const;
+
+/** Minutes as hours with one decimal, as the journal tally has always printed them. */
+export function formatHours(minutes: number): string {
+  return (minutes / 60).toFixed(1);
+}
 
 export const CARE_GENERAL_GROUPS = [
   { key: 'teachers', label: 'أساتذة' },

@@ -4,14 +4,15 @@ import {
   AppError,
   type AuthPrincipal,
   ErrorCode,
-  type FileKind,
+  FileKind,
+  MIME,
   type StoredFile,
   UsageEvent,
   UserRole,
 } from '@oriachad/shared';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { loadEnv } from '../config/env';
@@ -19,6 +20,12 @@ import { AuditService } from '../common/audit.service';
 import { UsageService } from '../telemetry/usage.service';
 import { type FileDbRow, FilesRepository } from './files.repository';
 import { resolveMime } from './sniff';
+
+/** An image a document prints, read server-side for its owner. */
+export interface OwnedImage {
+  bytes: Buffer;
+  mime: typeof MIME.PNG | typeof MIME.JPEG;
+}
 
 export interface FileUploadInput {
   buffer: Buffer;
@@ -96,6 +103,22 @@ export class FilesService {
     }
 
     return { meta: this.toStoredFile(row), stream: createReadStream(fullPath) };
+  }
+
+  /**
+   * The bytes of an image the owner uploaded, for printing it. Null when the file is missing,
+   * belongs to someone else, or is not a PNG/JPEG image.
+   */
+  async readOwnedImage(ownerUserId: number, id: number): Promise<OwnedImage | null> {
+    const row = await this.repo.findById(this.repo.executor, id);
+    if (!row || row.ownerUserId !== ownerUserId || row.kind !== FileKind.IMAGE) return null;
+    const mime = row.mime === MIME.PNG || row.mime === MIME.JPEG ? row.mime : null;
+    if (!mime) return null;
+    try {
+      return { bytes: await readFile(path.resolve(this.env.STORAGE_DIR, row.storagePath)), mime };
+    } catch {
+      return null;
+    }
   }
 
   /**

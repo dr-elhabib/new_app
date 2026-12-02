@@ -131,6 +131,10 @@
   )
 }
 
+// The establishment logo: a virtual file the server maps for this compile only, passed as
+// `sys.inputs.logo` (never from the posted data). Absent when the adviser has none.
+#let establishment-logo = sys.inputs.at("logo", default: none)
+
 #let doc-official-header(header, title-id, default-title, edits, subtitle: none) = {
   let layout = edits.at("layout", default: (:))
   let show-logo = layout.at("showLogo", default: true)
@@ -148,11 +152,20 @@
     v(8pt)
   }
 
-  grid(
-    columns: (1fr, 1fr),
-    align(right, stack(spacing: 5pt, text(size: 9pt, weight: "semibold", fill: text-secondary, wilaya), text(size: 9.5pt, weight: "bold", fill: text-dark, est))),
-    align(left, stack(spacing: 5pt, text(size: 9pt, fill: text-muted, if year != "" { [السنة الدراسية: #year] } else { [] }), text(size: 9pt, fill: text-muted, [مستشار التوجيه: #adviser]))),
-  )
+  let identity = align(right, stack(spacing: 5pt, text(size: 9pt, weight: "semibold", fill: text-secondary, wilaya), text(size: 9.5pt, weight: "bold", fill: text-dark, est)))
+  let details = align(left, stack(spacing: 5pt, text(size: 9pt, fill: text-muted, if year != "" { [السنة الدراسية: #year] } else { [] }), text(size: 9pt, fill: text-muted, [مستشار التوجيه: #adviser])))
+  if show-logo and establishment-logo != none {
+    grid(
+      columns: (1fr, auto, 1fr),
+      column-gutter: 8pt,
+      align: horizon,
+      identity,
+      image(establishment-logo, height: 16mm),
+      details,
+    )
+  } else {
+    grid(columns: (1fr, 1fr), identity, details)
+  }
   v(10pt)
   block(
     width: 100%,

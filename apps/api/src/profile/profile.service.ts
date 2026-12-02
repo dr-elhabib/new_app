@@ -93,6 +93,12 @@ export class ProfileService {
     };
   }
 
+  /** The id of the adviser's establishment logo (an IMAGE file they own), if they set one. */
+  async getLogoFileId(adviserId: number): Promise<number | null> {
+    const profile = await this.repo.findSchoolProfile(this.repo.executor, adviserId);
+    return profile?.logoFileId ?? null;
+  }
+
   getAdviserName(adviserId: number): Promise<string | undefined> {
     return this.repo.findAdviserName(this.repo.executor, adviserId);
   }

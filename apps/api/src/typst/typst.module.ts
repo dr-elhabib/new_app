@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module';
+import { FilesModule } from '../files/files.module';
 import { ProfileModule } from '../profile/profile.module';
 import { TypstController } from './typst.controller';
 import { TypstRenderer } from './typst-renderer';
@@ -7,7 +8,7 @@ import { TypstService } from './typst.service';
 
 /** One Typst compiler worker for the whole API; import this module where reports are rendered. */
 @Module({
-  imports: [AccessModule, ProfileModule],
+  imports: [AccessModule, FilesModule, ProfileModule],
   controllers: [TypstController],
   providers: [TypstRenderer, TypstService],
   exports: [TypstRenderer, TypstService],

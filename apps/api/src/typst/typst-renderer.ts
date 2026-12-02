@@ -15,6 +15,12 @@ import {
 } from '@oriachad/shared';
 import { z } from 'zod';
 
+/** An image the server hands the compiler as a virtual file (never a path from a client). */
+export interface PrintImage {
+  bytes: Buffer;
+  format: 'png' | 'jpg';
+}
+
 export interface CompileJob {
   /** Latest-wins scope: a queued job is dropped when a newer job with the same key arrives. */
   key: string;
@@ -23,6 +29,8 @@ export interface CompileJob {
   /** Serialized with JSON.stringify into `sys.inputs.data`; never logged. */
   data: unknown;
   pdf: boolean;
+  /** The establishment logo the official header prints; a logo that fails to decode is left out. */
+  logo?: PrintImage;
 }
 
 export interface CompileOutput {
@@ -182,6 +190,7 @@ export class TypstRenderer implements OnModuleDestroy {
       template: next.job.template,
       data,
       pdf: next.job.pdf,
+      ...(next.job.logo ? { logo: next.job.logo } : {}),
     });
   }
 

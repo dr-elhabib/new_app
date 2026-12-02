@@ -21,6 +21,7 @@ const OFFICIAL_SECTIONS: readonly DocumentSectionDef[] = [
   { id: 'evaluation', label: 'محور التقويم', anchorFieldId: 'axis5.heading' },
   { id: 'free-text', label: 'ملاحظات واقتراحات', anchorFieldId: 'free.heading' },
   { id: 'signatures', label: 'التوقيعات', anchorFieldId: 'sign.place' },
+  { id: 'tally', label: 'حصيلة النشاطات حسب النوع', anchorFieldId: 'tally.heading' },
 ];
 
 const OFFICIAL_TABLES: readonly DocumentTableDef[] = [

@@ -149,6 +149,18 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
       }
     }
 
+    // 2b. The official term average, when the sheet has one (decision D1)
+    for (const r of rows) {
+      const average = r.value.termAverage;
+      if (!average?.error) continue;
+      issues.push({
+        row: r.row,
+        column: 'termAverage',
+        code: average.error === 'MARK_OUT_OF_RANGE' ? 'AVERAGE_OUT_OF_RANGE' : 'INVALID_AVERAGE',
+        value: String(average.raw ?? ''),
+      });
+    }
+
     const seenKeys = new Set<string>();
     for (const r of rows) {
       const key = `${normalizeName(r.value.fullName)}|${r.value.birthDate}`;
@@ -220,6 +232,7 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
     );
 
     let count = 0;
+    const averages: Array<{ studentId: number; classId: number; value: number | null }> = [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i]!;
       const match = matchMap.get(i + 1);
@@ -278,8 +291,22 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
           });
       }
 
+      // A sheet without an average column leaves stored averages alone; a blank cell clears one.
+      if (r.termAverage) {
+        averages.push({ studentId, classId, value: r.termAverage.mark });
+      }
+
       count++;
     }
+
+    await this.gradesService.saveTermAverages(
+      ctx.tx,
+      ctx.scope,
+      options.term,
+      averages,
+      'IMPORTED',
+      null,
+    );
 
     return { committed: count };
   }

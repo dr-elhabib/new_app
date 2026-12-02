@@ -13,11 +13,11 @@ import {
   Save,
 } from 'lucide-react';
 import {
+  type BatchAverageChange,
   type BatchGradeChange,
   type ClassRow,
   type GradeGrid,
   type GradeGridRow,
-  type GradeGridSubject,
   type GradeTerm,
   Term,
   formatClassCodeAr,
@@ -28,64 +28,17 @@ import { OdooAvatar } from '@/components/odoo/widgets';
 import { cn } from '@/lib/utils';
 import { classesService } from '@/services/classes.service';
 import { gradesService } from '@/services/grades.service';
-
-interface DirtyMarkEntry {
-  studentId: number;
-  subjectCode: string;
-  mark: number | null;
-  isAbsent: boolean;
-  /** Preserves in-progress typing such as `12.` before blur. */
-  rawInput?: string;
-}
+import { AverageCell } from './AverageCell';
+import {
+  computeSubjectAverage,
+  type DirtyAverageEntry,
+  type DirtyMarkEntry,
+  markKey,
+  resolveEffectiveMark,
+  resolveRowAverage,
+} from './grid-averages';
 
 const PARTIAL_DECIMAL_RE = /^\d{0,2}([.,]\d{0,2})?$/;
-
-function resolveEffectiveMark(
-  row: GradeGridRow,
-  subCode: string,
-  dirtyMarks: Map<string, DirtyMarkEntry>,
-): { mark: number | null; isAbsent: boolean } {
-  const dirty = dirtyMarks.get(`${row.studentId}-${subCode}`);
-  if (dirty) return { mark: dirty.mark, isAbsent: dirty.isAbsent };
-  const val = row.marks[subCode];
-  if (val === 'ABS') return { mark: null, isAbsent: true };
-  if (typeof val === 'number' && !Number.isNaN(val)) return { mark: val, isAbsent: false };
-  return { mark: null, isAbsent: false };
-}
-
-function computeRowAverage(
-  row: GradeGridRow,
-  subjects: GradeGridSubject[],
-  dirtyMarks: Map<string, DirtyMarkEntry>,
-): number | null {
-  if (subjects.length === 0) return null;
-  let totalPoints = 0;
-  let totalCoeffs = 0;
-
-  for (const sub of subjects) {
-    const { mark, isAbsent } = resolveEffectiveMark(row, sub.code, dirtyMarks);
-    const coeff = sub.coefficient ?? 1;
-    const effectiveMark = !isAbsent && mark !== null ? mark : 0;
-    totalPoints += effectiveMark * coeff;
-    totalCoeffs += coeff;
-  }
-  return totalCoeffs === 0 ? null : totalPoints / totalCoeffs;
-}
-
-function computeSubjectAverage(
-  rows: GradeGridRow[],
-  subCode: string,
-  dirtyMarks: Map<string, DirtyMarkEntry>,
-): number | null {
-  if (rows.length === 0) return null;
-  let total = 0;
-
-  for (const row of rows) {
-    const { mark, isAbsent } = resolveEffectiveMark(row, subCode, dirtyMarks);
-    total += !isAbsent && mark !== null ? mark : 0;
-  }
-  return total / rows.length;
-}
 
 function GradeGridContent() {
   const router = useRouter();
@@ -110,6 +63,8 @@ function GradeGridContent() {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [dirtyMarks, setDirtyMarks] = useState<Map<string, DirtyMarkEntry>>(new Map());
+  const [dirtyAverages, setDirtyAverages] = useState<Map<number, DirtyAverageEntry>>(new Map());
+  const dirtyCount = dirtyMarks.size + dirtyAverages.size;
   const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
   const updateUrl = useCallback(
@@ -168,6 +123,7 @@ function GradeGridContent() {
     setLoading(true);
     setMsg(null);
     setDirtyMarks(new Map());
+    setDirtyAverages(new Map());
 
     gradesService
       .grid(selectedClassId, selectedTerm)
@@ -227,6 +183,32 @@ function GradeGridContent() {
     });
   };
 
+  const handleAverageChange = (studentId: number, valueStr: string) => {
+    const clean = valueStr.trim();
+    let value: number | null = null;
+    if (clean !== '' && clean !== '--') {
+      if (!PARTIAL_DECIMAL_RE.test(clean)) return;
+      const num = Number(clean.replace(',', '.'));
+      if (Number.isNaN(num) || num < 0 || num > 20) return;
+      value = num;
+    }
+    setDirtyAverages((prev) => new Map(prev).set(studentId, { value, rawInput: valueStr }));
+  };
+
+  const handleAverageBlur = (studentId: number) => {
+    setDirtyAverages((prev) => {
+      const entry = prev.get(studentId);
+      if (!entry || entry.rawInput === undefined) return prev;
+      return new Map(prev).set(studentId, { value: entry.value });
+    });
+  };
+
+  const getAverageInput = (row: GradeGridRow): string => {
+    const dirty = dirtyAverages.get(row.studentId);
+    if (dirty) return dirty.rawInput ?? (dirty.value !== null ? String(dirty.value) : '');
+    return row.average ? String(row.average.value) : '';
+  };
+
   const handleKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
     rowIndex: number,
@@ -253,7 +235,7 @@ function GradeGridContent() {
   };
 
   const saveBatch = async () => {
-    if (dirtyMarks.size === 0) return;
+    if (dirtyCount === 0) return;
     setSaving(true);
     setMsg(null);
 
@@ -265,10 +247,15 @@ function GradeGridContent() {
         isAbsent,
       }),
     );
+    const averages: BatchAverageChange[] = Array.from(dirtyAverages, ([studentId, { value }]) => ({
+      studentId,
+      value,
+    }));
     try {
-      const res = await gradesService.saveBatch({ term: selectedTerm, changes });
-      setMsg({ type: 'ok', text: `تم حفظ ${res?.updated ?? changes.length} علامة بنجاح.` });
+      const res = await gradesService.saveBatch({ term: selectedTerm, changes, averages });
+      setMsg({ type: 'ok', text: `تم حفظ ${res?.updated ?? dirtyCount} تعديل بنجاح.` });
       setDirtyMarks(new Map());
+      setDirtyAverages(new Map());
       loadGrid();
     } catch (err: unknown) {
       setMsg({
@@ -282,7 +269,7 @@ function GradeGridContent() {
 
   const getCellValue = useCallback(
     (row: GradeGridRow, subCode: string): string => {
-      const dirty = dirtyMarks.get(`${row.studentId}-${subCode}`);
+      const dirty = dirtyMarks.get(markKey(row.studentId, subCode));
       if (dirty) {
         if (dirty.rawInput !== undefined) return dirty.rawInput;
         if (dirty.isAbsent) return 'غ';
@@ -306,7 +293,7 @@ function GradeGridContent() {
     const studentAverages: number[] = [];
 
     for (const row of gridData.rows) {
-      const avg = computeRowAverage(row, gridData.subjects, dirtyMarks);
+      const avg = resolveRowAverage(row, gridData.subjects, dirtyMarks, dirtyAverages).value;
       if (avg !== null) studentAverages.push(avg);
 
       for (const sub of gridData.subjects) {
@@ -321,7 +308,7 @@ function GradeGridContent() {
         : null;
 
     return { recordedCount: recorded, totalPossible: total, overallClassAverage: overall };
-  }, [gridData, dirtyMarks]);
+  }, [gridData, dirtyMarks, dirtyAverages]);
 
   const exportCsv = () => {
     if (!gridData || gridData.rows.length === 0) return;
@@ -337,7 +324,7 @@ function GradeGridContent() {
     const lines = [
       header,
       ...gridData.rows.map((row) => {
-        const avg = computeRowAverage(row, gridData.subjects, dirtyMarks);
+        const avg = resolveRowAverage(row, gridData.subjects, dirtyMarks, dirtyAverages).value;
         return [
           row.fullName,
           ...gridData.subjects.map((s) => getCellValue(row, s.code) || '--'),
@@ -390,10 +377,10 @@ function GradeGridContent() {
 
             <Button
               onClick={saveBatch}
-              disabled={saving || dirtyMarks.size === 0}
+              disabled={saving || dirtyCount === 0}
               className={cn(
                 'h-9 px-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-xs transition-colors',
-                dirtyMarks.size > 0
+                dirtyCount > 0
                   ? 'bg-[#1E293B] hover:bg-[#0F172A] text-white'
                   : 'bg-slate-200 text-slate-500 cursor-not-allowed hover:bg-slate-200',
               )}
@@ -489,7 +476,7 @@ function GradeGridContent() {
               <Download className="size-4" aria-hidden="true" />
             </Button>
 
-            {dirtyMarks.size === 0 ? (
+            {dirtyCount === 0 ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 <span>جميع التغييرات محفوظة</span>
@@ -497,7 +484,7 @@ function GradeGridContent() {
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                 <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
-                <span>لديك {dirtyMarks.size} تعديل غير محفوظ</span>
+                <span>لديك {dirtyCount} تعديل غير محفوظ</span>
               </span>
             )}
 
@@ -553,15 +540,21 @@ function GradeGridContent() {
                       </th>
                     ))}
 
-                    <th className="px-2 py-2.5 text-center font-bold text-slate-700 whitespace-nowrap min-w-[68px]">
-                      المعدل
+                    <th className="px-2 py-2 text-center font-bold text-slate-700 whitespace-nowrap min-w-[72px]">
+                      <div>المعدل</div>
+                      <div className="text-[10px] text-slate-400 font-normal mt-0.5">الفصلي</div>
                     </th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {gridData.rows.map((row, rIdx) => {
-                    const rowAvg = computeRowAverage(row, gridData.subjects, dirtyMarks);
+                    const resolved = resolveRowAverage(
+                      row,
+                      gridData.subjects,
+                      dirtyMarks,
+                      dirtyAverages,
+                    );
                     return (
                       <tr key={row.studentId} className="hover:bg-slate-50/60 transition-colors">
                         <td className="sticky start-0 z-10 bg-white hover:bg-slate-50/60 px-3 py-1.5 text-start font-bold text-slate-800 border-e border-slate-200 whitespace-nowrap">
@@ -579,7 +572,7 @@ function GradeGridContent() {
 
                         {gridData.subjects.map((sub, sIdx) => {
                           const val = getCellValue(row, sub.code);
-                          const isDirty = dirtyMarks.has(`${row.studentId}-${sub.code}`);
+                          const isDirty = dirtyMarks.has(markKey(row.studentId, sub.code));
                           const num = val === '' || val === 'غ' ? null : Number(val.replace(',', '.'));
                           const isFailing = num !== null && !Number.isNaN(num) && num < 10;
 
@@ -620,22 +613,17 @@ function GradeGridContent() {
                           );
                         })}
 
-                        <td className="px-2 py-1.5 text-center whitespace-nowrap">
-                          {rowAvg !== null ? (
-                            <span
-                              className={cn(
-                                'inline-block min-w-[48px] px-2 py-0.5 text-center font-bold text-xs rounded-md tabular-nums border',
-                                rowAvg >= 10
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/90'
-                                  : 'bg-rose-50 text-rose-700 border-rose-200/90',
-                              )}
-                            >
-                              {rowAvg.toFixed(2)}
-                            </span>
-                          ) : (
-                            <span className="text-slate-300 text-xs">--</span>
+                        <AverageCell
+                          studentName={row.fullName}
+                          inputValue={getAverageInput(row)}
+                          isDirty={dirtyAverages.has(row.studentId)}
+                          resolved={resolved}
+                          missingSubjectNames={resolved.computed.missingSubjects.map(
+                            (code) => gridData.subjects.find((sub) => sub.code === code)?.nameAr ?? code,
                           )}
-                        </td>
+                          onChange={(value) => handleAverageChange(row.studentId, value)}
+                          onBlur={() => handleAverageBlur(row.studentId)}
+                        />
                       </tr>
                     );
                   })}
@@ -681,6 +669,10 @@ function GradeGridContent() {
                   <span className="inline-block size-3.5 rounded border border-emerald-300 bg-emerald-50" />
                   <span>معدل مقبول (≥ 10)</span>
                 </div>
+                <span>
+                  المعدل الفصلي الرسمي يُستورد من كشف الرقمنة أو يُكتب يدويًا؛ إن غاب يُحسب من
+                  العلامات والمعاملات
+                </span>
               </div>
 
               <div className="flex items-center gap-1.5 text-slate-400">

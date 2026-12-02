@@ -8,6 +8,7 @@ import {
   type GradeGridSubject,
   type GradeMatchItem,
   normalizeName,
+  type StoredTermAverageSource,
 } from '@oriachad/shared';
 import { assertClassesOwned, assertStudentsOwned } from '../access/owned-ids';
 import type { OwnerScope } from '../access/scope';
@@ -98,12 +99,11 @@ export class GradesService {
     );
     if (enrolled.length === 0) return { subjects: gridSubjects, rows: [] };
 
-    const existingGrades = await this.repo.listGradesForStudents(
-      this.repo.executor,
-      scope,
-      term,
-      enrolled.map((s) => s.studentId),
-    );
+    const studentIds = enrolled.map((s) => s.studentId);
+    const [existingGrades, averages] = await Promise.all([
+      this.repo.listGradesForStudents(this.repo.executor, scope, term, studentIds),
+      this.repo.listTermAveragesForStudents(this.repo.executor, scope, term, studentIds),
+    ]);
 
     const gradesByStudent = new Map<number, Record<string, number | 'ABS' | null>>();
     for (const g of existingGrades) {
@@ -116,9 +116,48 @@ export class GradesService {
       studentId: s.studentId,
       fullName: s.fullName,
       marks: gradesByStudent.get(s.studentId) ?? {},
+      average: averages.get(s.studentId) ?? null,
     }));
 
     return { subjects: gridSubjects, rows };
+  }
+
+  /**
+   * Stores official term averages (decision D1) inside the caller's Unit of Work:
+   * a value replaces the student's average for the term, `null` removes it so the
+   * computed average applies again. Returns how many students were written.
+   */
+  async saveTermAverages(
+    tx: Executor,
+    scope: OwnerScope,
+    term: string,
+    entries: Array<{ studentId: number; classId: number; value: number | null }>,
+    source: StoredTermAverageSource,
+    userId: number | null,
+  ): Promise<number> {
+    const toStore = entries.filter(
+      (e): e is { studentId: number; classId: number; value: number } => e.value !== null,
+    );
+    await this.repo.upsertTermAverages(
+      tx,
+      toStore.map((e) => ({
+        adviserId: scope.adviserId,
+        schoolYearId: scope.yearId,
+        term,
+        studentId: e.studentId,
+        classId: e.classId,
+        value: String(e.value),
+        source,
+        updatedByUserId: userId,
+      })),
+    );
+    await this.repo.deleteTermAverages(
+      tx,
+      scope,
+      term,
+      entries.filter((e) => e.value === null).map((e) => e.studentId),
+    );
+    return entries.length;
   }
 
   async batchUpdate(
@@ -127,19 +166,16 @@ export class GradesService {
     userId?: number,
   ): Promise<{ updated: number }> {
     await this.assertUnlocked(scope, input.term);
-    await assertStudentsOwned(
-      this.repo.executor,
-      scope.adviserId,
-      input.changes.map((c) => c.studentId),
-    );
+    const averageChanges = input.averages ?? [];
+    const studentIds = [
+      ...input.changes.map((c) => c.studentId),
+      ...averageChanges.map((a) => a.studentId),
+    ];
+    await assertStudentsOwned(this.repo.executor, scope.adviserId, studentIds);
 
     let count = 0;
     await this.uow.execute(async (tx) => {
-      const classByStudent = await this.repo.findEnrollmentClassMap(
-        tx,
-        input.changes.map((c) => c.studentId),
-        scope.yearId,
-      );
+      const classByStudent = await this.repo.findEnrollmentClassMap(tx, studentIds, scope.yearId);
 
       for (const ch of input.changes) {
         const classId = classByStudent.get(ch.studentId);
@@ -158,6 +194,18 @@ export class GradesService {
         });
         count++;
       }
+
+      count += await this.saveTermAverages(
+        tx,
+        scope,
+        input.term,
+        averageChanges.flatMap((a) => {
+          const classId = classByStudent.get(a.studentId);
+          return classId ? [{ studentId: a.studentId, classId, value: a.value }] : [];
+        }),
+        'MANUAL',
+        userId ?? null,
+      );
     });
 
     if (count > 0) {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Term } from '../domain/enums';
+import type { StoredTermAverage } from '../domain/term-average';
 
 export const gradeTermSchema = z.enum([Term.T1, Term.T2, Term.T3]);
 export type GradeTerm = z.infer<typeof gradeTermSchema>;
@@ -14,6 +15,8 @@ export interface GradeGridRow {
   studentId: number;
   fullName: string;
   marks: Record<string, number | 'ABS' | null>;
+  /** The stored official term average (imported or typed); null when there is none. */
+  average?: StoredTermAverage | null;
 }
 
 export interface GradeGrid {
@@ -29,9 +32,17 @@ export const batchGradeChangeSchema = z.object({
 });
 export type BatchGradeChange = z.infer<typeof batchGradeChangeSchema>;
 
+/** A typed official term average; `value: null` removes it, so the computed average is used again. */
+export const batchAverageChangeSchema = z.object({
+  studentId: z.number().int().positive(),
+  value: z.number().min(0).max(20).nullable(),
+});
+export type BatchAverageChange = z.infer<typeof batchAverageChangeSchema>;
+
 export const batchGradeSchema = z.object({
   term: gradeTermSchema,
   changes: z.array(batchGradeChangeSchema).max(500),
+  averages: z.array(batchAverageChangeSchema).max(500).optional(),
 });
 export type BatchGradeInput = z.infer<typeof batchGradeSchema>;
 

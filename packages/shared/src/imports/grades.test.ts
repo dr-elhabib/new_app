@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { checkRows, locateHeader } from './check';
 import {
   extractSubjectColumns,
+  findTermAverageColumn,
   gradeImportDef,
   parseGradeMark,
+  parseTermAverageHeader,
 } from './grades';
 
 describe('grades import domain', () => {
@@ -107,5 +109,84 @@ describe('grade files as the Ministry exports them (review finding C3)', () => {
     expect(parseGradeMark('abc').error).toBe('INVALID_MARK');
     expect(parseGradeMark('1O').error).toBe('INVALID_MARK');
     expect(parseGradeMark('').error).toBeUndefined();
+  });
+});
+
+describe('official term average (المعدل الفصلي, decision D1)', () => {
+  it('reads the term from the usual Ministry average headers', () => {
+    expect(parseTermAverageHeader('معدل الفصل 1')).toBe('T1');
+    expect(parseTermAverageHeader('معدل ف 2')).toBe('T2');
+    expect(parseTermAverageHeader('معدل ت 3')).toBe('T3');
+    expect(parseTermAverageHeader('المعدل 2')).toBe('T2');
+    expect(parseTermAverageHeader('معدل الفصل1')).toBe('T1');
+    expect(parseTermAverageHeader('معدل الفصل الأول')).toBe('T1');
+    expect(parseTermAverageHeader('معدل الفصل الثاني')).toBe('T2');
+    expect(parseTermAverageHeader('Moy T3')).toBe('T3');
+  });
+
+  it('other headers are not term averages', () => {
+    for (const h of ['المعدل', 'المعدل العام', 'معدل الفصل', 'المعدل السنوي', 'الرياضيات ف 1', 'الرياضيات']) {
+      expect(parseTermAverageHeader(h)).toBeNull();
+    }
+  });
+
+  it('a multi-term sheet uses only the average of the imported term', () => {
+    const headers = ['اللقب والاسم', 'الرياضيات ف 1', 'الرياضيات ف 2', 'معدل الفصل 1', 'معدل الفصل 2'];
+    expect(findTermAverageColumn(headers, 'T1')).toBe(3);
+    expect(findTermAverageColumn(headers, 'T2')).toBe(4);
+    expect(findTermAverageColumn(headers, 'T3')).toBeNull();
+  });
+
+  it('a single generic average column belongs to the imported term', () => {
+    expect(findTermAverageColumn(['اللقب والاسم', 'الرياضيات', 'المعدل'], 'T2')).toBe(2);
+  });
+
+  it('two generic average columns are ambiguous: none is taken', () => {
+    expect(findTermAverageColumn(['الرياضيات', 'المعدل', 'المعدل العام'], 'T1')).toBeNull();
+  });
+
+  it('a numbered average for another term never falls back to the generic column', () => {
+    expect(findTermAverageColumn(['الرياضيات', 'المعدل', 'معدل الفصل 1'], 'T2')).toBeNull();
+  });
+
+  it('average headers are never subjects, whatever their spelling', () => {
+    const headers = ['اللقب والاسم', 'الرياضيات', 'معدل الفصل1', 'Moy T1', 'المعدل الفصلي'];
+    expect(extractSubjectColumns(headers, { fullName: 0 }).map((c) => c.header)).toEqual(['الرياضيات']);
+  });
+
+  const sheet: string[][] = [
+    ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات ف 2', 'معدل الفصل 1', 'معدل الفصل 2'],
+    ['أحمد بن علي', '2008-02-01', '14', '12,25', '13,5'],
+    ['سارة بن عمر', '2008-03-02', '11', '10', ''],
+    ['ياسين مرابط', '2008-04-03', '9', '8', '24'],
+    ['ليلى قاسمي', '2008-05-04', '', '', '15'],
+  ];
+  const check = () =>
+    checkRows(sheet, locateHeader(sheet, gradeImportDef.columns)!, gradeImportDef, {
+      term: 'T2',
+      classCode: '1AS1',
+    });
+
+  it('each row carries the average of the imported term', () => {
+    const { rows } = check();
+    expect(rows.map((r) => r.value.termAverage?.mark ?? null)).toEqual([13.5, null, 24, 15]);
+    expect(rows[2]!.value.termAverage?.error).toBe('MARK_OUT_OF_RANGE');
+  });
+
+  it('a row with only the average filled is not an empty row', () => {
+    const { rows } = check();
+    expect(rows.map((r) => r.value.fullName)).toContain('ليلى قاسمي');
+  });
+
+  it('a sheet with no average column leaves termAverage undefined', () => {
+    const noAvg: string[][] = [
+      ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات'],
+      ['أحمد بن علي', '2008-02-01', '14'],
+    ];
+    const { rows } = checkRows(noAvg, locateHeader(noAvg, gradeImportDef.columns)!, gradeImportDef, {
+      term: 'T1',
+      classCode: '1AS1',
+    });
+    expect(rows[0]!.value.termAverage).toBeUndefined();
   });
 });

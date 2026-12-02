@@ -32,6 +32,7 @@ export * from './schemas/statistics';
 export * from './domain/classes';
 export * from './domain/calendar';
 export * from './domain/grades';
+export * from './domain/term-average';
 export * from './domain/cards';
 export * from './domain/casework';
 export * from './domain/programs';

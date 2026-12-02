@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type ClassCompleteness, completeness, formatClassCodeAr } from '@oriachad/shared';
+import {
+  type ClassCompleteness,
+  completeness,
+  formatClassCodeAr,
+  type StoredTermAverage,
+} from '@oriachad/shared';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import type { Database, Executor } from '../db/client';
@@ -16,6 +21,7 @@ import {
   streams,
   students,
   subjects,
+  termAverages,
   termLocks,
 } from '../db/schema/index';
 
@@ -132,6 +138,73 @@ export class GradesRepository {
           updatedAt: new Date(),
         },
       });
+  }
+
+  // ── Official term averages (decision D1) ──────────────────────────
+
+  async listTermAveragesForStudents(
+    executor: Executor,
+    scope: OwnerScope,
+    term: string,
+    studentIds: number[],
+  ): Promise<Map<number, StoredTermAverage>> {
+    if (studentIds.length === 0) return new Map();
+    const rows = await executor
+      .select({
+        studentId: termAverages.studentId,
+        value: termAverages.value,
+        source: termAverages.source,
+      })
+      .from(termAverages)
+      .where(
+        and(
+          eq(termAverages.adviserId, scope.adviserId),
+          eq(termAverages.schoolYearId, scope.yearId),
+          eq(termAverages.term, term),
+          inArray(termAverages.studentId, studentIds),
+        ),
+      );
+    return new Map(rows.map((r) => [r.studentId, { value: Number(r.value), source: r.source }]));
+  }
+
+  /** One statement for the whole batch; a student's existing average for the term is replaced. */
+  async upsertTermAverages(
+    executor: Executor,
+    values: Array<typeof termAverages.$inferInsert>,
+  ): Promise<void> {
+    if (values.length === 0) return;
+    await executor
+      .insert(termAverages)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [termAverages.studentId, termAverages.schoolYearId, termAverages.term],
+        set: {
+          value: sql`excluded.value`,
+          source: sql`excluded.source`,
+          classId: sql`excluded.class_id`,
+          updatedByUserId: sql`excluded.updated_by_user_id`,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  async deleteTermAverages(
+    executor: Executor,
+    scope: OwnerScope,
+    term: string,
+    studentIds: number[],
+  ): Promise<void> {
+    if (studentIds.length === 0) return;
+    await executor
+      .delete(termAverages)
+      .where(
+        and(
+          eq(termAverages.adviserId, scope.adviserId),
+          eq(termAverages.schoolYearId, scope.yearId),
+          eq(termAverages.term, term),
+          inArray(termAverages.studentId, studentIds),
+        ),
+      );
   }
 
   // ── Term Locks & Completeness ─────────────────────────────────────

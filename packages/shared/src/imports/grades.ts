@@ -140,6 +140,66 @@ const NON_SUBJECT_HEADERS = new Set(
   ].map((h) => normalizeArabic(h)),
 );
 
+type SheetTerm = 'T1' | 'T2' | 'T3';
+
+const isSheetTerm = (t: unknown): t is SheetTerm => t === 'T1' || t === 'T2' || t === 'T3';
+
+const ORDINAL_TERMS: Record<string, SheetTerm> = {
+  [normalizeArabic('الأول')]: 'T1',
+  [normalizeArabic('الثاني')]: 'T2',
+  [normalizeArabic('الثالث')]: 'T3',
+};
+
+/** Average columns that name no term: used only when the sheet has no term-numbered average. */
+const GENERIC_AVERAGE_HEADERS = new Set(
+  ['المعدل', 'المعدل العام', 'معدل الفصل', 'المعدل الفصلي', 'معدل', 'moy', 'moyenne'].map((h) =>
+    normalizeArabic(h),
+  ),
+);
+
+/**
+ * The term a term-average column belongs to: «معدل الفصل 2», «معدل ف 2», «معدل ت 2»,
+ * «المعدل 2», «معدل الفصل الثاني», "moy t2" → 'T2'. Any other header → null.
+ */
+export function parseTermAverageHeader(header: string): SheetTerm | null {
+  const norm = normalizeArabic(header);
+  const ar = norm.match(/^(?:ال)?معدل(?:\s+(?:الفصل|فصل|ف|ت))?\s*([1-3]|\S+)$/);
+  if (ar) {
+    const key = ar[1]!;
+    if (key === '1' || key === '2' || key === '3') return `T${key}`;
+    return ORDINAL_TERMS[key] ?? null;
+  }
+  const latin = norm.match(/^moy(?:enne)?\s*(?:t|trim|trimestre)?\s*([1-3])$/);
+  return latin ? (`T${latin[1]}` as SheetTerm) : null;
+}
+
+const isAverageHeader = (header: string): boolean =>
+  parseTermAverageHeader(header) !== null || GENERIC_AVERAGE_HEADERS.has(normalizeArabic(header));
+
+/**
+ * Column of the official term average (المعدل الفصلي) for `term`, or null.
+ * A sheet with term-numbered averages («معدل الفصل 1», «معدل الفصل 2») uses only the
+ * one for `term`; otherwise a single generic «المعدل» column is taken as this term's.
+ */
+export function findTermAverageColumn(headerRow: string[], term: SheetTerm): number | null {
+  let numbered = false;
+  let forTerm: number | null = null;
+  const generic: number[] = [];
+  for (let c = 0; c < headerRow.length; c++) {
+    const cell = headerRow[c];
+    if (!cell || cell.trim() === '') continue;
+    const t = parseTermAverageHeader(cell);
+    if (t !== null) {
+      numbered = true;
+      if (t === term && forTerm === null) forTerm = c;
+    } else if (GENERIC_AVERAGE_HEADERS.has(normalizeArabic(cell))) {
+      generic.push(c);
+    }
+  }
+  if (numbered) return forTerm;
+  return generic.length === 1 ? generic[0]! : null;
+}
+
 /**
  * Extracts term code ('T1', 'T2', or 'T3') from an Arabic or Latin term indicator in a header string.
  * e.g. "الرياضيات ف 1" -> "T1", "فصل 2" -> "T2", "t3" -> "T3".
@@ -164,7 +224,12 @@ export function extractSubjectColumns(
   for (let c = 0; c < headerRow.length; c++) {
     if (matchedCols.has(c)) continue;
     const cell = headerRow[c];
-    if (cell && cell.trim() !== '' && !NON_SUBJECT_HEADERS.has(normalizeArabic(cell))) {
+    if (
+      cell &&
+      cell.trim() !== '' &&
+      !NON_SUBJECT_HEADERS.has(normalizeArabic(cell)) &&
+      !isAverageHeader(cell)
+    ) {
       const header = cell.trim();
       if (targetTerm && (targetTerm === 'T1' || targetTerm === 'T2' || targetTerm === 'T3')) {
         const headerTerm = parseHeaderTerm(header);
@@ -178,6 +243,17 @@ export function extractSubjectColumns(
 
   return subjects;
 }
+
+const gradeMarkCellSchema = z.object({
+  mark: z.number().nullable(),
+  isAbsent: z.boolean(),
+  raw: z.unknown().optional(),
+  // Must be part of the schema: zod drops unknown keys, which hid bad marks from the check.
+  error: z.enum(['MARK_OUT_OF_RANGE', 'INVALID_MARK']).optional(),
+});
+
+/** One parsed cell of a grade sheet: a subject mark or the term average. */
+export type GradeMarkCell = z.infer<typeof gradeMarkCellSchema>;
 
 export const gradeRowSchema = z.object({
   fullName: z.preprocess((v) => String(v ?? '').trim(), z.string().min(1, 'MISSING_NAME')),
@@ -197,39 +273,45 @@ export const gradeRowSchema = z.object({
     }
     return false;
   }, z.boolean().default(false)),
-  marks: z
-    .record(
-      z.object({
-        mark: z.number().nullable(),
-        isAbsent: z.boolean(),
-        raw: z.unknown().optional(),
-        // Must be part of the schema: zod drops unknown keys, which hid bad marks from the check.
-        error: z.enum(['MARK_OUT_OF_RANGE', 'INVALID_MARK']).optional(),
-      }),
-    )
-    .default({}),
+  marks: z.record(gradeMarkCellSchema).default({}),
+  /**
+   * The official term average (المعدل الفصلي). Absent when the sheet has no average
+   * column for the term; a blank cell gives `mark: null`.
+   */
+  termAverage: gradeMarkCellSchema.optional(),
 });
 
 export type GradeImportRow = z.infer<typeof gradeRowSchema>;
+
+const isFilled = (v: unknown): boolean => v !== undefined && v !== null && String(v).trim() !== '';
 
 export function extractGradeRowDynamic(
   row: string[],
   match: import('./types').HeaderMatch,
   headerRow: string[],
   options?: unknown,
-): { marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown; error?: 'MARK_OUT_OF_RANGE' | 'INVALID_MARK' }> } {
+): { marks?: Record<string, GradeMarkCell>; termAverage?: GradeMarkCell } {
   const targetTerm = (options as { term?: string } | undefined)?.term;
   const subjectCols = extractSubjectColumns(headerRow, match.columnIndex, targetTerm);
-  const marks: Record<string, { mark: number | null; isAbsent: boolean; raw?: unknown; error?: 'MARK_OUT_OF_RANGE' | 'INVALID_MARK' }> = {};
+  const marks: Record<string, GradeMarkCell> = {};
   let anyCell = false;
   for (const sub of subjectCols) {
     const val = row[sub.colIndex];
-    if (val !== undefined && val !== null && String(val).trim() !== '') anyCell = true;
-    const parsed = parseGradeMark(val);
-    marks[sub.header] = { ...parsed, raw: val };
+    if (isFilled(val)) anyCell = true;
+    marks[sub.header] = { ...parseGradeMark(val), raw: val };
   }
-  // No mark cell filled: return nothing, so a blank sheet row is recognised as empty.
-  return anyCell ? { marks } : ({} as { marks: typeof marks });
+
+  const averageCol = isSheetTerm(targetTerm) ? findTermAverageColumn(headerRow, targetTerm) : null;
+  let termAverage: GradeMarkCell | undefined;
+  if (averageCol !== null) {
+    const val = row[averageCol];
+    if (isFilled(val)) anyCell = true;
+    termAverage = { ...parseGradeMark(val), raw: val };
+  }
+
+  // No cell filled: return nothing, so a blank sheet row is recognised as empty.
+  if (!anyCell) return {};
+  return termAverage ? { marks, termAverage } : { marks };
 }
 
 export const gradeImportDef: import('./types').ImportDefinition<GradeImportRow> = {

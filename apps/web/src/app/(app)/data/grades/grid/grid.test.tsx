@@ -78,7 +78,12 @@ describe('GradeGridPage', () => {
     expect(screen.getByText('رياضيات')).toBeInTheDocument();
 
     // Student 1 Average: (14.5*5 + 15*5 + 9.5*2) / 12 = (72.5 + 75 + 19) / 12 = 166.5 / 12 = 13.88
-    expect(screen.getByText('13.88')).toBeInTheDocument();
+    // With no official average, the computed one is shown in the average cell.
+    expect(screen.getByLabelText('المعدل الفصلي الرسمي لـ كحلة محمد الحبيب')).toHaveAttribute(
+      'placeholder',
+      '13.88',
+    );
+    expect(screen.getAllByText('محسوب')).toHaveLength(2);
 
     // Footer row: Class Average
     expect(screen.getByText('معدل القسم')).toBeInTheDocument();
@@ -144,7 +149,7 @@ describe('GradeGridPage', () => {
     expect(mathInput).toHaveValue('12.5');
   });
 
-  it('treats unentered subjects as 0 in student average without showing 0 in empty cells', async () => {
+  it('leaves an unentered subject out of the averages instead of counting it as 0 (decision D1)', async () => {
     mockApiFetch.mockImplementation(async (url: string) => {
       if (url === '/classes') return mockClasses;
       if (url.startsWith('/grades?classId=')) {
@@ -158,6 +163,7 @@ describe('GradeGridPage', () => {
               studentId: 201,
               fullName: 'تلميذ تجريبي',
               marks: { PHIL: 10 },
+              average: null,
             },
           ],
         };
@@ -168,14 +174,66 @@ describe('GradeGridPage', () => {
     render(<GradeGridPage />);
     expect(await screen.findByText('تلميذ تجريبي')).toBeInTheDocument();
 
-    // (10*5 + 0*5) / 10 = 5.00
-    expect(screen.getAllByText('5.00').length).toBeGreaterThan(0);
-    // Subject averages in class footer: PHIL = 10.00, AR = 0.00
-    expect(screen.getByText('10.00')).toBeInTheDocument();
-    expect(screen.getByText('0.00')).toBeInTheDocument();
+    // The partial average (PHIL only) is a hint, marked incomplete, never (10*5 + 0*5) / 10 = 5.00.
+    const averageInput = screen.getByLabelText('المعدل الفصلي الرسمي لـ تلميذ تجريبي');
+    expect(averageInput).toHaveValue('');
+    expect(averageInput).toHaveAttribute('placeholder', '10.00');
+    expect(screen.getByText('ناقص')).toBeInTheDocument();
+    expect(screen.queryByText('5.00')).not.toBeInTheDocument();
+    // Class footer: PHIL = 10.00; AR has no mark, so no average rather than 0.00.
+    expect(screen.queryByText('0.00')).not.toBeInTheDocument();
 
     // Empty AR cell should remain empty (not '0')
     const arInput = screen.getByLabelText('علامة تلميذ تجريبي في عربية');
     expect(arInput).toHaveValue('');
+  });
+
+  it('shows the official imported average, and flags it when the marks give another one', async () => {
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url === '/classes') return mockClasses;
+      if (url.startsWith('/grades?classId=')) {
+        return {
+          ...mockGridData,
+          rows: [
+            { ...mockGridData.rows[0], average: { value: 13.9, source: 'IMPORTED' } },
+            { ...mockGridData.rows[1], average: { value: 15, source: 'IMPORTED' } },
+          ],
+        };
+      }
+      return {};
+    });
+
+    render(<GradeGridPage />);
+    await screen.findByText('كحلة محمد الحبيب');
+
+    // Student 1: official 13.9 vs computed 13.875 → within tolerance.
+    expect(screen.getByLabelText('المعدل الفصلي الرسمي لـ كحلة محمد الحبيب')).toHaveValue('13.9');
+    // Student 2: official 15 vs computed (11*5 + 12.5*5 + 8*2) / 12 = 11.13 → mismatch.
+    expect(screen.getByLabelText('المعدل الفصلي الرسمي لـ كحلة احمد')).toHaveValue('15');
+    expect(screen.getByText('رسمي (مستورد)')).toBeInTheDocument();
+    expect(screen.getByText('رسمي (مستورد) ⚠')).toBeInTheDocument();
+    expect(screen.getByText('المعدل المحسوب من العلامات: 11.13')).toBeInTheDocument();
+  });
+
+  it('saves a typed official average with the batch', async () => {
+    const user = userEvent.setup();
+    render(<GradeGridPage />);
+    await screen.findByText('كحلة محمد الحبيب');
+
+    const averageInput = screen.getByLabelText('المعدل الفصلي الرسمي لـ كحلة احمد');
+    await user.type(averageInput, '11.5');
+    expect(averageInput).toHaveValue('11.5');
+
+    await user.click(screen.getByRole('button', { name: /حفظ التعديلات/ }));
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith('/grades/batch', expect.objectContaining({ method: 'PUT' }));
+    });
+    const call = mockApiFetch.mock.calls.find(([url]) => url === '/grades/batch')!;
+    expect(JSON.parse((call[1] as { body: string }).body)).toEqual({
+      term: 'T1',
+      changes: [],
+      averages: [{ studentId: 102, value: 11.5 }],
+    });
   });
 });

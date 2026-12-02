@@ -179,7 +179,7 @@ export function OnPageActions({
                     value={blockText}
                     onChange={(e) => setBlockText(e.target.value)}
                     placeholder="اكتب النص المراد إضافته..."
-                    className="mb-2 w-full rounded-lg border border-[#E5E7EB] p-2 text-xs focus:border-[#1E3A5F] focus:outline-none"
+                    className="mb-2 w-full rounded-lg border border-[#E5E7EB] p-2 text-xs focus-visible:border-[#1E3A5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]/20"
                   />
                   <div className="flex justify-end gap-1.5">
                     <button

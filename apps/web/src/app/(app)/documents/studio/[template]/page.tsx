@@ -7,6 +7,7 @@ import {
   DocumentStudio,
   type DocumentSectionDef,
 } from '@/components/document-studio/DocumentStudio';
+import { isAllowedStudioSource, safeBackHref } from '@/lib/studio-url';
 import { typstStudioService } from '@/services/typst-studio.service';
 
 const DEFAULT_SECTIONS: readonly DocumentSectionDef[] = [{ id: 'body', label: 'المحتوى' }];
@@ -116,10 +117,13 @@ function StudioRoute() {
   const source = search.get('source');
   const title = search.get('title') ?? 'استوديو المستندات';
   const detailHeader = search.get('detailHeader');
-  const backHref = search.get('back') ?? '/';
+  const backHref = safeBackHref(search.get('back'));
 
   if (!TEMPLATE_NAME_PATTERN.test(template)) {
     return <p className="p-12 text-center text-sm">قالب غير معروف.</p>;
+  }
+  if (source !== null && !isAllowedStudioSource(source)) {
+    return <p className="p-12 text-center text-sm">مصدر بيانات غير مسموح.</p>;
   }
 
   // Everything that changes the printed data names the document; a new name remounts the

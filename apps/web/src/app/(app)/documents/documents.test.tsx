@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAllowedStudioSource } from '@/lib/studio-url';
 import DocumentsCenterPage from './page';
 
 vi.mock('@/services/technical-cards.service', () => ({
@@ -37,5 +38,22 @@ describe('DocumentsCenterPage', () => {
       const links = screen.getAllByRole('link', { name: 'طباعة' });
       expect(links.length).toBe(20);
     });
+  });
+
+  it('links every studio document to an allowed source and back to the documents center', async () => {
+    render(<DocumentsCenterPage />);
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'طباعة' })).toHaveLength(20));
+
+    const studioLinks = screen
+      .getAllByRole('link', { name: 'طباعة' })
+      .map((a) => new URL(a.getAttribute('href') ?? '', 'http://app.test'))
+      .filter((url) => url.pathname.startsWith('/documents/studio/'));
+    expect(studioLinks.length).toBeGreaterThan(0);
+    for (const url of studioLinks) {
+      expect(isAllowedStudioSource(url.searchParams.get('source') ?? '')).toBe(true);
+      expect(url.searchParams.get('back')).toBe('/documents');
+    }
+    const orphans = studioLinks.find((url) => url.searchParams.get('source') === '/statistics/students/orphans');
+    expect(orphans?.searchParams.get('detailHeader')).toBe('صفة اليتم');
   });
 });

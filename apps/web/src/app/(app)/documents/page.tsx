@@ -6,6 +6,7 @@ import { BarChart3, Calendar, FileText, Printer } from 'lucide-react';
 import type { ProgramItemView, TechnicalCardRow } from '@oriachad/shared';
 import { ListPage } from '@/components/list-page';
 import { OFFICIAL_REPORT_TITLES } from '@/lib/report-period';
+import { studioUrl } from '@/lib/studio-url';
 import { programService } from '@/services/program.service';
 import { technicalCardsService } from '@/services/technical-cards.service';
 
@@ -13,16 +14,6 @@ interface DocumentEntry {
   title: string;
   description: string;
   href: string;
-}
-
-function studioUrl(template: string, source: string, title: string, extra?: Record<string, string>): string {
-  const params = new URLSearchParams({
-    source,
-    title,
-    back: '/documents',
-    ...extra,
-  });
-  return `/documents/studio/${template}?${params.toString()}`;
 }
 
 const PROGRAM_DOCUMENTS: DocumentEntry[] = [
@@ -85,22 +76,22 @@ const STATISTICS_DOCUMENTS: DocumentEntry[] = [
   {
     title: 'التلاميذ المنقطعون والمحوّلون',
     description: 'قائمة التلاميذ المشطوبين والمحوّلين وتاريخ المغادرة',
-    href: studioUrl('stats-students-list', '/statistics/students/breaks', 'التلاميذ المنقطعون والمحوّلون', { detailHeader: 'الوضعية' }),
+    href: studioUrl('stats-students-list', '/statistics/students/breaks', 'التلاميذ المنقطعون والمحوّلون', '/documents', { detailHeader: 'الوضعية' }),
   },
   {
     title: 'التلاميذ ذوو الأمراض المزمنة',
     description: 'قائمة التلاميذ المسجلين بأمراض مزمنة وملاحظاتهم الصحية',
-    href: studioUrl('stats-students-list', '/statistics/students/diseases', 'التلاميذ ذوو الأمراض المزمنة', { detailHeader: 'الحالة الصحية' }),
+    href: studioUrl('stats-students-list', '/statistics/students/diseases', 'التلاميذ ذوو الأمراض المزمنة', '/documents', { detailHeader: 'الحالة الصحية' }),
   },
   {
     title: 'ذوو الاحتياجات الخاصة والمعوزون',
     description: 'قائمة التلاميذ ذوي الاحتياجات الخاصة والحالات الاجتماعية',
-    href: studioUrl('stats-students-list', '/statistics/students/needs', 'ذوو الاحتياجات الخاصة والمعوزون', { detailHeader: 'التفاصيل' }),
+    href: studioUrl('stats-students-list', '/statistics/students/needs', 'ذوو الاحتياجات الخاصة والمعوزون', '/documents', { detailHeader: 'التفاصيل' }),
   },
   {
     title: 'قائمة التلاميذ الأيتام',
     description: 'إحصاء وقائمة التلاميذ الأيتام حسب القسم',
-    href: studioUrl('stats-students-list', '/statistics/students/orphans', 'قائمة التلاميذ الأيتام', { detailHeader: 'صفة اليتم' }),
+    href: studioUrl('stats-students-list', '/statistics/students/orphans', 'قائمة التلاميذ الأيتام', '/documents', { detailHeader: 'صفة اليتم' }),
   },
   {
     title: 'إحصائيات الأساتذة',
@@ -110,12 +101,12 @@ const STATISTICS_DOCUMENTS: DocumentEntry[] = [
   {
     title: 'توزيع ساعات الفراغ للأساتذة',
     description: 'ساعات الفراغ المسجلة للأساتذة خلال الأسبوع',
-    href: studioUrl('stats-professors-list', '/statistics/professors/breaks', 'توزيع ساعات الفراغ للأساتذة', { detailHeader: 'ساعات الفراغ' }),
+    href: studioUrl('stats-professors-list', '/statistics/professors/breaks', 'توزيع ساعات الفراغ للأساتذة', '/documents', { detailHeader: 'ساعات الفراغ' }),
   },
   {
     title: 'قائمة الأساتذة المنسقين',
     description: 'الأساتذة المنسقون للمواد التربوية',
-    href: studioUrl('stats-professors-list', '/statistics/professors/coordinators', 'قائمة الأساتذة المنسقين', { detailHeader: 'الصفة' }),
+    href: studioUrl('stats-professors-list', '/statistics/professors/coordinators', 'قائمة الأساتذة المنسقين', '/documents', { detailHeader: 'الصفة' }),
   },
 ];
 

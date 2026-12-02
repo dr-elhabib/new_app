@@ -5,7 +5,7 @@ import {
   type RenderedDocumentView,
   type WeekView,
 } from '@oriachad/shared';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { typstStudioService } from '@/services/typst-studio.service';
@@ -29,14 +29,15 @@ vi.mock('@/services/typst-studio.service', () => ({
 
 interface StudioPropsSeen {
   documentKey: string;
+  backHref: string;
   renderView: (edits: DocumentEdits) => Promise<RenderedDocumentView>;
 }
 const studioRenders: StudioPropsSeen[] = [];
 
 /** Stands in for the studio: renders the document once, as the real one does on mount. */
 vi.mock('@/components/document-studio/DocumentStudio', () => ({
-  DocumentStudio: ({ documentKey, renderView }: StudioPropsSeen) => {
-    studioRenders.push({ documentKey, renderView });
+  DocumentStudio: ({ documentKey, backHref, renderView }: StudioPropsSeen) => {
+    studioRenders.push({ documentKey, backHref, renderView });
     useEffect(() => {
       void renderView({ overrides: {}, hidden: [] });
     }, [renderView]);
@@ -107,6 +108,29 @@ describe('generic Typst studio page', () => {
     for (const [req] of vi.mocked(typstStudioService.render).mock.calls) {
       expect(req.data).toMatchObject({ week: 4 });
     }
+  });
+
+  it('goes back only to an internal path', async () => {
+    routeTemplate = 'cards-index';
+    routeSearch = new URLSearchParams({ source: '/cards', title: 'فهرس', back: 'https://evil.example' });
+    studioRenders.length = 0;
+    render(<GenericTypstStudioPage />);
+    await waitFor(() => expect(studioRenders.length).toBeGreaterThan(0));
+    expect(studioRenders.every((r) => r.backHref === '/documents')).toBe(true);
+
+    routeSearch = new URLSearchParams({ source: '/cards', title: 'فهرس', back: '/casework/cards' });
+    studioRenders.length = 0;
+    render(<GenericTypstStudioPage />);
+    await waitFor(() => expect(studioRenders.some((r) => r.backHref === '/casework/cards')).toBe(true));
+  });
+
+  it('refuses a data source outside the allowlist without fetching it', () => {
+    routeTemplate = 'cards-index';
+    routeSearch = new URLSearchParams({ source: '/admin/users', title: 'فهرس' });
+    render(<GenericTypstStudioPage />);
+
+    expect(screen.getByText('مصدر بيانات غير مسموح.')).toBeInTheDocument();
+    expect(typstStudioService.fetchSource).not.toHaveBeenCalled();
   });
 
   it('adds no period times to other templates', async () => {

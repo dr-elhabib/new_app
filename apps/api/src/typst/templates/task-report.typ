@@ -1,18 +1,11 @@
 #import "oria.typ": doc-field, doc-section, doc-table
-#import "doc-theme.typ": doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, s-val
+#import "doc-theme.typ": doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, s-val, task-status-ar, algiers-date
 
 #let payload = json(bytes(sys.inputs.data))
 #let data = payload.at("data", default: (:))
 #let edits = payload.at("edits", default: (:))
 #let header = data.at("header", default: (:))
 #let steps = data.at("steps", default: ())
-
-#let status-ar(s) = {
-  if s == "DONE" { "منجزة" }
-  else if s == "IN_PROGRESS" { "قيد الإنجاز" }
-  else if s == "SKIPPED" { "متجاوزة" }
-  else { "مخططة" }
-}
 
 #doc-page-rules(edits, header, "تقرير إنجاز مهمة", {
   doc-official-header(
@@ -30,11 +23,11 @@
       table.header([#strong("البداية المخططة")], [#strong("النهاية المخططة")], [#strong("تاريخ البدء")], [#strong("تاريخ الإنجاز")], [#strong("الحالة / التقدم")], repeat: true),
       s-val(data.at("plannedStart", default: none)),
       s-val(data.at("plannedEnd", default: none)),
-      s-val(data.at("startedAt", default: none)),
-      s-val(data.at("doneAt", default: none)),
+      s-val(algiers-date(data.at("startedAt", default: none))),
+      s-val(algiers-date(data.at("doneAt", default: none))),
       {
         let prog = data.at("progress", default: (:))
-        status-ar(data.at("status", default: "")) + " (" + str(prog.at("done", default: 0)) + "/" + str(prog.at("total", default: 0)) + ")"
+        task-status-ar(data.at("status", default: none)) + " (" + str(prog.at("done", default: 0)) + "/" + str(prog.at("total", default: 0)) + ")"
       },
     )
     if data.at("statusReason", default: none) != none {

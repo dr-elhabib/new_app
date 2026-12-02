@@ -41,6 +41,34 @@
 
 #let doc-rich(v) = ((kind: "p", runs: ((text: str(v)),)),)
 
+// The Algiers calendar day (YYYY-MM-DD) of an API timestamp (`Date.toISOString()`, UTC). Algeria
+// is UTC+1 all year. A plain YYYY-MM-DD date is returned as is; none stays none.
+#let algiers-date(v) = {
+  if v == none { return none }
+  let s = str(v)
+  if s.len() < 16 or s.at(10) != "T" { return s }
+  let utc = datetime(
+    year: int(s.slice(0, 4)),
+    month: int(s.slice(5, 7)),
+    day: int(s.slice(8, 10)),
+    hour: int(s.slice(11, 13)),
+    minute: int(s.slice(14, 16)),
+    second: 0,
+  )
+  (utc + duration(hours: 1)).display("[year]-[month]-[day]")
+}
+
+// Arabic label of every TaskStatus (packages/shared domain/enums.ts).
+#let task-status-labels = (
+  PLANNED: "مخططة",
+  IN_PROGRESS: "قيد الإنجاز",
+  PAUSED: "متوقفة مؤقتًا",
+  DONE: "منجزة",
+  CANCELLED: "ملغاة",
+  NOT_COMPLETED: "غير منجزة",
+)
+#let task-status-ar(s) = task-status-labels.at(str(s), default: s-val(s))
+
 #let doc-empty-row(colspan, msg) = {
   table.cell(
     colspan: colspan,

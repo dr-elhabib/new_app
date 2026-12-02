@@ -12,18 +12,37 @@
 #let diagnoses = data.at("diagnoses", default: ())
 #let official-texts = data.at("officialTexts", default: ())
 
+// TechnicalCardDetail: `category` is the category code; its name comes from `categoryLookup`.
+#let category-lookup = data.at("categoryLookup", default: none)
+#let category-name = s-val(
+  if category-lookup != none { category-lookup.at("nameAr", default: none) } else { none },
+  fallback: s-val(data.at("category", default: none)),
+)
+#let planned-start = data.at("plannedStart", default: none)
+#let planned-end = data.at("plannedEnd", default: none)
+// The Cairo fonts have no arrow glyph, so the range is worded «من … إلى …».
+#let planned-period = if planned-start == none and planned-end == none { "—" } else {
+  "من " + s-val(planned-start) + " إلى " + s-val(planned-end)
+}
+#let person-name(h) = (s-val(h.at("firstName", default: none), fallback: "") + " " + s-val(h.at("lastName", default: none), fallback: "")).trim()
+#let official-text-label(ot) = {
+  let number = ot.at("number", default: none)
+  s-val(ot.at("titleAr", default: none)) + if number != none { " (" + str(number) + ")" } else { "" }
+}
+
 #doc-page-rules(edits, header, "بطاقة تقنية", {
-  doc-official-header(header, "doc.title", s-val(data.at("titleAr", default: none), fallback: "بطاقة تقنية"), edits, subtitle: s-val(data.at("category", default: none), fallback: ""))
+  doc-official-header(header, "doc.title", s-val(data.at("titleAr", default: none), fallback: "بطاقة تقنية"), edits, subtitle: category-name)
 
   doc-section("card-info", "معلومات البطاقة", edits, {
     doc-section-heading("sec.info", "المعطيات الأساسية", edits)
     doc-styled-table(
-      columns: (1fr, 1.2fr, 1.2fr, 1.2fr),
-      table.header([#strong("المجال")], [#strong("الفئة المستهدفة")], [#strong("الوسائل المادية")], [#strong("الوسائل البشرية")], repeat: true),
-      s-val(data.at("category", default: none)),
+      columns: (1fr, 1.1fr, 1.2fr, 1.2fr, 1.2fr),
+      table.header([#strong("المجال")], [#strong("الفترة المبرمجة")], [#strong("الفئة المستهدفة")], [#strong("الوسائل المادية")], [#strong("الوسائل البشرية")], repeat: true),
+      category-name,
+      planned-period,
       if audiences.len() > 0 { audiences.map(a => s-val(a.at("nameAr", default: none))).join("، ") } else { "—" },
       s-val(data.at("materielToots", default: none)),
-      if human-tools.len() > 0 { human-tools.map(h => s-val(h.at("nameAr", default: h.at("titleAr", default: none)))).join("، ") } else { "—" },
+      if human-tools.len() > 0 { human-tools.map(person-name).join("، ") } else { "—" },
     )
 
     if objectives.len() > 0 {
@@ -32,7 +51,7 @@
         strong("الأهداف العامة:")
         v(3pt)
         for obj in objectives {
-          [- #s-val(obj.at("titleAr", default: none)) \ ]
+          [- #s-val(obj.at("contentAr", default: none)) \ ]
         }
       })
     }
@@ -51,7 +70,7 @@
         strong("النصوص المرجعية:")
         v(3pt)
         for ot in official-texts {
-          [- #s-val(ot.at("titleAr", default: ot.at("reference", default: none))) \ ]
+          [- #official-text-label(ot) \ ]
         }
       })
     }

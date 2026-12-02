@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { TEMPLATE_NAME_PATTERN, type DocumentEdits } from '@oriachad/shared';
+import { PERIOD_TIMES, TEMPLATE_NAME_PATTERN, type DocumentEdits } from '@oriachad/shared';
 import {
   DocumentStudio,
   type DocumentSectionDef,
@@ -11,7 +11,13 @@ import { typstStudioService } from '@/services/typst-studio.service';
 
 const DEFAULT_SECTIONS: readonly DocumentSectionDef[] = [{ id: 'body', label: 'المحتوى' }];
 
+/** Data a template prints that its source endpoint does not return. */
+const TEMPLATE_EXTRA_DATA: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  'program-week': { periodTimes: PERIOD_TIMES },
+};
+
 function normalizeStudioData(
+  template: string,
   raw: unknown,
   docTitle: string | null,
   detailHeader: string | null,
@@ -23,6 +29,7 @@ function normalizeStudioData(
       : {};
   return {
     ...base,
+    ...TEMPLATE_EXTRA_DATA[template],
     ...(docTitle ? { docTitle } : {}),
     ...(detailHeader ? { detailHeader } : {}),
   };
@@ -52,7 +59,7 @@ function GenericDocumentStudio({
 
     void sourcePromise
       .then((res) => {
-        if (active) setData(normalizeStudioData(res, title, detailHeader));
+        if (active) setData(normalizeStudioData(template, res, title, detailHeader));
       })
       .catch((err: unknown) => {
         if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات المستند.');
@@ -60,7 +67,7 @@ function GenericDocumentStudio({
     return () => {
       active = false;
     };
-  }, [source, title, detailHeader]);
+  }, [template, source, title, detailHeader]);
 
   const renderView = useCallback(
     async (edits: DocumentEdits, signal?: AbortSignal) => {

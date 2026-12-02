@@ -1,0 +1,93 @@
+import {
+  PERIOD_TIMES,
+  type DocumentEdits,
+  type GeneralStatisticsView,
+  type RenderedDocumentView,
+  type WeekView,
+} from '@oriachad/shared';
+import { render, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { typstStudioService } from '@/services/typst-studio.service';
+import GenericTypstStudioPage from './page';
+
+let routeTemplate = 'program-week';
+let routeSearch = new URLSearchParams();
+
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ template: routeTemplate }),
+  useSearchParams: () => routeSearch,
+}));
+
+vi.mock('@/services/typst-studio.service', () => ({
+  typstStudioService: {
+    fetchSource: vi.fn(),
+    render: vi.fn(),
+    pdf: vi.fn(),
+  },
+}));
+
+/** Stands in for the studio: renders the document once, as the real one does on mount. */
+vi.mock('@/components/document-studio/DocumentStudio', () => ({
+  DocumentStudio: ({ renderView }: { renderView: (edits: DocumentEdits) => Promise<RenderedDocumentView> }) => {
+    useEffect(() => {
+      void renderView({ overrides: {}, hidden: [] });
+    }, [renderView]);
+    return null;
+  },
+}));
+
+const WEEK: WeekView = {
+  week: 3,
+  dates: ['2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08'],
+  holidayDays: [false, false, false, false, false],
+  slots: [],
+};
+
+const GENERAL_STATS: GeneralStatisticsView = {
+  classesCount: 18,
+  activeStudentsCount: 540,
+  maleStudentsCount: 250,
+  femaleStudentsCount: 290,
+  transferredStudentsCount: 4,
+  removedStudentsCount: 2,
+  professorsCount: 38,
+  coordinatorsCount: 9,
+  interviewsCount: 24,
+  openFollowUpsCount: 6,
+  closedFollowUpsCount: 5,
+};
+
+const VIEW: RenderedDocumentView = { pages: [], pageSize: { w: 595, h: 842 }, fields: [], defaults: {} };
+
+describe('generic Typst studio page', () => {
+  beforeEach(() => {
+    vi.mocked(typstStudioService.fetchSource).mockReset().mockResolvedValue(WEEK);
+    vi.mocked(typstStudioService.render).mockReset().mockResolvedValue(VIEW);
+  });
+
+  it('posts the shared period times with the week program', async () => {
+    routeTemplate = 'program-week';
+    routeSearch = new URLSearchParams({ source: '/program/week/3', title: 'البرنامج الأسبوعي' });
+
+    render(<GenericTypstStudioPage />);
+
+    await waitFor(() => expect(typstStudioService.render).toHaveBeenCalled());
+    expect(typstStudioService.fetchSource).toHaveBeenCalledWith('/program/week/3');
+    const [req] = vi.mocked(typstStudioService.render).mock.calls[0]!;
+    expect(req.template).toBe('program-week');
+    expect(req.data).toMatchObject({ ...WEEK, periodTimes: PERIOD_TIMES });
+  });
+
+  it('adds no period times to other templates', async () => {
+    routeTemplate = 'stats-general';
+    routeSearch = new URLSearchParams({ source: '/statistics/general', title: 'الإحصائيات العامة للمؤسسة' });
+    vi.mocked(typstStudioService.fetchSource).mockResolvedValue(GENERAL_STATS);
+
+    render(<GenericTypstStudioPage />);
+
+    await waitFor(() => expect(typstStudioService.render).toHaveBeenCalled());
+    const [req] = vi.mocked(typstStudioService.render).mock.calls[0]!;
+    expect(req.data).not.toHaveProperty('periodTimes');
+  });
+});

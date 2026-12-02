@@ -1,5 +1,5 @@
 #import "oria.typ": doc-field, doc-section, doc-table
-#import "doc-theme.typ": accent-green, doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, s-val
+#import "doc-theme.typ": accent-green, doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, s-val, task-status-ar, task-status-labels
 
 #let payload = json(bytes(sys.inputs.data))
 #let data = payload.at("data", default: (:))
@@ -7,29 +7,24 @@
 #let header = data.at("header", default: (:))
 #let items = data.at("items", default: ())
 
-#let status-ar(s) = {
-  if s == "DONE" { "منجزة" }
-  else if s == "IN_PROGRESS" { "قيد الإنجاز" }
-  else if s == "SKIPPED" { "متجاوزة" }
-  else { "مخططة" }
-}
-
 #let total-count = items.len()
-#let done-count = items.filter(it => it.at("status", default: "") == "DONE").len()
-#let prog-count = items.filter(it => it.at("status", default: "") == "IN_PROGRESS").len()
-#let plan-count = items.filter(it => it.at("status", default: "") == "PLANNED").len()
+// One column per TaskStatus, so the counts add up to the total.
+#let status-count(s) = items.filter(it => it.at("status", default: "") == s).len()
 
 #doc-page-rules(edits, header, "البرنامج السنوي", {
   doc-official-header(header, "doc.title", "البرنامج السنوي لنشاطات مستشار التوجيه", edits)
 
   doc-section("program-summary", "ملخص الإنجاز", edits, {
+    let statuses = task-status-labels.keys()
     doc-styled-table(
-      columns: (1fr, 1fr, 1fr, 1fr),
-      table.header([#strong("إجمالي المهام")], [#strong("المنجزة")], [#strong("قيد الإنجاز")], [#strong("المخططة")], repeat: true),
+      columns: (1.1fr,) + (1fr,) * statuses.len(),
+      table.header(
+        [#strong("إجمالي المهام")],
+        ..statuses.map(s => [#strong(task-status-labels.at(s))]),
+        repeat: true,
+      ),
       text(weight: "bold", fill: accent-green, str(total-count)),
-      text(weight: "bold", str(done-count)),
-      text(weight: "bold", str(prog-count)),
-      text(weight: "bold", str(plan-count)),
+      ..statuses.map(s => text(weight: "bold", str(status-count(s)))),
     )
   })
 
@@ -48,11 +43,11 @@
             (
               [#(i + 1)],
               align(right, s-val(it.at("titleAr", default: none))),
-              s-val(it.at("categoryNameAr", default: it.at("categoryCode", default: none))),
+              s-val(it.at("categoryNameAr", default: none), fallback: s-val(it.at("categoryCode", default: none))),
               s-val(it.at("plannedStart", default: none)),
               s-val(it.at("plannedEnd", default: none)),
               prog-str,
-              status-ar(it.at("status", default: "")),
+              task-status-ar(it.at("status", default: none)),
             )
           }).flatten()
         }),

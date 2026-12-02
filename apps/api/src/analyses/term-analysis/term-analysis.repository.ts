@@ -9,6 +9,7 @@ import {
   curriculum,
   enrollments,
   grades,
+  guidanceGroups,
   levels,
   professorAssignments,
   professors,
@@ -220,5 +221,13 @@ export class TermAnalysisRepository {
         target: [termAnalysisSnapshots.adviserId, termAnalysisSnapshots.schoolYearId, termAnalysisSnapshots.term],
         set: { savedAt: values.savedAt, gradesVersion: values.gradesVersion, payload: values.payload },
       });
+  }
+
+  /** Links an adviser's group to the diagnosis of the rule that proposed it. */
+  async setGroupDiagnosis(executor: Executor, scope: OwnerScope, groupId: number, diagnosisId: number): Promise<void> {
+    await executor
+      .update(guidanceGroups)
+      .set({ diagnosisId })
+      .where(and(eq(guidanceGroups.id, groupId), eq(guidanceGroups.adviserId, scope.adviserId)));
   }
 }

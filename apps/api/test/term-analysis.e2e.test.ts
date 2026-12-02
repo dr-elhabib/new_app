@@ -180,4 +180,63 @@ describe('term analysis (live)', () => {
       expect(refused.status).toBe(403);
     });
   });
+  describe('actions from the saved result (task 3.5)', () => {
+    async function studentRule(): Promise<number> {
+      const [d] = await t.db.insert(diagnoses).values({ categoryAr: 'دراسي', titleAr: 'صعوبات دراسية' }).returning();
+      const [r] = await t.db
+        .insert(analysisRules)
+        .values({
+          analysis: 'TERM_ANALYSIS',
+          schoolType: 'ALL',
+          target: 'STUDENT',
+          combine: 'AND',
+          conditions: [{ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 10, inclusive: false } }],
+          diagnosisId: d!.id,
+          proposeGroup: true,
+        })
+        .returning();
+      return r!.id;
+    }
+    const studentId = async (fullName: string) => {
+      const [s] = await t.db
+        .select({ id: students.id })
+        .from(students)
+        .where(and(eq(students.adviserId, lastAdviserId), eq(students.fullName, fullName)));
+      return s!.id;
+    };
+    const post = (agent: Agent, path: string, body: object) =>
+      agent.post(`/api/analyses/term-analysis/${path}`).set('x-oriachad', '1').send(body);
+
+    it('accepting a proposed group twice gives the same group', async () => {
+      const ruleId = await studentRule();
+      const agent = await adviser();
+      await importT1(agent);
+      await post(agent, 'save', { term: 'T1' });
+      const first = await post(agent, 'groups', { term: 'T1', ruleId });
+      expect(first.status).toBe(201);
+      const second = await post(agent, 'groups', { term: 'T1', ruleId });
+      expect(second.body.id).toBe(first.body.id);
+    });
+
+    it('plans an interview for a matched student, and refuses a student the rule did not match', async () => {
+      const ruleId = await studentRule();
+      const agent = await adviser();
+      await importT1(agent);
+      await post(agent, 'save', { term: 'T1' });
+      const ok = await post(agent, 'interviews', { term: 'T1', ruleId, studentId: await studentId('أحمد بن زهرة') });
+      expect(ok.status).toBe(201);
+      const refused = await post(agent, 'interviews', { term: 'T1', ruleId, studentId: await studentId('سمير بلخير') });
+      expect(refused.status).toBe(404);
+    });
+
+    it('without a saved copy, or for another adviser, the action is 404', async () => {
+      const ruleId = await studentRule();
+      const a = await adviser();
+      await importT1(a);
+      expect((await post(a, 'groups', { term: 'T1', ruleId })).status).toBe(404);
+      await post(a, 'save', { term: 'T1' });
+      const b = await adviser(false);
+      expect((await post(b, 'groups', { term: 'T1', ruleId })).status).toBe(404);
+    });
+  });
 });

@@ -14,6 +14,7 @@ import { RulesController } from './rules.controller';
 import { RulesRepository } from './rules.repository';
 import { RulesService } from './rules.service';
 import { TermAnalysisController } from './term-analysis/term-analysis.controller';
+import { TermAnalysisActionsService } from './term-analysis/term-analysis-actions.service';
 import { TermAnalysisSaveService } from './term-analysis/term-analysis-save.service';
 import { TermAnalysisRepository } from './term-analysis/term-analysis.repository';
 import { TermAnalysisService } from './term-analysis/term-analysis.service';
@@ -32,6 +33,7 @@ import { TermAnalysisService } from './term-analysis/term-analysis.service';
     TermAnalysisRepository,
     TermAnalysisService,
     TermAnalysisSaveService,
+    TermAnalysisActionsService,
   ],
   exports: [RulesService, AnalysisCompletionsRepository],
 })

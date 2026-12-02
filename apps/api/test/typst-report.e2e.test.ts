@@ -2,6 +2,8 @@ import type { RenderedDocumentView, RichText } from '@oriachad/shared';
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './support/app';
+import { PDF_IMAGE_MARKER, pdfLatin1, setEstablishmentLogo } from './support/print-logo';
+import { samples } from './support/sample-files';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 
 const EMPTY_BODY = { edits: { overrides: {}, hidden: [] } };
@@ -64,6 +66,31 @@ describe('POST /api/journal/official-reports/:kind/(render|pdf)', () => {
     expect(res.headers['content-type']).toContain('application/pdf');
     expect(res.headers['content-disposition']).toContain('attachment; filename*=UTF-8');
     expect((res.body as Buffer).subarray(0, 5).toString('ascii')).toBe('%PDF-');
+  });
+
+  it("prints the adviser's own logo, and still renders without one", async () => {
+    const owner = await loginNewAdviser('ثانوية الشعار');
+    const other = await loginNewAdviser('ثانوية بلا شعار');
+    const pdf = (agent: Agent) => pdfLatin1(agent.post('/api/journal/official-reports/monthly/pdf'), { period: '2026-11', ...EMPTY_BODY });
+
+    expect(await pdf(owner)).not.toContain(PDF_IMAGE_MARKER);
+
+    await setEstablishmentLogo(owner, samples.pngImage);
+    expect(await pdf(owner)).toContain(PDF_IMAGE_MARKER);
+    expect(await pdf(other)).not.toContain(PDF_IMAGE_MARKER);
+  });
+
+  it('leaves the logo out when the layout hides it or it does not decode', async () => {
+    const agent = await loginNewAdviser('ثانوية الشعار');
+    const pdf = (edits: object) =>
+      pdfLatin1(agent.post('/api/journal/official-reports/monthly/pdf'), { period: '2026-11', edits });
+    const hidden = { fontSizePt: 11, margins: 'normal', lineLeading: 'normal', showLogo: false, showPageNumbers: true };
+
+    await setEstablishmentLogo(agent, samples.pngImage);
+    expect(await pdf({ ...EMPTY_BODY.edits, layout: hidden })).not.toContain(PDF_IMAGE_MARKER);
+
+    await setEstablishmentLogo(agent, samples.png);
+    expect(await pdf(EMPTY_BODY.edits)).not.toContain(PDF_IMAGE_MARKER);
   });
 
   it('returns 404 for unknown report kind', async () => {

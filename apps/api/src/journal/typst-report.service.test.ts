@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import type { OwnerScope } from '../access/scope';
 import type { ProfileService } from '../profile/profile.service';
+import { PrintLogoService } from '../typst/print-logo.service';
 import { SupersededError, type CompileOutput, type TypstRenderer } from '../typst/typst-renderer';
 import type { OfficialReportService } from './official-report.service';
 import { TypstReportService } from './typst-report.service';
@@ -55,8 +56,12 @@ function makeDeps(compileImpl: () => Promise<CompileOutput>) {
   } as unknown as OfficialReportService;
   const profile = { getPrintHeader: vi.fn().mockResolvedValue(HEADER) } as unknown as ProfileService;
   const renderer = { compile: vi.fn().mockImplementation(compileImpl) } as unknown as TypstRenderer;
-  const service = new TypstReportService(officialReports, profile, renderer);
-  return { service, officialReports, profile, renderer };
+  const logos = new PrintLogoService(
+    { getLogoFileId: vi.fn(async (): Promise<number | null> => null) },
+    { readOwnedImage: vi.fn(async () => null) },
+  );
+  const service = new TypstReportService(officialReports, profile, renderer, logos);
+  return { service, officialReports, profile, renderer, logos };
 }
 
 describe('TypstReportService', () => {
@@ -113,5 +118,19 @@ describe('TypstReportService', () => {
     );
     expect(out.bytes).toBe(pdfBytes);
     expect(out.filename).toBe('official-report-monthly-2026-11.pdf');
+  });
+
+  it("hands the compiler the adviser's logo, and none when there is none", async () => {
+    const output: CompileOutput = { pages: ['<svg></svg>'], pageSize: { w: 596, h: 842 }, fields: [] };
+    const { service, renderer, logos } = makeDeps(async () => output);
+    const logo = { bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]), format: 'png' as const };
+    const forAdviser = vi.spyOn(logos, 'forAdviser').mockResolvedValueOnce(logo);
+
+    await service.render(SCOPE, 'monthly', { edits: { overrides: {}, hidden: [] } });
+    await service.render(SCOPE, 'monthly', { edits: { overrides: {}, hidden: [] } });
+
+    expect(forAdviser).toHaveBeenCalledWith(SCOPE.adviserId);
+    expect(vi.mocked(renderer.compile).mock.calls[0]?.[0]).toMatchObject({ logo });
+    expect(vi.mocked(renderer.compile).mock.calls[1]?.[0]).not.toHaveProperty('logo');
   });
 });

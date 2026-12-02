@@ -2,15 +2,14 @@ import { Injectable } from '@nestjs/common';
 import {
   AppError,
   ErrorCode,
-  MIME,
   type GenericTypstRenderRequest,
   type RenderedDocumentView,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
-import { FilesService } from '../files/files.service';
 import { ProfileService } from '../profile/profile.service';
+import { PrintLogoService } from './print-logo.service';
 import { templateData } from './template-data';
-import { SupersededError, TypstRenderer, type CompileOutput, type PrintImage } from './typst-renderer';
+import { SupersededError, TypstRenderer, type CompileOutput } from './typst-renderer';
 
 /**
  * The document templates the studio may ask for. Library files (`oria`, `doc-theme`) and the
@@ -41,7 +40,7 @@ export class TypstService {
   constructor(
     private readonly renderer: TypstRenderer,
     private readonly profile: ProfileService,
-    private readonly files: FilesService,
+    private readonly logos: PrintLogoService,
   ) {}
 
   async render(scope: OwnerScope, req: GenericTypstRenderRequest): Promise<RenderedDocumentView> {
@@ -78,7 +77,7 @@ export class TypstService {
     const [header, adviserName, logo] = await Promise.all([
       this.profile.getPrintHeader(scope.adviserId, scope.yearId),
       this.profile.getAdviserName(scope.adviserId),
-      this.establishmentLogo(scope.adviserId),
+      this.logos.forAdviser(scope.adviserId),
     ]);
     const data = templateData(req.data ?? {}, { header, adviserName });
 
@@ -96,14 +95,5 @@ export class TypstService {
       if (err instanceof SupersededError) throw new AppError(ErrorCode.CONFLICT);
       throw err;
     }
-  }
-
-  /** The adviser's own establishment logo, read server-side; never a path from the client. */
-  private async establishmentLogo(adviserId: number): Promise<PrintImage | undefined> {
-    const fileId = await this.profile.getLogoFileId(adviserId);
-    if (fileId === null) return undefined;
-    const image = await this.files.readOwnedImage(adviserId, fileId);
-    if (!image) return undefined;
-    return { bytes: image.bytes, format: image.mime === MIME.PNG ? 'png' : 'jpg' };
   }
 }

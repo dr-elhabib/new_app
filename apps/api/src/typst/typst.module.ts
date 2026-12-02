@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module';
 import { FilesModule } from '../files/files.module';
 import { ProfileModule } from '../profile/profile.module';
+import { PrintLogoService } from './print-logo.service';
 import { TypstController } from './typst.controller';
 import { TypstRenderer } from './typst-renderer';
 import { TypstService } from './typst.service';
@@ -10,7 +11,7 @@ import { TypstService } from './typst.service';
 @Module({
   imports: [AccessModule, FilesModule, ProfileModule],
   controllers: [TypstController],
-  providers: [TypstRenderer, TypstService],
-  exports: [TypstRenderer, TypstService],
+  providers: [PrintLogoService, TypstRenderer, TypstService],
+  exports: [PrintLogoService, TypstRenderer, TypstService],
 })
 export class TypstModule {}

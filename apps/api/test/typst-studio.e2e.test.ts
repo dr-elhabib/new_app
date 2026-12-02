@@ -2,6 +2,7 @@ import type { RenderedDocumentView } from '@oriachad/shared';
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './support/app';
+import { PDF_IMAGE_MARKER, pdfLatin1, setEstablishmentLogo } from './support/print-logo';
 import { samples } from './support/sample-files';
 import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
 
@@ -80,58 +81,33 @@ describe('POST /api/typst/(render|pdf)', () => {
   });
 
   describe('establishment logo', () => {
-    const IMAGE_XOBJECT = '/Subtype /Image';
-
-    async function setLogo(agent: Agent, bytes: Buffer): Promise<void> {
-      const upload = await agent.post('/api/files?kind=IMAGE').set('x-oriachad', '1').attach('file', bytes, 'logo.png');
-      expect(upload.status).toBe(201);
-      const saved = await agent
-        .put('/api/profile')
-        .set('x-oriachad', '1')
-        .send({ regime: 'EXTERNAT', logoFileId: (upload.body as { id: number }).id });
-      expect(saved.status).toBe(200);
-    }
-
-    async function pdfText(agent: Agent, edits: object = EDITS): Promise<string> {
-      const res = await agent
-        .post('/api/typst/pdf')
-        .buffer(true)
-        .parse((resObj, cb) => {
-          const chunks: Buffer[] = [];
-          resObj.on('data', (c: Buffer) => chunks.push(c));
-          resObj.on('end', () => cb(null, Buffer.concat(chunks)));
-        })
-        .send({ template: 'interviews-report', data: { items: [], total: 0 }, edits });
-      expect(res.status).toBe(200);
-      const pdf = res.body as Buffer;
-      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-      return pdf.toString('latin1');
-    }
+    const pdfText = (agent: Agent, edits: object = EDITS) =>
+      pdfLatin1(agent.post('/api/typst/pdf'), { template: 'interviews-report', data: { items: [], total: 0 }, edits });
 
     it("prints the adviser's own logo, and no one else's", async () => {
       const owner = await loginNewAdviser('ثانوية الشعار');
       const other = await loginNewAdviser('ثانوية بلا شعار');
-      await setLogo(owner, samples.pngImage);
+      await setEstablishmentLogo(owner, samples.pngImage);
 
-      expect(await pdfText(owner)).toContain(IMAGE_XOBJECT);
-      expect(await pdfText(other)).not.toContain(IMAGE_XOBJECT);
+      expect(await pdfText(owner)).toContain(PDF_IMAGE_MARKER);
+      expect(await pdfText(other)).not.toContain(PDF_IMAGE_MARKER);
     });
 
     it('still renders without a logo, and when the layout hides it', async () => {
       const agent = await loginNewAdviser();
 
-      expect(await pdfText(agent)).not.toContain(IMAGE_XOBJECT);
+      expect(await pdfText(agent)).not.toContain(PDF_IMAGE_MARKER);
 
-      await setLogo(agent, samples.pngImage);
+      await setEstablishmentLogo(agent, samples.pngImage);
       const hidden = { ...EDITS, layout: { fontSizePt: 11, margins: 'normal', lineLeading: 'normal', showLogo: false, showPageNumbers: true } };
-      expect(await pdfText(agent, hidden)).not.toContain(IMAGE_XOBJECT);
+      expect(await pdfText(agent, hidden)).not.toContain(PDF_IMAGE_MARKER);
     });
 
     it('still renders when the stored logo does not decode', async () => {
       const agent = await loginNewAdviser();
-      await setLogo(agent, samples.png);
+      await setEstablishmentLogo(agent, samples.png);
 
-      expect(await pdfText(agent)).not.toContain(IMAGE_XOBJECT);
+      expect(await pdfText(agent)).not.toContain(PDF_IMAGE_MARKER);
     });
   });
 

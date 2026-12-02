@@ -8,6 +8,7 @@ import {
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 import { ProfileService } from '../profile/profile.service';
+import { PrintLogoService } from '../typst/print-logo.service';
 import { SupersededError, TypstRenderer, type CompileOutput } from '../typst/typst-renderer';
 import { OfficialReportService } from './official-report.service';
 import { OFFICIAL_REPORT_TITLES } from './report-labels';
@@ -19,6 +20,7 @@ export class TypstReportService {
     private readonly officialReports: OfficialReportService,
     private readonly profile: ProfileService,
     private readonly renderer: TypstRenderer,
+    private readonly logos: PrintLogoService,
   ) {}
 
   async render(
@@ -55,10 +57,11 @@ export class TypstReportService {
     req: RenderReportRequest,
     pdf: boolean,
   ): Promise<{ defaults: ReportDefaults; periodLabel: string; output: CompileOutput }> {
-    const [view, tally, header] = await Promise.all([
+    const [view, tally, header, logo] = await Promise.all([
       this.officialReports.build(scope, kind, req.period),
       this.officialReports.tally(scope, kind, req.period),
       this.profile.getPrintHeader(scope.adviserId, scope.yearId),
+      this.logos.forAdviser(scope.adviserId),
     ]);
     const defaults = buildDefaults(view, tally, { ...header, documentTitle: OFFICIAL_REPORT_TITLES[kind] }, kind);
     const input = applyOverrides(defaults, req.edits);
@@ -70,6 +73,7 @@ export class TypstReportService {
         template: 'official-report.typ',
         data: input,
         pdf,
+        ...(logo ? { logo } : {}),
       });
       return { defaults, periodLabel: view.period.label, output };
     } catch (err) {

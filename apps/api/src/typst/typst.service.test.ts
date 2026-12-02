@@ -9,6 +9,7 @@ import { samples } from '../../test/support/sample-files';
 import type { OwnerScope } from '../access/scope';
 import { FilesService } from '../files/files.service';
 import { ProfileService } from '../profile/profile.service';
+import { PrintLogoService } from './print-logo.service';
 import { TypstRenderer, type CompileJob } from './typst-renderer';
 import { DOCUMENT_TEMPLATES, TypstService } from './typst.service';
 
@@ -58,6 +59,7 @@ describe('TypstService', () => {
       providers: [
         TypstService,
         TypstRenderer,
+        PrintLogoService,
         { provide: ProfileService, useValue: profile },
         { provide: FilesService, useValue: files },
       ],

@@ -17,6 +17,11 @@
   showPageNumbers: true,
 ))
 
+// The establishment logo: a virtual file the server maps for this compile only, passed as
+// `sys.inputs.logo` (never from the posted data). Printed when the layout shows the logo.
+#let logo-path = sys.inputs.at("logo", default: none)
+#let show-logo-image = doc-layout.showLogo and logo-path != none
+
 #let margin-mm = if doc-layout.margins == "narrow" { 12mm } else if doc-layout.margins == "wide" { 24mm } else { 15mm }
 #let margin-x-mm = if doc-layout.margins == "narrow" { 10mm } else if doc-layout.margins == "wide" { 20mm } else { 12mm }
 #let leading-em = if doc-layout.lineLeading == "compact" { 0.65em } else if doc-layout.lineLeading == "relaxed" { 1.15em } else { 0.9em }
@@ -198,11 +203,13 @@
         })
         v(10pt)
       }
-      grid(
-        columns: (1fr, auto),
-        align(right, stack(spacing: 4pt, f-inline("cover.wilaya"), text(weight: "bold", f-inline("cover.establishment")))),
-        align(left, text(weight: "bold", f-inline("cover.year"))),
-      )
+      let cover-identity = align(right, stack(spacing: 4pt, f-inline("cover.wilaya"), text(weight: "bold", f-inline("cover.establishment"))))
+      let cover-year = align(left, text(weight: "bold", f-inline("cover.year")))
+      if show-logo-image {
+        grid(columns: (1fr, auto, 1fr), column-gutter: 8pt, align: horizon, cover-identity, image(logo-path, height: 20mm), cover-year)
+      } else {
+        grid(columns: (1fr, auto), cover-identity, cover-year)
+      }
       v(1fr)
       align(center, block(
         width: 90%,
@@ -232,11 +239,13 @@
 })
 
 // --- Body header ---
-#grid(
-  columns: (1fr, 1fr),
-  align(start, text(size: 9pt, weight: "bold", f-inline("header.establishment"))),
-  align(end, text(size: 9pt, weight: "bold", f-inline("header.adviser"))),
-)
+#let body-establishment = align(start, text(size: 9pt, weight: "bold", f-inline("header.establishment")))
+#let body-adviser = align(end, text(size: 9pt, weight: "bold", f-inline("header.adviser")))
+#if show-logo-image {
+  grid(columns: (1fr, auto, 1fr), column-gutter: 8pt, align: horizon, body-establishment, image(logo-path, height: 12mm), body-adviser)
+} else {
+  grid(columns: (1fr, 1fr), body-establishment, body-adviser)
+}
 #v(6pt)
 #block(
   width: 100%,

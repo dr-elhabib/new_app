@@ -60,7 +60,7 @@ function makeDeps(compileImpl: () => Promise<CompileOutput>) {
 }
 
 describe('TypstReportService', () => {
-  it('composes defaults + overrides, passes adviserId:render key, and returns defaults', async () => {
+  it('composes defaults + overrides, keys the job by adviser, report kind and period, and returns defaults', async () => {
     const compileOutput: CompileOutput = {
       pages: ['<svg></svg>'],
       pageSize: { w: 596, h: 842 },
@@ -75,7 +75,7 @@ describe('TypstReportService', () => {
 
     expect(renderer.compile).toHaveBeenCalledWith(
       expect.objectContaining({
-        key: '7:render',
+        key: '7:official-report:monthly:2026-11:render',
         template: 'official-report.typ',
         pdf: false,
       }),
@@ -98,7 +98,7 @@ describe('TypstReportService', () => {
     ).rejects.toMatchObject({ code: ErrorCode.CONFLICT });
   });
 
-  it('compiles PDF with adviserId:pdf key', async () => {
+  it('compiles PDF under its own adviser, kind and period key', async () => {
     const pdfBytes = Buffer.from('%PDF-1.7\n');
     const { service, renderer } = makeDeps(async () => ({
       pages: ['<svg></svg>'],
@@ -109,7 +109,7 @@ describe('TypstReportService', () => {
 
     const out = await service.pdf(SCOPE, 'monthly', { edits: { overrides: {}, hidden: [] } });
     expect(renderer.compile).toHaveBeenCalledWith(
-      expect.objectContaining({ key: '7:pdf', pdf: true }),
+      expect.objectContaining({ key: '7:official-report:monthly:2026-11:pdf', pdf: true }),
     );
     expect(out.bytes).toBe(pdfBytes);
     expect(out.filename).toBe('official-report-monthly-2026-11.pdf');

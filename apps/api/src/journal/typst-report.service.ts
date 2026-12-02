@@ -62,7 +62,8 @@ export class TypstReportService {
     ]);
     const defaults = buildDefaults(view, tally, { ...header, documentTitle: OFFICIAL_REPORT_TITLES[kind] }, kind);
     const input = applyOverrides(defaults, req.edits);
-    const key = `${scope.adviserId}:${pdf ? 'pdf' : 'render'}`;
+    // One latest-wins slot per adviser, report and output: open reports never cancel each other.
+    const key = `${scope.adviserId}:official-report:${kind}:${view.period.label}:${pdf ? 'pdf' : 'render'}`;
     try {
       const output = await this.renderer.compile({
         key,

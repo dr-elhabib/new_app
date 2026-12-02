@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import {
   AppError,
@@ -9,11 +7,32 @@ import {
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 import { ProfileService } from '../profile/profile.service';
+import { templateData } from './template-data';
 import { SupersededError, TypstRenderer, type CompileOutput } from './typst-renderer';
 
-const PACKAGE_ROOT = path.resolve(__dirname, '../..');
-const DEFAULT_TEMPLATES_DIR = path.join(PACKAGE_ROOT, 'src/typst/templates');
-const MAX_DATA_BYTES = 500_000;
+/**
+ * The document templates the studio may ask for. Library files (`oria`, `doc-theme`) and the
+ * official report (rendered from server data by the journal routes) are not among them.
+ */
+export const DOCUMENT_TEMPLATES: readonly string[] = [
+  'card-detail',
+  'cards-index',
+  'follow-ups-report',
+  'interviews-report',
+  'journal-daily',
+  'program-week',
+  'program-year',
+  'stats-general',
+  'stats-professors-list',
+  'stats-professors-mains',
+  'stats-students-list',
+  'stats-students-mains',
+  'task-report',
+];
+const ALLOWED_TEMPLATES: ReadonlySet<string> = new Set(DOCUMENT_TEMPLATES);
+
+/** The posted data's UTF-8 size cap; the route's JSON body limit (2 MiB) sits just above it. */
+const MAX_DATA_BYTES = 2_000_000;
 
 @Injectable()
 export class TypstService {
@@ -48,13 +67,8 @@ export class TypstService {
     req: GenericTypstRenderRequest,
     pdf: boolean,
   ): Promise<CompileOutput> {
-    const templateFile = `${req.template}.typ`;
-    if (!existsSync(path.join(DEFAULT_TEMPLATES_DIR, templateFile))) {
-      throw new AppError(ErrorCode.NOT_FOUND);
-    }
-
-    const serialized = JSON.stringify(req.data ?? {});
-    if (serialized.length > MAX_DATA_BYTES) {
+    if (!ALLOWED_TEMPLATES.has(req.template)) throw new AppError(ErrorCode.NOT_FOUND);
+    if (Buffer.byteLength(JSON.stringify(req.data ?? {}), 'utf8') > MAX_DATA_BYTES) {
       throw new AppError(ErrorCode.VALIDATION);
     }
 
@@ -62,31 +76,15 @@ export class TypstService {
       this.profile.getPrintHeader(scope.adviserId, scope.yearId),
       this.profile.getAdviserName(scope.adviserId),
     ]);
-    const raw = req.data ?? {};
-    const baseData: Record<string, unknown> = Array.isArray(raw)
-      ? { items: raw }
-      : typeof raw === 'object' && raw !== null
-        ? { ...(raw as Record<string, unknown>) }
-        : {};
-    const existingHeader =
-      typeof baseData.header === 'object' && baseData.header !== null
-        ? (baseData.header as Record<string, unknown>)
-        : {};
-    const enrichedData = {
-      ...baseData,
-      header: {
-        ...header,
-        ...(adviserName ? { adviserName } : {}),
-        ...existingHeader,
-      },
-    };
+    const data = templateData(req.data ?? {}, { header, adviserName });
 
-    const key = `${scope.adviserId}:generic-${pdf ? 'pdf' : 'render'}`;
+    // One latest-wins slot per adviser, document and output: open documents never cancel each other.
+    const key = `${scope.adviserId}:generic:${req.template}:${pdf ? 'pdf' : 'render'}`;
     try {
       return await this.renderer.compile({
         key,
-        template: templateFile,
-        data: { data: enrichedData, edits: req.edits },
+        template: `${req.template}.typ`,
+        data: { data, edits: req.edits },
         pdf,
       });
     } catch (err) {

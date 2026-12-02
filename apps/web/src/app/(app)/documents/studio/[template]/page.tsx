@@ -36,12 +36,14 @@ function normalizeStudioData(
 }
 
 function GenericDocumentStudio({
+  documentKey,
   template,
   source,
   title,
   detailHeader,
   backHref,
 }: {
+  documentKey: string;
   template: string;
   source: string | null;
   title: string;
@@ -99,7 +101,7 @@ function GenericDocumentStudio({
       subtitle="استوديو المستندات • معاينة تفاعلية قابلة للتحرير المباشر"
       backHref={backHref}
       backLabel="العودة"
-      documentKey={`${template}:${source ?? 'static'}`}
+      documentKey={documentKey}
       sections={sections}
       pdfFilename={`${template}.pdf`}
       renderView={renderView}
@@ -120,8 +122,14 @@ function StudioRoute() {
     return <p className="p-12 text-center text-sm">قالب غير معروف.</p>;
   }
 
+  // Everything that changes the printed data names the document; a new name remounts the
+  // studio so the previous document's data is never rendered under the next one's key.
+  const documentKey = JSON.stringify([template, source, title, detailHeader]);
+
   return (
     <GenericDocumentStudio
+      key={documentKey}
+      documentKey={documentKey}
       template={template}
       source={source}
       title={title}

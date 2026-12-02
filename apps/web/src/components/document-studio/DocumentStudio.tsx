@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { plainText, type RichText } from '@oriachad/shared';
 import { printPdf } from '@/lib/print-pdf';
 import { FloatingFormatBar, type ActiveFormatState } from './FloatingFormatBar';
@@ -11,13 +11,19 @@ import type { DocumentStudioProps } from './types';
 export type { DocumentSectionDef, DocumentStudioProps, DocumentTableDef } from './types';
 import { useRenderedDocument } from './useRenderedDocument';
 import { hasAnyEdits, useDocumentEdits } from './useDocumentEdits';
+import { useUndoShortcuts } from './useUndoShortcuts';
 
 function anchorForField(id: string): DOMRect {
   const el = document.querySelector(`[data-field-id="${CSS.escape(id)}"]`);
   return el ? el.getBoundingClientRect() : new DOMRect(200, 200, 140, 20);
 }
 
-export function DocumentStudio({
+/** One studio per document: a new `documentKey` starts from a fresh studio, never from the last one's state. */
+export function DocumentStudio(props: DocumentStudioProps) {
+  return <DocumentStudioView key={props.documentKey} {...props} />;
+}
+
+function DocumentStudioView({
   title,
   subtitle,
   backHref,
@@ -56,22 +62,7 @@ export function DocumentStudio({
   const editedIds = useMemo(() => new Set(Object.keys(state.edits.overrides)), [state.edits.overrides]);
   const orderedIds = useMemo(() => (view ? fieldOrder(view.fields) : []), [view]);
 
-  useEffect(() => {
-    if (activeId !== null) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      const key = e.key.toLowerCase();
-      if (key === 'z') {
-        e.preventDefault();
-        dispatch({ type: e.shiftKey ? 'redo' : 'undo' });
-      } else if (key === 'y') {
-        e.preventDefault();
-        dispatch({ type: 'redo' });
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeId, dispatch]);
+  useUndoShortcuts(activeId === null, dispatch);
 
   const selectField = useCallback((id: string, anchor?: DOMRect) => {
     setActiveAnchor(anchor ?? anchorForField(id));
@@ -238,6 +229,21 @@ export function DocumentStudio({
         <div ref={stageScrollRef} className="relative h-full min-w-0 flex-1 overflow-auto bg-[#EAE8E1]">
           {status === 'updating' && (
             <div className="sticky top-0 z-10 h-0.5 w-full bg-[#1E3A5F] animate-pulse" aria-hidden="true" />
+          )}
+          {status === 'error' && (
+            <div
+              role="alert"
+              className="flex items-center justify-center gap-3 bg-red-50 px-4 py-2 text-xs font-medium text-red-700"
+            >
+              <span>تعذر تحديث الصفحات.</span>
+              <button
+                type="button"
+                onClick={retry}
+                className="rounded-md border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-700 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+              >
+                إعادة المحاولة
+              </button>
+            </div>
           )}
           {actionError && (
             <p className="bg-red-50 px-4 py-2 text-center text-xs font-medium text-red-700">{actionError}</p>

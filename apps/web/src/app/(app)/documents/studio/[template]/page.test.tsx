@@ -27,9 +27,16 @@ vi.mock('@/services/typst-studio.service', () => ({
   },
 }));
 
+interface StudioPropsSeen {
+  documentKey: string;
+  renderView: (edits: DocumentEdits) => Promise<RenderedDocumentView>;
+}
+const studioRenders: StudioPropsSeen[] = [];
+
 /** Stands in for the studio: renders the document once, as the real one does on mount. */
 vi.mock('@/components/document-studio/DocumentStudio', () => ({
-  DocumentStudio: ({ renderView }: { renderView: (edits: DocumentEdits) => Promise<RenderedDocumentView> }) => {
+  DocumentStudio: ({ documentKey, renderView }: StudioPropsSeen) => {
+    studioRenders.push({ documentKey, renderView });
     useEffect(() => {
       void renderView({ overrides: {}, hidden: [] });
     }, [renderView]);
@@ -77,6 +84,29 @@ describe('generic Typst studio page', () => {
     const [req] = vi.mocked(typstStudioService.render).mock.calls[0]!;
     expect(req.template).toBe('program-week');
     expect(req.data).toMatchObject({ ...WEEK, periodTimes: PERIOD_TIMES });
+  });
+
+  it('never hands the studio the previous document under the next document key', async () => {
+    routeTemplate = 'program-week';
+    routeSearch = new URLSearchParams({ source: '/program/week/3', title: 'الأسبوع 3' });
+    const { rerender } = render(<GenericTypstStudioPage />);
+    await waitFor(() => expect(typstStudioService.render).toHaveBeenCalled());
+
+    let resolveWeek4: (week: WeekView) => void = () => {};
+    vi.mocked(typstStudioService.fetchSource).mockImplementation(
+      () => new Promise<WeekView>((resolve) => (resolveWeek4 = resolve)),
+    );
+    studioRenders.length = 0;
+    vi.mocked(typstStudioService.render).mockClear();
+    routeSearch = new URLSearchParams({ source: '/program/week/4', title: 'الأسبوع 4' });
+    rerender(<GenericTypstStudioPage />);
+    resolveWeek4({ ...WEEK, week: 4 });
+
+    await waitFor(() => expect(studioRenders.some((r) => r.documentKey.includes('/program/week/4'))).toBe(true));
+    for (const seen of studioRenders) await seen.renderView({ overrides: {}, hidden: [] });
+    for (const [req] of vi.mocked(typstStudioService.render).mock.calls) {
+      expect(req.data).toMatchObject({ week: 4 });
+    }
   });
 
   it('adds no period times to other templates', async () => {

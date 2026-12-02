@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ErrorCode, type DocumentEdits, type RenderedDocumentView } from '@oriachad/shared';
-import { ApiClientError } from '@/lib/api';
+import type { DocumentEdits, RenderedDocumentView } from '@oriachad/shared';
 
 export type RenderStatus = 'loading' | 'ready' | 'updating' | 'error';
 
@@ -21,8 +20,6 @@ export function useRenderedDocument(
   const viewRef = useRef<RenderedDocumentView | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const hasLoadedRef = useRef(false);
-  const renderFnRef = useRef(renderFn);
-  renderFnRef.current = renderFn;
 
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
@@ -44,8 +41,7 @@ export function useRenderedDocument(
       abortRef.current = controller;
       setStatus(viewRef.current ? 'updating' : 'loading');
 
-      void renderFnRef
-        .current(edits, controller.signal)
+      void renderFn(edits, controller.signal)
         .then((next) => {
           if (controller.signal.aborted) return;
           hasLoadedRef.current = true;
@@ -56,7 +52,8 @@ export function useRenderedDocument(
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
           if (err instanceof DOMException && err.name === 'AbortError') return;
-          if (err instanceof ApiClientError && err.code === ErrorCode.CONFLICT) return;
+          // Any other failure, CONFLICT (superseded on the server) included, left these edits
+          // unrendered: say so, and let the user retry.
           setStatus('error');
         });
     }, delay);
@@ -65,7 +62,8 @@ export function useRenderedDocument(
       clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [documentKey, edits, attempt]);
+    // renderFn changes when the document's data does: the pages must follow it.
+  }, [documentKey, edits, attempt, renderFn]);
 
   return { view, status, retry };
 }

@@ -1,7 +1,15 @@
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { analysisCompletions, analysisRules, diagnoses, students, termAnalysisSnapshots } from '../src/db/schema/index';
+import {
+  analysisCompletions,
+  analysisRules,
+  diagnoses,
+  interviews,
+  students,
+  termAnalysisSnapshots,
+} from '../src/db/schema/index';
+import { DiagnosesService } from '../src/casework/diagnoses.service';
 import { seedCurriculum } from '../src/db/seeds/curriculum';
 import { createTestApp, type TestApp } from './support/app';
 import { seedGoldenStudents } from './support/golden';
@@ -223,10 +231,39 @@ describe('term analysis (live)', () => {
       const agent = await adviser();
       await importT1(agent);
       await post(agent, 'save', { term: 'T1' });
-      const ok = await post(agent, 'interviews', { term: 'T1', ruleId, studentId: await studentId('أحمد بن زهرة') });
+      const ok = await post(agent, 'interviews', {
+        term: 'T1',
+        ruleId,
+        studentId: await studentId('أحمد بن زهرة'),
+        clientSubmissionId: '11111111-1111-4111-8111-111111111111',
+      });
       expect(ok.status).toBe(201);
-      const refused = await post(agent, 'interviews', { term: 'T1', ruleId, studentId: await studentId('سمير بلخير') });
+      const refused = await post(agent, 'interviews', {
+        term: 'T1',
+        ruleId,
+        studentId: await studentId('سمير بلخير'),
+        clientSubmissionId: '22222222-2222-4222-8222-222222222222',
+      });
       expect(refused.status).toBe(404);
+    });
+
+    it('a retried interview request returns the first interview, it does not plan a second one', async () => {
+      const ruleId = await studentRule();
+      const agent = await adviser();
+      await importT1(agent);
+      await post(agent, 'save', { term: 'T1' });
+      const body = {
+        term: 'T1',
+        ruleId,
+        studentId: await studentId('أحمد بن زهرة'),
+        clientSubmissionId: '33333333-3333-4333-8333-333333333333',
+      };
+      const first = await post(agent, 'interviews', body);
+      const retry = await post(agent, 'interviews', body);
+      expect(first.status).toBe(201);
+      expect(retry.status).toBe(200);
+      expect(retry.body.id).toBe(first.body.id);
+      expect(await t.db.select().from(interviews)).toHaveLength(1);
     });
 
     it('without a saved copy, or for another adviser, the action is 404', async () => {
@@ -238,5 +275,18 @@ describe('term analysis (live)', () => {
       const b = await adviser(false);
       expect((await post(b, 'groups', { term: 'T1', ruleId })).status).toBe(404);
     });
+  });
+  it('diagnosis snapshots in one batch are the same as one by one', async () => {
+    const rows = await t.db
+      .insert(diagnoses)
+      .values([
+        { categoryAr: 'دراسي', titleAr: 'أ' },
+        { categoryAr: 'نفسي', titleAr: 'ب' },
+      ])
+      .returning();
+    const service = t.app.get(DiagnosesService);
+    const batch = await service.snapshotsByIds(rows.map((r) => r.id));
+    for (const r of rows) expect(batch.get(r.id)).toEqual(await service.snapshot(r.id));
+    expect((await service.snapshotsByIds([])).size).toBe(0);
   });
 });

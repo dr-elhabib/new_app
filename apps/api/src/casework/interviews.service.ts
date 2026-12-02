@@ -289,6 +289,33 @@ export class InterviewsService {
   }
 
   /**
+   * create() keyed by `clientSubmissionId`: a repeat returns the first interview
+   * (`created: false`); the unique index on (adviser, clientSubmissionId) settles races.
+   */
+  async createOnce(
+    scope: OwnerScope,
+    input: InterviewCreateInput & { clientSubmissionId: string },
+  ): Promise<{ view: InterviewView; created: boolean }> {
+    const previous = await this.interviewsRepo.findIdByClientSubmissionId(
+      this.interviewsRepo.executor,
+      scope,
+      input.clientSubmissionId,
+    );
+    if (previous) return { view: await this.getById(scope, previous), created: false };
+    try {
+      return { view: await this.create(scope, input), created: true };
+    } catch (err) {
+      const again = await this.interviewsRepo.findIdByClientSubmissionId(
+        this.interviewsRepo.executor,
+        scope,
+        input.clientSubmissionId,
+      );
+      if (again) return { view: await this.getById(scope, again), created: false };
+      throw err;
+    }
+  }
+
+  /**
    * Idempotent offline submit (2.23): a repeat of `clientSubmissionId` returns the
    * first interview unchanged (`created: false`); the unique index on
    * (adviser, clientSubmissionId) settles concurrent repeats.

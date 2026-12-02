@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   type GroupView,
   type InterviewView,
@@ -55,12 +56,15 @@ export class TermAnalysisController {
     return this.actions.acceptGroup(scope, body.term, body.ruleId);
   }
 
+  /** 201 when new, 200 with the first interview on a repeat of `clientSubmissionId`. */
   @Post('interviews')
-  @HttpCode(HttpStatus.CREATED)
-  planInterview(
+  async planInterview(
     @Scope() scope: OwnerScope,
     @Body(new ZodValidationPipe(termAnalysisInterviewSchema)) body: TermAnalysisInterviewInput,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<InterviewView> {
-    return this.actions.planInterview(scope, body.term, body.ruleId, body.studentId);
+    const { view, created } = await this.actions.planInterview(scope, body);
+    res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
+    return view;
   }
 }

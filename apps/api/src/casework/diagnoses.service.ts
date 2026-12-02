@@ -69,7 +69,27 @@ export class DiagnosesService {
     if (!row) throw new AppError(ErrorCode.NOT_FOUND);
 
     const resources = await this.resourcesService.getResourcesForDiagnosis(diagnosisId);
+    return this.toSnapshot(row, resources);
+  }
 
+  /**
+   * One snapshot per diagnosis, in two queries whatever the count (analyses resolve every
+   * rule's diagnosis at once). Archived or unknown ids are left out of the map.
+   */
+  async snapshotsByIds(diagnosisIds: number[]): Promise<Map<number, DiagnosisSnapshot>> {
+    const rows = await this.diagnosesRepo.findDiagnosesByIds(this.diagnosesRepo.executor, [
+      ...new Set(diagnosisIds),
+    ]);
+    if (rows.length === 0) return new Map();
+    const resources = await this.resourcesService.getResourcesForDiagnoses(rows.map((r) => r.id));
+    const none = { supportStudents: [], supportCounselors: [], requiredProcedures: [], directionSheds: [] };
+    return new Map(rows.map((row) => [row.id, this.toSnapshot(row, resources.get(row.id) ?? none)]));
+  }
+
+  private toSnapshot(
+    row: NonNullable<Awaited<ReturnType<DiagnosesRepository['findDiagnosisById']>>>,
+    resources: Awaited<ReturnType<DiagnosisResourcesService['getResourcesForDiagnosis']>>,
+  ): DiagnosisSnapshot {
     return {
       id: row.id,
       version: row.version,

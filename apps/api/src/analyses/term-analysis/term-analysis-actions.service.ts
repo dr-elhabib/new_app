@@ -56,13 +56,22 @@ export class TermAnalysisActionsService {
     return this.groups.get(scope, groupId);
   }
 
-  async planInterview(scope: OwnerScope, term: TermKey, ruleId: number, studentId: number): Promise<InterviewView> {
+  async planInterview(
+    scope: OwnerScope,
+    input: { term: TermKey; ruleId: number; studentId: number; clientSubmissionId: string },
+  ): Promise<{ view: InterviewView; created: boolean }> {
+    const { term, ruleId, studentId } = input;
     const { result, resolved } = await this.saved(scope, term);
     const matched = result.findings.some(
       (f) => f.ruleId === ruleId && f.target.kind === 'STUDENT' && f.target.id === studentId,
     );
     const rule = resolved.find((r) => r.id === ruleId);
     if (!matched || !rule) throw new AppError(ErrorCode.NOT_FOUND);
-    return this.interviews.create(scope, { kind: 'INDIVIDUAL', studentId, diagnosisId: rule.diagnosis.id });
+    return this.interviews.createOnce(scope, {
+      kind: 'INDIVIDUAL',
+      studentId,
+      diagnosisId: rule.diagnosis.id,
+      clientSubmissionId: input.clientSubmissionId,
+    });
   }
 }

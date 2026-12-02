@@ -140,18 +140,24 @@ export class TermAnalysisService {
     return { input, marks };
   }
 
+  /** Every rule with a copy of its diagnosis; a rule whose diagnosis was archived is left out. */
   private async resolveRules(rows: RuleRow[]): Promise<ResolvedRule[]> {
-    const snapshots = new Map<number, ResolvedRule['diagnosis']>();
-    for (const id of new Set(rows.map((r) => r.diagnosisId))) snapshots.set(id, await this.diagnoses.snapshot(id));
-    return rows.map((r) => ({
-      id: r.id,
-      target: r.target as RuleTarget,
-      combine: r.combine,
-      conditions: r.conditions,
-      proposeGroup: r.proposeGroup,
-      diagnosis: snapshots.get(r.diagnosisId)!,
-      levelCodes: r.levelCodes,
-    }));
+    const snapshots = await this.diagnoses.snapshotsByIds(rows.map((r) => r.diagnosisId));
+    return rows.flatMap((r) => {
+      const diagnosis = snapshots.get(r.diagnosisId);
+      if (!diagnosis) return [];
+      return [
+        {
+          id: r.id,
+          target: r.target as RuleTarget,
+          combine: r.combine,
+          conditions: r.conditions,
+          proposeGroup: r.proposeGroup,
+          diagnosis,
+          levelCodes: r.levelCodes,
+        },
+      ];
+    });
   }
 
   private counts(

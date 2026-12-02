@@ -9,8 +9,10 @@ export const termKeySchema = z.enum(['T1', 'T2', 'T3', 'ANNUAL']);
 export const termAnalysisQuerySchema = z.object({ term: termKeySchema.default('T1') });
 export const termAnalysisSaveSchema = z.object({ term: termKeySchema });
 export const termAnalysisGroupSchema = z.object({ term: termKeySchema, ruleId: z.number().int().positive() });
+/** `clientSubmissionId` makes a retried request return the first interview instead of planning a second. */
 export const termAnalysisInterviewSchema = termAnalysisGroupSchema.extend({
   studentId: z.number().int().positive(),
+  clientSubmissionId: z.string().uuid(),
 });
 
 export type TermAnalysisQuery = z.infer<typeof termAnalysisQuerySchema>;

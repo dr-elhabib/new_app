@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { plainText, type RichText } from '@oriachad/shared';
+import { plainText, type FieldStyle, type RichText } from '@oriachad/shared';
 import { documentDraftKey } from '@/lib/document-drafts';
 import { downloadBlob, printPdf } from '@/lib/print-pdf';
 import { FloatingFormatBar, type ActiveFormatState } from './FloatingFormatBar';
@@ -13,6 +13,18 @@ export type { DocumentSectionDef, DocumentStudioProps, DocumentTableDef } from '
 import { useRenderedDocument } from './useRenderedDocument';
 import { hasAnyEdits, useDocumentEdits } from './useDocumentEdits';
 import { useUndoShortcuts } from './useUndoShortcuts';
+
+function formatStylePreview(style: FieldStyle | undefined): string {
+  if (!style) return 'تنسيق مخصص';
+  const parts: string[] = [];
+  if (style.align === 'right') parts.push('محاذاة: يمين');
+  else if (style.align === 'center') parts.push('محاذاة: وسط');
+  else if (style.align === 'left') parts.push('محاذاة: يسار');
+  if (style.fontSizeDelta && style.fontSizeDelta !== 0) {
+    parts.push(`حجم الخط: ${style.fontSizeDelta > 0 ? `+${style.fontSizeDelta}` : style.fontSizeDelta}`);
+  }
+  return parts.join(' • ') || 'تنسيق مخصص';
+}
 
 function anchorForField(id: string): DOMRect {
   const el = document.querySelector(`[data-field-id="${CSS.escape(id)}"]`);
@@ -218,10 +230,17 @@ function DocumentStudioView({
   if (!view) return null;
 
   const activeField = activeId ? view.fields.find((f) => f.id === activeId) ?? null : null;
-  const changes = Object.entries(state.edits.overrides).map(([id, val]) => {
+  const fieldStyles = state.edits.fieldStyles ?? {};
+  const changedIds = Array.from(
+    new Set([...Object.keys(state.edits.overrides), ...Object.keys(fieldStyles)]),
+  );
+  const changes = changedIds.map((id) => {
     const def = view.defaults[id];
     const label = (def ? plainText(def).trim() : '') || id;
-    const preview = plainText(val).trim() || '—';
+    const overrideVal = state.edits.overrides[id];
+    const preview = overrideVal
+      ? plainText(overrideVal).trim() || '—'
+      : formatStylePreview(fieldStyles[id]);
     return { id, label, preview };
   });
 
@@ -356,7 +375,7 @@ function DocumentStudioView({
           label={(view.defaults[activeField.id] ? plainText(view.defaults[activeField.id]!).trim() : '') || activeField.id}
           capability={activeField.rich}
           anchor={activeAnchor}
-          isOverridden={editedIds.has(activeField.id)}
+          isOverridden={editedIds.has(activeField.id) || Boolean(fieldStyles[activeField.id])}
           activeFormats={activeFormats}
           fieldStyle={state.edits.fieldStyles?.[activeField.id]}
           onFormat={(cmd) => formatFnRef.current?.(cmd)}

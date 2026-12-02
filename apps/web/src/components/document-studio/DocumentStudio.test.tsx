@@ -130,4 +130,31 @@ describe('DocumentStudio', () => {
     fireEvent(stage, new Event('scrollend'));
     await waitFor(() => expect(screen.getByRole('toolbar', { name: 'شريط تنسيق الحقل' })).toHaveStyle({ top: '246px' }));
   });
+
+  it('lists style-only changes in the changes tab and allows restoring them from the format bar', async () => {
+    const renderView = vi.fn<RenderFn>().mockResolvedValue(VIEW);
+    render(<DocumentStudio {...baseProps(renderView)} />);
+    await screen.findByRole('img', { name: 'الصفحة 1' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'تعديل' }));
+    fireEvent.click(screen.getByRole('button', { name: 'العنوان' }));
+
+    const toolbar = await screen.findByRole('toolbar', { name: 'شريط تنسيق الحقل' });
+    expect(toolbar.querySelector('button')?.textContent).not.toBe('الأصل');
+    expect(screen.queryByRole('button', { name: 'الأصل' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'توسيط' }));
+
+    // Restore button appears on the format bar for a style-only change
+    const restoreBtn = await screen.findByRole('button', { name: 'الأصل' });
+
+    // Changes tab lists the style-only change
+    fireEvent.click(screen.getByRole('tab', { name: /التعديلات/ }));
+    expect(screen.getByRole('button', { name: /العنوان/ })).toBeInTheDocument();
+
+    // Clicking Restore from the bar clears the style-only change
+    fireEvent.click(restoreBtn);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'الأصل' })).not.toBeInTheDocument());
+    expect(screen.getByRole('tab', { name: /التعديلات/ })).toHaveTextContent('0');
+  });
 });

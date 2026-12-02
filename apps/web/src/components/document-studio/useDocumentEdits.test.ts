@@ -35,6 +35,23 @@ describe('editsReducer', () => {
     s = editsReducer(s, { type: 'restoreAll' });
     expect(s.edits).toEqual({ overrides: {}, hidden: [] });
   });
+
+  it('ignores no-op setFieldStyle when clicking the same alignment again', () => {
+    const s1 = editsReducer(INITIAL_EDITS_STATE, {
+      type: 'setFieldStyle',
+      id: 'title.main',
+      style: { align: 'center' },
+    });
+    expect(s1.past).toHaveLength(1);
+
+    const s2 = editsReducer(s1, {
+      type: 'setFieldStyle',
+      id: 'title.main',
+      style: { align: 'center' },
+    });
+    expect(s2).toBe(s1);
+    expect(s2.past).toHaveLength(1);
+  });
 });
 
 describe('useDocumentEdits', () => {

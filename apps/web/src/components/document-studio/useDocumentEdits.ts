@@ -163,9 +163,25 @@ export function editsReducer(s: EditsState, a: EditsAction): EditsState {
     }
     case 'setFieldStyle': {
       const prev = s.edits.fieldStyles ?? {};
-      const merged = { ...prev[a.id], ...a.style };
-      const next = { ...prev, [a.id]: merged };
-      return pushHistory(s, { ...s.edits, fieldStyles: next });
+      const cur = prev[a.id];
+      const merged = { ...cur, ...a.style };
+      if (
+        (cur?.align ?? undefined) === (merged.align ?? undefined) &&
+        (cur?.fontSizeDelta ?? 0) === (merged.fontSizeDelta ?? 0)
+      ) {
+        return s;
+      }
+      if (merged.fontSizeDelta === 0) delete merged.fontSizeDelta;
+      const next = { ...prev };
+      if (!merged.align && !merged.fontSizeDelta) {
+        delete next[a.id];
+      } else {
+        next[a.id] = merged;
+      }
+      return pushHistory(s, {
+        ...s.edits,
+        ...(Object.keys(next).length > 0 ? { fieldStyles: next } : { fieldStyles: undefined }),
+      });
     }
     case 'setLayout': {
       const current = s.edits.layout ?? DEFAULT_DOCUMENT_LAYOUT;

@@ -41,6 +41,8 @@ export * from './domain/findings';
 export * from './domain/term-analysis/types';
 export * from './domain/term-analysis/stats';
 export { calculateTermAnalysis } from './domain/term-analysis/calculate';
+export * from './domain/term-analysis/readiness';
+export * from './schemas/term-analysis';
 export * from './domain/past-schooling/calculate';
 export * from './domain/past-schooling/readiness';
 export * from './domain/analysis-cards/casework-summary-part';

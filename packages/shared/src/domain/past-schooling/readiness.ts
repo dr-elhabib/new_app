@@ -58,6 +58,6 @@ export function pastSchoolingReadiness(c: PastSchoolingCounts): ReadinessItem[] 
   ];
 }
 
-export function readinessBlocks(items: ReadinessItem[]): boolean {
+export function readinessBlocks(items: ReadonlyArray<{ level: ReadinessItem['level'] }>): boolean {
   return items.some((i) => i.level === 'BLOCKING');
 }

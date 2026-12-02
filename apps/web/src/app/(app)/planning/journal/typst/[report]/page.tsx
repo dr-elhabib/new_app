@@ -9,6 +9,7 @@ import {
   type DocumentTableDef,
 } from '@/components/document-studio/DocumentStudio';
 import { formatReportPeriodAr, OFFICIAL_REPORT_TITLES } from '@/lib/report-period';
+import { useSession } from '@/lib/session';
 import { typstReportService } from '@/services/typst-report.service';
 
 const OFFICIAL_SECTIONS: readonly DocumentSectionDef[] = [
@@ -33,6 +34,7 @@ const OFFICIAL_TABLES: readonly DocumentTableDef[] = [
 const NARRATIVE_SECTIONS = ['information', 'guidance', 'care', 'evaluation', 'free-text'] as const;
 
 function OfficialDocumentStudio({ kind, period }: { kind: OfficialReportKind; period?: string }) {
+  const { session } = useSession();
   const renderView = useCallback(
     (edits: DocumentEdits, signal?: AbortSignal) =>
       typstReportService.render(kind, { ...(period ? { period } : {}), edits }, signal),
@@ -54,6 +56,7 @@ function OfficialDocumentStudio({ kind, period }: { kind: OfficialReportKind; pe
       backHref="/planning/journal"
       backLabel="العودة للتقارير"
       documentKey={`${kind}:${period ?? ''}`}
+      userId={session?.user.id ?? null}
       sections={OFFICIAL_SECTIONS}
       editableTables={OFFICIAL_TABLES}
       narrativeSections={NARRATIVE_SECTIONS}

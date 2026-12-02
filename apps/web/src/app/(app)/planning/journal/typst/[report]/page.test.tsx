@@ -1,4 +1,10 @@
-import type { RenderedDocumentView } from '@oriachad/shared';
+import {
+  AccountStatus,
+  SchoolType,
+  UserRole,
+  type RenderedDocumentView,
+  type SessionInfo,
+} from '@oriachad/shared';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { typstReportService } from '@/services/typst-report.service';
@@ -7,6 +13,25 @@ import TypstReportPage from './page';
 vi.mock('next/navigation', () => ({
   useParams: () => ({ report: 'monthly' }),
   useSearchParams: () => new URLSearchParams('period=2026-11'),
+}));
+
+const SESSION: SessionInfo = {
+  user: {
+    id: 7,
+    fullName: 'أمين المستشار',
+    email: 'adviser@example.test',
+    phone: '0550000000',
+    role: UserRole.ADVISER,
+    status: AccountStatus.ACTIVE,
+    schoolType: SchoolType.MIDDLE,
+    establishmentId: 3,
+  },
+  currentYearId: 1,
+  subscription: null,
+};
+
+vi.mock('@/lib/session', () => ({
+  useSession: () => ({ session: SESSION, reload: vi.fn() }),
 }));
 
 vi.mock('@/services/typst-report.service', () => ({

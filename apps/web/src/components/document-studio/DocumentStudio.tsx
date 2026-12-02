@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { plainText, type RichText } from '@oriachad/shared';
+import { documentDraftKey } from '@/lib/document-drafts';
 import { downloadBlob, printPdf } from '@/lib/print-pdf';
 import { FloatingFormatBar, type ActiveFormatState } from './FloatingFormatBar';
 import { PageCanvas } from './PageCanvas';
@@ -29,6 +30,7 @@ function DocumentStudioView({
   backHref,
   backLabel,
   documentKey,
+  userId,
   sections,
   editableTables,
   narrativeSections,
@@ -36,7 +38,7 @@ function DocumentStudioView({
   renderView,
   exportPdf,
 }: DocumentStudioProps) {
-  const { state, dispatch } = useDocumentEdits(documentKey);
+  const { state, dispatch } = useDocumentEdits(userId === null ? null : documentDraftKey(userId, documentKey));
   const [mode, setMode] = useState<StudioMode>('view');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeAnchor, setActiveAnchor] = useState<DOMRect | null>(null);

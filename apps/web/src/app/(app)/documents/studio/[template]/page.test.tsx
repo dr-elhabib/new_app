@@ -1,5 +1,9 @@
 import {
+  AccountStatus,
   PERIOD_TIMES,
+  SchoolType,
+  UserRole,
+  type SessionInfo,
   type DocumentEdits,
   type GeneralStatisticsView,
   type RenderedDocumentView,
@@ -17,6 +21,25 @@ let routeSearch = new URLSearchParams();
 vi.mock('next/navigation', () => ({
   useParams: () => ({ template: routeTemplate }),
   useSearchParams: () => routeSearch,
+}));
+
+const SESSION: SessionInfo = {
+  user: {
+    id: 7,
+    fullName: 'أمين المستشار',
+    email: 'adviser@example.test',
+    phone: '0550000000',
+    role: UserRole.ADVISER,
+    status: AccountStatus.ACTIVE,
+    schoolType: SchoolType.MIDDLE,
+    establishmentId: 3,
+  },
+  currentYearId: 1,
+  subscription: null,
+};
+
+vi.mock('@/lib/session', () => ({
+  useSession: () => ({ session: SESSION, reload: vi.fn() }),
 }));
 
 vi.mock('@/services/typst-studio.service', () => ({

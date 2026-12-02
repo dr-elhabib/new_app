@@ -3,6 +3,7 @@
 import type { SessionInfo } from '@oriachad/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
+import { clearDocumentDrafts } from './document-drafts';
 import { OfflineCasework } from './offline-casework';
 
 const YEAR_KEY = 'oa_year';
@@ -71,6 +72,7 @@ export async function logout(): Promise<void> {
     }
     await apiFetch('/auth/logout', { method: 'POST' });
   } finally {
+    clearDocumentDrafts();
     setSelectedYearId(null);
     window.location.assign('/login');
   }

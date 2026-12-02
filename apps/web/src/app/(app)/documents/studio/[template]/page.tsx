@@ -7,6 +7,7 @@ import {
   DocumentStudio,
   type DocumentSectionDef,
 } from '@/components/document-studio/DocumentStudio';
+import { useSession } from '@/lib/session';
 import { isAllowedStudioSource, safeBackHref } from '@/lib/studio-url';
 import { typstStudioService } from '@/services/typst-studio.service';
 
@@ -51,6 +52,7 @@ function GenericDocumentStudio({
   detailHeader: string | null;
   backHref: string;
 }) {
+  const { session } = useSession();
   const [data, setData] = useState<unknown>(undefined);
   const [sections, setSections] = useState<readonly DocumentSectionDef[]>(DEFAULT_SECTIONS);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +105,7 @@ function GenericDocumentStudio({
       backHref={backHref}
       backLabel="العودة"
       documentKey={documentKey}
+      userId={session?.user.id ?? null}
       sections={sections}
       pdfFilename={`${template}.pdf`}
       renderView={renderView}

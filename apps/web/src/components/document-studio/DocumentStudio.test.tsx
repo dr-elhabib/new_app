@@ -17,6 +17,7 @@ const baseProps = (renderView: RenderFn): DocumentStudioProps => ({
   title: 'مستند',
   backHref: '/documents',
   documentKey: 'doc',
+  userId: 7,
   sections: [{ id: 'body', label: 'المحتوى' }],
   renderView,
   exportPdf: vi.fn<(edits: DocumentEdits) => Promise<Blob>>(),

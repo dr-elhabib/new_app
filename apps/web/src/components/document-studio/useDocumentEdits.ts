@@ -37,7 +37,6 @@ export type EditsAction =
 
 const EMPTY_EDITS: DocumentEdits = { overrides: {}, hidden: [] };
 const MAX_HISTORY = 50;
-const STORAGE_PREFIX = 'orichad:doc-draft:';
 
 export const INITIAL_EDITS_STATE: EditsState = {
   edits: EMPTY_EDITS,
@@ -58,25 +57,26 @@ export function hasAnyEdits(edits: DocumentEdits): boolean {
   );
 }
 
-function loadStoredEdits(key: string): DocumentEdits {
-  if (typeof window === 'undefined') return EMPTY_EDITS;
+/** The stored draft under `key`, or null when there is none (or it no longer parses). */
+function loadStoredEdits(key: string | null): DocumentEdits | null {
+  if (key === null || typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${key}`);
-    if (!raw) return EMPTY_EDITS;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
     const parsed = documentEditsSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : EMPTY_EDITS;
+    return parsed.success ? parsed.data : null;
   } catch {
-    return EMPTY_EDITS;
+    return null;
   }
 }
 
-function saveStoredEdits(key: string, edits: DocumentEdits): void {
-  if (typeof window === 'undefined') return;
+function saveStoredEdits(key: string | null, edits: DocumentEdits): void {
+  if (key === null || typeof window === 'undefined') return;
   try {
     if (!hasAnyEdits(edits)) {
-      window.localStorage.removeItem(`${STORAGE_PREFIX}${key}`);
+      window.localStorage.removeItem(key);
     } else {
-      window.localStorage.setItem(`${STORAGE_PREFIX}${key}`, JSON.stringify(edits));
+      window.localStorage.setItem(key, JSON.stringify(edits));
     }
   } catch {
     // ignore storage quota errors
@@ -257,27 +257,36 @@ export function editsReducer(s: EditsState, a: EditsAction): EditsState {
   }
 }
 
-export function useDocumentEdits(resetKey: string): {
+/**
+ * The edits of one document and their undo history. `storageKey` (see `documentDraftKey`)
+ * names where the draft is kept; while it is null (the user is not known yet) edits stay in
+ * memory, and once it is known they are kept there unless a stored draft takes their place.
+ * A change from one key to another is a different document: its own draft, or nothing.
+ */
+export function useDocumentEdits(storageKey: string | null): {
   state: EditsState;
   dispatch: Dispatch<EditsAction>;
 } {
-  const [state, dispatch] = useReducer(editsReducer, resetKey, (key) => ({
-    edits: loadStoredEdits(key),
+  const [state, dispatch] = useReducer(editsReducer, storageKey, (key) => ({
+    edits: loadStoredEdits(key) ?? EMPTY_EDITS,
     past: [],
     future: [],
   }));
-  const prevKey = useRef(resetKey);
+  const prevKey = useRef(storageKey);
 
   useEffect(() => {
-    if (prevKey.current !== resetKey) {
-      prevKey.current = resetKey;
-      dispatch({ type: 'hydrate', edits: loadStoredEdits(resetKey) });
+    if (prevKey.current !== storageKey) {
+      const wasUnknown = prevKey.current === null;
+      prevKey.current = storageKey;
+      const stored = loadStoredEdits(storageKey);
+      if (stored || !wasUnknown) {
+        // The edits on screen belong to the previous key: replace them, save on the next run.
+        dispatch({ type: 'hydrate', edits: stored ?? EMPTY_EDITS });
+        return;
+      }
     }
-  }, [resetKey]);
-
-  useEffect(() => {
-    saveStoredEdits(resetKey, state.edits);
-  }, [resetKey, state.edits]);
+    saveStoredEdits(storageKey, state.edits);
+  }, [storageKey, state.edits]);
 
   return { state, dispatch };
 }

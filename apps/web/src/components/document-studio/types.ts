@@ -18,6 +18,8 @@ export interface DocumentStudioProps {
   backHref: string;
   backLabel?: string;
   documentKey: string;
+  /** The signed-in user, whose draft of this document is kept; null until known (not kept). */
+  userId: number | null;
   sections: readonly DocumentSectionDef[];
   editableTables?: readonly DocumentTableDef[];
   narrativeSections?: readonly string[];

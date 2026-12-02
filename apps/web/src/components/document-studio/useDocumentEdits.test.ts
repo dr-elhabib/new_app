@@ -1,6 +1,7 @@
 import type { RichText } from '@oriachad/shared';
 import { renderHook, act } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { documentDraftKey } from '@/lib/document-drafts';
 import { editsReducer, INITIAL_EDITS_STATE, useDocumentEdits } from './useDocumentEdits';
 
 const plain = (text: string): RichText => [{ kind: 'p', runs: [{ text }] }];
@@ -49,5 +50,43 @@ describe('useDocumentEdits', () => {
 
     rerender({ key: 'monthly:2026-12' });
     expect(result.current.state).toEqual(INITIAL_EDITS_STATE);
+  });
+
+  describe('drafts', () => {
+    afterEach(() => {
+      window.localStorage.clear();
+    });
+
+    it("saves a draft under its user's key and never shows it to another user", () => {
+      const { result, unmount } = renderHook(() => useDocumentEdits(documentDraftKey(7, 'doc')));
+      act(() => {
+        result.current.dispatch({ type: 'apply', id: 'title.main', value: plain('مسودة') });
+      });
+      unmount();
+
+      expect(window.localStorage.getItem(documentDraftKey(7, 'doc'))).not.toBeNull();
+      expect(Object.keys(window.localStorage).some((k) => k.startsWith('orichad:'))).toBe(false);
+
+      const other = renderHook(() => useDocumentEdits(documentDraftKey(8, 'doc')));
+      expect(other.result.current.state.edits.overrides).toEqual({});
+
+      const same = renderHook(() => useDocumentEdits(documentDraftKey(7, 'doc')));
+      expect(same.result.current.state.edits.overrides['title.main']).toEqual(plain('مسودة'));
+    });
+
+    it('keeps edits in memory only until the user is known, then keeps them under that user', () => {
+      const { result, rerender } = renderHook(({ key }) => useDocumentEdits(key), {
+        initialProps: { key: null as string | null },
+      });
+      act(() => {
+        result.current.dispatch({ type: 'apply', id: 'title.main', value: plain('قبل الجلسة') });
+      });
+      expect(window.localStorage.length).toBe(0);
+
+      rerender({ key: documentDraftKey(7, 'doc') });
+
+      expect(result.current.state.edits.overrides['title.main']).toEqual(plain('قبل الجلسة'));
+      expect(window.localStorage.getItem(documentDraftKey(7, 'doc'))).not.toBeNull();
+    });
   });
 });

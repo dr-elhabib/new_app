@@ -13,10 +13,13 @@ import { PastSchoolingService } from './past-schooling/past-schooling.service';
 import { RulesController } from './rules.controller';
 import { RulesRepository } from './rules.repository';
 import { RulesService } from './rules.service';
+import { TermAnalysisController } from './term-analysis/term-analysis.controller';
+import { TermAnalysisRepository } from './term-analysis/term-analysis.repository';
+import { TermAnalysisService } from './term-analysis/term-analysis.service';
 
 @Module({
   imports: [AccessModule, CaseworkModule],
-  controllers: [RulesController, PastSchoolingController, AnalysisCardsController],
+  controllers: [RulesController, PastSchoolingController, AnalysisCardsController, TermAnalysisController],
   providers: [
     AnalysisCompletionsRepository,
     RulesRepository,
@@ -25,6 +28,8 @@ import { RulesService } from './rules.service';
     PastSchoolingService,
     AnalysisCardsRepository,
     AnalysisCardsService,
+    TermAnalysisRepository,
+    TermAnalysisService,
   ],
   exports: [RulesService, AnalysisCompletionsRepository],
 })

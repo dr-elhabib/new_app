@@ -1,0 +1,161 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { StoredTermAverageSource, TermAnalysisInput } from '@oriachad/shared';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { OwnerScope } from '../../access/scope';
+import type { Database, Executor } from '../../db/client';
+import { DB } from '../../db/db.module';
+import {
+  classes,
+  curriculum,
+  enrollments,
+  grades,
+  levels,
+  professorAssignments,
+  professors,
+  streams,
+  students,
+  termAverages,
+  termLocks,
+  users,
+} from '../../db/schema/index';
+
+/** Data the term analysis reads: a few batched, owner-scoped queries per request. */
+@Injectable()
+export class TermAnalysisRepository {
+  constructor(@Inject(DB) private readonly db: Database) {}
+
+  get executor(): Database {
+    return this.db;
+  }
+
+  async findAdviserSchoolType(executor: Executor, adviserId: number) {
+    const [row] = await executor.select({ schoolType: users.schoolType }).from(users).where(eq(users.id, adviserId));
+    return row?.schoolType ?? null;
+  }
+
+  listClasses(executor: Executor, scope: OwnerScope) {
+    return executor
+      .select({ id: classes.id, code: classes.code, levelCode: levels.code, streamCode: streams.code })
+      .from(classes)
+      .innerJoin(levels, eq(levels.id, classes.levelId))
+      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .where(and(eq(classes.adviserId, scope.adviserId), eq(classes.schoolYearId, scope.yearId)))
+      .orderBy(classes.code);
+  }
+
+  /** The national curriculum (not tenant data), keyed `${levelCode}|${streamCode ?? ''}`. */
+  async curriculumByLevelAndStream(executor: Executor): Promise<TermAnalysisInput['curriculum']> {
+    const rows = await executor
+      .select({
+        levelCode: levels.code,
+        streamCode: streams.code,
+        code: curriculum.subjectCode,
+        coefficient: curriculum.coefficient,
+      })
+      .from(curriculum)
+      .innerJoin(levels, eq(levels.id, curriculum.levelId))
+      .leftJoin(streams, eq(streams.id, curriculum.streamId));
+    const out: TermAnalysisInput['curriculum'] = {};
+    for (const r of rows) {
+      const key = `${r.levelCode}|${r.streamCode ?? ''}`;
+      (out[key] ??= []).push({ code: r.code, coefficient: Number(r.coefficient) });
+    }
+    return out;
+  }
+
+  listActiveStudents(executor: Executor, scope: OwnerScope) {
+    return executor
+      .select({
+        id: students.id,
+        nameAr: students.fullName,
+        sex: students.sex,
+        classId: enrollments.classId,
+        repeating: enrollments.repeating,
+      })
+      .from(enrollments)
+      .innerJoin(students, eq(students.id, enrollments.studentId))
+      .where(
+        and(
+          eq(enrollments.schoolYearId, scope.yearId),
+          eq(students.adviserId, scope.adviserId),
+          eq(students.status, 'ACTIVE'),
+        ),
+      );
+  }
+
+  listMarks(executor: Executor, scope: OwnerScope, studentIds: number[]) {
+    if (studentIds.length === 0) return Promise.resolve([]);
+    return executor
+      .select({
+        studentId: grades.studentId,
+        term: grades.term,
+        subjectCode: grades.subjectCode,
+        mark: grades.mark,
+        isAbsent: grades.isAbsent,
+      })
+      .from(grades)
+      .where(
+        and(
+          eq(grades.adviserId, scope.adviserId),
+          eq(grades.schoolYearId, scope.yearId),
+          inArray(grades.studentId, studentIds),
+        ),
+      );
+  }
+
+  async listTermAverages(
+    executor: Executor,
+    scope: OwnerScope,
+    studentIds: number[],
+  ): Promise<Array<{ studentId: number; term: string; value: number; source: StoredTermAverageSource }>> {
+    if (studentIds.length === 0) return [];
+    const rows = await executor
+      .select({
+        studentId: termAverages.studentId,
+        term: termAverages.term,
+        value: termAverages.value,
+        source: termAverages.source,
+      })
+      .from(termAverages)
+      .where(
+        and(
+          eq(termAverages.adviserId, scope.adviserId),
+          eq(termAverages.schoolYearId, scope.yearId),
+          inArray(termAverages.studentId, studentIds),
+        ),
+      );
+    return rows.map((r) => ({ ...r, value: Number(r.value) }));
+  }
+
+  /** This year's assignments: who teaches which subject in which classes. */
+  async listProfessorClasses(executor: Executor, scope: OwnerScope): Promise<TermAnalysisInput['professorClasses']> {
+    const rows = await executor
+      .select({
+        professorId: professors.id,
+        nameAr: professors.fullName,
+        subjectCode: professorAssignments.subjectCode,
+        classId: professorAssignments.classId,
+      })
+      .from(professorAssignments)
+      .innerJoin(professors, eq(professors.id, professorAssignments.professorId))
+      .where(and(eq(professorAssignments.schoolYearId, scope.yearId), eq(professors.adviserId, scope.adviserId)));
+    const byKey = new Map<string, TermAnalysisInput['professorClasses'][number]>();
+    for (const r of rows) {
+      const key = `${r.professorId}:${r.subjectCode}`;
+      const entry = byKey.get(key) ?? { professorId: r.professorId, nameAr: r.nameAr, subjectCode: r.subjectCode, classIds: [] };
+      entry.classIds.push(r.classId);
+      byKey.set(key, entry);
+    }
+    return [...byKey.values()];
+  }
+
+  async isTermLocked(executor: Executor, scope: OwnerScope, term: string): Promise<boolean> {
+    const [row] = await executor
+      .select({ id: termLocks.id })
+      .from(termLocks)
+      .where(
+        and(eq(termLocks.adviserId, scope.adviserId), eq(termLocks.schoolYearId, scope.yearId), eq(termLocks.term, term)),
+      );
+    return Boolean(row);
+  }
+}

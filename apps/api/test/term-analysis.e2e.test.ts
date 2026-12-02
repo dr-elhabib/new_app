@@ -1,0 +1,120 @@
+import type { Agent } from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { analysisRules, diagnoses } from '../src/db/schema/index';
+import { seedCurriculum } from '../src/db/seeds/curriculum';
+import { createTestApp, type TestApp } from './support/app';
+import { seedGoldenStudents } from './support/golden';
+import { makeXlsx } from './support/make-xlsx';
+import { createCurrentYear, createEstablishment, createUser, loginAgent } from './support/users';
+
+/** The live term analysis (TERM_ANALYSIS, task 3.6). */
+describe('term analysis (live)', () => {
+  let t: TestApp;
+  let establishmentId: number;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  beforeEach(async () => {
+    await t.reset();
+    await seedCurriculum(t.db);
+    establishmentId = await createEstablishment(t.db, 'متوسطة الاختبار', 'MIDDLE');
+    await createCurrentYear(t);
+  });
+
+  async function adviser(withStudents = true): Promise<Agent> {
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, user.email, password);
+    if (withStudents) await seedGoldenStudents(t, agent);
+    return agent;
+  }
+
+  /** T1 sheet for 4AM1: MATH marks and the official average of two golden students. */
+  async function importT1(agent: Agent) {
+    const upload = await agent
+      .post('/api/files?kind=SPREADSHEET')
+      .set('x-oriachad', '1')
+      .attach(
+        'file',
+        await makeXlsx([
+          ['اللقب والاسم', 'تاريخ الميلاد', 'الرياضيات', 'المعدل'],
+          ['أحمد بن زهرة', '2011-04-01', '7', '8.5'],
+          ['سمير بلخير', '2011-04-02', '13', '12'],
+        ]),
+        't1.xlsx',
+      );
+    const options = { term: 'T1', classCode: '4AM1' };
+    const commit = await agent
+      .post('/api/imports/GRADES/commit')
+      .set('x-oriachad', '1')
+      .send({ fileId: upload.body.id, options });
+    expect(commit.status).toBe(200);
+  }
+
+  const readiness = (body: { readiness: Array<{ code: string; level: string; detailAr?: string[] }> }, code: string) =>
+    body.readiness.find((r) => r.code === code)!;
+
+  it('without grades for the term, readiness blocks and there is no result', async () => {
+    const agent = await adviser();
+    const res = await agent.get('/api/analyses/term-analysis?term=T1');
+    expect(res.status).toBe(200);
+    expect(readiness(res.body, 'NO_TERM_GRADES').level).toBe('BLOCKING');
+    expect(res.body.result).toBeNull();
+  });
+
+  it('with grades for one class, it shows the class and lists the incomplete ones', async () => {
+    const agent = await adviser();
+    await importT1(agent);
+    const res = await agent.get('/api/analyses/term-analysis?term=T1');
+    expect(res.status).toBe(200);
+    const incomplete = readiness(res.body, 'INCOMPLETE_CLASSES');
+    expect(incomplete.level).toBe('WARNING');
+    expect(incomplete.detailAr!.some((l) => l.startsWith('4AM2'))).toBe(true);
+    const c = res.body.result.classes.find((x: { code: string }) => x.code === '4AM1');
+    expect(c).toMatchObject({ withAverage: 2, average: 10.25, passCount: 1, below10Count: 1 });
+  });
+
+  it('a term-analysis student rule explains its finding with «معدل الفصل»', async () => {
+    const [d] = await t.db.insert(diagnoses).values({ categoryAr: 'دراسي', titleAr: 'صعوبات دراسية' }).returning();
+    await t.db.insert(analysisRules).values({
+      analysis: 'TERM_ANALYSIS',
+      schoolType: 'ALL',
+      target: 'STUDENT',
+      combine: 'AND',
+      conditions: [{ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 10, inclusive: false } }],
+      diagnosisId: d!.id,
+      proposeGroup: true,
+    });
+    const agent = await adviser();
+    await importT1(agent);
+    const res = await agent.get('/api/analyses/term-analysis?term=T1');
+    expect(res.body.result.findings).toHaveLength(1);
+    expect(res.body.result.findings[0].whyAr).toBe('معدل الفصل 8.50 ✓ (معدل الفصل < 10)');
+    expect(res.body.rules[0].textAr).toBe('معدل الفصل < 10');
+    expect(res.body.result.proposedGroups[0].studentIds).toHaveLength(1);
+  });
+
+  it("adviser B never sees adviser A's students", async () => {
+    const a = await adviser();
+    await importT1(a);
+    const b = await adviser(false);
+    const res = await b.get('/api/analyses/term-analysis?term=T1');
+    expect(readiness(res.body, 'NO_ENROLLMENTS').level).toBe('BLOCKING');
+    expect(res.body.result).toBeNull();
+  });
+
+  it('an unknown term is a 400', async () => {
+    const agent = await adviser(false);
+    const res = await agent.get('/api/analyses/term-analysis?term=T4');
+    expect(res.status).toBe(400);
+  });
+});

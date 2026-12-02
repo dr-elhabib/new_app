@@ -202,6 +202,19 @@ describe('generic document templates print their data', () => {
       expectNotPrinted(text, '2026-11-05T23:30:00.000Z');
     });
 
+    it('says when the list shows only the first interviews of the total', async () => {
+      const text = await renderPdfText(renderer, 'interviews-report.typ', studioInput(page));
+
+      expectPrinted(text, 'يعرض الجدول أول 3 مقابلة من أصل 57.');
+    });
+
+    it('says nothing about truncation when every interview is listed', async () => {
+      const full = interviewsPage({ items: [interview(), interview({ id: 2, number: 2 })], total: 2 });
+      const text = await renderPdfText(renderer, 'interviews-report.typ', studioInput(full));
+
+      expectNotPrinted(text, 'يعرض الجدول');
+    });
+
     it('never prints notes or confidential notes', async () => {
       const text = await renderPdfText(renderer, 'interviews-report.typ', studioInput(page));
 

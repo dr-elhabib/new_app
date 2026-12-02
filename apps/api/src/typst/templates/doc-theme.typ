@@ -77,6 +77,14 @@
   )
 }
 
+// A note under a list's heading when the list prints only the first `shown` of `total` rows
+// (`noun` names one row: "حالة", "مقابلة"). Nothing when every row is listed.
+#let doc-truncation-note(shown, total, noun) = {
+  if shown < total {
+    block(below: 6pt, text(size: 9pt, fill: text-muted, "يعرض الجدول أول " + str(shown) + " " + noun + " من أصل " + str(total) + "."))
+  }
+}
+
 #let doc-custom-blocks(section-id, edits) = {
   let custom = edits.at("customBlocks", default: (:))
   let blocks = custom.at(section-id, default: ())

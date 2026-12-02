@@ -1,5 +1,5 @@
 #import "oria.typ": doc-field, doc-section, doc-table
-#import "doc-theme.typ": accent-green, doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, s-val, text-muted
+#import "doc-theme.typ": accent-green, doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, doc-truncation-note, s-val
 
 // Data: the follow-ups page ({ items: FollowUpRow[], total, stats: { total, closed } }).
 #let payload = json(bytes(sys.inputs.data))
@@ -35,9 +35,7 @@
 
   doc-section("followups-table", "قائمة حالات المتابعة", edits, {
     doc-section-heading("sec.followups", "الحالات المسجلة (" + str(items.len()) + ")", edits)
-    if items.len() < listed-total {
-      block(below: 6pt, text(size: 9pt, fill: text-muted, "يعرض الجدول أول " + str(items.len()) + " حالة من أصل " + str(listed-total) + "."))
-    }
+    doc-truncation-note(items.len(), listed-total, "حالة")
     doc-table("followups", "حالات المتابعة", 7, {
       doc-styled-table(
         columns: (0.45fr, 1.3fr, 1.5fr, 1.1fr, 0.85fr, 0.85fr, 0.85fr),

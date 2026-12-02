@@ -1,5 +1,5 @@
 #import "oria.typ": doc-field, doc-section, doc-table
-#import "doc-theme.typ": accent-green, algiers-date, doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, s-val
+#import "doc-theme.typ": accent-green, algiers-date, doc-custom-blocks, doc-empty-row, doc-official-header, doc-page-rules, doc-rich, doc-section-heading, doc-signatures, doc-styled-table, doc-truncation-note, s-val
 
 // Data: InterviewsPage ({ items: InterviewView[], total, counts? }). Only the fields read here
 // are printed; `notes` and `confidentialNotes` never are.
@@ -8,6 +8,8 @@
 #let edits = payload.at("edits", default: (:))
 #let header = data.at("header", default: (:))
 #let items = data.at("items", default: ())
+// `total` counts the listed query; the list may hold only its first page.
+#let listed-total = data.at("total", default: items.len())
 
 #let kind-ar(k) = if k == "GROUP" { "جماعية" } else { "فردية" }
 #let status-labels = (
@@ -53,6 +55,7 @@
 
   doc-section("interviews-table", "سجل المقابلات", edits, {
     doc-section-heading("sec.interviews", "المقابلات المسجلة (" + str(items.len()) + ")", edits)
+    doc-truncation-note(items.len(), listed-total, "مقابلة")
     doc-table("interviews", "المقابلات", 8, {
       doc-styled-table(
         columns: (0.6fr, 0.65fr, 1.4fr, 0.6fr, 0.85fr, 1.1fr, 0.6fr, 0.85fr),

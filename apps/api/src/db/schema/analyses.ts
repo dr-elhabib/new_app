@@ -41,6 +41,8 @@ export const analysisRules = pgTable(
       .notNull()
       .references(() => diagnoses.id, { onDelete: 'restrict' }),
     proposeGroup: boolean('propose_group').notNull().default(false),
+    /** Level codes the rule is limited to (D9); empty = every level. */
+    levelCodes: jsonb('level_codes').$type<string[]>().notNull().default([]),
     position: integer('position').notNull().default(0),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     ...timestamps,

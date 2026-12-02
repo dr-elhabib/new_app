@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type AnalysisRuleView, formatRule, type RuleTarget, type SchoolType } from '@oriachad/shared';
+import {
+  AnalysisCode,
+  type AnalysisRuleView,
+  formatRule,
+  type RuleTarget,
+  type SchoolType,
+} from '@oriachad/shared';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
@@ -116,7 +122,8 @@ export class RulesRepository {
       diagnosisTitleAr: byId.get(r.diagnosisId)?.titleAr ?? '',
       diagnosisCategoryAr: byId.get(r.diagnosisId)?.categoryAr ?? '',
       proposeGroup: r.proposeGroup,
-      textAr: formatRule(r, names),
+      levelCodes: r.levelCodes,
+      textAr: formatRule(r, names, r.analysis === AnalysisCode.TERM_ANALYSIS ? { generalAr: 'معدل الفصل' } : {}),
     }));
   }
 }

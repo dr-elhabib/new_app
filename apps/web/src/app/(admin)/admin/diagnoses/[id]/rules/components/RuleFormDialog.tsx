@@ -45,6 +45,7 @@ const emptyDraft = (diagnosisId: number): AnalysisRuleInput => ({
   ],
   diagnosisId,
   proposeGroup: true,
+  levelCodes: [],
 });
 
 const SELECT_CLASS =
@@ -91,6 +92,7 @@ export function RuleFormDialog({
         conditions: rule.conditions,
         diagnosisId: rule.diagnosisId,
         proposeGroup: rule.proposeGroup,
+        levelCodes: rule.levelCodes,
       });
     } else {
       setDraft(emptyDraft(diagnosisId));

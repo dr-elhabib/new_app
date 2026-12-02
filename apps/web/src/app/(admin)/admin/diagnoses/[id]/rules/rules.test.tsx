@@ -52,6 +52,7 @@ const mockRules: AnalysisRuleView[] = [
     diagnosisTitleAr: 'صعوبة استيعاب الرياضيات',
     diagnosisCategoryAr: 'صعوبات التعلم',
     proposeGroup: true,
+    levelCodes: [],
     textAr: '0 ≤ معدل الرياضيات < 10',
   },
 ];

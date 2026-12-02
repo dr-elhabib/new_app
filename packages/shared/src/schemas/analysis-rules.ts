@@ -27,6 +27,8 @@ export const analysisRuleInputSchema = z
     conditions: z.array(conditionSchema).min(1).max(10),
     diagnosisId: z.number().int().positive(),
     proposeGroup: z.boolean().default(false),
+    /** Level codes the rule is limited to (D9); empty = every level of its school type. */
+    levelCodes: z.array(z.string().min(2).max(4)).max(10).default([]),
   })
   .superRefine((r, ctx) => {
     r.conditions.forEach((c, i) => {
@@ -51,6 +53,7 @@ export interface AnalysisRuleView {
   diagnosisTitleAr: string;
   diagnosisCategoryAr: string;
   proposeGroup: boolean;
+  levelCodes: string[];
   /** e.g. "10 < الرياضيات ≤ 14 أو 10 < اللغة العربية ≤ 14" */
   textAr: string;
 }

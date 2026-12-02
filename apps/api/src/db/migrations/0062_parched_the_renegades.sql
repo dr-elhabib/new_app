@@ -1,0 +1,1 @@
+ALTER TABLE "analysis_rules" ADD COLUMN "level_codes" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -138,4 +138,45 @@ describe('Analysis rules (admin, 2.26)', () => {
     expect(res.status).toBe(200);
     expect(res.body).toContainEqual({ code: 'MATH', nameAr: 'الرياضيات' });
   });
+  describe('term analysis rules (D8, D9)', () => {
+    const termRule = (over: Record<string, unknown> = {}) =>
+      ruleBody({
+        analysis: 'TERM_ANALYSIS',
+        target: 'STUDENT',
+        combine: 'AND',
+        conditions: [{ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 10, inclusive: false } }],
+        ...over,
+      });
+
+    it('keeps the levels a rule is limited to, and names the general average «معدل الفصل»', async () => {
+      const admin = await as('ADMIN');
+      const res = await admin.post('/api/admin/analysis-rules').send(termRule({ levelCodes: ['4AM'] }));
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ levelCodes: ['4AM'], textAr: 'معدل الفصل < 10' });
+      const list = await admin.get(`/api/admin/analysis-rules?diagnosisId=${diagnosisId}`);
+      expect(list.body[0].levelCodes).toEqual(['4AM']);
+    });
+
+    it('a rule without levels applies to every level', async () => {
+      const admin = await as('ADMIN');
+      const res = await admin.post('/api/admin/analysis-rules').send(termRule());
+      expect(res.body.levelCodes).toEqual([]);
+    });
+
+    it('refuses PROGRESS in a past-schooling rule', async () => {
+      const admin = await as('ADMIN');
+      const res = await admin.post('/api/admin/analysis-rules').send(
+        ruleBody({ conditions: [{ metric: { kind: 'PROGRESS' }, max: { value: -2, inclusive: true } }] }),
+      );
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses PASS_RATE on a student rule of the term analysis', async () => {
+      const admin = await as('ADMIN');
+      const res = await admin.post('/api/admin/analysis-rules').send(
+        termRule({ conditions: [{ metric: { kind: 'PASS_RATE' }, max: { value: 50, inclusive: false } }] }),
+      );
+      expect(res.status).toBe(400);
+    });
+  });
 });

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { StoredTermAverageSource, TermAnalysisInput } from '@oriachad/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import type { StoredTermAverageSource, TermAnalysisInput, TermKey } from '@oriachad/shared';
+import { and, eq, inArray, max, type SQL } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
@@ -14,6 +14,8 @@ import {
   professors,
   streams,
   students,
+  termAnalysisSnapshots,
+  type TermAnalysisSnapshotPayload,
   termAverages,
   termLocks,
   users,
@@ -157,5 +159,66 @@ export class TermAnalysisRepository {
         and(eq(termLocks.adviserId, scope.adviserId), eq(termLocks.schoolYearId, scope.yearId), eq(termLocks.term, term)),
       );
     return Boolean(row);
+  }
+
+  /**
+   * When the term's grades or official averages last changed (annual: any term);
+   * a saved copy older than this is stale.
+   */
+  async gradesVersion(executor: Executor, scope: OwnerScope, term: TermKey): Promise<Date | null> {
+    const onTerm = (column: typeof grades.term | typeof termAverages.term): SQL | undefined =>
+      term === 'ANNUAL' ? undefined : eq(column, term);
+    const [[g], [a]] = await Promise.all([
+      executor
+        .select({ at: max(grades.updatedAt) })
+        .from(grades)
+        .where(and(eq(grades.adviserId, scope.adviserId), eq(grades.schoolYearId, scope.yearId), onTerm(grades.term))),
+      executor
+        .select({ at: max(termAverages.updatedAt) })
+        .from(termAverages)
+        .where(
+          and(
+            eq(termAverages.adviserId, scope.adviserId),
+            eq(termAverages.schoolYearId, scope.yearId),
+            onTerm(termAverages.term),
+          ),
+        ),
+    ]);
+    const dates = [g?.at, a?.at].filter((d): d is Date => d instanceof Date);
+    return dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : null;
+  }
+
+  async loadSnapshot(executor: Executor, scope: OwnerScope, term: TermKey) {
+    const [row] = await executor
+      .select({
+        savedAt: termAnalysisSnapshots.savedAt,
+        gradesVersion: termAnalysisSnapshots.gradesVersion,
+        payload: termAnalysisSnapshots.payload,
+      })
+      .from(termAnalysisSnapshots)
+      .where(
+        and(
+          eq(termAnalysisSnapshots.adviserId, scope.adviserId),
+          eq(termAnalysisSnapshots.schoolYearId, scope.yearId),
+          eq(termAnalysisSnapshots.term, term),
+        ),
+      );
+    return row ?? null;
+  }
+
+  /** Replaces the term's saved copy (latest save per adviser, year and term). */
+  async saveSnapshot(
+    executor: Executor,
+    scope: OwnerScope,
+    term: TermKey,
+    values: { savedAt: Date; gradesVersion: Date | null; payload: TermAnalysisSnapshotPayload },
+  ): Promise<void> {
+    await executor
+      .insert(termAnalysisSnapshots)
+      .values({ adviserId: scope.adviserId, schoolYearId: scope.yearId, term, ...values })
+      .onConflictDoUpdate({
+        target: [termAnalysisSnapshots.adviserId, termAnalysisSnapshots.schoolYearId, termAnalysisSnapshots.term],
+        set: { savedAt: values.savedAt, gradesVersion: values.gradesVersion, payload: values.payload },
+      });
   }
 }

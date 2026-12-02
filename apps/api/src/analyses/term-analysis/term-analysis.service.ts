@@ -58,10 +58,18 @@ export class TermAnalysisService {
       diagnosisId: r.diagnosisId,
       proposeGroup: r.proposeGroup,
     }));
+    const snapshot = await this.repo.loadSnapshot(exec, scope, term);
     if (scope.readOnly) {
+      // Past years are history only: the saved copy, never a recalculation (spec §4.7).
       return {
-        response: { term, readiness: [{ code: 'PAST_YEAR_HISTORY_ONLY', level: 'OK' }], result: null, saved: null, rules },
-        resolved: [],
+        response: {
+          term,
+          readiness: [{ code: 'PAST_YEAR_HISTORY_ONLY', level: 'OK' }],
+          result: snapshot?.payload.result ?? null,
+          saved: snapshot ? { savedAt: snapshot.savedAt.toISOString(), stale: false } : null,
+          rules,
+        },
+        resolved: snapshot?.payload.resolved ?? [],
       };
     }
 
@@ -70,10 +78,18 @@ export class TermAnalysisService {
     const result = calculateTermAnalysis(input, resolved);
     const termLocked = term === 'ANNUAL' ? true : await this.repo.isTermLocked(exec, scope, term);
     const readiness = termAnalysisReadiness(this.counts(input, marks, result, term, termLocked, ruleRows.length, names));
+    const saved = snapshot ? { savedAt: snapshot.savedAt.toISOString(), stale: await this.isStale(scope, term, snapshot.gradesVersion) } : null;
     return {
-      response: { term, readiness, result: readinessBlocks(readiness) ? null : result, saved: null, rules },
+      response: { term, readiness, result: readinessBlocks(readiness) ? null : result, saved, rules },
       resolved,
     };
+  }
+
+  /** A saved copy is stale once the term's grades or official averages changed after it was made. */
+  private async isStale(scope: OwnerScope, term: TermKey, savedVersion: Date | null): Promise<boolean> {
+    const now = await this.repo.gradesVersion(this.repo.executor, scope, term);
+    if (now === null) return false;
+    return savedVersion === null || now.getTime() > savedVersion.getTime();
   }
 
   private async loadInput(scope: OwnerScope, term: TermKey, names: Record<string, string>) {

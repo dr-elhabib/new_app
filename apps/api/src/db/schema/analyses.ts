@@ -19,6 +19,8 @@ import type {
   RuleTarget,
   SchoolType,
   Term,
+  TermAnalysisResult,
+  TermKey,
 } from '@oriachad/shared';
 import { diagnoses } from './casework';
 import { timestamps } from './columns';
@@ -122,4 +124,32 @@ export const analysisCompletions = pgTable(
       .on(t.adviserId, t.schoolYearId, t.analysisCode, t.term)
       .nullsNotDistinct(),
   ],
+);
+
+/** Payload of a saved term analysis: the result plus the rules its actions (group, interview) need. */
+export interface TermAnalysisSnapshotPayload {
+  result: TermAnalysisResult;
+  resolved: ResolvedRule[];
+}
+
+/**
+ * The saved term analysis (task 3.4): the latest "Save result" per (adviser, school
+ * year, term), with the grades version it was computed from for the "stale" notice.
+ */
+export const termAnalysisSnapshots = pgTable(
+  'term_analysis_snapshots',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    term: varchar('term', { length: 10 }).$type<TermKey>().notNull(),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull(),
+    gradesVersion: timestamp('grades_version', { withTimezone: true }),
+    payload: jsonb('payload').$type<TermAnalysisSnapshotPayload>().notNull(),
+  },
+  (t) => [uniqueIndex('term_analysis_snapshots_adviser_year_term_uq').on(t.adviserId, t.schoolYearId, t.term)],
 );

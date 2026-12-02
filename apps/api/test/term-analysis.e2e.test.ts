@@ -1,6 +1,7 @@
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { analysisRules, diagnoses } from '../src/db/schema/index';
+import { and, eq } from 'drizzle-orm';
+import { analysisCompletions, analysisRules, diagnoses, students, termAnalysisSnapshots } from '../src/db/schema/index';
 import { seedCurriculum } from '../src/db/seeds/curriculum';
 import { createTestApp, type TestApp } from './support/app';
 import { seedGoldenStudents } from './support/golden';
@@ -11,6 +12,7 @@ import { createCurrentYear, createEstablishment, createUser, loginAgent } from '
 describe('term analysis (live)', () => {
   let t: TestApp;
   let establishmentId: number;
+  let pastYearId: number;
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -24,15 +26,17 @@ describe('term analysis (live)', () => {
     await t.reset();
     await seedCurriculum(t.db);
     establishmentId = await createEstablishment(t.db, 'متوسطة الاختبار', 'MIDDLE');
-    await createCurrentYear(t);
+    pastYearId = (await createCurrentYear(t)).pastId;
   });
 
+  let lastAdviserId = 0;
   async function adviser(withStudents = true): Promise<Agent> {
     const { user, password } = await createUser(t.db, {
       role: 'ADVISER',
       status: 'ACTIVE',
       establishmentId,
     });
+    lastAdviserId = user.id;
     const agent = await loginAgent(t, user.email, password);
     if (withStudents) await seedGoldenStudents(t, agent);
     return agent;
@@ -116,5 +120,64 @@ describe('term analysis (live)', () => {
     const agent = await adviser(false);
     const res = await agent.get('/api/analyses/term-analysis?term=T4');
     expect(res.status).toBe(400);
+  });
+  describe('saved result (task 3.4)', () => {
+    const save = (agent: Agent, term = 'T1') =>
+      agent.post('/api/analyses/term-analysis/save').set('x-oriachad', '1').send({ term });
+
+    it('saving stores one copy per term, completes the analysis step for that term, and shows it as current', async () => {
+      const agent = await adviser();
+      await importT1(agent);
+      const first = await save(agent);
+      expect(first.status).toBe(201);
+      expect(typeof first.body.savedAt).toBe('string');
+      expect((await save(agent)).status).toBe(201);
+      expect(await t.db.select().from(termAnalysisSnapshots)).toHaveLength(1);
+      const completions = await t.db
+        .select()
+        .from(analysisCompletions)
+        .where(and(eq(analysisCompletions.analysisCode, 'TERM_ANALYSIS'), eq(analysisCompletions.term, 'T1')));
+      expect(completions).toHaveLength(1);
+      const res = await agent.get('/api/analyses/term-analysis?term=T1');
+      expect(res.body.saved).toMatchObject({ stale: false });
+    });
+
+    it('a grade change after saving marks the saved copy as stale', async () => {
+      const agent = await adviser();
+      await importT1(agent);
+      await save(agent);
+      const [s] = await t.db
+        .select({ id: students.id })
+        .from(students)
+        .where(and(eq(students.adviserId, lastAdviserId), eq(students.fullName, 'سمير بلخير')));
+      const typed = await agent
+        .put('/api/grades/batch')
+        .set('x-oriachad', '1')
+        .send({ term: 'T1', changes: [], averages: [{ studentId: s!.id, value: 13 }] });
+      expect(typed.status).toBe(200);
+      const res = await agent.get('/api/analyses/term-analysis?term=T1');
+      expect(res.body.saved.stale).toBe(true);
+    });
+
+    it('saving is refused while readiness blocks', async () => {
+      const agent = await adviser();
+      expect((await save(agent)).status).toBe(409);
+    });
+
+    it('a past year shows only its saved copy and cannot be saved again', async () => {
+      const agent = await adviser();
+      await importT1(agent);
+      await save(agent);
+      const [snapshot] = await t.db.select().from(termAnalysisSnapshots);
+      await t.db.insert(termAnalysisSnapshots).values({ ...snapshot!, id: undefined, schoolYearId: pastYearId });
+
+      const past = await agent.get('/api/analyses/term-analysis?term=T1').set('x-school-year', String(pastYearId));
+      expect(past.status).toBe(200);
+      expect(past.body.readiness).toContainEqual(expect.objectContaining({ code: 'PAST_YEAR_HISTORY_ONLY' }));
+      expect(past.body.result.classes.find((c: { code: string }) => c.code === '4AM1').withAverage).toBe(2);
+      expect(past.body.saved).toMatchObject({ stale: false });
+      const refused = await save(agent).set('x-school-year', String(pastYearId));
+      expect(refused.status).toBe(403);
+    });
   });
 });

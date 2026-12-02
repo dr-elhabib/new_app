@@ -276,6 +276,21 @@ describe('term analysis (live)', () => {
       expect((await post(b, 'groups', { term: 'T1', ruleId })).status).toBe(404);
     });
   });
+  it('the analysis cards show the saved term results (TERM_RESULTS part)', async () => {
+    const agent = await adviser();
+    await importT1(agent);
+    const save = await agent.post('/api/analyses/term-analysis/save').set('x-oriachad', '1').send({ term: 'T1' });
+    expect(save.status).toBe(201);
+    const res = await agent.post('/api/analyses/cards/compute').set('x-oriachad', '1');
+    expect(res.status).toBe(200);
+    const cards = Object.values(res.body.dataset.classes) as Array<{ label: string; parts: Array<{ key: string; data: { rows: unknown[] } }> }>;
+    const withTerm = cards.flatMap((c) => c.parts.filter((p) => p.key === 'TERM_RESULTS'));
+    expect(withTerm.length).toBeGreaterThan(0);
+    expect(res.body.dataset.establishment.parts.find((p: { key: string }) => p.key === 'TERM_RESULTS').data.rows).toEqual([
+      expect.objectContaining({ term: 'T1', average: 10.25, passRate: 50 }),
+    ]);
+  });
+
   it('diagnosis snapshots in one batch are the same as one by one', async () => {
     const rows = await t.db
       .insert(diagnoses)

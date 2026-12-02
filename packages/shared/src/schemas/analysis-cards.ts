@@ -1,4 +1,5 @@
 import type { Finding } from '../domain/findings';
+import type { TermAnalysisResult, TermKey } from '../domain/term-analysis/types';
 
 export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'SPECIALTY' | 'ESTABLISHMENT';
 
@@ -110,6 +111,21 @@ export interface PastSchoolingPartData {
   diagnosisCount: number;
 }
 
+// ---- Part data: TERM_RESULTS ----
+
+/** One saved term of the term analysis for an entity; rank is within the class (student) or level (class, stream). */
+export interface TermResultRow {
+  term: TermKey;
+  average: number | null;
+  passRate: number | null;
+  rank: number | null;
+  progress: number | null;
+}
+
+export interface TermResultsPartData {
+  rows: TermResultRow[];
+}
+
 // ---- Compute input and producer contract ----
 
 export interface CardComputeInput {
@@ -130,6 +146,8 @@ export interface CardComputeInput {
     marksByTerm: Record<'T1' | 'T2' | 'T3', Record<string, number | null>>;
   }>;
   findings: Finding[];
+  /** The saved term analyses of the year, by term (absent = not saved). */
+  termResults?: Partial<Record<TermKey, TermAnalysisResult>>;
   interviews?: Array<{
     id: number;
     status: 'SCHEDULED' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';

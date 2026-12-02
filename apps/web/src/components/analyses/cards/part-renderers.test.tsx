@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import type { AggregatedGradesData, CardPart, PastSchoolingPartData } from '@oriachad/shared';
+import type { AggregatedGradesData, CardPart, PastSchoolingPartData, TermResultsPartData } from '@oriachad/shared';
 import { describe, expect, it } from 'vitest';
 import { renderParts } from './part-renderers';
 
@@ -83,5 +83,24 @@ describe('part-renderers', () => {
 
     expect(screen.getByText('تراجع ملحوظ في مادة الرياضيات')).toBeInTheDocument();
     expect(screen.getByText('المعدل أقل من عتبة النجاح بعد أن كان جيدا في السنة السابقة')).toBeInTheDocument();
+  });
+
+  it('renders the TERM_RESULTS part: one row per saved term with average, pass rate, rank and progress', () => {
+    const data: TermResultsPartData = {
+      rows: [
+        { term: 'T1', average: 11.5, passRate: 62.5, rank: 2, progress: null },
+        { term: 'T2', average: 12.25, passRate: null, rank: null, progress: 0.75 },
+      ],
+    };
+    render(<>{renderParts([{ key: 'TERM_RESULTS', titleAr: 'نتائج الفصول', order: 3, data }])}</>);
+    expect(screen.getByText('نتائج الفصول')).toBeInTheDocument();
+    expect(screen.getByText('الفصل الأول')).toBeInTheDocument();
+    expect(screen.getByText('11.50')).toBeInTheDocument();
+    expect(screen.getByText('+0.75')).toBeInTheDocument();
+  });
+
+  it('a TERM_RESULTS part without rows says so instead of crashing', () => {
+    render(<>{renderParts([{ key: 'TERM_RESULTS', titleAr: 'نتائج الفصول', order: 3, data: { rows: [] } }])}</>);
+    expect(screen.getByText('لا توجد نتائج فصلية محفوظة.')).toBeInTheDocument();
   });
 });

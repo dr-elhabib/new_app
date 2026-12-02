@@ -7,6 +7,14 @@ import type { StoredTermAverage, TermAverageSource } from '../term-average';
 export type TermKey = 'T1' | 'T2' | 'T3' | 'ANNUAL';
 export type SchoolTerm = 'T1' | 'T2' | 'T3';
 
+/** How a term is named on screens and reports. */
+export const TERM_KEY_AR: Record<TermKey, string> = {
+  T1: 'الفصل الأول',
+  T2: 'الفصل الثاني',
+  T3: 'الفصل الثالث',
+  ANNUAL: 'السنوي',
+};
+
 export interface TermAnalysisInput {
   term: TermKey;
   subjectNamesAr: Record<string, string>;
@@ -94,7 +102,9 @@ export interface TermAnalysisResult {
   establishment: GroupStats & { byGender: Record<'M' | 'F', GroupStats> };
   levels: Array<GroupStats & { levelCode: string }>;
   streams: Array<GroupStats & { levelCode: string; streamCode: string; rankInLevel: number | null }>;
-  classes: Array<GroupStats & { classId: number; code: string; levelCode: string; rankInLevel: number | null }>;
+  classes: Array<
+    GroupStats & { classId: number; code: string; levelCode: string; streamCode: string | null; rankInLevel: number | null }
+  >;
   subjects: SubjectStats[];
   students: StudentLine[];
   /** null in T1 and in the annual view (no previous term). */

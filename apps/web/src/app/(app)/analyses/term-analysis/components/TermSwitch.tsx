@@ -1,12 +1,9 @@
-import type { TermKey } from '@oriachad/shared';
+import { TERM_KEY_AR, type TermKey } from '@oriachad/shared';
 import { cn } from '@/lib/utils';
 
-export const TERM_OPTIONS: ReadonlyArray<{ key: TermKey; label: string }> = [
-  { key: 'T1', label: 'الفصل الأول' },
-  { key: 'T2', label: 'الفصل الثاني' },
-  { key: 'T3', label: 'الفصل الثالث' },
-  { key: 'ANNUAL', label: 'السنوي' },
-];
+export const TERM_OPTIONS: ReadonlyArray<{ key: TermKey; label: string }> = (
+  ['T1', 'T2', 'T3', 'ANNUAL'] as const
+).map((key) => ({ key, label: TERM_KEY_AR[key] }));
 
 /** Segmented control for the analysed term. */
 export function TermSwitch({ value, onChange }: { value: TermKey; onChange: (term: TermKey) => void }) {

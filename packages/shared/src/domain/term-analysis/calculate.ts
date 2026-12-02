@@ -256,6 +256,7 @@ export function calculateTermAnalysis(
     classId: c.id,
     code: c.code,
     levelCode: c.levelCode,
+    streamCode: c.streamCode,
   }));
   const streamKeys = [...new Set(input.classes.flatMap((c) => (c.streamCode ? [`${c.levelCode}|${c.streamCode}`] : [])))];
   const streams = streamKeys.map((key) => {

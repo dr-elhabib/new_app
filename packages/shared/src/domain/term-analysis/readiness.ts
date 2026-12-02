@@ -1,4 +1,4 @@
-import type { SchoolTerm, TermKey } from './types';
+import { type SchoolTerm, TERM_KEY_AR, type TermKey } from './types';
 
 /** What the term-analysis page checks before showing results (spec §4.3); each problem links to its fix. */
 
@@ -51,8 +51,6 @@ export const TERM_READINESS_AR: Record<TermReadinessCode, string> = {
   PAST_YEAR_HISTORY_ONLY: 'سنة سابقة: تُعرض النتائج المحفوظة فقط',
 };
 
-const TERM_AR: Record<SchoolTerm, string> = { T1: 'الفصل الأول', T2: 'الفصل الثاني', T3: 'الفصل الثالث' };
-
 export function termAnalysisReadiness(c: TermAnalysisCounts): TermReadinessItem[] {
   const item = (
     code: TermReadinessCode,
@@ -66,7 +64,7 @@ export function termAnalysisReadiness(c: TermAnalysisCounts): TermReadinessItem[
     item('NO_ENROLLMENTS', c.enrolled === 0, 'BLOCKING', { fixHref: '/data/students' }),
     item('NO_TERM_GRADES', !annual && c.studentsWithTermData === 0, 'BLOCKING', { fixHref: '/data/grades/import' }),
     item('ANNUAL_NEEDS_ALL_TERMS', annual && c.termsWithoutData.length > 0, 'BLOCKING', {
-      detailAr: c.termsWithoutData.map((t) => TERM_AR[t]),
+      detailAr: c.termsWithoutData.map((t) => TERM_KEY_AR[t]),
       fixHref: '/data/grades/import',
     }),
     item('INCOMPLETE_CLASSES', c.incompleteClasses.length > 0, 'WARNING', {

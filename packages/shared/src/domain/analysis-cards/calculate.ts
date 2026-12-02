@@ -10,11 +10,13 @@ import type {
 import { caseworkSummaryPart } from './casework-summary-part';
 import { gradesPart } from './grades-part';
 import { pastSchoolingPart } from './past-schooling-part';
+import { termResultsPart } from './term-results-part';
 
 export const CARD_PART_PRODUCERS: CardPartProducer[] = [
   caseworkSummaryPart,
   gradesPart,
   pastSchoolingPart,
+  termResultsPart,
 ];
 
 const ESTABLISHMENT_LABEL = 'المؤسسة';

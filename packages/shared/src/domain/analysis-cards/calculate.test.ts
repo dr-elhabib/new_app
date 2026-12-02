@@ -71,6 +71,7 @@ describe('calculateAnalysisCards', () => {
       'CASEWORK_SUMMARY',
       'GRADES',
       'PAST_SCHOOLING',
+      'TERM_RESULTS',
     ]);
   });
 

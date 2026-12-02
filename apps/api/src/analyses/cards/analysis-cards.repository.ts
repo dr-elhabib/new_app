@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type CardSnapshotResponse } from '@oriachad/shared';
+import { type CardComputeInput, type CardSnapshotResponse } from '@oriachad/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
@@ -17,6 +17,7 @@ import {
   streams,
   students,
   subjects,
+  termAnalysisSnapshots,
 } from '../../db/schema/index';
 
 @Injectable()
@@ -189,5 +190,19 @@ export class AnalysisCardsRepository {
     ]);
 
     return { interviewRows, followUpRows, attendanceRows, groupMemberRows };
+  }
+
+  /** The saved term analyses of the adviser's year, by term (TERM_RESULTS card part). */
+  async listTermResults(executor: Executor, scope: OwnerScope): Promise<NonNullable<CardComputeInput['termResults']>> {
+    const rows = await executor
+      .select({ term: termAnalysisSnapshots.term, payload: termAnalysisSnapshots.payload })
+      .from(termAnalysisSnapshots)
+      .where(
+        and(
+          eq(termAnalysisSnapshots.adviserId, scope.adviserId),
+          eq(termAnalysisSnapshots.schoolYearId, scope.yearId),
+        ),
+      );
+    return Object.fromEntries(rows.map((r) => [r.term, r.payload.result]));
   }
 }

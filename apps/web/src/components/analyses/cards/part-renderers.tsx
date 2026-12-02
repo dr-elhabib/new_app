@@ -1,12 +1,15 @@
 import React from 'react';
-import type {
-  AggregatedGradesData,
-  CardPart,
-  CaseworkSummaryPartData,
-  PastSchoolingPartData,
-  StudentGradesData,
-  SubjectGradesData,
+import {
+  type AggregatedGradesData,
+  type CardPart,
+  type CaseworkSummaryPartData,
+  type PastSchoolingPartData,
+  type StudentGradesData,
+  type SubjectGradesData,
+  TERM_KEY_AR,
+  type TermResultsPartData,
 } from '@oriachad/shared';
+import { formatAverageAr, formatDeltaAr, formatPercentAr } from '@/lib/dashboard-format';
 import { cn } from '@/lib/utils';
 import { CardSection } from './CardSection';
 import { GradeBandTable } from './GradeBandTable';
@@ -171,11 +174,47 @@ export function renderCaseworkSummaryPart(data: unknown): React.ReactNode {
   );
 }
 
+/** Renders the TERM_RESULTS card part: one row per saved term of the term analysis. */
+export function renderTermResultsPart(data: unknown): React.ReactNode {
+  if (!data || typeof data !== 'object') return null;
+  const rows = (data as TermResultsPartData).rows ?? [];
+  if (rows.length === 0) {
+    return <div className="py-6 text-center text-xs text-muted-foreground">لا توجد نتائج فصلية محفوظة.</div>;
+  }
+  return (
+    <table className="w-full text-xs text-start">
+      <thead className="text-muted-foreground">
+        <tr>
+          {['الفصل', 'المعدل', 'نسبة النجاح', 'الرتبة', 'التطور'].map((h) => (
+            <th key={h} scope="col" className="px-2 py-1.5 text-start font-semibold">
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100">
+        {rows.map((r) => (
+          <tr key={r.term}>
+            <th scope="row" className="px-2 py-1.5 text-start font-semibold">
+              {TERM_KEY_AR[r.term]}
+            </th>
+            <td className="px-2 py-1.5 tabular-nums">{formatAverageAr(r.average)}</td>
+            <td className="px-2 py-1.5 tabular-nums">{r.passRate === null ? '—' : formatPercentAr(r.passRate)}</td>
+            <td className="px-2 py-1.5 tabular-nums">{r.rank ?? '—'}</td>
+            <td className="px-2 py-1.5 tabular-nums">{formatDeltaAr(r.progress)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** Registry mapping part key to renderer function. */
 export const CARD_PART_RENDERERS: Record<string, (data: unknown) => React.ReactNode> = {
   CASEWORK_SUMMARY: renderCaseworkSummaryPart,
   GRADES: renderGradesPart,
   PAST_SCHOOLING: renderPastSchoolingPart,
+  TERM_RESULTS: renderTermResultsPart,
 };
 
 /** Display title per part key, overriding the stored one (the grades card reflects last year's results). */

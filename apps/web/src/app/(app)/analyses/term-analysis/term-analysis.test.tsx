@@ -62,7 +62,7 @@ function result(term: TermKey): TermAnalysisResult {
     establishment: { ...stats(), byGender: { M: stats(), F: stats() } },
     levels: [{ ...stats(), levelCode: '4AM' }],
     streams: [],
-    classes: [{ ...stats(), classId: 1, code: '4AM1', levelCode: '4AM', rankInLevel: 1 }],
+    classes: [{ ...stats(), classId: 1, code: '4AM1', levelCode: '4AM', streamCode: null, rankInLevel: 1 }],
     subjects: [
       {
         subjectCode: 'MATH',

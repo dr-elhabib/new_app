@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { plainText, type RichText } from '@oriachad/shared';
-import { printPdf } from '@/lib/print-pdf';
+import { downloadBlob, printPdf } from '@/lib/print-pdf';
 import { FloatingFormatBar, type ActiveFormatState } from './FloatingFormatBar';
 import { PageCanvas } from './PageCanvas';
 import { fieldOrder, DocumentSidePanel } from './DocumentSidePanel';
@@ -125,13 +125,7 @@ function DocumentStudioView({
     setBusy(true);
     setActionError(null);
     try {
-      const blob = await exportPdf(state.edits);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = pdfFilename;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(await exportPdf(state.edits), pdfFilename);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'تعذر تجهيز التقرير.');
     } finally {

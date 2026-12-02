@@ -1,10 +1,11 @@
-import type { ResolvedRule } from '../findings';
+import { groupFindingsByDiagnosis, type ResolvedRule } from '../findings';
 import {
   isAverageMismatch,
   resolveTermAverage,
   type TermAverageSource,
   weightedTermAverage,
 } from '../term-average';
+import { evaluateTermRules } from './rules';
 import { bandCounts, competitionRanks, mean } from './stats';
 import {
   DEFAULT_TERM_ANALYSIS_OPTIONS,
@@ -268,7 +269,15 @@ export function calculateTermAnalysis(
       return { ...item, rankInLevel: ranks.get(id(item)) ?? null };
     });
 
-  void rules; // evaluated in Task 4 (rules.ts)
+  const { findings, proposedGroups } = evaluateTermRules(
+    {
+      values,
+      hasPrevious: PREVIOUS_TERM[input.term] !== null,
+      professorClasses: input.professorClasses,
+      names: input.subjectNamesAr,
+    },
+    rules,
+  );
   return {
     term: input.term,
     establishment: {
@@ -288,8 +297,8 @@ export function calculateTermAnalysis(
       .filter((v) => v.mismatch && v.value !== null && v.computed !== null)
       .map((v) => ({ studentId: v.student.id, nameAr: v.student.nameAr, official: v.value!, computed: v.computed! })),
     excluded: excludedOf(input, values),
-    findings: [],
-    byDiagnosis: [],
-    proposedGroups: [],
+    findings,
+    byDiagnosis: groupFindingsByDiagnosis(findings),
+    proposedGroups,
   };
 }

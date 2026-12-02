@@ -5,6 +5,7 @@ import {
   AppError,
   ErrorCode,
   formatRule,
+  ruleLabelOptions,
   type SchoolType,
 } from '@oriachad/shared';
 import { UnitOfWork } from '../db/unit-of-work';
@@ -45,7 +46,7 @@ export class RulesService {
     if (!(await this.repo.diagnosisExists(this.repo.executor, input.diagnosisId))) {
       throw new AppError(ErrorCode.NOT_FOUND, { field: 'diagnosisId' });
     }
-    return { textAr: formatRule(input, await this.subjectNamesAr()) };
+    return { textAr: formatRule(input, await this.subjectNamesAr(), ruleLabelOptions(input.analysis)) };
   }
 
   async create(input: AnalysisRuleInput, actorUserId: number): Promise<AnalysisRuleView> {

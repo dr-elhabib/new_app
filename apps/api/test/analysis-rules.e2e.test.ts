@@ -157,6 +157,12 @@ describe('Analysis rules (admin, 2.26)', () => {
       expect(list.body[0].levelCodes).toEqual(['4AM']);
     });
 
+    it('the live preview of a term rule names the general average «معدل الفصل»', async () => {
+      const admin = await as('ADMIN');
+      const res = await admin.post('/api/admin/analysis-rules/preview').send(termRule());
+      expect(res.body.textAr).toBe('معدل الفصل < 10');
+    });
+
     it('a rule without levels applies to every level', async () => {
       const admin = await as('ADMIN');
       const res = await admin.post('/api/admin/analysis-rules').send(termRule());

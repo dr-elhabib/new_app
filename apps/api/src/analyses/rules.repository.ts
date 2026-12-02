@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  AnalysisCode,
   type AnalysisRuleView,
   formatRule,
   type RuleTarget,
+  ruleLabelOptions,
   type SchoolType,
 } from '@oriachad/shared';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
@@ -123,7 +123,7 @@ export class RulesRepository {
       diagnosisCategoryAr: byId.get(r.diagnosisId)?.categoryAr ?? '',
       proposeGroup: r.proposeGroup,
       levelCodes: r.levelCodes,
-      textAr: formatRule(r, names, r.analysis === AnalysisCode.TERM_ANALYSIS ? { generalAr: 'معدل الفصل' } : {}),
+      textAr: formatRule(r, names, ruleLabelOptions(r.analysis)),
     }));
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Plus, Trash2 } from 'lucide-react';
-import type { Condition } from '@oriachad/shared';
+import { type Condition, METRIC_BOUND_RANGE, type Metric } from '@oriachad/shared';
 
 const OPS = [
   { value: 'lt', label: '<' },
@@ -11,20 +11,52 @@ const OPS = [
 const INPUT_CLASS =
   'h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400 disabled:opacity-40 disabled:bg-slate-50 transition-colors';
 
-/** One row per band: [min op] metric [op max]. Empty bound = no limit on that side. */
+/** Select value of a metric: `GENERAL_AVERAGE`, `SUBJECT_AVERAGE:MATH`, `PROGRESS`, `PASS_RATE:MATH`… */
+const metricValue = (m: Metric) => (m.kind === 'GENERAL_AVERAGE' || !m.subject ? m.kind : `${m.kind}:${m.subject}`);
+
+function metricFrom(value: string): Metric {
+  const [kind, subject] = value.split(':') as [Metric['kind'], string | undefined];
+  if (kind === 'SUBJECT_AVERAGE') return { kind, subject: subject ?? '' };
+  if (kind === 'GENERAL_AVERAGE') return { kind };
+  return subject ? { kind, subject } : { kind };
+}
+
+/**
+ * One row per band: [min op] metric [op max]. Empty bound = no limit on that side.
+ * The term analysis also offers progress since the previous term and pass rate (D8),
+ * and names the general average «معدل الفصل».
+ */
 export function ConditionEditor({
+  analysis,
   conditions,
   subjects,
   onChange,
 }: {
+  analysis: string;
   conditions: Condition[];
   subjects: Array<{ code: string; nameAr: string }>;
   onChange: (next: Condition[]) => void;
 }) {
   const set = (i: number, c: Condition) =>
     onChange(conditions.map((x, j) => (j === i ? c : x)));
-  const metricValue = (c: Condition) =>
-    c.metric.kind === 'GENERAL_AVERAGE' ? '__GENERAL__' : c.metric.subject;
+  const isTerm = analysis === 'TERM_ANALYSIS';
+  const generalAr = isTerm ? 'معدل الفصل' : 'المعدل العام';
+  const options = [
+    { value: 'GENERAL_AVERAGE', label: generalAr },
+    ...subjects.map((s) => ({ value: `SUBJECT_AVERAGE:${s.code}`, label: s.nameAr })),
+    ...(isTerm
+      ? [
+          { value: 'PROGRESS', label: `تطور ${generalAr}` },
+          ...subjects.map((s) => ({ value: `PROGRESS:${s.code}`, label: `تطور ${s.nameAr}` })),
+          { value: 'PASS_RATE', label: 'نسبة النجاح' },
+          ...subjects.map((s) => ({ value: `PASS_RATE:${s.code}`, label: `نسبة النجاح في ${s.nameAr}` })),
+        ]
+      : []),
+  ];
+  const boundProps = (c: Condition) => {
+    const range = METRIC_BOUND_RANGE[c.metric.kind];
+    return { min: range.min, max: range.max, step: c.metric.kind === 'PASS_RATE' ? 1 : 0.25 };
+  };
 
   return (
     <div className="space-y-2.5">
@@ -36,9 +68,7 @@ export function ConditionEditor({
         >
           <input
             type="number"
-            min={0}
-            max={20}
-            step={0.25}
+            {...boundProps(c)}
             aria-label="الحد الأدنى"
             placeholder="الأدنى"
             value={c.min?.value ?? ''}
@@ -77,22 +107,13 @@ export function ConditionEditor({
           </select>
           <select
             aria-label="المادة"
-            value={metricValue(c)}
-            onChange={(e) =>
-              set(i, {
-                ...c,
-                metric:
-                  e.target.value === '__GENERAL__'
-                    ? { kind: 'GENERAL_AVERAGE' }
-                    : { kind: 'SUBJECT_AVERAGE', subject: e.target.value },
-              })
-            }
+            value={metricValue(c.metric)}
+            onChange={(e) => set(i, { ...c, metric: metricFrom(e.target.value) })}
             className={`${INPUT_CLASS} flex-1 min-w-[140px]`}
           >
-            <option value="__GENERAL__">المعدل العام</option>
-            {subjects.map((s) => (
-              <option key={s.code} value={s.code}>
-                {s.nameAr}
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
               </option>
             ))}
           </select>
@@ -117,9 +138,7 @@ export function ConditionEditor({
           </select>
           <input
             type="number"
-            min={0}
-            max={20}
-            step={0.25}
+            {...boundProps(c)}
             aria-label="الحد الأعلى"
             placeholder="الأعلى"
             value={c.max?.value ?? ''}
@@ -137,6 +156,9 @@ export function ConditionEditor({
             }
             className={`${INPUT_CLASS} w-20 tabular-nums`}
           />
+          <span className="text-[11px] text-slate-500 w-8">
+            {c.metric.kind === 'PASS_RATE' ? '%' : 'نقطة'}
+          </span>
           <button
             type="button"
             aria-label="حذف الشرط"

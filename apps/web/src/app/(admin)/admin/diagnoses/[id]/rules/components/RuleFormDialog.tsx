@@ -7,8 +7,10 @@ import {
   type AnalysisRuleView,
   type Condition,
   type DiagnosisView,
+  LEVELS_BY_SCHOOL_TYPE,
   RULE_TARGET_AR,
   type RuleTarget,
+  type SchoolType,
 } from '@oriachad/shared';
 import {
   Dialog,
@@ -23,7 +25,14 @@ import { analysisRulesService } from '@/services/analysis-rules.service';
 
 export const RULE_ANALYSES = [
   { value: 'PAST_SCHOOLING', label: 'الماضي الدراسي' },
+  { value: 'TERM_ANALYSIS', label: 'تحليل نتائج الفصل' },
 ];
+
+/** Levels a rule of this school type may be limited to (D9); 'ALL' offers every level. */
+function levelsFor(schoolType: AnalysisRuleInput['schoolType']): string[] {
+  if (schoolType === 'ALL') return Object.values(LEVELS_BY_SCHOOL_TYPE).flat();
+  return [...LEVELS_BY_SCHOOL_TYPE[schoolType as SchoolType]];
+}
 
 export const RULE_SCHOOL_TYPES = [
   { value: 'ALL', label: 'كل الأطوار' },
@@ -231,13 +240,15 @@ export function RuleFormDialog({
                 <select
                   id="rule-school-type"
                   value={draft.schoolType}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const schoolType = e.target.value as AnalysisRuleInput['schoolType'];
+                    const allowed = levelsFor(schoolType);
                     setDraft({
                       ...draft,
-                      schoolType: e.target
-                        .value as AnalysisRuleInput['schoolType'],
-                    })
-                  }
+                      schoolType,
+                      levelCodes: draft.levelCodes.filter((l) => allowed.includes(l)),
+                    });
+                  }}
                   className={SELECT_CLASS}
                 >
                   {RULE_SCHOOL_TYPES.map((s) => (
@@ -248,6 +259,39 @@ export function RuleFormDialog({
                 </select>
               </div>
             </div>
+
+            {/* Level scope (term analysis only, D9) */}
+            {draft.analysis === 'TERM_ANALYSIS' && (
+              <fieldset className="space-y-1.5">
+                <legend className="text-xs font-semibold text-slate-700">
+                  المستويات المعنية
+                  <span className="ms-1.5 font-normal text-slate-500">(بدون اختيار = كل المستويات)</span>
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {levelsFor(draft.schoolType).map((level) => (
+                    <label
+                      key={level}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={draft.levelCodes.includes(level)}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            levelCodes: e.target.checked
+                              ? [...draft.levelCodes, level]
+                              : draft.levelCodes.filter((l) => l !== level),
+                          })
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-300"
+                      />
+                      <span>{level}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
 
             {/* Combine mode */}
             <div className="space-y-1.5">
@@ -301,6 +345,7 @@ export function RuleFormDialog({
                 </span>
               </div>
               <ConditionEditor
+                analysis={draft.analysis}
                 conditions={draft.conditions}
                 subjects={subjects}
                 onChange={(conditions: Condition[]) =>

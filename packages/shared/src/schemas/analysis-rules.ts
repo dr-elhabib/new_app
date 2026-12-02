@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { conditionSchema, type Condition, TERM_ONLY_METRICS } from '../domain/conditions';
+import {
+  conditionSchema,
+  type Condition,
+  type MetricLabelOptions,
+  TERM_ONLY_METRICS,
+} from '../domain/conditions';
 import { AnalysisCode } from '../domain/enums';
 import type { RuleTarget } from '../domain/findings';
 
@@ -41,6 +46,11 @@ export const analysisRuleInputSchema = z
     });
   });
 export type AnalysisRuleInput = z.infer<typeof analysisRuleInputSchema>;
+
+/** How a rule's text names the general average: «معدل الفصل» in the term analysis, «المعدل العام» elsewhere. */
+export function ruleLabelOptions(analysis: string): MetricLabelOptions {
+  return analysis === AnalysisCode.TERM_ANALYSIS ? { generalAr: 'معدل الفصل' } : {};
+}
 
 export interface AnalysisRuleView {
   id: number;

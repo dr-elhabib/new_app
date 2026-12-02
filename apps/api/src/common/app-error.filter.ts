@@ -10,6 +10,7 @@ import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
 import type { ErrorsService } from '../telemetry/errors.service';
+import { isBodyTooLarge } from './render-json-body';
 
 /**
  * Turns every thrown error into a consistent {@link ApiErrorBody} with a stable
@@ -52,6 +53,13 @@ export class AppErrorFilter implements ExceptionFilter {
         });
       }
       res.status(exception.status).json(exception.toBody());
+      return;
+    }
+
+    // The JSON body parser rejects a body over its limit before any route runs.
+    if (isBodyTooLarge(exception)) {
+      const body: ApiErrorBody = { code: ErrorCode.VALIDATION, details: { maxBytes: exception.limit } };
+      res.status(400).json(body);
       return;
     }
 

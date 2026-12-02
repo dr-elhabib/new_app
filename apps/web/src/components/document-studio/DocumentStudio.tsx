@@ -206,7 +206,7 @@ function DocumentStudioView({
 
   if (status === 'loading' && !view) {
     return (
-      <div dir="rtl" className="flex h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] items-center justify-center bg-[#F6F5F1] p-12">
+      <div dir="rtl" className="flex h-screen items-center justify-center bg-[#F6F5F1] p-12">
         <p className="text-sm font-medium text-slate-600">جارٍ تحديث الصفحات…</p>
       </div>
     );
@@ -214,7 +214,7 @@ function DocumentStudioView({
 
   if (status === 'error' && !view) {
     return (
-      <div dir="rtl" className="flex h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] flex-col items-center justify-center gap-3 bg-[#F6F5F1] p-12 text-center">
+      <div dir="rtl" className="flex h-screen flex-col items-center justify-center gap-3 bg-[#F6F5F1] p-12 text-center">
         <p className="text-sm text-destructive">تعذر تجهيز التقرير.</p>
         <button
           type="button"
@@ -247,7 +247,7 @@ function DocumentStudioView({
   const canReset = hasAnyEdits(state.edits);
 
   return (
-    <div dir="rtl" className="flex h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] w-full min-w-0 flex-col overflow-hidden bg-[#F6F5F1] text-slate-900">
+    <div dir="rtl" className="flex h-screen w-full min-w-0 flex-col overflow-hidden bg-[#F6F5F1] text-slate-900">
       <StudioToolbar
         mode={mode}
         title={title}

@@ -40,6 +40,8 @@ export interface TypstRendererOptions {
   templatesDir?: string;
   fontsDir?: string;
   timeoutMs?: number;
+  /** Jobs that may wait behind the running one; a new job beyond it is RATE_LIMITED. */
+  maxQueuedJobs?: number;
 }
 
 export const TYPST_RENDERER_OPTIONS = Symbol('TYPST_RENDERER_OPTIONS');
@@ -55,6 +57,7 @@ export class SupersededError extends Error {
 /** `src/typst` under Vitest, `dist/typst` once built: the package root is two levels up. */
 const PACKAGE_ROOT = path.resolve(__dirname, '../..');
 const DEFAULT_TIMEOUT_MS = 5000;
+const DEFAULT_MAX_QUEUED_JOBS = 32;
 
 const fieldBoxSchema = z.object({
   id: z.string(),
@@ -107,7 +110,9 @@ interface RunningJob extends QueuedJob {
 /**
  * Compiles Typst templates in one worker thread, one job at a time. Jobs run in arrival
  * order; a queued job is superseded (rejected with {@link SupersededError}) when a newer job
- * with the same key arrives, and the newer job takes its place in the queue. A compile that
+ * with the same key arrives, and the newer job takes its place in the queue. At most
+ * `maxQueuedJobs` jobs wait; a job with a new key beyond that is rejected with `RATE_LIMITED`
+ * (one that supersedes a queued job still takes its place). A compile that
  * exceeds the timeout fails with `RENDER_FAILED`; its worker is terminated and the next job
  * starts on a fresh one. Logs carry the template name, key and duration, never the data.
  */
@@ -117,6 +122,7 @@ export class TypstRenderer implements OnModuleDestroy {
   private readonly templatesDir: string;
   private readonly fontsDir: string;
   private readonly timeoutMs: number;
+  private readonly maxQueuedJobs: number;
   private readonly queue: QueuedJob[] = [];
   private running: RunningJob | null = null;
   private worker: Worker | null = null;
@@ -127,6 +133,7 @@ export class TypstRenderer implements OnModuleDestroy {
     this.templatesDir = options.templatesDir ?? path.join(PACKAGE_ROOT, 'src/typst/templates');
     this.fontsDir = options.fontsDir ?? path.join(PACKAGE_ROOT, 'assets/fonts');
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.maxQueuedJobs = options.maxQueuedJobs ?? DEFAULT_MAX_QUEUED_JOBS;
   }
 
   compile(job: CompileJob): Promise<CompileOutput> {
@@ -135,6 +142,11 @@ export class TypstRenderer implements OnModuleDestroy {
       const entry: QueuedJob = { job, resolve, reject };
       const superseded = this.queue.findIndex((queued) => queued.job.key === job.key);
       if (superseded === -1) {
+        if (this.running && this.queue.length >= this.maxQueuedJobs) {
+          this.logger.warn(`queue full (${this.queue.length} jobs): ${job.template} key=${job.key} rejected`);
+          reject(new AppError(ErrorCode.RATE_LIMITED));
+          return;
+        }
         this.queue.push(entry);
       } else {
         this.queue[superseded]?.reject(new SupersededError());

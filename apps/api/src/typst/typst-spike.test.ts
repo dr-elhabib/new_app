@@ -12,8 +12,9 @@ import { z } from 'zod';
  * warm compiles stay inside the live-preview budget. Real compiler, no mocks.
  */
 
-const TEMPLATES_DIR = path.join(__dirname, 'templates');
 const API_DIR = path.resolve(__dirname, '../..');
+/** `spike.typ` is a test fixture; it imports the production `oria.typ` through a symlink. */
+const TEMPLATES_DIR = path.join(API_DIR, 'test/fixtures/typst');
 const FONTS_DIR = path.join(API_DIR, 'assets/fonts');
 const ARTIFACTS_DIR = path.join(API_DIR, 'test-artifacts');
 

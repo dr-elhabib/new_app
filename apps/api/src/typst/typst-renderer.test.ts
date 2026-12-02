@@ -5,8 +5,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { SupersededError, TypstRenderer, type CompileJob, type CompileOutput } from './typst-renderer';
 
 /**
- * The renderer against a real worker and the real compiler: `spike.typ` from the production
- * templates, plus `test/fixtures/typst/` templates for the page split and the timeout.
+ * The renderer against a real worker and the real compiler, on the `test/fixtures/typst/`
+ * templates: `spike.typ` (which imports the production `oria.typ` through a symlink), plus
+ * templates for the page split and the timeout.
  */
 
 const FIXTURES_DIR = path.resolve(__dirname, '../../test/fixtures/typst');
@@ -50,11 +51,11 @@ describe('TypstRenderer', () => {
     }
   });
 
-  describe('with the production templates', () => {
+  describe('with the spike template', () => {
     let renderer: TypstRenderer;
 
     beforeAll(() => {
-      renderer = new TypstRenderer();
+      renderer = new TypstRenderer({ templatesDir: FIXTURES_DIR });
     });
 
     afterAll(async () => {
@@ -112,7 +113,7 @@ describe('TypstRenderer', () => {
     });
 
     it('rejects template names outside the templates directory with RENDER_FAILED', async () => {
-      for (const template of ['../templates/spike.typ', 'missing.typ', 'oria']) {
+      for (const template of ['../typst/spike.typ', 'missing.typ', 'oria']) {
         await expectRenderFailed(renderer.compile({ ...spikeJob('adviser-1'), template }));
       }
       await expect(renderer.compile(spikeJob('adviser-1'))).resolves.toBeDefined();
@@ -129,6 +130,37 @@ describe('TypstRenderer', () => {
       expect(logged).toContain('spike.typ');
       expect(logged).toContain('adviser-9');
       expect(logged).not.toContain(SECRET);
+    });
+  });
+
+  describe('with a bounded queue', () => {
+    let renderer: TypstRenderer;
+
+    beforeAll(() => {
+      renderer = new TypstRenderer({ templatesDir: FIXTURES_DIR, maxQueuedJobs: 2 });
+    });
+
+    afterAll(async () => {
+      await renderer.onModuleDestroy();
+    });
+
+    it('rejects a new job with RATE_LIMITED while the queue is full; a superseding job still fits', async () => {
+      const job = (key: string): CompileJob => ({ key, template: 'busy.typ', data: { n: 3 }, pdf: false });
+      const running = renderer.compile(job('adviser-1'));
+      const queuedA = renderer.compile(job('adviser-2'));
+      const queuedB = renderer.compile(job('adviser-3'));
+      const overflow = renderer.compile(job('adviser-4'));
+      const replacesB = renderer.compile(job('adviser-3'));
+
+      const error: unknown = await overflow.then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      expect(error).toBeInstanceOf(AppError);
+      expect(error).toMatchObject({ code: ErrorCode.RATE_LIMITED });
+      await expect(queuedB).rejects.toBeInstanceOf(SupersededError);
+      await expect(Promise.all([running, queuedA, replacesB])).resolves.toHaveLength(3);
+      await expect(renderer.compile(job('adviser-4'))).resolves.toBeDefined();
     });
   });
 

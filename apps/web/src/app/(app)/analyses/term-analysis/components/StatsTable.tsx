@@ -1,4 +1,5 @@
 import type { GroupStats } from '@oriachad/shared';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { formatAverageAr, formatPercentAr } from '@/lib/dashboard-format';
 
 export interface StatsRow {
@@ -10,45 +11,25 @@ export interface StatsRow {
 
 const rate = (v: number | null) => (v === null ? '—' : formatPercentAr(v));
 
+const COLUMNS: DataTableColumn<StatsRow>[] = [
+  { key: 'label', header: '', render: (r) => <span className="font-semibold text-slate-800">{r.labelAr}</span> },
+  { key: 'count', header: 'العدد', render: (r) => `${r.stats.withAverage} من ${r.stats.headcount}` },
+  { key: 'average', header: 'المعدل', render: (r) => formatAverageAr(r.stats.average) },
+  { key: 'pass', header: 'نسبة النجاح', render: (r) => rate(r.stats.passRate) },
+  { key: 'below', header: 'أقل من 10', render: (r) => r.stats.below10Count },
+  { key: 'repeaters', header: 'المعيدون', render: (r) => r.stats.repeaters },
+  { key: 'highest', header: 'أعلى معدل', render: (r) => formatAverageAr(r.stats.highest) },
+  { key: 'lowest', header: 'أدنى معدل', render: (r) => formatAverageAr(r.stats.lowest) },
+];
+const RANK: DataTableColumn<StatsRow> = { key: 'rank', header: 'الرتبة', render: (r) => r.rank ?? '—' };
+
 /** One row per group (level, stream or class) with the columns of the official report. */
 export function StatsTable({ captionAr, rows, showRank }: { captionAr: string; rows: StatsRow[]; showRank?: boolean }) {
   if (rows.length === 0) return null;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs text-start">
-        <caption className="text-start text-sm font-semibold text-slate-700 py-2">{captionAr}</caption>
-        <thead className="bg-slate-50 text-slate-600">
-          <tr>
-            {['', 'العدد', 'المعدل', 'نسبة النجاح', 'أقل من 10', 'المعيدون', 'أعلى معدل', 'أدنى معدل'].map((h) => (
-              <th key={h || 'label'} scope="col" className="px-2 py-2 text-start font-semibold">
-                {h}
-              </th>
-            ))}
-            {showRank && (
-              <th scope="col" className="px-2 py-2 text-start font-semibold">
-                الرتبة
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {rows.map(({ key, labelAr, stats: s, rank }) => (
-            <tr key={key}>
-              <th scope="row" className="px-2 py-1.5 text-start font-semibold text-slate-800">
-                {labelAr}
-              </th>
-              <td className="px-2 py-1.5 tabular-nums">{`${s.withAverage} من ${s.headcount}`}</td>
-              <td className="px-2 py-1.5 tabular-nums">{formatAverageAr(s.average)}</td>
-              <td className="px-2 py-1.5 tabular-nums">{rate(s.passRate)}</td>
-              <td className="px-2 py-1.5 tabular-nums">{s.below10Count}</td>
-              <td className="px-2 py-1.5 tabular-nums">{s.repeaters}</td>
-              <td className="px-2 py-1.5 tabular-nums">{formatAverageAr(s.highest)}</td>
-              <td className="px-2 py-1.5 tabular-nums">{formatAverageAr(s.lowest)}</td>
-              {showRank && <td className="px-2 py-1.5 tabular-nums">{rank ?? '—'}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className="space-y-1.5">
+      <h3 className="text-sm font-semibold text-slate-700">{captionAr}</h3>
+      <DataTable caption={captionAr} columns={showRank ? [...COLUMNS, RANK] : COLUMNS} rows={rows} rowKey={(r) => r.key} />
+    </section>
   );
 }

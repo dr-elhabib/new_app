@@ -25,6 +25,28 @@ export interface DirtyAverageEntry {
 
 export const markKey = (studentId: number, subjectCode: string) => `${studentId}-${subjectCode}`;
 
+const PARTIAL_DECIMAL_RE = /^\d{0,2}([.,]\d{0,2})?$/;
+
+/**
+ * Reads what the adviser typed in a mark or average cell: a mark /20 (comma or dot,
+ * partial decimals like `12.` allowed while typing), empty or `--` to clear, and
+ * `غ` / `abs` for an absence where allowed. `null` means "ignore this keystroke".
+ */
+export function parseGradeInput(
+  raw: string,
+  opts: { allowAbsent?: boolean } = {},
+): { mark: number | null; isAbsent: boolean } | null {
+  const clean = raw.trim();
+  if (clean === 'غ' || clean.toLowerCase() === 'abs') {
+    return opts.allowAbsent === false ? null : { mark: null, isAbsent: true };
+  }
+  if (clean === '' || clean === '--') return { mark: null, isAbsent: false };
+  if (!PARTIAL_DECIMAL_RE.test(clean)) return null;
+  const num = Number(clean.replace(',', '.'));
+  if (Number.isNaN(num) || num < 0 || num > 20) return null;
+  return { mark: num, isAbsent: false };
+}
+
 export function resolveEffectiveMark(
   row: GradeGridRow,
   subCode: string,

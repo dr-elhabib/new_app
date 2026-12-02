@@ -1,5 +1,15 @@
 import type { SubjectStats } from '@oriachad/shared';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { formatAverageAr, formatDeltaAr, formatPercentAr } from '@/lib/dashboard-format';
+
+const COLUMNS: DataTableColumn<SubjectStats>[] = [
+  { key: 'subject', header: 'المادة', render: (s) => <span className="font-semibold text-slate-800">{s.nameAr}</span> },
+  { key: 'count', header: 'عدد العلامات', render: (s) => s.count },
+  { key: 'mean', header: 'المعدل', render: (s) => formatAverageAr(s.mean) },
+  { key: 'pass', header: 'نسبة ≥ 10', render: (s) => (s.passRate === null ? '—' : formatPercentAr(s.passRate)) },
+  { key: 'rank', header: 'الرتبة', render: (s) => s.rankInLevel ?? '—' },
+  { key: 'progress', header: 'التطور', render: (s) => formatDeltaAr(s.progress) },
+];
 
 /** Subjects of each level (ranked within the level), then the school-wide view. */
 export function SubjectsTable({ subjects }: { subjects: SubjectStats[] }) {
@@ -11,32 +21,10 @@ export function SubjectsTable({ subjects }: { subjects: SubjectStats[] }) {
   return (
     <div className="space-y-4">
       {[...groups].map(([group, rows]) => (
-        <table key={group} className="w-full text-xs text-start">
-          <caption className="text-start text-sm font-semibold text-slate-700 py-2">{group}</caption>
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
-              {['المادة', 'عدد العلامات', 'المعدل', 'نسبة ≥ 10', 'الرتبة', 'التطور'].map((h) => (
-                <th key={h} scope="col" className="px-2 py-2 text-start font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.map((s) => (
-              <tr key={`${group}-${s.subjectCode}`}>
-                <th scope="row" className="px-2 py-1.5 text-start font-semibold text-slate-800">
-                  {s.nameAr}
-                </th>
-                <td className="px-2 py-1.5 tabular-nums">{s.count}</td>
-                <td className="px-2 py-1.5 tabular-nums">{formatAverageAr(s.mean)}</td>
-                <td className="px-2 py-1.5 tabular-nums">{s.passRate === null ? '—' : formatPercentAr(s.passRate)}</td>
-                <td className="px-2 py-1.5 tabular-nums">{s.rankInLevel ?? '—'}</td>
-                <td className="px-2 py-1.5 tabular-nums">{formatDeltaAr(s.progress)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <section key={group} className="space-y-1.5">
+          <h3 className="text-sm font-semibold text-slate-700">{group}</h3>
+          <DataTable caption={group} columns={COLUMNS} rows={rows} rowKey={(s) => `${group}-${s.subjectCode}`} />
+        </section>
       ))}
     </div>
   );

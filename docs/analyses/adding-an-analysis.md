@@ -17,6 +17,15 @@
 
 لا يُسمح بإضافة تحليل معزول في صفحة خاصة به دون توفير منتج بطاقة (`CardPartProducer`) يُسهم في البطاقات الميدانية المشتركة.
 
+### أجزاء البطاقة المسجّلة حاليًا (`CARD_PART_PRODUCERS`)
+
+| المفتاح (`key`) | الترتيب (`order`) | العنوان (`titleAr`) | النطاقات (`scopes`) | ملف المنتج (`packages/shared/.../analysis-cards/`) | عارض الواجهة (`part-renderers.tsx`) |
+|---|---|---|---|---|---|
+| `CASEWORK_SUMMARY` | `0` | حوصلة المقابلات والمتابعات | جميع النطاقات الستة | `casework-summary-part.ts` | `renderCaseworkSummaryPart` |
+| `GRADES` | `1` | النتائج الدراسية (يُعرض بعنوان «الماضي الدراسي» عبر `CARD_PART_TITLES_AR`) | جميع النطاقات الستة | `grades-part.ts` | `renderGradesPart` |
+| `PAST_SCHOOLING` | `2` | المتابعة والتشخيص | `STUDENT`, `CLASS`, `LEVEL`, `SPECIALTY`, `ESTABLISHMENT` | `past-schooling-part.ts` | `renderPastSchoolingPart` |
+| `TERM_RESULTS` | `3` | نتائج الفصول | جميع النطاقات الستة | `term-results-part.ts` | `renderTermResultsPart` |
+
 ---
 
 ## 2. عقد أجزاء البطاقة (Card Part Contract)
@@ -60,6 +69,8 @@ export interface CardPartProducer {
    - اكتب اختبارات نقية واختبارات معيارية (Golden Tests) تؤكد صحة الحساب والحالات الحدية (غياب التلاميذ، علامات معدومة، إلخ).
 4. **تصدير الدوال**:
    - أعد تصدير المنتج وأنواعه في `packages/shared/src/index.ts`.
+5. **تحديث لقطة البطاقات تلقائيًا عند الحفظ (`AnalysisCardsService.compute`)**:
+   - عند حفظ نتائج أي تحليل أو إكماله في الجهة الخلفية، يجب استدعاء `AnalysisCardsService.compute(scope)` لتحديث لقطة بطاقات التحليل الست (`analysis_card_snapshots`) تلقائيًا، حتى تظهر نتائج التحليل في صفحات `/analyses/cards/*` فورًا دون الحاجة لحسابها يدويًا من صفحة أخرى.
 
 ---
 
@@ -87,6 +98,9 @@ export interface CardPartProducer {
    };
    ```
    - عند غياب المدخل يُستعمل `part.titleAr` كما هو، فهذا التجاوز اختياري وخاص بالعرض فقط (لا يغيّر البيانات المخزَّنة).
+4. **قاعدة التشغيل اليدوي وعرض الجاهزية مسبقًا (Readiness First, No Auto-Run)**:
+   - عند فتح صفحة التحليل أو تغيير الفصل أو المرشحات، يُتحقَّق من **جاهزية البيانات (`Readiness`) فقط** وتُعرض للمستشار فورًا (`run=false`)، دون تنفيذ الحسابات أو عرض النتائج تلقائيًا.
+   - يجب توفير زر صريح في واجهة الصفحة (مثل **«تنفيذ التحليل»** / **«بدء التحليل»**، و**«إعادة التحليل»** بعد التشغيل) لكي يُشغّل المستشار التحليل يدويًا عند الطلب (`run=true`)، مع تعطيل الزر إذا وُجد مانع في جاهزية البيانات (`readinessBlocks`).
 
 ---
 

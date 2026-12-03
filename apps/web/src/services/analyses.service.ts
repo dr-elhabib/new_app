@@ -1,11 +1,13 @@
 import type {
   AnalysisCardDataset,
   CardSnapshotResponse,
+  FollowUpRow,
   GroupView,
   InterviewView,
   PastSchoolingGroupInput,
   PastSchoolingInterviewInput,
   PastSchoolingResponse,
+  TermAnalysisFollowUpInput,
   TermAnalysisGroupInput,
   TermAnalysisInterviewInput,
   TermAnalysisResponse,
@@ -13,6 +15,7 @@ import type {
   TermKey,
 } from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
+import { getSelectedYearId } from '@/lib/session';
 
 export const analysesService = {
   /** The last computed analysis-card snapshot for the selected year. */
@@ -47,9 +50,9 @@ export const analysesService = {
       body: JSON.stringify(input),
     }),
 
-  /** Live term analysis (or the saved copy, for a past year). */
-  termAnalysis: (term: TermKey) =>
-    apiFetch<TermAnalysisResponse>(`/analyses/term-analysis?term=${term}`),
+  /** Live term analysis (or readiness-only when `run` is false). */
+  termAnalysis: (term: TermKey, run = false) =>
+    apiFetch<TermAnalysisResponse>(`/analyses/term-analysis?term=${term}&run=${run}`),
 
   /** Save a dated copy of the term's result; completes the term's analysis step. */
   saveTermAnalysis: (input: TermAnalysisSaveInput) =>
@@ -71,4 +74,24 @@ export const analysesService = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+
+  /** Create (or reuse an open) individual follow-up / review card for a matched student. */
+  termFollowUpFromRule: (input: TermAnalysisFollowUpInput) =>
+    apiFetch<FollowUpRow>('/analyses/term-analysis/follow-ups', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  /** Download the term-analysis tables as an `.xlsx` workbook. */
+  exportTermAnalysisXlsx: async (term: TermKey): Promise<Blob> => {
+    const headers = new Headers();
+    const year = getSelectedYearId();
+    if (year !== null) headers.set('x-school-year', String(year));
+    const res = await fetch(`/api/analyses/term-analysis/export.xlsx?term=${term}`, {
+      credentials: 'include',
+      headers,
+    });
+    if (!res.ok) throw new Error('تعذر تصدير ملف Excel.');
+    return res.blob();
+  },
 };

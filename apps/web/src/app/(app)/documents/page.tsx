@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BarChart3, Calendar, FileText, Printer } from 'lucide-react';
-import type { ProgramItemView, TechnicalCardRow } from '@oriachad/shared';
+import { TERM_KEY_AR, type ProgramItemView, type TechnicalCardRow, type TermKey } from '@oriachad/shared';
 import { ListPage } from '@/components/list-page';
 import { OFFICIAL_REPORT_TITLES } from '@/lib/report-period';
 import { studioUrl } from '@/lib/studio-url';
+import { analysesService } from '@/services/analyses.service';
 import { programService } from '@/services/program.service';
 import { technicalCardsService } from '@/services/technical-cards.service';
 
@@ -14,6 +15,8 @@ interface DocumentEntry {
   title: string;
   description: string;
   href: string;
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
 const PROGRAM_DOCUMENTS: DocumentEntry[] = [
@@ -59,6 +62,11 @@ const REPORT_DOCUMENTS: DocumentEntry[] = [
     title: 'تقرير حالات المتابعة',
     description: 'إحصاء وجدول حالات المتابعة المفتوحة والمغلقة',
     href: studioUrl('follow-ups-report', '/follow-ups?limit=100', 'تقرير حالات المتابعة'),
+  },
+  {
+    title: 'تقرير تحليل نتائج الماضي الدراسي',
+    description: 'التقرير الإحصائي والتحليلي الشامل (المؤسسة، المستويات، التخصصات، الأقسام، المواد والرسوم البيانية)',
+    href: studioUrl('past-schooling-report', '/analyses/past-schooling/report', 'تقرير تحليل نتائج الماضي الدراسي'),
   },
 ];
 
@@ -112,21 +120,39 @@ const STATISTICS_DOCUMENTS: DocumentEntry[] = [
 
 function DocumentCard({ doc }: { doc: DocumentEntry }) {
   return (
-    <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+    <div
+      className={`flex flex-col justify-between rounded-xl border p-4 shadow-2xs ${
+        doc.disabled ? 'border-slate-200/70 bg-slate-50/70 opacity-75' : 'border-slate-200 bg-white'
+      }`}
+    >
       <div>
         <h3 className="text-sm font-bold text-slate-900">{doc.title}</h3>
         <p className="mt-1 text-xs text-slate-500">{doc.description}</p>
+        {doc.disabled && doc.disabledReason && (
+          <p className="mt-2 text-[11px] font-medium text-amber-700">{doc.disabledReason}</p>
+        )}
       </div>
       <div className="mt-4 flex justify-end">
-        <Link
-          href={doc.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
-        >
-          <Printer className="size-3.5" aria-hidden="true" />
-          <span>طباعة</span>
-        </Link>
+        {doc.disabled ? (
+          <button
+            type="button"
+            disabled
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-500 cursor-not-allowed"
+          >
+            <Printer className="size-3.5" aria-hidden="true" />
+            <span>طباعة</span>
+          </button>
+        ) : (
+          <Link
+            href={doc.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+          >
+            <Printer className="size-3.5" aria-hidden="true" />
+            <span>طباعة</span>
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -138,6 +164,8 @@ export default function DocumentsCenterPage() {
   const [tasks, setTasks] = useState<ProgramItemView[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string>('');
   const [weekNum, setWeekNum] = useState<number>(1);
+  const [reportTerm, setReportTerm] = useState<TermKey>('T1');
+  const [hasPastSchoolingResult, setHasPastSchoolingResult] = useState(false);
 
   useEffect(() => {
     technicalCardsService
@@ -153,6 +181,10 @@ export default function DocumentsCenterPage() {
         setTasks(items);
         if (items[0]) setSelectedTaskId(String(items[0].id));
       })
+      .catch(() => {});
+    analysesService
+      .pastSchooling({ run: false })
+      .then((res) => setHasPastSchoolingResult(Boolean(res.result)))
       .catch(() => {});
   }, []);
 
@@ -292,8 +324,54 @@ export default function DocumentsCenterPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {REPORT_DOCUMENTS.map((doc) => (
-              <DocumentCard key={doc.href} doc={doc} />
+              <DocumentCard
+                key={doc.href}
+                doc={
+                  doc.href.includes('past-schooling-report') && !hasPastSchoolingResult
+                    ? {
+                        ...doc,
+                        disabled: true,
+                        disabledReason: 'يتطلب تنفيذ تحليل الماضي الدراسي أولاً',
+                      }
+                    : doc
+                }
+              />
             ))}
+            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">تقرير تحليل النتائج الفصلية</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  التقرير الرسمي لتحليل النتائج (المؤسسة، المستويات، الأقسام، المواد والتشخيصات)
+                </p>
+                <select
+                  aria-label="اختيار الفصل للتقرير"
+                  value={reportTerm}
+                  onChange={(e) => setReportTerm(e.target.value as TermKey)}
+                  className="mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800"
+                >
+                  {(['T1', 'T2', 'T3', 'ANNUAL'] as const).map((t) => (
+                    <option key={t} value={t}>
+                      {TERM_KEY_AR[t]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="mt-4 flex justify-end">
+                <Link
+                  href={studioUrl(
+                    'term-analysis-report',
+                    `/analyses/term-analysis/report?term=${reportTerm}`,
+                    `تقرير تحليل نتائج ${TERM_KEY_AR[reportTerm]}`,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+                >
+                  <Printer className="size-3.5" aria-hidden="true" />
+                  <span>طباعة</span>
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
 

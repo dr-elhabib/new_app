@@ -146,7 +146,7 @@ export function UserAccountMenu({
   );
 }
 
-/** Shared RTL shell frame: sticky topbar slot, slim desktop sidebar, mobile drawer, and main landmark. */
+/** Shared RTL shell frame: fixed topbar slot, fixed slim desktop sidebar, mobile drawer, and scrollable main landmark. */
 export function ShellFrame({
   items,
   header,
@@ -169,18 +169,18 @@ export function ShellFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-canvas text-foreground flex flex-col overflow-x-hidden">
-      <div data-shell>
+    <div className="h-screen overflow-hidden bg-canvas text-foreground flex flex-col print:h-auto print:overflow-visible">
+      <div data-shell className="shrink-0 z-30">
         {header}
         {banners}
       </div>
 
-      <div className="flex flex-1 min-h-[calc(100vh-4rem)] relative">
+      <div className="flex flex-1 min-h-0 overflow-hidden relative print:overflow-visible">
         <aside
           data-shell
-          className="hidden shrink-0 border-s border-border bg-card lg:block sticky top-16 right-0 z-20 h-[calc(100vh-4rem)]"
+          className="hidden shrink-0 border-s border-border bg-card lg:flex lg:flex-col h-full overflow-hidden z-20"
         >
-          <SlimSidebar items={items} />
+          <SlimSidebar items={items} className="h-full" />
         </aside>
 
         <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -202,17 +202,19 @@ export function ShellFrame({
 
         {afterMain}
 
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className={
-            fullBleed
-              ? 'flex-1 min-w-0 w-full'
-              : 'flex-1 min-w-0 p-4 lg:p-6 max-w-[1440px] mx-auto w-full'
-          }
-        >
-          {children}
-        </main>
+        <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden print:overflow-visible">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className={
+              fullBleed
+                ? 'min-h-full w-full'
+                : 'p-4 lg:p-6 max-w-[1440px] mx-auto w-full'
+            }
+          >
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );

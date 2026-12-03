@@ -85,6 +85,20 @@ describe('AppShell', () => {
     expect(screen.getByRole('toolbar', { name: 'شريط الوصول السريع' })).toBeInTheDocument();
   });
 
+  it('keeps header and sidebar fixed while scrolling only the main content area', () => {
+    sessionState.session = activeSession;
+    const { container } = render(<AppShell>محتوى</AppShell>);
+    const root = container.firstElementChild;
+    expect(root?.className).toMatch(/\bh-screen\b/);
+    expect(root?.className).toMatch(/\boverflow-hidden\b/);
+
+    const main = container.querySelector('main#main-content');
+    expect(main?.parentElement?.className).toMatch(/\boverflow-y-auto\b/);
+
+    const aside = container.querySelector('aside[data-shell]');
+    expect(aside?.className).toMatch(/\bh-full\b/);
+  });
+
   it('redirects ADMIN users to /admin and does not render adviser children', async () => {
     replaceMock.mockReset();
     sessionState.session = {

@@ -148,7 +148,14 @@ TCE004 copies the same steps for term 2. For its comparisons it reads term 1 **f
 ### 4.2 Opening the analysis
 
 The adviser comes from the menu → «تحليل النتائج», or from a task step `TERM_ANALYSIS?term=T1`, and lands on
-`/analyses/term-analysis?term=T1`. The top of the page has a term switch (**T1 | T2 | T3 | Annual**) and a level filter.
+`/analyses/term-analysis?term=T1`. The top of the page has a term switch (**T1 | T2 | T3 | Annual**), an
+explicit **«تنفيذ التحليل»** (Run Analysis) button, and a level filter.
+
+> **Readiness first, manual execution (no auto-run).** On page open or term switch, the page loads
+> **جاهزية البيانات (readiness)** only (`run=false`) so the adviser can see what is ready or missing
+> before running. The calculation itself never runs automatically: the adviser clicks **«تنفيذ التحليل»** /
+> **«بدء التحليل»** (`run=true`, or **«إعادة التحليل»** after a run) to execute the analysis on demand,
+> and the button stays disabled while a blocking readiness item exists.
 
 ### 4.3 Readiness block (`termAnalysisReadiness()`)
 
@@ -215,7 +222,8 @@ The actions are linked to the saved result. Recalculating never touches what the
 ### 4.7 Saving and the report
 
 1. "Save result" stores a dated copy for the term: the summary, the findings, and a copy of each diagnosis. It
-   records `analysis_completions(TERM_ANALYSIS, term)`, which completes the task step automatically.
+   records `analysis_completions(TERM_ANALYSIS, term)`, which completes the task step automatically, and
+   triggers `AnalysisCardsService.compute(scope)` so the six-scope analysis cards (`TERM_RESULTS`) update automatically.
 2. The "official report" (Typst, like the past-schooling report) is built **from the saved copy**, not from the
    live calculation. It contains:
    - the header
@@ -329,7 +337,7 @@ interface TermAnalysisResult {
 
 | Route | Purpose |
 |---|---|
-| `GET /analyses/term-analysis?term=T1&level=…` | Readiness + the live result (or the saved one, for a past year) |
+| `GET /analyses/term-analysis?term=T1&run=false\|true` | Readiness (`run=false`), or readiness + live result (`run=true`, default when omitted; saved copy for a past year) |
 | `POST /analyses/term-analysis/save` | Save a dated copy + record completion |
 | `GET /analyses/term-analysis/report?term=T1` | Official report data, from the saved copy |
 | `GET /analyses/term-analysis/export.xlsx?term=T1` | Excel export |
@@ -347,10 +355,10 @@ interface TermAnalysisResult {
 
 ### 6.5 Front end
 
-- `apps/web/src/services/term-analysis.service.ts`, the only file that calls `apiFetch` for this feature.
+- `apps/web/src/services/analyses.service.ts`, the only file that calls `apiFetch` for this feature.
 - The page `apps/web/src/app/(app)/analyses/term-analysis/page.tsx`:
-  - the term switch
-  - the shared readiness block
+  - the term switch and the manual **«تنفيذ التحليل»** / **«إعادة التحليل»** button (loads readiness via `run=false` on open/term switch; runs calculation via `run=true` only on click)
+  - the shared readiness block (shown before running)
   - the summary
   - the details in tabs: levels, classes, subjects, students, diagnoses, progress
 - Reuse the past-schooling page components: readiness, the diagnosis list with "why" lines, the action buttons.

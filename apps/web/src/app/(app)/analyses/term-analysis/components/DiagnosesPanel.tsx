@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { SlidersHorizontal, Stethoscope } from 'lucide-react';
 import type { TermAnalysisResult } from '@oriachad/shared';
 
 interface DiagnosesPanelProps {
@@ -7,6 +9,7 @@ interface DiagnosesPanelProps {
   busy: boolean;
   onAcceptGroup: (ruleId: number) => void;
   onPlanInterview: (ruleId: number, studentId: number) => void;
+  onCreateFollowUp: (ruleId: number, studentId: number) => void;
 }
 
 /** The student rule that put this student under this diagnosis (first one if several did). */
@@ -18,10 +21,45 @@ export function ruleIdFor(result: TermAnalysisResult, diagnosisId: number, stude
 }
 
 /** Findings grouped by diagnosis, each with its "why" lines, and the actions they lead to. */
-export function DiagnosesPanel({ result, canAct, busy, onAcceptGroup, onPlanInterview }: DiagnosesPanelProps) {
+export function DiagnosesPanel({
+  result,
+  canAct,
+  busy,
+  onAcceptGroup,
+  onPlanInterview,
+  onCreateFollowUp,
+}: DiagnosesPanelProps) {
   if (result.byDiagnosis.length === 0) {
-    return <p className="text-sm text-slate-500">لا توجد تشخيصات لهذا الفصل حسب الشروط المحددة.</p>;
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-8 text-center">
+        <span className="inline-flex size-11 items-center justify-center rounded-2xl border border-violet-200 bg-violet-50 text-violet-600">
+          <Stethoscope className="size-5" aria-hidden="true" />
+        </span>
+        <div className="space-y-1">
+          <h3 className="text-sm font-bold text-slate-900">لا توجد تشخيصات مفعّلة لهذا الفصل</h3>
+          <p className="text-xs text-slate-500">
+            لم يتم ضبط شروط التشخيص التلقائي بعد (مثل عتبة التعثر في المواد الأساسية أو التراجع مقارنة بالفصل السابق).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Link
+            href="/admin/diagnoses"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#1E293B] px-3.5 text-xs font-semibold text-white hover:bg-[#0F172A] transition-colors"
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+            <span>ضبط شروط التشخيص</span>
+          </Link>
+          <Link
+            href="/casework/catalogue"
+            className="inline-flex h-8 items-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            استعراض دليل التشخيص
+          </Link>
+        </div>
+      </div>
+    );
   }
+
   return (
     <div className="space-y-4">
       {!canAct && (
@@ -68,15 +106,26 @@ export function DiagnosesPanel({ result, canAct, busy, onAcceptGroup, onPlanInte
                     ))}
                   </div>
                   {ruleId !== null && (
-                    <button
-                      type="button"
-                      disabled={!canAct || busy}
-                      aria-label={`برمجة مقابلة لـ ${s.nameAr}`}
-                      onClick={() => onPlanInterview(ruleId, s.studentId)}
-                      className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
-                    >
-                      برمجة مقابلة
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!canAct || busy}
+                        aria-label={`برمجة مقابلة لـ ${s.nameAr}`}
+                        onClick={() => onPlanInterview(ruleId, s.studentId)}
+                        className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        برمجة مقابلة
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canAct || busy}
+                        aria-label={`فتح بطاقة متابعة لـ ${s.nameAr}`}
+                        onClick={() => onCreateFollowUp(ruleId, s.studentId)}
+                        className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        بطاقة متابعة
+                      </button>
+                    </div>
                   )}
                 </li>
               );

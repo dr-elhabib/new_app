@@ -50,3 +50,9 @@ export function formatTimeAr(isoDatetime: string | null | undefined): string | n
   const mm = String(minutes).padStart(2, '0');
   return `${hh}:${mm} ${period}`;
 }
+
+/** Semantic text color class for a signed numeric delta (positive = emerald, negative = rose). */
+export function deltaToneClass(value: number | null | undefined): string {
+  if (value === null || value === undefined || value === 0) return 'text-slate-500';
+  return value > 0 ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold';
+}

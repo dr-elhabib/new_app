@@ -5,6 +5,8 @@ const DEFAULT_BACK = '/documents';
  * A prefix ending in `/` admits sub-paths only; any other admits itself and its sub-paths.
  */
 const STUDIO_SOURCE_PREFIXES = [
+  '/analyses/past-schooling',
+  '/analyses/term-analysis',
   '/program/year',
   '/program/week/',
   '/cards',

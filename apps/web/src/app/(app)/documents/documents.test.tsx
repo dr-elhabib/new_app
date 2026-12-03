@@ -1,7 +1,17 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAllowedStudioSource } from '@/lib/studio-url';
+import { analysesService } from '@/services/analyses.service';
 import DocumentsCenterPage from './page';
+
+vi.mock('@/services/analyses.service', () => ({
+  analysesService: {
+    pastSchooling: vi.fn().mockResolvedValue({
+      readiness: [],
+      result: { findings: [], byDiagnosis: [], proposedGroups: [], noData: { studentIds: [] } },
+    }),
+  },
+}));
 
 vi.mock('@/services/technical-cards.service', () => ({
   technicalCardsService: {
@@ -36,13 +46,13 @@ describe('DocumentsCenterPage', () => {
 
     await waitFor(() => {
       const links = screen.getAllByRole('link', { name: 'طباعة' });
-      expect(links.length).toBe(20);
+      expect(links.length).toBe(22);
     });
   });
 
   it('links every studio document to an allowed source and back to the documents center', async () => {
     render(<DocumentsCenterPage />);
-    await waitFor(() => expect(screen.getAllByRole('link', { name: 'طباعة' })).toHaveLength(20));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'طباعة' })).toHaveLength(22));
 
     const studioLinks = screen
       .getAllByRole('link', { name: 'طباعة' })
@@ -55,5 +65,17 @@ describe('DocumentsCenterPage', () => {
     }
     const orphans = studioLinks.find((url) => url.searchParams.get('source') === '/statistics/students/orphans');
     expect(orphans?.searchParams.get('detailHeader')).toBe('صفة اليتم');
+  });
+
+  it('disables the past-schooling report card until past-schooling analysis is executed', async () => {
+    vi.mocked(analysesService.pastSchooling).mockResolvedValueOnce({
+      readiness: [],
+      result: null,
+    });
+    render(<DocumentsCenterPage />);
+
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'طباعة' })).toHaveLength(21));
+    expect(screen.getByText('يتطلب تنفيذ تحليل الماضي الدراسي أولاً')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'طباعة' })).toBeDisabled();
   });
 });

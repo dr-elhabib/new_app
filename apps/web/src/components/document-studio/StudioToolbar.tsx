@@ -72,6 +72,9 @@ export function StudioToolbar({
         <Link
           href={backHref}
           aria-label={backLabel}
+          onClick={() => {
+            window.close();
+          }}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
         >
           <span>→</span>

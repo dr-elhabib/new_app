@@ -157,4 +157,15 @@ describe('DocumentStudio', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'الأصل' })).not.toBeInTheDocument());
     expect(screen.getByRole('tab', { name: /التعديلات/ })).toHaveTextContent('0');
   });
+
+  it('closes the tab when the back button is clicked', async () => {
+    const closeSpy = vi.spyOn(window, 'close').mockImplementation(() => {});
+    const renderView = vi.fn<RenderFn>().mockResolvedValue(VIEW);
+    render(<DocumentStudio {...baseProps(renderView)} />);
+    await screen.findByRole('img', { name: 'الصفحة 1' });
+
+    fireEvent.click(screen.getByRole('link', { name: 'العودة' }));
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    closeSpy.mockRestore();
+  });
 });

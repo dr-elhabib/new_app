@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClassCodeAr, formatLevelAr, parseClassCode } from './classes';
+import { formatClassCodeAr, formatLevelAr, formatStreamAr, parseClassCode } from './classes';
 
 describe('parseClassCode', () => {
   it('reads "1 ج م ع ت 3" as 1AS-ST3 stream ST', () => {
@@ -96,5 +96,14 @@ describe('formatLevelAr', () => {
     expect(formatLevelAr('4AM')).toBe('رابعة متوسط');
     expect(formatLevelAr('2AS')).toBe('ثانية ثانوي');
     expect(formatLevelAr('3AP')).toBe('ثالثة ابتدائي');
+  });
+});
+
+describe('formatStreamAr', () => {
+  it('formats stream codes into full Arabic names and falls back to unknown codes', () => {
+    expect(formatStreamAr('ST')).toBe('جذع مشترك علوم وتكنولوجيا');
+    expect(formatStreamAr('SE')).toBe('علوم تجريبية');
+    expect(formatStreamAr('LP')).toBe('آداب وفلسفة');
+    expect(formatStreamAr('UNKNOWN')).toBe('UNKNOWN');
   });
 });

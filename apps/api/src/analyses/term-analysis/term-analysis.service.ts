@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import {
   AnalysisCode,
+  AppError,
+  buildTermAnalysisReport,
+  buildTermSnapshotDiff,
+  buildTermYearOverYear,
   calculateTermAnalysis,
   completeness,
+  ErrorCode,
   formatRule,
   readinessBlocks,
   type ResolvedRule,
@@ -11,10 +16,12 @@ import {
   type SchoolTerm,
   type TermAnalysisCounts,
   type TermAnalysisInput,
+  type TermAnalysisReportView,
   type TermAnalysisResponse,
   type TermAnalysisResult,
   termAnalysisReadiness,
   type TermKey,
+  type TermSnapshotSummary,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../../access/scope';
 import { DiagnosesService } from '../../casework/diagnoses.service';
@@ -44,7 +51,7 @@ export class TermAnalysisService {
     private readonly diagnoses: DiagnosesService,
   ) {}
 
-  async compute(scope: OwnerScope, term: TermKey): Promise<TermAnalysisComputed> {
+  async compute(scope: OwnerScope, term: TermKey, shouldRun = true): Promise<TermAnalysisComputed> {
     const exec = this.repo.executor;
     const schoolType = await this.repo.findAdviserSchoolType(exec, scope.adviserId);
     const [ruleRows, names] = await Promise.all([
@@ -58,16 +65,45 @@ export class TermAnalysisService {
       diagnosisId: r.diagnosisId,
       proposeGroup: r.proposeGroup,
     }));
-    const snapshot = await this.repo.loadSnapshot(exec, scope, term);
+    const [snapshot, prevSnapshot, historyRows] = await Promise.all([
+      this.repo.loadSnapshot(exec, scope, term),
+      this.repo.findPreviousYearSnapshot(exec, scope, term),
+      this.repo.listSnapshotHistory(exec, scope, term),
+    ]);
+    const history: TermSnapshotSummary[] = historyRows.map((h) => ({
+      id: h.id,
+      savedAt: h.savedAt.toISOString(),
+      average: h.payload.result.establishment.average,
+      passRate: h.payload.result.establishment.passRate,
+      headcount: h.payload.result.establishment.headcount,
+      findingsCount: h.payload.result.findings.length,
+    }));
+    const diffWithPrevious =
+      historyRows.length >= 2
+        ? buildTermSnapshotDiff(
+            historyRows[0]!.payload.result,
+            historyRows[1]!.payload.result,
+            historyRows[1]!.savedAt.toISOString(),
+          )
+        : null;
+    const yoyFor = (res: TermAnalysisResult | null) =>
+      res && prevSnapshot
+        ? buildTermYearOverYear(res, prevSnapshot.payload.result, prevSnapshot.yearLabel, prevSnapshot.savedAt.toISOString())
+        : null;
+
     if (scope.readOnly) {
       // Past years are history only: the saved copy, never a recalculation (spec §4.7).
+      const pastResult = snapshot?.payload.result ?? null;
       return {
         response: {
           term,
           readiness: [{ code: 'PAST_YEAR_HISTORY_ONLY', level: 'OK' }],
-          result: snapshot?.payload.result ?? null,
+          result: pastResult,
           saved: snapshot ? { savedAt: snapshot.savedAt.toISOString(), stale: false } : null,
           rules,
+          yearOverYear: yoyFor(pastResult),
+          history,
+          diffWithPrevious,
         },
         resolved: snapshot?.payload.resolved ?? [],
       };
@@ -79,10 +115,40 @@ export class TermAnalysisService {
     const termLocked = term === 'ANNUAL' ? true : await this.repo.isTermLocked(exec, scope, term);
     const readiness = termAnalysisReadiness(this.counts(input, marks, result, term, termLocked, ruleRows.length, names));
     const saved = snapshot ? { savedAt: snapshot.savedAt.toISOString(), stale: await this.isStale(scope, term, snapshot.gradesVersion) } : null;
+    const finalResult = shouldRun
+      ? readinessBlocks(readiness)
+        ? null
+        : result
+      : (snapshot?.payload.result ?? null);
     return {
-      response: { term, readiness, result: readinessBlocks(readiness) ? null : result, saved, rules },
+      response: {
+        term,
+        readiness,
+        result: finalResult,
+        saved,
+        rules,
+        yearOverYear: yoyFor(finalResult),
+        history,
+        diffWithPrevious,
+      },
       resolved,
     };
+  }
+
+  /** Official Typst report data, always built from the term's saved copy (spec §4.7). */
+  async getReport(scope: OwnerScope, term: TermKey): Promise<TermAnalysisReportView> {
+    const exec = this.repo.executor;
+    const [snapshot, prevSnapshot] = await Promise.all([
+      this.repo.loadSnapshot(exec, scope, term),
+      this.repo.findPreviousYearSnapshot(exec, scope, term),
+    ]);
+    if (!snapshot) throw new AppError(ErrorCode.NOT_FOUND);
+    const result = snapshot.payload.result;
+    const yearOverYear = prevSnapshot
+      ? buildTermYearOverYear(result, prevSnapshot.payload.result, prevSnapshot.yearLabel, prevSnapshot.savedAt.toISOString())
+      : null;
+    const savedAt = snapshot.savedAt.toISOString();
+    return buildTermAnalysisReport({ term, computedAt: savedAt, savedAt, result, yearOverYear });
   }
 
   /** A saved copy is stale once the term's grades or official averages changed after it was made. */

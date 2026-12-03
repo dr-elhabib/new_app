@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   AnalysisCode,
   AppError,
+  buildPastSchoolingReport,
   calculatePastSchooling,
   ErrorCode,
   formatRule,
@@ -9,11 +10,14 @@ import {
   type InterviewView,
   pastSchoolingReadiness,
   type PastSchoolingInput,
+  type PastSchoolingReportClassMeta,
+  type PastSchoolingReportView,
   type PastSchoolingResponse,
   type PastSchoolingResult,
   type ResolvedRule,
   readinessBlocks,
   type RuleTarget,
+  SchoolType,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../../access/scope';
 import { SchoolYearService } from '../../access/school-year.service';
@@ -234,6 +238,102 @@ export class PastSchoolingService {
       rules: rulesText,
       resolved,
     };
+  }
+
+  async getReport(scope: OwnerScope): Promise<PastSchoolingReportView> {
+    const [previousYearId, rawSchoolType, subjectNamesAr, current] = await Promise.all([
+      this.years.previousYearId(scope.yearId),
+      this.repo.findAdviserSchoolType(this.repo.executor, scope.adviserId),
+      this.rules.subjectNamesAr(),
+      this.repo.listCurrentActiveStudentsWithLabels(this.repo.executor, scope),
+    ]);
+
+    const schoolType =
+      rawSchoolType === SchoolType.SECONDARY
+        ? SchoolType.SECONDARY
+        : rawSchoolType === SchoolType.PRIMARY
+          ? SchoolType.PRIMARY
+          : SchoolType.MIDDLE;
+
+    const ids = current.map((s) => s.id);
+    const marks =
+      previousYearId && ids.length > 0
+        ? await this.repo.listMarksForYear(this.repo.executor, scope.adviserId, previousYearId, ids)
+        : [];
+
+    const marksByStudentAndSubject = new Map<number, Map<string, Array<number | null>>>();
+    for (const m of marks) {
+      const studentMap =
+        marksByStudentAndSubject.get(m.studentId) ?? new Map<string, Array<number | null>>();
+      const subjectMarks = studentMap.get(m.subject) ?? [];
+      subjectMarks.push(m.mark === null ? null : Number(m.mark));
+      studentMap.set(m.subject, subjectMarks);
+      marksByStudentAndSubject.set(m.studentId, studentMap);
+    }
+
+    const marksByStudent = new Map<number, Record<string, number | null>>();
+    for (const [studentId, subjectMap] of marksByStudentAndSubject) {
+      const studentRecord: Record<string, number | null> = {};
+      for (const [subject, valList] of subjectMap) {
+        const numericMarks = valList.filter((v): v is number => v !== null);
+        studentRecord[subject] =
+          numericMarks.length === 0
+            ? null
+            : Math.round((numericMarks.reduce((a, b) => a + b, 0) / numericMarks.length) * 100) /
+              100;
+      }
+      marksByStudent.set(studentId, studentRecord);
+    }
+
+    const stored = await this.repo.loadSnapshot(this.repo.executor, scope);
+    let result: PastSchoolingResult | null = stored?.result ?? null;
+    let resolved: ResolvedRule[] = stored?.resolved ?? [];
+    let computedAt: string | null = stored?.computedAt ? stored.computedAt.toISOString() : null;
+
+    if (!stored && !scope.readOnly && previousYearId && marks.length > 0) {
+      const loaded = await this.get(scope, undefined, true);
+      result = loaded.result;
+      resolved = loaded.resolved ?? [];
+      computedAt = loaded.computedAt ?? null;
+    }
+
+    const classMap = new Map<number, PastSchoolingReportClassMeta>();
+    for (const c of current) {
+      if (!classMap.has(c.classId)) {
+        classMap.set(c.classId, {
+          id: c.classId,
+          code: c.code,
+          level: c.level,
+          levelNameAr: c.levelNameAr,
+          levelOrder: c.levelOrder,
+          stream: c.stream,
+          streamNameAr: c.streamNameAr,
+        });
+      }
+    }
+
+    return buildPastSchoolingReport({
+      schoolType,
+      computedAt,
+      subjectNamesAr,
+      classes: [...classMap.values()],
+      students: current.map((s) => ({
+        id: s.id,
+        nameAr: s.nameAr,
+        classId: s.classId,
+        marks: marksByStudent.get(s.id) ?? {},
+      })),
+      result,
+      resolvedRules: resolved,
+    });
+  }
+
+  /** Reads the already-saved past-schooling snapshot without triggering a new run. */
+  async storedOnly(
+    scope: OwnerScope,
+  ): Promise<{ result: PastSchoolingResult | null; resolved: ResolvedRule[] }> {
+    const stored = await this.repo.loadSnapshot(this.repo.executor, scope);
+    return stored ? { result: stored.result, resolved: stored.resolved } : { result: null, resolved: [] };
   }
 
   async storedOrComputed(

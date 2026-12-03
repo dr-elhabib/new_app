@@ -183,8 +183,8 @@
     }
   },
 )
-#set text(font: ("Cairo", "Cairo Latin"), lang: "ar", dir: rtl, size: doc-layout.fontSizePt * 1pt, fill: text-dark, fallback: false)
-#set par(leading: leading-em, spacing: leading-em + 0.25em)
+#set text(font: ("Amiri", "Traditional Arabic", "Cairo"), lang: "ar", dir: rtl, size: doc-layout.fontSizePt * 1pt, fill: text-dark, fallback: true)
+#set par(leading: leading-em, spacing: leading-em + 0.2em)
 
 // --- Cover page ---
 #section("cover", is-hidden("cover"), {

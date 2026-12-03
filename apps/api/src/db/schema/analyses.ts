@@ -153,3 +153,22 @@ export const termAnalysisSnapshots = pgTable(
   },
   (t) => [uniqueIndex('term_analysis_snapshots_adviser_year_term_uq').on(t.adviserId, t.schoolYearId, t.term)],
 );
+
+/** Append-only log of every "Save result" per (adviser, school year, term) for history & diff (D5). */
+export const termAnalysisSnapshotHistory = pgTable(
+  'term_analysis_snapshot_history',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    term: varchar('term', { length: 10 }).$type<TermKey>().notNull(),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull(),
+    gradesVersion: timestamp('grades_version', { withTimezone: true }),
+    payload: jsonb('payload').$type<TermAnalysisSnapshotPayload>().notNull(),
+  },
+  (t) => [index('term_analysis_snapshot_history_lookup_idx').on(t.adviserId, t.schoolYearId, t.term, t.savedAt)],
+);

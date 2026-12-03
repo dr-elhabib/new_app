@@ -202,3 +202,7 @@ export function formatLevelAr(level: string): string {
   const type = TYPE_ARABIC[m[2]!] ?? m[2]!;
   return `${year} ${type}`;
 }
+
+export function formatStreamAr(code: string): string {
+  return STREAM_ARABIC[code] ?? code;
+}

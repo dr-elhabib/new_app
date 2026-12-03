@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { StoredTermAverageSource, TermAnalysisInput, TermKey } from '@oriachad/shared';
-import { and, eq, inArray, max, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, max, type SQL } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
@@ -8,13 +8,16 @@ import {
   classes,
   curriculum,
   enrollments,
+  followUps,
   grades,
   guidanceGroups,
   levels,
   professorAssignments,
   professors,
+  schoolYears,
   streams,
   students,
+  termAnalysisSnapshotHistory,
   termAnalysisSnapshots,
   type TermAnalysisSnapshotPayload,
   termAverages,
@@ -207,7 +210,7 @@ export class TermAnalysisRepository {
     return row ?? null;
   }
 
-  /** Replaces the term's saved copy (latest save per adviser, year and term). */
+  /** Replaces the term's latest saved copy and appends an entry to the save history. */
   async saveSnapshot(
     executor: Executor,
     scope: OwnerScope,
@@ -221,6 +224,28 @@ export class TermAnalysisRepository {
         target: [termAnalysisSnapshots.adviserId, termAnalysisSnapshots.schoolYearId, termAnalysisSnapshots.term],
         set: { savedAt: values.savedAt, gradesVersion: values.gradesVersion, payload: values.payload },
       });
+    await executor
+      .insert(termAnalysisSnapshotHistory)
+      .values({ adviserId: scope.adviserId, schoolYearId: scope.yearId, term, ...values });
+  }
+
+  /** Lists all saved copies for this adviser, year and term (newest first). */
+  listSnapshotHistory(executor: Executor, scope: OwnerScope, term: TermKey) {
+    return executor
+      .select({
+        id: termAnalysisSnapshotHistory.id,
+        savedAt: termAnalysisSnapshotHistory.savedAt,
+        payload: termAnalysisSnapshotHistory.payload,
+      })
+      .from(termAnalysisSnapshotHistory)
+      .where(
+        and(
+          eq(termAnalysisSnapshotHistory.adviserId, scope.adviserId),
+          eq(termAnalysisSnapshotHistory.schoolYearId, scope.yearId),
+          eq(termAnalysisSnapshotHistory.term, term),
+        ),
+      )
+      .orderBy(desc(termAnalysisSnapshotHistory.savedAt), desc(termAnalysisSnapshotHistory.id));
   }
 
   /** Links an adviser's group to the diagnosis of the rule that proposed it. */
@@ -229,5 +254,58 @@ export class TermAnalysisRepository {
       .update(guidanceGroups)
       .set({ diagnosisId })
       .where(and(eq(guidanceGroups.id, groupId), eq(guidanceGroups.adviserId, scope.adviserId)));
+  }
+
+  /** Saved snapshot for the same term in the immediately preceding school year, if any. */
+  async findPreviousYearSnapshot(executor: Executor, scope: OwnerScope, term: TermKey) {
+    const [currentYear] = await executor
+      .select({ order: schoolYears.order })
+      .from(schoolYears)
+      .where(eq(schoolYears.id, scope.yearId));
+    if (!currentYear) return null;
+
+    const [prevYear] = await executor
+      .select({ id: schoolYears.id, label: schoolYears.label })
+      .from(schoolYears)
+      .where(lt(schoolYears.order, currentYear.order))
+      .orderBy(desc(schoolYears.order))
+      .limit(1);
+    if (!prevYear) return null;
+
+    const [snap] = await executor
+      .select({ savedAt: termAnalysisSnapshots.savedAt, payload: termAnalysisSnapshots.payload })
+      .from(termAnalysisSnapshots)
+      .where(
+        and(
+          eq(termAnalysisSnapshots.adviserId, scope.adviserId),
+          eq(termAnalysisSnapshots.schoolYearId, prevYear.id),
+          eq(termAnalysisSnapshots.term, term),
+        ),
+      );
+    return snap ? { yearLabel: prevYear.label, savedAt: snap.savedAt, payload: snap.payload } : null;
+  }
+
+  /** Finds an existing open individual follow-up for this student & diagnosis in the current year. */
+  async findOpenFollowUpForDiagnosis(
+    executor: Executor,
+    scope: OwnerScope,
+    studentId: number,
+    diagnosisId: number,
+  ): Promise<number | null> {
+    const [row] = await executor
+      .select({ id: followUps.id })
+      .from(followUps)
+      .where(
+        and(
+          eq(followUps.adviserId, scope.adviserId),
+          eq(followUps.schoolYearId, scope.yearId),
+          eq(followUps.kind, 'INDIVIDUAL'),
+          eq(followUps.studentId, studentId),
+          eq(followUps.diagnosisId, diagnosisId),
+          eq(followUps.status, 'OPEN'),
+        ),
+      )
+      .limit(1);
+    return row?.id ?? null;
   }
 }

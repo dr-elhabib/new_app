@@ -4,6 +4,7 @@ import {
   type InterviewView,
   pastSchoolingGroupSchema,
   pastSchoolingInterviewSchema,
+  type PastSchoolingReportView,
   type PastSchoolingResponse,
 } from '@oriachad/shared';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../../access/decorators';
@@ -26,6 +27,12 @@ export class PastSchoolingController {
     const shouldRun = run === 'true' || run === '1';
     const { resolved: _internal, ...response } = await this.pastSchooling.get(scope, q, shouldRun);
     return response;
+  }
+
+  @Get('report')
+  @AllowPreviousYear()
+  getReport(@Scope() scope: OwnerScope): Promise<PastSchoolingReportView> {
+    return this.pastSchooling.getReport(scope);
   }
 
   @Post('groups')

@@ -21,6 +21,7 @@ export const DOCUMENT_TEMPLATES: readonly string[] = [
   'follow-ups-report',
   'interviews-report',
   'journal-daily',
+  'past-schooling-report',
   'program-week',
   'program-year',
   'stats-general',
@@ -29,6 +30,7 @@ export const DOCUMENT_TEMPLATES: readonly string[] = [
   'stats-students-list',
   'stats-students-mains',
   'task-report',
+  'term-analysis-report',
 ];
 const ALLOWED_TEMPLATES: ReadonlySet<string> = new Set(DOCUMENT_TEMPLATES);
 

@@ -1,7 +1,7 @@
 // Shared theme & layout helpers for Oriachad Typst documents.
 #import "oria.typ": doc-field, doc-section, doc-table, rich
 
-#let accent-green = rgb("#064e3b")
+#let accent-green = rgb("#111827")
 #let surface-tint = rgb("#f8fafc")
 #let header-bg = rgb("#f1f5f9")
 #let border-slate = rgb("#cbd5e1")
@@ -109,25 +109,31 @@
 #let doc-section-heading(id, default-label, edits) = {
   block(
     width: 100%,
-    fill: header-bg,
+    fill: surface-tint,
     stroke: (right: 3pt + accent-green, top: 0.6pt + border-slate, bottom: 0.6pt + border-slate, left: 0.6pt + border-slate),
-    inset: (x: 8pt, y: 5pt),
-    above: 10pt,
-    below: 6pt,
+    inset: (x: 9pt, y: 6pt),
+    above: 12pt,
+    below: 7pt,
     text(size: 11pt, weight: "bold", fill: text-dark, doc-field(id, doc-rich(default-label), edits)),
   )
 }
 
 #let doc-styled-table(columns: auto, align: center + horizon, ..body) = {
-  set text(size: 9pt, fill: text-secondary)
-  show table.cell.where(y: 0): set text(fill: text-dark, weight: "bold")
-  table(
-    columns: columns,
-    align: align,
+  set text(size: 8.5pt, fill: text-secondary)
+  show table.cell.where(y: 0): set text(fill: white, weight: "bold", size: 8.5pt)
+  box(
+    width: 100%,
+    radius: 4pt,
+    clip: true,
     stroke: 0.6pt + border-slate,
-    inset: (x: 6pt, y: 7pt),
-    fill: (_, y) => if y == 0 { header-bg } else { white },
-    ..body,
+    table(
+      columns: columns,
+      align: align,
+      stroke: 0.5pt + border-slate,
+      inset: (x: 6pt, y: 7pt),
+      fill: (_, y) => if y == 0 { accent-green } else if calc.even(y) { surface-tint } else { white },
+      ..body,
+    ),
   )
 }
 
@@ -145,15 +151,22 @@
 
   if show-logo {
     align(center, {
-      text(size: 11.5pt, weight: "bold", fill: text-dark, [الجمهورية الجزائرية الديمقراطية الشعبية])
-      v(4pt)
+      set par(leading: 0.7em)
+      text(size: 12pt, weight: "bold", fill: text-dark, [الجمهورية الجزائرية الديمقراطية الشعبية])
+      v(5pt)
       text(size: 10.5pt, weight: "bold", fill: text-secondary, [وزارة التربية الوطنية])
     })
-    v(8pt)
+    v(10pt)
   }
 
-  let identity = align(right, stack(spacing: 5pt, text(size: 9pt, weight: "semibold", fill: text-secondary, wilaya), text(size: 9.5pt, weight: "bold", fill: text-dark, est)))
-  let details = align(left, stack(spacing: 5pt, text(size: 9pt, fill: text-muted, if year != "" { [السنة الدراسية: #year] } else { [] }), text(size: 9pt, fill: text-muted, [مستشار التوجيه: #adviser])))
+  let identity = align(right, {
+    set par(leading: 1.0em)
+    stack(spacing: 7pt, text(size: 9pt, weight: "semibold", fill: text-secondary, wilaya), text(size: 9.5pt, weight: "bold", fill: text-dark, est))
+  })
+  let details = align(left, {
+    set par(leading: 1.0em)
+    stack(spacing: 7pt, text(size: 9pt, fill: text-muted, if year != "" { [السنة الدراسية: #year] } else { [] }), text(size: 9pt, fill: text-muted, [مستشار التوجيه: #adviser]))
+  })
   if show-logo and establishment-logo != none {
     grid(
       columns: (1fr, auto, 1fr),
@@ -166,19 +179,20 @@
   } else {
     grid(columns: (1fr, 1fr), identity, details)
   }
-  v(10pt)
-  block(
+  v(12pt)
+  box(
     width: 100%,
+    radius: 4pt,
     fill: surface-tint,
-    stroke: (right: 3.5pt + accent-green, left: 3.5pt + accent-green, top: 0.6pt + border-slate, bottom: 0.6pt + border-slate),
-    inset: (x: 12pt, y: 9pt),
-    align(center, {
-      text(size: 12.5pt, weight: "bold", fill: text-dark, doc-field(title-id, doc-rich(default-title), edits))
+    stroke: (right: 3pt + accent-green, left: 3pt + accent-green, top: 0.6pt + border-slate, bottom: 0.6pt + border-slate),
+    inset: (x: 12pt, y: 12pt),
+    align(center, stack(
+      spacing: 12pt,
+      text(size: 13pt, weight: "bold", fill: text-dark, doc-field(title-id, doc-rich(default-title), edits)),
       if subtitle != none and str(subtitle).trim() != "" {
-        v(3pt)
         text(size: 9.5pt, fill: text-muted, str(subtitle))
-      }
-    }),
+      },
+    )),
   )
   v(10pt)
 }
@@ -209,7 +223,7 @@
 
   let m-top = if margins == "narrow" { 10mm } else if margins == "wide" { 20mm } else { 14mm }
   let m-x = if margins == "narrow" { 10mm } else if margins == "wide" { 18mm } else { 13mm }
-  let lead-em = if leading == "compact" { 0.65em } else if leading == "relaxed" { 1.15em } else { 0.9em }
+  let lead-em = if leading == "compact" { 0.7em } else if leading == "relaxed" { 1.15em } else { 0.85em }
   let est = s-val(header.at("establishmentName", default: header.at("establishment", default: none)), fallback: "")
 
   set page(
@@ -231,8 +245,8 @@
       }
     },
   )
-  set text(font: ("Cairo", "Cairo Latin"), lang: "ar", dir: rtl, size: font-pt * 1pt, fill: text-dark, fallback: false)
-  set par(leading: lead-em, spacing: lead-em + 0.25em)
+  set text(font: ("Amiri", "Traditional Arabic", "Cairo"), lang: "ar", dir: rtl, size: font-pt * 1pt, fill: text-dark, fallback: true)
+  set par(leading: lead-em, spacing: lead-em + 0.2em)
 
   body
 }

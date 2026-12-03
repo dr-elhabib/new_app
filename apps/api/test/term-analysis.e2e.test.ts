@@ -5,6 +5,7 @@ import {
   analysisCompletions,
   analysisRules,
   diagnoses,
+  followUps,
   interviews,
   students,
   termAnalysisSnapshots,
@@ -275,6 +276,26 @@ describe('term analysis (live)', () => {
       const b = await adviser(false);
       expect((await post(b, 'groups', { term: 'T1', ruleId })).status).toBe(404);
     });
+
+    it('creates an individual follow-up card from a student finding and is idempotent while open', async () => {
+      const ruleId = await studentRule();
+      const a = await adviser();
+      await importT1(a);
+      await post(a, 'save', { term: 'T1' });
+      const ahmed = await studentId('أحمد بن زهرة');
+      const samir = await studentId('سمير بلخير');
+
+      const first = await post(a, 'follow-ups', { term: 'T1', ruleId, studentId: ahmed });
+      expect(first.status).toBe(201);
+
+      const repeat = await post(a, 'follow-ups', { term: 'T1', ruleId, studentId: ahmed });
+      expect(repeat.status).toBe(200);
+      expect(repeat.body.id).toBe(first.body.id);
+      expect(await t.db.select().from(followUps)).toHaveLength(1);
+
+      const unmatched = await post(a, 'follow-ups', { term: 'T1', ruleId, studentId: samir });
+      expect(unmatched.status).toBe(404);
+    });
   });
   it('the analysis cards show the saved term results (TERM_RESULTS part)', async () => {
     const agent = await adviser();
@@ -303,5 +324,94 @@ describe('term analysis (live)', () => {
     const batch = await service.snapshotsByIds(rows.map((r) => r.id));
     for (const r of rows) expect(batch.get(r.id)).toEqual(await service.snapshot(r.id));
     expect((await service.snapshotsByIds([])).size).toBe(0);
+  });
+
+  it('report endpoint requires a saved copy and returns the official report view once saved', async () => {
+    const agent = await adviser();
+    await importT1(agent);
+    const before = await agent.get('/api/analyses/term-analysis/report?term=T1');
+    expect(before.status).toBe(404);
+    await agent.post('/api/analyses/term-analysis/save').set('x-oriachad', '1').send({ term: 'T1' });
+    const after = await agent.get('/api/analyses/term-analysis/report?term=T1');
+    expect(after.status).toBe(200);
+    expect(after.body.term).toBe('T1');
+    expect(after.body.termLabelAr).toBe('الفصل الأول');
+    expect(after.body.establishment.headcount).toBeGreaterThan(0);
+  });
+
+  it('export.xlsx returns a valid Excel workbook', async () => {
+    const agent = await adviser();
+    await importT1(agent);
+    const res = await agent
+      .get('/api/analyses/term-analysis/export.xlsx?term=T1')
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml.sheet');
+    expect(Buffer.isBuffer(res.body) ? res.body.subarray(0, 2).toString() : '').toBe('PK');
+  });
+
+  it('computes yearOverYear when the previous school year has a saved snapshot for the same term', async () => {
+    const agent = await adviser();
+    await importT1(agent);
+    await agent.post('/api/analyses/term-analysis/save').set('x-oriachad', '1').send({ term: 'T1' });
+    const [currentSnap] = await t.db.select().from(termAnalysisSnapshots);
+    await t.db.insert(termAnalysisSnapshots).values({
+      adviserId: currentSnap!.adviserId,
+      schoolYearId: pastYearId,
+      term: 'T1',
+      savedAt: new Date('2025-12-15T10:00:00Z'),
+      gradesVersion: null,
+      payload: currentSnap!.payload,
+    });
+
+    const res = await agent.get('/api/analyses/term-analysis?term=T1');
+    expect(res.status).toBe(200);
+    expect(res.body.yearOverYear).toEqual(
+      expect.objectContaining({
+        establishment: expect.objectContaining({ averageDelta: 0, passRateDelta: 0 }),
+      }),
+    );
+  });
+
+  it('records saved-copy history and computes diffWithPrevious across saves', async () => {
+    const agent = await adviser();
+    await importT1(agent);
+    await agent.post('/api/analyses/term-analysis/save').set('x-oriachad', '1').send({ term: 'T1' });
+    await agent.post('/api/analyses/term-analysis/save').set('x-oriachad', '1').send({ term: 'T1' });
+
+    const res = await agent.get('/api/analyses/term-analysis?term=T1');
+    expect(res.status).toBe(200);
+    expect(res.body.history).toHaveLength(2);
+    expect(res.body.diffWithPrevious).toEqual(
+      expect.objectContaining({
+        averageDelta: 0,
+        passRateDelta: 0,
+        headcountDelta: 0,
+        addedFindings: 0,
+        removedFindings: 0,
+      }),
+    );
+  });
+
+  it('run=false returns readiness with null result before saving, and returns the saved result after saving', async () => {
+    const agent = await adviser();
+    await importT1(agent);
+
+    const beforeSave = await agent.get('/api/analyses/term-analysis?term=T1&run=false');
+    expect(beforeSave.status).toBe(200);
+    expect(beforeSave.body.readiness.length).toBeGreaterThan(0);
+    expect(beforeSave.body.result).toBeNull();
+
+    await agent.post('/api/analyses/term-analysis/save').set('x-oriachad', '1').send({ term: 'T1' });
+
+    const afterSave = await agent.get('/api/analyses/term-analysis?term=T1&run=false');
+    expect(afterSave.status).toBe(200);
+    expect(afterSave.body.saved).not.toBeNull();
+    expect(afterSave.body.result).not.toBeNull();
   });
 });

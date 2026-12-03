@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { AnalysisCode, AppError, ErrorCode, type GroupView, type InterviewView, type TermKey } from '@oriachad/shared';
+import {
+  AnalysisCode,
+  AppError,
+  ErrorCode,
+  type FollowUpRow,
+  type GroupView,
+  type InterviewView,
+  type TermKey,
+} from '@oriachad/shared';
 import type { OwnerScope } from '../../access/scope';
+import { FollowUpsService } from '../../casework/follow-ups.service';
 import { GroupsService } from '../../casework/groups.service';
 import { InterviewsService } from '../../casework/interviews.service';
 import { AppEvents } from '../../common/events.service';
@@ -19,6 +28,7 @@ export class TermAnalysisActionsService {
     private readonly repo: TermAnalysisRepository,
     private readonly groups: GroupsService,
     private readonly interviews: InterviewsService,
+    private readonly followUps: FollowUpsService,
     private readonly events: AppEvents,
   ) {}
 
@@ -73,5 +83,35 @@ export class TermAnalysisActionsService {
       diagnosisId: rule.diagnosis.id,
       clientSubmissionId: input.clientSubmissionId,
     });
+  }
+
+  async createFollowUp(
+    scope: OwnerScope,
+    input: { term: TermKey; ruleId: number; studentId: number },
+  ): Promise<{ view: FollowUpRow; created: boolean }> {
+    const { term, ruleId, studentId } = input;
+    const { result, resolved } = await this.saved(scope, term);
+    const matched = result.findings.some(
+      (f) => f.ruleId === ruleId && f.target.kind === 'STUDENT' && f.target.id === studentId,
+    );
+    const rule = resolved.find((r) => r.id === ruleId);
+    if (!matched || !rule) throw new AppError(ErrorCode.NOT_FOUND);
+
+    const existingId = await this.repo.findOpenFollowUpForDiagnosis(
+      this.repo.executor,
+      scope,
+      studentId,
+      rule.diagnosis.id,
+    );
+    if (existingId !== null) {
+      return { view: await this.followUps.get(scope, existingId), created: false };
+    }
+    const view = await this.followUps.create(scope, {
+      kind: 'INDIVIDUAL',
+      studentId,
+      diagnosisId: rule.diagnosis.id,
+      titleAr: rule.diagnosis.titleAr,
+    });
+    return { view, created: true };
   }
 }

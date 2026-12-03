@@ -62,6 +62,33 @@ export class PastSchoolingRepository {
       );
   }
 
+  listCurrentActiveStudentsWithLabels(executor: Executor = this.db, scope: OwnerScope) {
+    return executor
+      .select({
+        id: students.id,
+        nameAr: students.fullName,
+        classId: classes.id,
+        code: classes.code,
+        level: levels.code,
+        levelNameAr: levels.nameAr,
+        levelOrder: levels.orderIndex,
+        stream: streams.code,
+        streamNameAr: streams.nameAr,
+      })
+      .from(enrollments)
+      .innerJoin(students, eq(students.id, enrollments.studentId))
+      .innerJoin(classes, eq(classes.id, enrollments.classId))
+      .innerJoin(levels, eq(levels.id, classes.levelId))
+      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .where(
+        and(
+          eq(enrollments.schoolYearId, scope.yearId),
+          eq(students.adviserId, scope.adviserId),
+          eq(students.status, 'ACTIVE'),
+        ),
+      );
+  }
+
   listMarksForYear(
     executor: Executor = this.db,
     adviserId: number,

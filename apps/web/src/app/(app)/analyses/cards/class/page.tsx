@@ -28,6 +28,7 @@ export default function ClassCardPage() {
       id: Number(id),
       label: formatClassCodeAr(entity.label),
     }));
+    const currentIndex = classOptions.findIndex((c) => c.id === currentId);
 
     const picker = (
       <CardEntityPicker
@@ -46,6 +47,16 @@ export default function ClassCardPage() {
           eyebrow="بطاقة القسم"
           title={currentClass ? formatClassCodeAr(currentClass.label) : '—'}
           controls={picker}
+          canPrev={currentIndex > 0}
+          canNext={currentIndex >= 0 && currentIndex < classOptions.length - 1}
+          onPrev={() => {
+            if (currentIndex > 0) setSelectedClassId(classOptions[currentIndex - 1]!.id);
+          }}
+          onNext={() => {
+            if (currentIndex >= 0 && currentIndex < classOptions.length - 1) {
+              setSelectedClassId(classOptions[currentIndex + 1]!.id);
+            }
+          }}
         />
 
         {currentClass ? (

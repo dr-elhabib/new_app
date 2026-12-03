@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { GraduationCap } from 'lucide-react';
-import { type AnalysisCardDataset, formatClassCodeAr } from '@oriachad/shared';
+import { type AnalysisCardDataset, formatClassCodeAr, type StudentGradesData, type TermResultsPartData } from '@oriachad/shared';
 import { CardEntityPicker } from '@/components/analyses/cards/CardEntityPicker';
-import { CardHeader } from '@/components/analyses/cards/CardHeader';
+import { CardHeader, type CardHeaderSummaryTile } from '@/components/analyses/cards/CardHeader';
 import { renderParts } from '@/components/analyses/cards/part-renderers';
 import { Badge } from '@/components/ui/badge';
+import { formatAverageAr, formatDeltaAr } from '@/lib/dashboard-format';
 import { CardPageShell } from '../CardPageShell';
 
 export default function StudentCardPage() {
@@ -51,7 +52,28 @@ export default function StudentCardPage() {
         ? selectedStudentId
         : Number(studentOptions[0]?.id);
 
+    const currentIndex = studentOptions.findIndex((s) => s.id === currentId);
     const currentStudent = dataset.students[currentId];
+
+    const gradesPart = currentStudent?.parts.find((p) => p.key === 'GRADES');
+    const termPart = currentStudent?.parts.find((p) => p.key === 'TERM_RESULTS');
+    const pastAvg = (gradesPart?.data as StudentGradesData | undefined)?.generalAverage ?? null;
+    const termRows = (termPart?.data as TermResultsPartData | undefined)?.rows ?? [];
+    const latestTerm = termRows[termRows.length - 1];
+    const classRank = latestTerm?.ranks?.class ?? latestTerm?.rank ?? null;
+
+    const summaryTiles: CardHeaderSummaryTile[] = [];
+    if (pastAvg !== null) summaryTiles.push({ label: 'الماضي الدراسي', value: formatAverageAr(pastAvg) });
+    if (latestTerm?.average !== undefined && latestTerm.average !== null) {
+      summaryTiles.push({ label: 'آخر فصل', value: formatAverageAr(latestTerm.average) });
+    }
+    if (latestTerm?.progress !== undefined && latestTerm.progress !== null) {
+      summaryTiles.push({
+        label: 'التطور الفصلي',
+        value: formatDeltaAr(latestTerm.progress),
+        tone: latestTerm.progress >= 0 ? 'emerald' : 'rose',
+      });
+    }
 
     const picker = (
       <CardEntityPicker
@@ -81,12 +103,31 @@ export default function StudentCardPage() {
           icon={GraduationCap}
           eyebrow="بطاقة التلميذ"
           title={currentStudent?.label ?? '—'}
+          useInitials
+          rankBadge={
+            classRank !== null ? (
+              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                الرتبة {classRank} في القسم
+              </span>
+            ) : undefined
+          }
           badges={
             currentStudent?.classLabel ? (
               <Badge variant="secondary">{formatClassCodeAr(currentStudent.classLabel)}</Badge>
             ) : undefined
           }
+          summaryTiles={summaryTiles}
           controls={picker}
+          canPrev={currentIndex > 0}
+          canNext={currentIndex >= 0 && currentIndex < studentOptions.length - 1}
+          onPrev={() => {
+            if (currentIndex > 0) setSelectedStudentId(studentOptions[currentIndex - 1]!.id);
+          }}
+          onNext={() => {
+            if (currentIndex >= 0 && currentIndex < studentOptions.length - 1) {
+              setSelectedStudentId(studentOptions[currentIndex + 1]!.id);
+            }
+          }}
         />
 
         {currentStudent ? (

@@ -20,16 +20,18 @@ export interface CardEntityPickerProps extends PickerField {
 
 function Field({ label, options, value, onChange, placeholder, disabled }: PickerField) {
   return (
-    <div className="flex w-full flex-col gap-1.5 sm:w-72">
-      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
-      <EntitySelect
-        options={options}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        disabled={disabled}
-        ariaLabel={label}
-      />
+    <div className="flex w-full items-center gap-2 sm:w-auto sm:min-w-[240px]">
+      <span className="text-xs font-semibold text-slate-500 shrink-0">{label}:</span>
+      <div className="flex-1">
+        <EntitySelect
+          options={options}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          disabled={disabled}
+          ariaLabel={label}
+        />
+      </div>
     </div>
   );
 }
@@ -40,7 +42,7 @@ export function CardEntityPicker({
   ...primary
 }: CardEntityPickerProps) {
   return (
-    <div className={cn('flex flex-wrap items-end gap-4', className)}>
+    <div className={cn('flex flex-wrap items-center gap-4', className)}>
       <Field {...primary} />
       {secondaryPicker && <Field {...secondaryPicker} />}
     </div>

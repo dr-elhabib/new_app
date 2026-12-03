@@ -187,7 +187,7 @@ export class AnalysisCardsService {
     const [gradeRows, [subjectRows, allLevels, allStreams], past, casework, termResults] = await Promise.all([
       this.repo.listGradesForYears(this.repo.executor, scope.adviserId, studentIds, yearIds),
       this.repo.listReferenceMetadata(this.repo.executor),
-      this.pastSchooling.storedOrComputed(scope),
+      this.pastSchooling.storedOnly(scope),
       this.repo.listCaseworkForYear(this.repo.executor, scope),
       this.repo.listTermResults(this.repo.executor, scope),
     ]);

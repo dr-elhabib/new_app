@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Clock } from 'lucide-react';
+import { Clock, Printer } from 'lucide-react';
 import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { analysesService } from '@/services/analyses.service';
 
@@ -71,17 +71,34 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
 
   return (
     <div className="space-y-5">
-      <ControlPanel
-        breadcrumbs={[{ label: 'مركز التوجيه', href: '/analyses' }, { label: title }]}
-        className="bg-background/80"
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <nav aria-label="التنقل" className="flex items-center gap-1.5 text-xs text-slate-500">
+            <Link href="/analyses" className="hover:text-slate-800 hover:underline">
+              مخرجات النشاط والبطاقات
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="font-semibold text-slate-800">{title}</span>
+          </nav>
+          {hasData && (
+            <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
+              <Clock aria-hidden="true" className="size-3.5" />
+              <span>آخر حساب: {formatComputedAt(data!.computedAt!)}</span>
+            </p>
+          )}
+        </div>
 
-      {hasData && (
-        <p className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
-          <Clock aria-hidden="true" className="size-3.5" />
-          آخر حساب: {formatComputedAt(data!.computedAt!)}
-        </p>
-      )}
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <Button
+            type="button"
+            onClick={() => window.print()}
+            className="h-9 gap-1.5 rounded-xl bg-[#1E293B] text-white hover:bg-[#0F172A] text-xs"
+          >
+            <Printer className="size-3.5" aria-hidden="true" />
+            <span>طباعة البطاقة</span>
+          </Button>
+        </div>
+      </div>
 
       {loading ? (
         <div className="space-y-4" aria-busy="true" aria-label="جاري التحميل">

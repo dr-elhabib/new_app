@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { AggregatedGradesData, CardPart, PastSchoolingPartData, TermResultsPartData } from '@oriachad/shared';
 import { describe, expect, it } from 'vitest';
 import { renderParts } from './part-renderers';
@@ -85,7 +86,8 @@ describe('part-renderers', () => {
     expect(screen.getByText('المعدل أقل من عتبة النجاح بعد أن كان جيدا في السنة السابقة')).toBeInTheDocument();
   });
 
-  it('renders the TERM_RESULTS part: one row per saved term with average, pass rate, rank and progress', () => {
+  it('renders the TERM_RESULTS part: switches between saved terms with average, pass rate, rank and progress', async () => {
+    const user = userEvent.setup();
     const data: TermResultsPartData = {
       rows: [
         { term: 'T1', average: 11.5, passRate: 62.5, rank: 2, progress: null },
@@ -93,10 +95,11 @@ describe('part-renderers', () => {
       ],
     };
     render(<>{renderParts([{ key: 'TERM_RESULTS', titleAr: 'نتائج الفصول', order: 3, data }])}</>);
-    expect(screen.getByText('نتائج الفصول')).toBeInTheDocument();
-    expect(screen.getByText('الفصل الأول')).toBeInTheDocument();
-    expect(screen.getByText('11.50')).toBeInTheDocument();
-    expect(screen.getByText('+0.75')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'نتائج الفصول' })).toBeInTheDocument();
+    expect(screen.getAllByText('+0.75').length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: 'الفصل الأول' }));
+    expect(screen.getAllByText('11.50').length).toBeGreaterThan(0);
   });
 
   it('a TERM_RESULTS part without rows says so instead of crashing', () => {

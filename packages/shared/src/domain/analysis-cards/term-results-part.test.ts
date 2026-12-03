@@ -49,11 +49,11 @@ describe('TERM_RESULTS card part', () => {
 
   it('gives each entity one row per saved term, in term order', () => {
     const out = termResultsPart.produce(cardInput(['T2', 'T1']));
-    expect(rows(out.students?.[7])).toEqual([
+    expect(rows(out.students?.[7])).toMatchObject([
       { term: 'T1', average: 8.5, passRate: null, rank: 1, progress: null },
       { term: 'T2', average: 11, passRate: null, rank: 1, progress: 2.5 },
     ]);
-    expect(rows(out.classes?.[1])?.[0]).toEqual({ term: 'T1', average: 8.5, passRate: 0, rank: 1, progress: null });
+    expect(rows(out.classes?.[1])?.[0]).toMatchObject({ term: 'T1', average: 8.5, passRate: 0, rank: 1, progress: null });
   });
 
   it('maps levels and streams to the card ids, subjects to their code', () => {

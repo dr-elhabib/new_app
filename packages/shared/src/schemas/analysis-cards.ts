@@ -113,6 +113,19 @@ export interface PastSchoolingPartData {
 
 // ---- Part data: TERM_RESULTS ----
 
+/** Gender-specific group metrics stored on the establishment's TERM_RESULTS row. */
+export interface TermResultGenderStats {
+  headcount: number;
+  withAverage: number;
+  average: number | null;
+  passCount: number;
+  passRate: number | null;
+  below10Count: number;
+  repeaters: number;
+  highest: number | null;
+  lowest: number | null;
+}
+
 /** One saved term of the term analysis for an entity; rank is within the class (student) or level (class, stream). */
 export interface TermResultRow {
   term: TermKey;
@@ -120,6 +133,32 @@ export interface TermResultRow {
   passRate: number | null;
   rank: number | null;
   progress: number | null;
+  headcount?: number;
+  withAverage?: number;
+  passCount?: number;
+  below10Count?: number;
+  repeaters?: number;
+  highest?: number | null;
+  lowest?: number | null;
+  bands?: Record<BandKey, { count: number; pct: number }>;
+  ranks?: { class: number | null; level: number | null; stream: number | null; school: number | null };
+  subjects?: Array<{
+    subjectCode: string;
+    nameAr: string;
+    mark: number | null;
+    previous: number | null;
+    delta: number | null;
+  }>;
+  groupSubjects?: Array<{
+    subjectCode: string;
+    nameAr: string;
+    count: number;
+    mean: number | null;
+    passRate: number | null;
+    rank: number | null;
+    progress: number | null;
+  }>;
+  byGender?: { M: TermResultGenderStats; F: TermResultGenderStats };
 }
 
 export interface TermResultsPartData {

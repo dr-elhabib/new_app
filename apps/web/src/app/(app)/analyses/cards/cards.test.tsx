@@ -184,7 +184,7 @@ describe('Analysis card pages', () => {
     render(<EstablishmentCardPage />);
 
     expect(await screen.findByText('المؤسسة')).toBeInTheDocument();
-    expect(screen.getByText('حوصلة المقابلات والمتابعات')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'حوصلة المقابلات والمتابعات' })).toBeInTheDocument();
     expect(screen.getByText('منجزة: 8')).toBeInTheDocument();
     expect(screen.getByText('مفتوحة: 3')).toBeInTheDocument();
     expect(screen.getByText('13')).toBeInTheDocument();

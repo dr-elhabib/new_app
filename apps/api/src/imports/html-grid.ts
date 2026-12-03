@@ -59,6 +59,11 @@ export function readHtmlGrid(buffer: Buffer): string[][] {
 
 /** Returns true when the buffer starts with HTML markup rather than a ZIP/XLSX signature. */
 export function isHtmlSpreadsheet(buffer: Buffer): boolean {
-  const head = buffer.slice(0, 512).toString('utf-8').trimStart().toLowerCase();
+  const head = buffer
+    .slice(0, 4096)
+    .toString('utf-8')
+    .replace(/^\uFEFF/, '')
+    .trimStart()
+    .toLowerCase();
   return head.startsWith('<') && (head.includes('<table') || head.includes('<html'));
 }

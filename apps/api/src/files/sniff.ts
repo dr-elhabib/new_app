@@ -21,7 +21,7 @@ export function sniffMime(head: Buffer): SniffedType | null {
 
   // Ministry .xls files are HTML tables, not real Excel
   const text = head
-    .slice(0, 1024)
+    .slice(0, 4096)
     .toString('utf-8')
     .replace(/^\uFEFF/, '')
     .trimStart()

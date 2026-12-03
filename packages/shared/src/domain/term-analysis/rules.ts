@@ -1,3 +1,4 @@
+import { formatClassCodeAr, formatLevelAr, formatStreamAr } from '../classes';
 import { evaluateRule, type Metric, type MetricValues, type RuleLogic } from '../conditions';
 import { type Finding, type ProposedGroup, type ResolvedRule, whyLine } from '../findings';
 import type { StudentValues } from './calculate';
@@ -116,15 +117,15 @@ export function evaluateTermRules(
         break;
       }
       case 'CLASS':
-        onGroups((v) => String(v.cls.id), (m) => m[0]!.cls.code, (m) => m[0]!.cls.id);
+        onGroups((v) => String(v.cls.id), (m) => formatClassCodeAr(m[0]!.cls.code), (m) => m[0]!.cls.id);
         break;
       case 'LEVEL':
-        onGroups((v) => v.cls.levelCode, (_m, k) => k, (_m, k) => k);
+        onGroups((v) => v.cls.levelCode, (_m, k) => formatLevelAr(k), (_m, k) => k);
         break;
       case 'STREAM':
         onGroups(
           (v) => (v.cls.streamCode ? `${v.cls.levelCode}|${v.cls.streamCode}` : null),
-          (m) => `${m[0]!.cls.streamCode} (${m[0]!.cls.levelCode})`,
+          (m) => `${formatStreamAr(m[0]!.cls.streamCode!)} (${formatLevelAr(m[0]!.cls.levelCode)})`,
           (_m, k) => k,
         );
         break;

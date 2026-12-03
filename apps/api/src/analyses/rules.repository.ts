@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type AnalysisRuleView,
   formatRule,
+  type RuleSubjectOption,
   type RuleTarget,
   ruleLabelOptions,
   type SchoolType,
@@ -9,7 +10,15 @@ import {
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
-import { analysisRules, auditLog, diagnoses, subjects } from '../db/schema/index';
+import {
+  analysisRules,
+  auditLog,
+  curriculum,
+  diagnoses,
+  levels,
+  streams,
+  subjects,
+} from '../db/schema/index';
 
 export type RuleRow = typeof analysisRules.$inferSelect;
 
@@ -24,6 +33,47 @@ export class RulesRepository {
   async subjectNamesAr(executor: Executor = this.db): Promise<Record<string, string>> {
     const rows = await executor.select({ code: subjects.code, nameAr: subjects.nameAr }).from(subjects);
     return Object.fromEntries(rows.map((r) => [r.code, r.nameAr]));
+  }
+
+  async subjectOptions(executor: Executor = this.db): Promise<RuleSubjectOption[]> {
+    const rows = await executor
+      .select({
+        code: subjects.code,
+        nameAr: subjects.nameAr,
+        schoolType: levels.schoolType,
+        levelCode: levels.code,
+        streamCode: streams.code,
+      })
+      .from(subjects)
+      .leftJoin(curriculum, eq(curriculum.subjectCode, subjects.code))
+      .leftJoin(levels, eq(levels.id, curriculum.levelId))
+      .leftJoin(streams, eq(streams.id, curriculum.streamId))
+      .orderBy(asc(subjects.nameAr));
+
+    const byCode = new Map<string, RuleSubjectOption>();
+    for (const r of rows) {
+      let entry = byCode.get(r.code);
+      if (!entry) {
+        entry = { code: r.code, nameAr: r.nameAr, scopes: [] };
+        byCode.set(r.code, entry);
+      }
+      if (r.schoolType && r.levelCode) {
+        const exists = entry.scopes!.some(
+          (s) =>
+            s.schoolType === r.schoolType &&
+            s.levelCode === r.levelCode &&
+            s.streamCode === (r.streamCode ?? null),
+        );
+        if (!exists) {
+          entry.scopes!.push({
+            schoolType: r.schoolType,
+            levelCode: r.levelCode,
+            streamCode: r.streamCode ?? null,
+          });
+        }
+      }
+    }
+    return [...byCode.values()];
   }
 
   listRules(

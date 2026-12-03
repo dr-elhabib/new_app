@@ -15,6 +15,7 @@ import {
   analysisRuleInputSchema,
   type AnalysisRuleView,
   type AuthPrincipal,
+  type RuleSubjectOption,
   UserRole,
 } from '@oriachad/shared';
 import { CurrentUser, Roles } from '../access/decorators';
@@ -41,11 +42,10 @@ export class RulesController {
     });
   }
 
-  /** Subjects the condition editor offers. */
+  /** Subjects the condition editor offers, annotated with level/stream scopes. */
   @Get('subjects')
-  async subjects(): Promise<Array<{ code: string; nameAr: string }>> {
-    const names = await this.rules.subjectNamesAr();
-    return Object.entries(names).map(([code, nameAr]) => ({ code, nameAr }));
+  subjects(): Promise<RuleSubjectOption[]> {
+    return this.rules.subjectOptions();
   }
 
   @Post('preview')

@@ -34,7 +34,7 @@ describe('RuleFormDialog — term analysis', () => {
 
     await user.selectOptions(screen.getByLabelText('التحليل'), 'TERM_ANALYSIS');
     await user.selectOptions(screen.getByLabelText('الطور الدراسي'), 'MIDDLE');
-    await user.click(screen.getByRole('checkbox', { name: '4AM' }));
+    await user.click(screen.getByRole('checkbox', { name: 'رابعة متوسط' }));
     await user.click(screen.getByRole('button', { name: /حفظ|إنشاء/ }));
 
     const isCreate = ([url, init]: unknown[]) =>
@@ -61,5 +61,84 @@ describe('RuleFormDialog — term analysis', () => {
       />,
     );
     expect(screen.queryByRole('checkbox', { name: '4AM' })).not.toBeInTheDocument();
+  });
+
+  it('sanitizes PASS_RATE and PROGRESS conditions when switching target or analysis', async () => {
+    const user = userEvent.setup();
+    render(
+      <RuleFormDialog
+        open
+        onClose={vi.fn()}
+        diagnosisId={12}
+        diagnosis={null}
+        rule={null}
+        subjects={[{ code: 'MATH', nameAr: 'الرياضيات' }]}
+        onSuccess={vi.fn()}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText('التحليل'), 'TERM_ANALYSIS');
+    await user.selectOptions(screen.getByLabelText('يُطبّق على'), 'CLASS');
+    await user.selectOptions(screen.getByLabelText('المادة'), 'PASS_RATE');
+    const maxInput = screen.getByLabelText('الحد الأعلى');
+    await user.clear(maxInput);
+    await user.type(maxInput, '80');
+
+    // Switching back to STUDENT disallows PASS_RATE -> resets to GENERAL_AVERAGE and clamps max to 20
+    await user.selectOptions(screen.getByLabelText('يُطبّق على'), 'STUDENT');
+    expect(screen.getByLabelText('المادة')).toHaveValue('GENERAL_AVERAGE');
+    expect(screen.getByLabelText('الحد الأعلى')).toHaveValue(20);
+
+    // Selecting PROGRESS then switching back to PAST_SCHOOLING resets to SUBJECT_AVERAGE
+    await user.selectOptions(screen.getByLabelText('المادة'), 'PROGRESS:MATH');
+    await user.selectOptions(screen.getByLabelText('التحليل'), 'PAST_SCHOOLING');
+    expect(screen.getByLabelText('المادة')).toHaveValue('SUBJECT_AVERAGE:MATH');
+  });
+
+  it('shows secondary streams and filters subjects by schoolType, level, and stream', async () => {
+    const user = userEvent.setup();
+    render(
+      <RuleFormDialog
+        open
+        onClose={vi.fn()}
+        diagnosisId={12}
+        diagnosis={null}
+        rule={null}
+        subjects={[
+          {
+            code: 'MATH',
+            nameAr: 'الرياضيات',
+            scopes: [
+              { schoolType: 'MIDDLE', levelCode: '4AM', streamCode: null },
+              { schoolType: 'SECONDARY', levelCode: '2AS', streamCode: 'SE' },
+              { schoolType: 'SECONDARY', levelCode: '2AS', streamCode: 'GE' },
+            ],
+          },
+          {
+            code: 'ECO',
+            nameAr: 'الاقتصاد والمانجمنت',
+            scopes: [{ schoolType: 'SECONDARY', levelCode: '2AS', streamCode: 'GE' }],
+          },
+        ]}
+        onSuccess={vi.fn()}
+      />,
+    );
+
+    const subjectLabels = () =>
+      Array.from(screen.getByLabelText('المادة').querySelectorAll('option')).map(
+        (o) => o.textContent,
+      );
+
+    await user.selectOptions(screen.getByLabelText('التحليل'), 'TERM_ANALYSIS');
+    await user.selectOptions(screen.getByLabelText('الطور الدراسي'), 'MIDDLE');
+    expect(screen.queryByRole('checkbox', { name: 'علوم تجريبية' })).not.toBeInTheDocument();
+    expect(subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
+
+    await user.selectOptions(screen.getByLabelText('الطور الدراسي'), 'SECONDARY');
+    expect(screen.getByRole('checkbox', { name: 'علوم تجريبية' })).toBeInTheDocument();
+    expect(subjectLabels()).toContain('الاقتصاد والمانجمنت');
+
+    await user.click(screen.getByRole('checkbox', { name: 'علوم تجريبية' }));
+    expect(subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
   });
 });

@@ -6,6 +6,7 @@ import {
   ErrorCode,
   formatRule,
   ruleLabelOptions,
+  type RuleSubjectOption,
   type SchoolType,
 } from '@oriachad/shared';
 import { UnitOfWork } from '../db/unit-of-work';
@@ -20,6 +21,10 @@ export class RulesService {
 
   subjectNamesAr(): Promise<Record<string, string>> {
     return this.repo.subjectNamesAr(this.repo.executor);
+  }
+
+  subjectOptions(): Promise<RuleSubjectOption[]> {
+    return this.repo.subjectOptions(this.repo.executor);
   }
 
   async list(q: {

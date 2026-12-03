@@ -11,9 +11,14 @@ const optionLabels = () =>
   Array.from(screen.getByLabelText('المادة').querySelectorAll('option')).map((o) => o.textContent);
 
 describe('ConditionEditor', () => {
-  it('past schooling offers only averages, named «المعدل العام»', () => {
-    render(<ConditionEditor analysis="PAST_SCHOOLING" conditions={[general]} subjects={SUBJECTS} onChange={vi.fn()} />);
+  it('past schooling for students offers only averages, named «المعدل العام»', () => {
+    render(<ConditionEditor analysis="PAST_SCHOOLING" target="STUDENT" conditions={[general]} subjects={SUBJECTS} onChange={vi.fn()} />);
     expect(optionLabels()).toEqual(['المعدل العام', 'الرياضيات']);
+  });
+
+  it('past schooling for groups also offers pass rate', () => {
+    render(<ConditionEditor analysis="PAST_SCHOOLING" target="CLASS" conditions={[general]} subjects={SUBJECTS} onChange={vi.fn()} />);
+    expect(optionLabels()).toEqual(['المعدل العام', 'الرياضيات', 'نسبة النجاح', 'نسبة النجاح في الرياضيات']);
   });
 
   it('the term analysis adds progress and pass rate, and names the average «معدل الفصل»', () => {
@@ -48,5 +53,24 @@ describe('ConditionEditor', () => {
     render(<ConditionEditor analysis="TERM_ANALYSIS" conditions={[drop]} subjects={SUBJECTS} onChange={vi.fn()} />);
     expect(screen.getByLabelText('الحد الأعلى')).toHaveAttribute('min', '-20');
     expect(screen.getByLabelText('الحد الأعلى')).toHaveValue(-2);
+  });
+
+  it('prefilters metrics when choosing a metric type in term analysis', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ConditionEditor
+        analysis="TERM_ANALYSIS"
+        target="CLASS"
+        conditions={[{ metric: { kind: 'SUBJECT_AVERAGE', subject: 'MATH' }, max: { value: 10, inclusive: false } }]}
+        subjects={SUBJECTS}
+        onChange={onChange}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText('نوع المؤشر'), 'PASS_RATE');
+    expect(optionLabels()).toEqual(['نسبة النجاح', 'نسبة النجاح في الرياضيات']);
+    const next = onChange.mock.calls.at(-1)![0] as Condition[];
+    expect(next[0]!.metric).toEqual({ kind: 'PASS_RATE', subject: 'MATH' });
   });
 });

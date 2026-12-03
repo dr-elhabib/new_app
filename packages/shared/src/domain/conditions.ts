@@ -18,7 +18,7 @@ export type Metric =
 export type MetricKind = Metric['kind'];
 
 /** Metrics only the term analysis can evaluate (D8). */
-export const TERM_ONLY_METRICS: ReadonlySet<MetricKind> = new Set(['PROGRESS', 'PASS_RATE']);
+export const TERM_ONLY_METRICS: ReadonlySet<MetricKind> = new Set(['PROGRESS']);
 
 /** The range a bound may take, by metric: averages and marks /20, progress ±20 points, pass rate %. */
 export const METRIC_BOUND_RANGE: Record<MetricKind, { min: number; max: number }> = {

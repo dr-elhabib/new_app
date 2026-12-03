@@ -1,4 +1,4 @@
-import { evaluateRule, type MetricValues, type RuleLogic } from '../conditions';
+import { evaluateRule, type Metric, type MetricValues, type RuleLogic } from '../conditions';
 import {
   type DiagnosisGroup,
   type Finding,
@@ -52,7 +52,13 @@ function studentValues(s: Student): MetricValues {
   return { subjects: marks, general: mean(Object.values(marks)) };
 }
 
-/** Group values: each subject's mean over the students who have it; general = mean of their general averages. */
+const passRate = (vals: number[]) =>
+  vals.length > 0 ? Math.round((vals.filter((x) => x >= 10).length / vals.length) * 1000) / 10 : null;
+
+const subjectOf = (m: Metric): string | null =>
+  m.kind === 'SUBJECT_AVERAGE' || m.kind === 'PASS_RATE' ? (m.subject ?? null) : null;
+
+/** Group values: each subject's mean & pass rate over the students who have it; general = mean & pass rate of their general averages. */
 function groupValues(students: Student[]): MetricValues {
   const bySubject = new Map<string, number[]>();
   const generals: number[] = [];
@@ -65,6 +71,10 @@ function groupValues(students: Student[]): MetricValues {
   return {
     subjects: Object.fromEntries([...bySubject].map(([k, v]) => [k, mean(v)])),
     general: mean(generals),
+    passRate: {
+      general: passRate(generals),
+      subjects: Object.fromEntries([...bySubject].map(([k, v]) => [k, passRate(v)])),
+    },
   };
 }
 
@@ -138,19 +148,20 @@ export function calculatePastSchooling(
         }
         break;
       case 'SUBJECT': {
-        // Each subject named in the rule is judged on its own school-wide mean.
+        // Each subject named in the rule is judged on its own school-wide mean and pass rate.
         const school = groupValues(withData);
         const subjects = [
           ...new Set(
-            rule.conditions.flatMap((c) => (c.metric.kind === 'SUBJECT_AVERAGE' ? [c.metric.subject] : [])),
+            rule.conditions.flatMap((c) => {
+              const s = subjectOf(c.metric);
+              return s ? [s] : [];
+            }),
           ),
         ];
         for (const subject of subjects) {
           const logic: RuleLogic = {
             combine: rule.combine,
-            conditions: rule.conditions.filter(
-              (c) => c.metric.kind === 'SUBJECT_AVERAGE' && c.metric.subject === subject,
-            ),
+            conditions: rule.conditions.filter((c) => subjectOf(c.metric) === subject),
           };
           evaluate(rule, logic, school, { kind: 'SUBJECT', id: subject, labelAr: names[subject] ?? subject });
         }
@@ -161,9 +172,7 @@ export function calculatePastSchooling(
         for (const p of input.professorClasses) {
           const logic: RuleLogic = {
             combine: rule.combine,
-            conditions: rule.conditions.filter(
-              (c) => c.metric.kind === 'SUBJECT_AVERAGE' && c.metric.subject === p.subjectCode,
-            ),
+            conditions: rule.conditions.filter((c) => subjectOf(c.metric) === p.subjectCode),
           };
           if (logic.conditions.length === 0) continue;
           const own = new Set(p.studentIds);

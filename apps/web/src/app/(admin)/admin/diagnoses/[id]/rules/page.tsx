@@ -20,6 +20,7 @@ import {
   type AnalysisRuleView,
   type DiagnosisView,
   RULE_TARGET_AR,
+  type RuleSubjectOption,
   type RuleTarget,
 } from '@oriachad/shared';
 import {
@@ -46,7 +47,7 @@ export default function DiagnosisRulesPage() {
 
   const [diagnosis, setDiagnosis] = useState<DiagnosisView | null>(null);
   const [rules, setRules] = useState<AnalysisRuleView[]>([]);
-  const [subjects, setSubjects] = useState<Array<{ code: string; nameAr: string }>>([]);
+  const [subjects, setSubjects] = useState<RuleSubjectOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [alertMsg, setAlertMsg] = useState<ListPageAlertMessage | null>(null);

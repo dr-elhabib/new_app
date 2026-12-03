@@ -8,6 +8,18 @@ import {
 import { AnalysisCode } from '../domain/enums';
 import type { RuleTarget } from '../domain/findings';
 
+export interface RuleSubjectScope {
+  schoolType: 'PRIMARY' | 'MIDDLE' | 'SECONDARY';
+  levelCode: string;
+  streamCode: string | null;
+}
+
+export interface RuleSubjectOption {
+  code: string;
+  nameAr: string;
+  scopes?: RuleSubjectScope[];
+}
+
 const RULE_TARGETS = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'SUBJECT', 'PROFESSOR'] as const;
 
 export const RULE_TARGET_AR: Record<RuleTarget, string> = {
@@ -40,7 +52,12 @@ export const analysisRuleInputSchema = z
       if (TERM_ONLY_METRICS.has(c.metric.kind) && r.analysis !== AnalysisCode.TERM_ANALYSIS) {
         ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
       }
-      if (c.metric.kind === 'PASS_RATE' && r.target === 'STUDENT') {
+      if (
+        c.metric.kind === 'PASS_RATE' &&
+        (r.target === 'STUDENT' ||
+          (r.analysis !== AnalysisCode.TERM_ANALYSIS &&
+            r.analysis !== AnalysisCode.PAST_SCHOOLING))
+      ) {
         ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
       }
     });

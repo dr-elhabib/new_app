@@ -1,4 +1,8 @@
-import type { AnalysisRuleInput, AnalysisRuleView } from '@oriachad/shared';
+import type {
+  AnalysisRuleInput,
+  AnalysisRuleView,
+  RuleSubjectOption,
+} from '@oriachad/shared';
 import { apiFetch } from '@/lib/api';
 
 export interface AnalysisRulesListParams {
@@ -16,9 +20,8 @@ export const analysisRulesService = {
     return apiFetch<AnalysisRuleView[]>(`/admin/analysis-rules?${sp.toString()}`);
   },
 
-  /** Subjects a rule may reference. */
-  subjects: () =>
-    apiFetch<Array<{ code: string; nameAr: string }>>('/admin/analysis-rules/subjects'),
+  /** Subjects a rule may reference, annotated with level/stream scopes. */
+  subjects: () => apiFetch<RuleSubjectOption[]>('/admin/analysis-rules/subjects'),
 
   /** The server's Arabic rendering of a draft rule (for the live preview). */
   preview: (input: AnalysisRuleInput) =>

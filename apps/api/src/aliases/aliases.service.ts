@@ -3,6 +3,7 @@ import { AppError, ErrorCode, normalizeArabic } from '@oriachad/shared';
 import { AuditService } from '../common/audit.service';
 import type { Executor } from '../db/client';
 import { UnitOfWork } from '../db/unit-of-work';
+import { cleanSubjectHeader } from '../subjects/subject-resolver';
 import { AliasesRepository } from './aliases.repository';
 
 export interface CreateAliasInput {
@@ -82,7 +83,9 @@ export class AliasesService {
   }
 
   async create(adviserId: number | null, input: CreateAliasInput) {
-    const rawNormalized = normalizeArabic(input.raw);
+    const rawForNorm =
+      input.kind === 'SUBJECT' ? cleanSubjectHeader(input.raw) || input.raw : input.raw;
+    const rawNormalized = normalizeArabic(rawForNorm);
     try {
       const row = await this.repo.insert(this.repo.executor, {
         kind: input.kind,

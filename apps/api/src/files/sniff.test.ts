@@ -14,10 +14,24 @@ describe('sniffMime', () => {
     expect(sniffMime(samples.fakePdf)).toBeNull();
   });
 
-  it('treats a ZIP as xlsx only with the .xlsx extension', () => {
+  it('treats a ZIP as spreadsheet only with .xlsx or .xls extension', () => {
     expect(resolveMime(samples.xlsx, 'notes.XLSX')).toBe(
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
+    expect(resolveMime(samples.xlsx, 'notes.xls')).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
     expect(resolveMime(samples.xlsx, 'archive.zip')).toBeNull();
+  });
+
+  it('recognises OLE2 .xls and HTML .xls spreadsheets', () => {
+    const ole2 = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00]);
+    expect(sniffMime(ole2)).toBe('application/vnd.ms-excel');
+    expect(resolveMime(ole2, 'grades.xls')).toBe('application/vnd.ms-excel');
+    expect(resolveMime(ole2, 'document.doc')).toBeNull();
+
+    const htmlXls = Buffer.from('\uFEFF<html><table><tr><td>1</td></tr></table></html>', 'utf-8');
+    expect(sniffMime(htmlXls)).toBe('text/html');
+    expect(resolveMime(htmlXls, 'export.xls')).toBe('text/html');
   });
 });

@@ -12,6 +12,8 @@ export const SUBJECT_SYNONYMS: Record<string, string[]> = {
     'فيزياء وتكنولوجيا',
     'العلوم الفيزيائية',
     'العلوم الفيزيائية والتكنولوجيا',
+    'ع الفيزيائية والتكنولوجيا',
+    'ع الفيزيائية و التكنولوجيا',
     'physique',
     'physics',
     'phy',
@@ -22,6 +24,8 @@ export const SUBJECT_SYNONYMS: Record<string, string[]> = {
     'علوم طبيعيه',
     'علوم الطبيعة والحياة',
     'علوم الطبيعه والحياه',
+    'ع الطبيعة والحياة',
+    'ع الطبيعة و الحياة',
     'علوم',
     'العلوم الطبيعية',
     'svt',
@@ -124,6 +128,9 @@ export const SUBJECT_SYNONYMS: Record<string, string[]> = {
     'فنية',
     'الفنية',
     'تربية تشكيلية',
+    'التربية التشكيلية',
+    'تربية موسيقية',
+    'التربية الموسيقية',
     'رسم وموسيقى',
     'التربية التشكيلية والموسيقية',
     'arts',
@@ -180,7 +187,10 @@ export async function resolveSubject(
 
   // 3. Check alias resolution
   if (aliases) {
-    const alias = await aliases.resolve(adviserId, 'SUBJECT', clean, db);
+    const rawTrimmed = raw.trim();
+    const alias =
+      (await aliases.resolve(adviserId, 'SUBJECT', clean, db)) ??
+      (rawTrimmed !== clean ? await aliases.resolve(adviserId, 'SUBJECT', rawTrimmed, db) : null);
     if (alias) {
       // "Leave this column out" is stored as an alias too.
       if (alias === GRADE_IGNORE_COLUMN) return GRADE_IGNORE_COLUMN;

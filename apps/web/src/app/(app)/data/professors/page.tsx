@@ -667,7 +667,7 @@ function ProfessorsContent() {
                   استيراد قائمة الأساتذة والإسناد
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  قم برفع ملف Excel (.xlsx) الخاص بقائمة الأساتذة والإسناد التربوي المستخرج من الرقمنة.
+                  قم برفع ملف Excel (.xlsx أو .xls) الخاص بقائمة الأساتذة والإسناد التربوي المستخرج من الرقمنة.
                 </p>
               </div>
               <button

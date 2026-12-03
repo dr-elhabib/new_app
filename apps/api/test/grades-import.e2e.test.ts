@@ -281,6 +281,88 @@ describe('grades import, dynamic subject columns, identity matching & grid', () 
     expect(check2.body.canCommit).toBe(true);
   });
 
+  it('unknown subject header with term suffix (ف 1) resolves after linking raw header via /api/aliases', async () => {
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, user.email, password);
+    await seedGoldenStudents(t, agent);
+
+    const workbook = await makeXlsx([
+      ['اللقب والاسم', 'تاريخ الميلاد', 'مادة مخصصة ف 1'],
+      ['أحمد بن زهرة', '2011-04-01', '14'],
+    ]);
+
+    const uploadRes = await agent
+      .post('/api/files?kind=SPREADSHEET')
+      .set('x-oriachad', '1')
+      .attach('file', workbook, 'unknown-subject-term.xlsx');
+    const fileId = uploadRes.body.id;
+
+    const check1 = await agent
+      .post('/api/imports/GRADES/check')
+      .set('x-oriachad', '1')
+      .send({ fileId, options: { term: 'T1', classCode: '4AM1' } });
+    expect(check1.body.canCommit).toBe(false);
+    expect(check1.body.issues).toContainEqual(
+      expect.objectContaining({ code: 'SUBJECT_UNKNOWN', value: 'مادة مخصصة ف 1' }),
+    );
+
+    const aliasRes = await agent
+      .post('/api/aliases')
+      .set('x-oriachad', '1')
+      .send({
+        kind: 'SUBJECT',
+        raw: 'مادة مخصصة ف 1',
+        canonical: 'MATH',
+      });
+    expect(aliasRes.status).toBe(201);
+
+    const check2 = await agent
+      .post('/api/imports/GRADES/check')
+      .set('x-oriachad', '1')
+      .send({ fileId, options: { term: 'T1', classCode: '4AM1' } });
+    expect(check2.body.canCommit).toBe(true);
+  });
+
+  it('recognizes Algerian digitization abbreviations (ع الطبيعة و الحياة، ع الفيزيائية والتكنولوجيا، التربية التشكيلية، التربية الموسيقية)', async () => {
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId,
+    });
+    const agent = await loginAgent(t, user.email, password);
+    await seedGoldenStudents(t, agent);
+
+    const workbook = await makeXlsx([
+      [
+        'اللقب والاسم',
+        'تاريخ الميلاد',
+        'ع الطبيعة و الحياة ف 1',
+        'ع الفيزيائية والتكنولوجيا ف 1',
+        'التربية التشكيلية ف 1',
+        'التربية الموسيقية ف 1',
+      ],
+      ['أحمد بن زهرة', '2011-04-01', '14', '15', '16', '17'],
+    ]);
+
+    const uploadRes = await agent
+      .post('/api/files?kind=SPREADSHEET')
+      .set('x-oriachad', '1')
+      .attach('file', workbook, 'algerian-subjects.xlsx');
+    const fileId = uploadRes.body.id;
+
+    const checkRes = await agent
+      .post('/api/imports/GRADES/check')
+      .set('x-oriachad', '1')
+      .send({ fileId, options: { term: 'T1', classCode: '4AM1' } });
+    expect(checkRes.status).toBe(200);
+    expect(checkRes.body.canCommit).toBe(true);
+    expect(checkRes.body.issues).toEqual([]);
+  });
+
   describe('Ministry sheets (review finding C3)', () => {
     async function adviserWithGolden() {
       const { user, password } = await createUser(t.db, { role: 'ADVISER', status: 'ACTIVE', establishmentId });

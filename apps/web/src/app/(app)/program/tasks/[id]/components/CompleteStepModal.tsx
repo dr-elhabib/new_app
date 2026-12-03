@@ -110,7 +110,7 @@ export function CompleteStepModal({
           <input
             id="step-file"
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.xlsx"
+            accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="block w-full text-xs text-muted-foreground file:me-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-input file:text-xs file:font-medium file:bg-muted hover:file:bg-muted/80 cursor-pointer"
           />

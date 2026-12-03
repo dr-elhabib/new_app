@@ -141,14 +141,15 @@ export const MIME = {
   PNG: 'image/png',
   JPEG: 'image/jpeg',
   XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  XLS: 'application/vnd.ms-excel',
   HTML_XLS: 'text/html',
 } as const;
 
 export const ALLOWED_MIME_BY_KIND: Record<FileKind, readonly string[]> = {
   [FileKind.ATTESTATION]: [MIME.PDF, MIME.PNG, MIME.JPEG],
   [FileKind.IMAGE]: [MIME.PNG, MIME.JPEG],
-  [FileKind.SPREADSHEET]: [MIME.XLSX, MIME.HTML_XLS],
-  [FileKind.ATTACHMENT]: [MIME.PDF, MIME.PNG, MIME.JPEG, MIME.XLSX],
+  [FileKind.SPREADSHEET]: [MIME.XLSX, MIME.XLS, MIME.HTML_XLS],
+  [FileKind.ATTACHMENT]: [MIME.PDF, MIME.PNG, MIME.JPEG, MIME.XLSX, MIME.XLS, MIME.HTML_XLS],
 };
 
 export const TimeType = {

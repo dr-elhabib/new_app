@@ -107,7 +107,7 @@ export function DevTodoAttachmentsSection({
               <input
                 ref={inputRef}
                 type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.xlsx"
+                accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls"
                 aria-label="إرفاق ملف"
                 onChange={(e) => void handleFileChange(e)}
                 className="sr-only"

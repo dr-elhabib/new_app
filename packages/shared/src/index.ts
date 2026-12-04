@@ -48,6 +48,21 @@ export * from './domain/term-analysis/readiness';
 export * from './domain/term-analysis/report';
 export * from './domain/term-analysis/yoy';
 export * from './schemas/term-analysis';
+export * from './schemas/pre-orientation';
+export * from './domain/pre-orientation/types';
+export {
+  ageReferenceDateForSchoolYear,
+  calculatePreOrientation,
+  computeAgeAtReferenceDate,
+  computePreOrientationReadiness,
+  diffPreOrientationStations,
+  PRE_ORIENTATION_READINESS_AR,
+  type PreOrientationReadinessCode,
+  type PreOrientationReadinessInput,
+  type PreOrientationReadinessItem,
+  type PreOrientationStationDiff,
+  type StudentStationChange,
+} from './domain/pre-orientation/calculate';
 export * from './domain/past-schooling/calculate';
 export * from './domain/past-schooling/readiness';
 export * from './domain/past-schooling/report';

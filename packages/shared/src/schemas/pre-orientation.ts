@@ -1,0 +1,241 @@
+import { z } from 'zod';
+import type { RuleTarget } from '../domain/findings';
+
+export const orientationOptionTypeSchema = z.enum([
+  'STREAM',
+  'VOCATIONAL_EDUCATION',
+  'VOCATIONAL_TRAINING',
+]);
+export type OrientationOptionType = z.infer<typeof orientationOptionTypeSchema>;
+
+export const orientationStationSchema = z.enum(['T1', 'T1T2']);
+export type OrientationStation = z.infer<typeof orientationStationSchema>;
+
+export const orientationDraftStatusSchema = z.enum(['DRAFT', 'FINAL']);
+export type OrientationDraftStatus = z.infer<typeof orientationDraftStatusSchema>;
+
+export const orientationOverridePhaseSchema = z.enum(['PROPOSAL', 'PLACEMENT', 'STATUS']);
+export type OrientationOverridePhase = z.infer<typeof orientationOverridePhaseSchema>;
+
+export const preOrientationStudentStatusSchema = z.enum([
+  'NO_WISHES',
+  'INCOMPLETE',
+  'EXPECTED_REPEAT',
+  'EXPECTED_LEAVE',
+  'NO_STREAM_WISH',
+  'CANDIDATE',
+]);
+export type PreOrientationStudentStatus = z.infer<typeof preOrientationStudentStatusSchema>;
+
+export interface OrientationOptionView {
+  id: number;
+  levelCode: string;
+  sourceStreamCode: string | null;
+  type: OrientationOptionType;
+  targetStreamId: number | null;
+  targetSpecialtyId: number | null;
+  nameAr: string;
+  orderIndex: number;
+}
+
+export const streamProfileSubjectInputSchema = z.object({
+  subjectCode: z.string().min(1).max(10),
+  coefficient: z.number().int().min(1).max(20),
+});
+export type StreamProfileSubjectInput = z.infer<typeof streamProfileSubjectInputSchema>;
+
+export const streamProfileUpsertSchema = z
+  .object({
+    defaultThreshold: z.number().min(0).max(20),
+    subjects: z.array(streamProfileSubjectInputSchema).min(1).max(20),
+  })
+  .superRefine((v, ctx) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < v.subjects.length; i++) {
+      const code = v.subjects[i]!.subjectCode;
+      if (seen.has(code)) {
+        ctx.addIssue({ code: 'custom', path: ['subjects', i, 'subjectCode'], message: 'DUPLICATE_SUBJECT' });
+      }
+      seen.add(code);
+    }
+  });
+export type StreamProfileUpsertInput = z.infer<typeof streamProfileUpsertSchema>;
+
+export interface StreamProfileView {
+  optionId: number;
+  defaultThreshold: number;
+  subjects: Array<{ subjectCode: string; subjectNameAr?: string; coefficient: number }>;
+  updatedAt: string;
+}
+
+export const desireItemInputSchema = z.object({
+  rank: z.number().int().min(1).max(10),
+  optionId: z.number().int().positive(),
+});
+export type DesireItemInput = z.infer<typeof desireItemInputSchema>;
+
+export const studentDesiresUpsertSchema = z
+  .object({
+    studentId: z.number().int().positive(),
+    wishes: z.array(desireItemInputSchema).max(10),
+  })
+  .superRefine((v, ctx) => {
+    const ranks = new Set<number>();
+    const options = new Set<number>();
+    for (let i = 0; i < v.wishes.length; i++) {
+      const w = v.wishes[i]!;
+      if (ranks.has(w.rank)) {
+        ctx.addIssue({ code: 'custom', path: ['wishes', i, 'rank'], message: 'DUPLICATE_RANK' });
+      }
+      if (options.has(w.optionId)) {
+        ctx.addIssue({ code: 'custom', path: ['wishes', i, 'optionId'], message: 'DUPLICATE_OPTION' });
+      }
+      ranks.add(w.rank);
+      options.add(w.optionId);
+    }
+  });
+export type StudentDesiresUpsertInput = z.infer<typeof studentDesiresUpsertSchema>;
+
+export const bulkDesiresUpsertSchema = z.object({
+  items: z.array(studentDesiresUpsertSchema).min(1).max(1000),
+});
+export type BulkDesiresUpsertInput = z.infer<typeof bulkDesiresUpsertSchema>;
+
+export interface StudentDesireView {
+  studentId: number;
+  studentNameAr: string;
+  classId: number;
+  classCode: string;
+  levelCode: string;
+  sourceStreamCode: string | null;
+  wishes: Array<{
+    rank: number;
+    optionId: number;
+    optionNameAr: string;
+    optionType: OrientationOptionType;
+  }>;
+}
+
+export const levelStreamRuleSettingsSchema = z.object({
+  admissionAverage: z.number().min(0).max(20),
+  maxAge: z.number().int().min(10).max(30),
+  maxRepeats: z.number().int().min(0).max(5),
+});
+export type LevelStreamRuleSettings = z.infer<typeof levelStreamRuleSettingsSchema>;
+
+export const targetStreamCapacitySettingsSchema = z.object({
+  classes: z.number().int().min(0).max(100),
+  maxPerClass: z.number().int().min(0).max(100),
+  reservedSeats: z.number().int().min(0).max(500),
+  threshold: z.number().min(0).max(20).nullable().optional(),
+});
+export type TargetStreamCapacitySettings = z.infer<typeof targetStreamCapacitySettingsSchema>;
+
+export const preOrientationSettingsBodySchema = z.object({
+  levelStreamRules: z.record(z.string(), levelStreamRuleSettingsSchema).default({}),
+  targetStreams: z.record(z.string(), targetStreamCapacitySettingsSchema).default({}),
+});
+export type PreOrientationSettingsBody = z.infer<typeof preOrientationSettingsBodySchema>;
+export type PreOrientationSettingsBodyRequest = z.input<typeof preOrientationSettingsBodySchema>;
+
+export const preOrientationSettingsUpsertSchema = z.object({
+  body: preOrientationSettingsBodySchema,
+  version: z.number().int().positive().optional(),
+});
+export type PreOrientationSettingsUpsertInput = z.infer<typeof preOrientationSettingsUpsertSchema>;
+
+export interface PreOrientationSettingsView {
+  body: PreOrientationSettingsBody;
+  version: number;
+  updatedAt: string | null;
+}
+
+export const orientationOverrideInputSchema = z
+  .object({
+    studentId: z.number().int().positive(),
+    phase: orientationOverridePhaseSchema,
+    optionId: z.number().int().positive().nullable(),
+    reasonAr: z.string().trim().min(1).max(500),
+  })
+  .superRefine((v, ctx) => {
+    if (v.phase === 'STATUS' && v.optionId !== null) {
+      ctx.addIssue({ code: 'custom', path: ['optionId'], message: 'OPTION_NOT_ALLOWED_FOR_STATUS' });
+    }
+    if (v.phase !== 'STATUS' && v.optionId === null) {
+      ctx.addIssue({ code: 'custom', path: ['optionId'], message: 'OPTION_REQUIRED' });
+    }
+  });
+export type OrientationOverrideInput = z.infer<typeof orientationOverrideInputSchema>;
+
+export const orientationOverrideDeleteSchema = z.object({
+  studentId: z.number().int().positive(),
+  phase: orientationOverridePhaseSchema,
+});
+export type OrientationOverrideDeleteInput = z.infer<typeof orientationOverrideDeleteSchema>;
+
+export interface OrientationOverrideView {
+  id?: number;
+  studentId: number;
+  phase: OrientationOverridePhase;
+  optionId: number | null;
+  reasonAr: string;
+  updatedAt?: string;
+}
+
+export const preOrientationStationQuerySchema = z.object({
+  station: orientationStationSchema.default('T1'),
+});
+export type PreOrientationStationQuery = z.infer<typeof preOrientationStationQuerySchema>;
+
+export const preOrientationGenerateSchema = z.object({
+  station: orientationStationSchema,
+  force: z.boolean().default(false),
+  version: z.number().int().positive().optional(),
+});
+export type PreOrientationGenerateInput = z.infer<typeof preOrientationGenerateSchema>;
+
+export const preOrientationFinalizeSchema = z.object({
+  station: orientationStationSchema,
+  version: z.number().int().positive(),
+});
+export type PreOrientationFinalizeInput = z.infer<typeof preOrientationFinalizeSchema>;
+
+export const preOrientationReopenSchema = z.object({
+  station: orientationStationSchema,
+  version: z.number().int().positive(),
+});
+export type PreOrientationReopenInput = z.infer<typeof preOrientationReopenSchema>;
+
+export const preOrientationGroupSchema = z.object({
+  station: orientationStationSchema,
+  ruleId: z.number().int().positive(),
+});
+export type PreOrientationGroupInput = z.infer<typeof preOrientationGroupSchema>;
+
+export const preOrientationInterviewSchema = z.object({
+  station: orientationStationSchema,
+  ruleId: z.number().int().positive(),
+  studentId: z.number().int().positive(),
+});
+export type PreOrientationInterviewInput = z.infer<typeof preOrientationInterviewSchema>;
+
+export interface PreOrientationWorkspaceResponse {
+  station: OrientationStation;
+  readiness: import('../domain/pre-orientation/readiness').PreOrientationReadinessItem[];
+  settings: PreOrientationSettingsView;
+  draft: {
+    id: number;
+    status: OrientationDraftStatus;
+    version: number;
+    inputsVersion: string;
+    generatedAt: string;
+    finalizedAt: string | null;
+    stale: boolean;
+    lastFinalizedAt: string | null;
+    inputs: import('../domain/pre-orientation/types').PreOrientationInput;
+    result: import('../domain/pre-orientation/types').PreOrientationResult;
+  } | null;
+  overrides: OrientationOverrideView[];
+  rules: Array<{ id: number; target: RuleTarget; textAr: string; diagnosisId: number; proposeGroup: boolean }>;
+  diffFromF1: import('../domain/pre-orientation/diff').PreOrientationStationDiff | null;
+}

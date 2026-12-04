@@ -76,6 +76,7 @@ export * from './calendar/ics';
 export * from './imports/students';
 export * from './imports/professors';
 export * from './imports/grades';
+export * from './imports/desires';
 export * from './types';
 export * from './time';
 export * from './menu';

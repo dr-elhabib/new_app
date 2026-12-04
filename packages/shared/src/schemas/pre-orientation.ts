@@ -101,6 +101,14 @@ export const studentDesiresUpsertSchema = z
       ranks.add(w.rank);
       options.add(w.optionId);
     }
+    if (v.wishes.length > 0) {
+      for (let expected = 1; expected <= v.wishes.length; expected++) {
+        if (!ranks.has(expected)) {
+          ctx.addIssue({ code: 'custom', path: ['wishes'], message: 'NON_CONTIGUOUS_RANKS' });
+          break;
+        }
+      }
+    }
   });
 export type StudentDesiresUpsertInput = z.infer<typeof studentDesiresUpsertSchema>;
 
@@ -108,6 +116,44 @@ export const bulkDesiresUpsertSchema = z.object({
   items: z.array(studentDesiresUpsertSchema).min(1).max(1000),
 });
 export type BulkDesiresUpsertInput = z.infer<typeof bulkDesiresUpsertSchema>;
+
+export const desiresClassQuerySchema = z.object({
+  classId: z.coerce.number().int().positive(),
+});
+export type DesiresClassQuery = z.infer<typeof desiresClassQuerySchema>;
+
+export const classDesiresUpsertSchema = z.object({
+  items: z.array(studentDesiresUpsertSchema).max(200),
+});
+export type ClassDesiresUpsertInput = z.infer<typeof classDesiresUpsertSchema>;
+
+export const unofferedOptionToggleSchema = z.object({
+  optionId: z.number().int().positive(),
+  enabled: z.boolean(),
+});
+export type UnofferedOptionToggleInput = z.infer<typeof unofferedOptionToggleSchema>;
+
+export interface UnofferedOrientationOptionView extends OrientationOptionView {
+  enabled: boolean;
+  inUse: boolean;
+}
+
+export interface ClassDesiresCompletenessView {
+  filled: number;
+  total: number;
+  missingStudents: Array<{ studentId: number; studentNameAr: string }>;
+}
+
+export interface ClassDesiresResponse {
+  classId: number;
+  classCode: string;
+  levelCode: string;
+  sourceStreamCode: string | null;
+  students: StudentDesireView[];
+  allowedOptions: OrientationOptionView[];
+  unofferedOptions: UnofferedOrientationOptionView[];
+  completeness: ClassDesiresCompletenessView;
+}
 
 export interface StudentDesireView {
   studentId: number;
@@ -142,6 +188,7 @@ export type TargetStreamCapacitySettings = z.infer<typeof targetStreamCapacitySe
 export const preOrientationSettingsBodySchema = z.object({
   levelStreamRules: z.record(z.string(), levelStreamRuleSettingsSchema).default({}),
   targetStreams: z.record(z.string(), targetStreamCapacitySettingsSchema).default({}),
+  enabledUnofferedOptionIds: z.array(z.number().int().positive()).default([]),
 });
 export type PreOrientationSettingsBody = z.infer<typeof preOrientationSettingsBodySchema>;
 export type PreOrientationSettingsBodyRequest = z.input<typeof preOrientationSettingsBodySchema>;

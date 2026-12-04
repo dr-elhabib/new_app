@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Term } from '../domain/enums';
 
 /** The spreadsheets the import pipeline understands (`POST /imports/:kind/check|commit`). */
-export const importKindEnum = z.enum(['STUDENTS', 'PROFESSORS', 'GRADES']);
+export const importKindEnum = z.enum(['STUDENTS', 'PROFESSORS', 'GRADES', 'DESIRES']);
 export type ImportKind = z.infer<typeof importKindEnum>;
 
 /** Extra context for a GRADES import: which term and which class the sheet belongs to. */
@@ -10,6 +10,7 @@ export const importOptionsSchema = z
   .object({
     term: z.nativeEnum(Term).optional(),
     classCode: z.string().min(1).optional(),
+    classId: z.number().int().positive().optional(),
   })
   .passthrough();
 export type ImportOptions = z.infer<typeof importOptionsSchema>;

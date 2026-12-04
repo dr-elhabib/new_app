@@ -92,6 +92,7 @@ describe('menuFor', () => {
         'groups',
         'cards',
         'orientation',
+        'desires',
         'documents',
         'help',
       ]);

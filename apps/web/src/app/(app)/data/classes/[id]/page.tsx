@@ -183,7 +183,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
               <p className="text-xs text-muted-foreground mt-1.5 font-medium flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                 <span>الشعبة:</span>
-                <span className="font-bold text-foreground">{cls.specialtyNameAr || 'عام'}</span>
+                <span className="font-bold text-foreground">{cls.streamNameAr || 'عام'}</span>
               </p>
             </div>
           </div>

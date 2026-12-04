@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StudentCardPage from './student/page';
-import SpecialtyCardPage from './specialty/page';
+import StreamCardPage from './stream/page';
 import EstablishmentCardPage from './establishment/page';
 
 vi.mock('@/lib/api', () => ({
@@ -92,7 +92,7 @@ const mockDataset: AnalysisCardDataset = {
       ],
     },
   },
-  specialties: {},
+  streams: {},
   establishment: {
     label: 'المؤسسة',
     parts: [
@@ -161,14 +161,14 @@ describe('Analysis card pages', () => {
     expect(link).toHaveAttribute('href', '/analyses');
   });
 
-  it('specialty page shows empty state when specialties map is empty (non-secondary)', async () => {
+  it('stream page shows empty state when streams map is empty (non-secondary)', async () => {
     const { apiFetch } = await import('@/lib/api');
     vi.mocked(apiFetch).mockResolvedValueOnce({
       computedAt: mockDataset.computedAt,
       dataset: mockDataset,
     } as CardSnapshotResponse);
 
-    render(<SpecialtyCardPage />);
+    render(<StreamCardPage />);
 
     expect(await screen.findByRole('heading', { name: /لا توجد شعب مسجلة/i })).toBeInTheDocument();
   });

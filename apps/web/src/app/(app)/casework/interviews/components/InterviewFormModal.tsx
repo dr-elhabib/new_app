@@ -279,7 +279,7 @@ export function InterviewFormModal({
         type: 'CLASS',
         rawId: c.id,
         title: `قسم ${fullArabicClass} (${c.headcount} ${c.headcount > 10 ? 'تلميذ' : 'تلاميذ'})`,
-        subtitle: `${c.levelNameAr} ${c.specialtyNameAr ? `• ${c.specialtyNameAr}` : ''}`,
+        subtitle: `${c.levelNameAr} ${c.streamNameAr ? `• ${c.streamNameAr}` : ''}`,
         badge: fullArabicClass,
         initials: `ف.${idx + 1}`,
       });

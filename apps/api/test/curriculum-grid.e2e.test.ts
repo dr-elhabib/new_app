@@ -43,7 +43,7 @@ describe('Curriculum-based grade grid', () => {
         schoolYearId: currentId,
         code: '2AS-SE1',
         levelId: LEVEL_ID['2AS']!,
-        specialtyId: STREAM_ID['SE']!,
+        streamId: STREAM_ID['SE']!,
       })
       .returning();
 

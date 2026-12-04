@@ -111,24 +111,24 @@ function toParts<K extends string | number>(rows: Rows<K>): Record<K, CardPart> 
   return Object.fromEntries([...rows].map(([k, r]) => [k, part({ rows: r })])) as Record<K, CardPart>;
 }
 
-/** Card level / specialty ids of a term result's level and level|stream codes, through shared classes. */
+/** Card level / stream ids of a term result's level and level|stream codes, through shared classes. */
 function idMaps(input: CardComputeInput, result: TermAnalysisResult) {
   const cardClass = new Map(input.classes.map((c) => [c.id, c]));
   const levelId = new Map<string, number>();
-  const specialtyId = new Map<string, number>();
+  const streamId = new Map<string, number>();
   for (const c of result.classes) {
     const card = cardClass.get(c.classId);
     if (!card) continue;
     levelId.set(c.levelCode, card.levelId);
-    if (c.streamCode && card.specialtyId !== null) specialtyId.set(`${c.levelCode}|${c.streamCode}`, card.specialtyId);
+    if (c.streamCode && card.streamId !== null) streamId.set(`${c.levelCode}|${c.streamCode}`, card.streamId);
   }
-  return { levelId, specialtyId };
+  return { levelId, streamId };
 }
 
 export const termResultsPart: CardPartProducer = {
   key: KEY,
   titleAr: TITLE_AR,
-  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'SPECIALTY', 'ESTABLISHMENT'],
+  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'STREAM', 'ESTABLISHMENT'],
   order: ORDER,
   produce(input: CardComputeInput): PartsByEntity {
     const saved = TERM_ORDER.flatMap((t) => (input.termResults?.[t] ? [[t, input.termResults[t]] as const] : []));
@@ -137,7 +137,7 @@ export const termResultsPart: CardPartProducer = {
     const students: Rows<number> = new Map();
     const classes: Rows<number> = new Map();
     const levels: Rows<number> = new Map();
-    const specialties: Rows<number> = new Map();
+    const streams: Rows<number> = new Map();
     const subjects: Rows<string> = new Map();
     const establishment: TermResultRow[] = [];
 
@@ -180,8 +180,8 @@ export const termResultsPart: CardPartProducer = {
         );
         const streamStudents = result.students.filter((st) => streamClassIds.has(st.classId));
         push(
-          specialties,
-          ids.specialtyId.get(`${s.levelCode}|${s.streamCode}`),
+          streams,
+          ids.streamId.get(`${s.levelCode}|${s.streamCode}`),
           fromGroup(term, s, s.rankInLevel, subjectsFromStudents(streamStudents, input.subjectNamesAr)),
         );
       }
@@ -230,7 +230,7 @@ export const termResultsPart: CardPartProducer = {
       students: toParts(students),
       classes: toParts(classes),
       levels: toParts(levels),
-      specialties: toParts(specialties),
+      streams: toParts(streams),
       subjects: toParts(subjects),
       establishment: { key: KEY, titleAr: TITLE_AR, order: ORDER, data: { rows: establishment } satisfies TermResultsPartData },
     };

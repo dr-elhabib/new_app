@@ -93,7 +93,7 @@ export function defaultMapItem<T>(item: T): SearchSelectionOption<T> {
       pickString(r.code) ??
       String(item),
     description:
-      pickString(r.description) ?? pickString(r.specialtyNameAr) ?? pickString(r.subjectNameAr),
+      pickString(r.description) ?? pickString(r.streamNameAr) ?? pickString(r.subjectNameAr),
     badge: pickString(r.code),
     raw: item,
   };

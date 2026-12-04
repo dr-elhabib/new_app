@@ -59,7 +59,7 @@ export const HELP_EXEMPT_ROUTES = [
   '/analyses/cards/student',
   '/analyses/cards/class',
   '/analyses/cards/level',
-  '/analyses/cards/specialty',
+  '/analyses/cards/stream',
   '/analyses/cards/subject',
   '/analyses/cards/establishment',
   '/planning/journal/typst/[report]',

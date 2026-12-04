@@ -12,8 +12,8 @@ const cls = (id: number) => ({
   label: `2AS${id}`,
   levelId: 10,
   levelLabel: '2AS',
-  specialtyId: 5,
-  specialtyLabel: 'Sciences',
+  streamId: 5,
+  streamLabel: 'Sciences',
   isSecondary: true,
 });
 
@@ -120,24 +120,24 @@ describe('gradesPart', () => {
     }
   });
 
-  it('level / specialty keyed by id, establishment single', () => {
+  it('level / stream keyed by id, establishment single', () => {
     expect(Object.keys(out.levels!)).toEqual(['10']);
-    expect(Object.keys(out.specialties!)).toEqual(['5']);
+    expect(Object.keys(out.streams!)).toEqual(['5']);
     const lv = agg(out.levels![10]);
     expect(lv.totalStudents).toBe(4);
     expect(lv.achieversCount).toBe(2);
     expect(lv.overallAverage).toBeCloseTo((11 + 19 + 8.5) / 3);
     expect(sub(lv, 'MATH').subjectAverage).toBeCloseTo((12 + 19 + 7) / 3);
-    expect(agg(out.specialties![5])).toEqual(lv);
+    expect(agg(out.streams![5])).toEqual(lv);
     expect(agg(out.establishment)).toEqual(lv);
   });
 
-  it('specialty skips non-secondary classes', () => {
+  it('stream skips non-secondary classes', () => {
     const r = gradesPart.produce({
       ...input,
       classes: [{ ...cls(1), isSecondary: false }, cls(2)],
     });
-    expect(agg(r.specialties![5]).totalStudents).toBe(2);
+    expect(agg(r.streams![5]).totalStudents).toBe(2);
   });
 
   it('subject scope: per-class breakdown', () => {

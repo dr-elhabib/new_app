@@ -89,7 +89,7 @@ const OUTPUT_CARD_ITEMS = [
     iconBoxClass: 'bg-emerald-50 text-emerald-600',
   },
   {
-    href: '/analyses/cards/specialty',
+    href: '/analyses/cards/stream',
     title: 'بطاقة الشعبة',
     subtitle: 'توزيع الشعب والتخصصات',
     icon: GitBranch,

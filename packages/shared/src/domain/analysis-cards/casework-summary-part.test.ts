@@ -10,8 +10,8 @@ const baseInput: CardComputeInput = {
       label: '1 ج م ع 1',
       levelId: 1,
       levelLabel: 'الأولى ثانوي',
-      specialtyId: 100,
-      specialtyLabel: 'جذع مشترك علوم',
+      streamId: 100,
+      streamLabel: 'جذع مشترك علوم',
       isSecondary: true,
     },
   ],
@@ -44,7 +44,7 @@ describe('caseworkSummaryPart', () => {
     expect(dataset.students[1]?.parts[0]?.key).toBe('CASEWORK_SUMMARY');
     expect(dataset.classes[10]?.parts[0]?.key).toBe('CASEWORK_SUMMARY');
     expect(dataset.levels[1]?.parts[0]?.key).toBe('CASEWORK_SUMMARY');
-    expect(dataset.specialties[100]?.parts[0]?.key).toBe('CASEWORK_SUMMARY');
+    expect(dataset.streams[100]?.parts[0]?.key).toBe('CASEWORK_SUMMARY');
     expect(dataset.subjects.MATH?.parts[0]?.key).toBe('CASEWORK_SUMMARY');
     expect(dataset.establishment.parts[0]?.key).toBe('CASEWORK_SUMMARY');
 

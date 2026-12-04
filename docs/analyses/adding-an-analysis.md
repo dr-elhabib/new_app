@@ -12,7 +12,7 @@
 - بطاقة القسم (`CLASS`)
 - بطاقة المستوى (`LEVEL`)
 - بطاقة المادة (`SUBJECT`)
-- بطاقة الشعبة (`SPECIALTY` - التعليم الثانوي فقط)
+- بطاقة الشعبة (`STREAM` - التعليم الثانوي فقط)
 - بطاقة المؤسسة (`ESTABLISHMENT`)
 
 لا يُسمح بإضافة تحليل معزول في صفحة خاصة به دون توفير منتج بطاقة (`CardPartProducer`) يُسهم في البطاقات الميدانية المشتركة.
@@ -23,7 +23,7 @@
 |---|---|---|---|---|---|
 | `CASEWORK_SUMMARY` | `0` | حوصلة المقابلات والمتابعات | جميع النطاقات الستة | `casework-summary-part.ts` | `renderCaseworkSummaryPart` |
 | `GRADES` | `1` | النتائج الدراسية (يُعرض بعنوان «الماضي الدراسي» عبر `CARD_PART_TITLES_AR`) | جميع النطاقات الستة | `grades-part.ts` | `renderGradesPart` |
-| `PAST_SCHOOLING` | `2` | المتابعة والتشخيص | `STUDENT`, `CLASS`, `LEVEL`, `SPECIALTY`, `ESTABLISHMENT` | `past-schooling-part.ts` | `renderPastSchoolingPart` |
+| `PAST_SCHOOLING` | `2` | المتابعة والتشخيص | `STUDENT`, `CLASS`, `LEVEL`, `STREAM`, `ESTABLISHMENT` | `past-schooling-part.ts` | `renderPastSchoolingPart` |
 | `TERM_RESULTS` | `3` | نتائج الفصول | جميع النطاقات الستة | `term-results-part.ts` | `renderTermResultsPart` |
 
 ---
@@ -33,7 +33,7 @@
 يعتمد النظام على وظائف نقية (Pure Domain Functions) في حزمة `@oriachad/shared`:
 
 ```typescript
-export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'SPECIALTY' | 'ESTABLISHMENT';
+export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'STREAM' | 'ESTABLISHMENT';
 
 export interface CardPart {
   key: string; // مفتاح ثابت بأحرف كبيرة (مثال: 'GRADES', 'PAST_SCHOOLING')
@@ -108,7 +108,7 @@ export interface CardPartProducer {
 
 - يعلن المنتج في خاصية `scopes` عن البطاقات المعنية بتحليله.
 - النطاقات غير المعنية بالتحليل ببساطة لا تتلقى أي مدخلات داخل كائن `PartsByEntity` المعيد.
-- بالنسبة للشعب (`SPECIALTY`)، فهي تنطبق حصريًا على مؤسسات التعليم الثانوي (`isSecondary === true`).
+- بالنسبة للشعب (`STREAM`)، فهي تنطبق حصريًا على مؤسسات التعليم الثانوي (`isSecondary === true`).
 - المؤسسة (`ESTABLISHMENT`) تُمثّل التجميع الشامل لكافة معطيات المؤسسة السنوية للمستشار.
 
 ---

@@ -69,7 +69,7 @@ export class GradesRepository {
       .select({ level: levels.code, stream: streams.code })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(eq(classes.id, classId));
     return row ?? null;
   }
@@ -259,7 +259,7 @@ export class GradesRepository {
       .select({ id: classes.id, code: classes.code, level: levels.code, stream: streams.code })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(and(eq(classes.adviserId, scope.adviserId), eq(classes.schoolYearId, scope.yearId)))
       .orderBy(classes.code);
 

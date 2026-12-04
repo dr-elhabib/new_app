@@ -8,12 +8,12 @@ import { CardHeader } from '@/components/analyses/cards/CardHeader';
 import { renderParts } from '@/components/analyses/cards/part-renderers';
 import { CardPageShell } from '../CardPageShell';
 
-export default function SpecialtyCardPage() {
-  const [selectedSpecialtyId, setSelectedSpecialtyId] = useState<number | null>(null);
+export default function StreamCardPage() {
+  const [selectedStreamId, setSelectedStreamId] = useState<number | null>(null);
 
   const renderContent = (dataset: AnalysisCardDataset) => {
-    const specialtyEntries = Object.entries(dataset.specialties);
-    if (specialtyEntries.length === 0) {
+    const streamEntries = Object.entries(dataset.streams);
+    if (streamEntries.length === 0) {
       return (
         <div className="py-12 text-center text-muted-foreground text-sm">
           لا توجد شعب مسجلة (التعليم الثانوي فقط).
@@ -21,10 +21,10 @@ export default function SpecialtyCardPage() {
       );
     }
 
-    const currentId = selectedSpecialtyId ?? Number(specialtyEntries[0]?.[0]);
-    const currentSpecialty = dataset.specialties[currentId];
+    const currentId = selectedStreamId ?? Number(streamEntries[0]?.[0]);
+    const currentStream = dataset.streams[currentId];
 
-    const specialtyOptions = specialtyEntries.map(([id, entity]) => ({
+    const streamOptions = streamEntries.map(([id, entity]) => ({
       id: Number(id),
       label: entity.label,
     }));
@@ -32,9 +32,9 @@ export default function SpecialtyCardPage() {
     const picker = (
       <CardEntityPicker
         label="الشعبة"
-        options={specialtyOptions}
+        options={streamOptions}
         value={currentId}
-        onChange={(val) => setSelectedSpecialtyId(Number(val))}
+        onChange={(val) => setSelectedStreamId(Number(val))}
         placeholder="اختر شعبة..."
       />
     );
@@ -44,12 +44,12 @@ export default function SpecialtyCardPage() {
         <CardHeader
           icon={Network}
           eyebrow="بطاقة الشعبة"
-          title={currentSpecialty?.label ?? '—'}
+          title={currentStream?.label ?? '—'}
           controls={picker}
         />
 
-        {currentSpecialty ? (
-          renderParts(currentSpecialty.parts)
+        {currentStream ? (
+          renderParts(currentStream.parts)
         ) : (
           <div className="py-8 text-center text-muted-foreground text-sm">
             يرجى اختيار شعبة لعرض بطاقتها.
@@ -62,7 +62,7 @@ export default function SpecialtyCardPage() {
   return (
     <CardPageShell
       title="بطاقة الشعبة"
-      scope="specialties"
+      scope="streams"
       renderContent={renderContent}
     />
   );

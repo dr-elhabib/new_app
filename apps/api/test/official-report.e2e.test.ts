@@ -59,7 +59,7 @@ describe('OfficialReportRepository', () => {
         schoolYearId: yearId,
         code,
         levelId: LEVEL_ID[level] as number,
-        specialtyId: stream ? (STREAM_ID[stream] as number) : null,
+        streamId: stream ? (STREAM_ID[stream] as number) : null,
       })
       .returning();
     if (!row) throw new Error('class insert failed');

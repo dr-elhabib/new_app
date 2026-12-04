@@ -148,11 +148,11 @@ export class StatisticsRepository {
         id: classes.id,
         code: classes.code,
         levelNameAr: levels.nameAr,
-        specialtyNameAr: streams.nameAr,
+        streamNameAr: streams.nameAr,
       })
       .from(classes)
       .innerJoin(levels, eq(classes.levelId, levels.id))
-      .leftJoin(streams, eq(classes.specialtyId, streams.id))
+      .leftJoin(streams, eq(classes.streamId, streams.id))
       .where(
         and(
           eq(classes.adviserId, scope.adviserId),
@@ -194,7 +194,7 @@ export class StatisticsRepository {
         classId: c.id,
         classCode: c.code,
         levelNameAr: c.levelNameAr,
-        specialtyNameAr: c.specialtyNameAr ?? null,
+        streamNameAr: c.streamNameAr ?? null,
         ...counts,
       };
     });

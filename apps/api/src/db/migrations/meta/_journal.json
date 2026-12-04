@@ -456,6 +456,20 @@
       "when": 1796245971718,
       "tag": "0064_good_jazinda",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796388342183,
+      "tag": "0065_cooing_mandrill",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796388353580,
+      "tag": "0066_acoustic_chimera",
+      "breakpoints": true
     }
   ]
 }

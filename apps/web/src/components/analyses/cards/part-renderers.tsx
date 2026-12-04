@@ -86,7 +86,7 @@ export function renderGradesPart(data: unknown): React.ReactNode {
     );
   }
 
-  // Aggregated scope (Class, Level, Specialty, Establishment) or Subject scope
+  // Aggregated scope (Class, Level, Stream, Establishment) or Subject scope
   if ('subjects' in data || 'classes' in data) {
     return <GradeBandTable data={data as AggregatedGradesData | SubjectGradesData} />;
   }
@@ -475,7 +475,7 @@ function renderTermSingleBlock(row: TermResultRow, allRows: TermResultRow[]): Re
         </div>
       )}
 
-      {/* Per-Subject Analysis (Class, Level, Specialty, Establishment) */}
+      {/* Per-Subject Analysis (Class, Level, Stream, Establishment) */}
       {row.groupSubjects && row.groupSubjects.length > 0 && (
         <div className="space-y-2">
           <h4 className="text-xs font-bold text-slate-800">تحليل النتائج حسب المواد</h4>

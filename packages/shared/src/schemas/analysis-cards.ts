@@ -1,7 +1,7 @@
 import type { Finding } from '../domain/findings';
 import type { TermAnalysisResult, TermKey } from '../domain/term-analysis/types';
 
-export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'SPECIALTY' | 'ESTABLISHMENT';
+export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'STREAM' | 'ESTABLISHMENT';
 
 export type BandKey = '18_20' | '16_18' | '14_16' | '12_14' | '10_12' | 'lt_10';
 
@@ -46,13 +46,13 @@ export interface AnalysisCardDataset {
   classes: Record<number, EntityCard>;
   levels: Record<number, EntityCard>;
   subjects: Record<string, EntityCard>;
-  specialties: Record<number, EntityCard>;
+  streams: Record<number, EntityCard>;
   establishment: EntityCard;
 }
 
 // ---- Part data: GRADES ----
 
-// Class / Level / Specialty / Establishment
+// Class / Level / Stream / Establishment
 export interface AggregatedGradesData {
   overallAverage: number | null;
   totalStudents: number;
@@ -174,8 +174,8 @@ export interface CardComputeInput {
     label: string;
     levelId: number;
     levelLabel: string;
-    specialtyId: number | null;
-    specialtyLabel: string | null;
+    streamId: number | null;
+    streamLabel: string | null;
     isSecondary: boolean;
   }>;
   students: Array<{
@@ -204,7 +204,7 @@ export interface PartsByEntity {
   classes?: Record<number, CardPart>;
   levels?: Record<number, CardPart>;
   subjects?: Record<string, CardPart>;
-  specialties?: Record<number, CardPart>;
+  streams?: Record<number, CardPart>;
   establishment?: CardPart;
 }
 

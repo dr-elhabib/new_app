@@ -32,7 +32,7 @@ export interface StudentsMainClassRow {
   classId: number;
   classCode: string;
   levelNameAr: string;
-  specialtyNameAr: string | null;
+  streamNameAr: string | null;
   total: number;
   male: number;
   female: number;

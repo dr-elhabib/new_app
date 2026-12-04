@@ -10,7 +10,7 @@ import { analysesService } from '@/services/analyses.service';
 
 export interface CardPageShellProps {
   title: string;
-  scope: 'students' | 'classes' | 'levels' | 'subjects' | 'specialties' | 'establishment';
+  scope: 'students' | 'classes' | 'levels' | 'subjects' | 'streams' | 'establishment';
   renderContent: (dataset: AnalysisCardDataset) => React.ReactNode;
 }
 
@@ -66,8 +66,8 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
 
   const hasData = Boolean(data && data.computedAt && data.dataset);
   const activeDataset = data?.dataset ?? summaryOnlyDataset;
-  const specialtiesEmpty =
-    scope === 'specialties' && Boolean(activeDataset) && Object.keys(activeDataset!.specialties).length === 0;
+  const streamsEmpty =
+    scope === 'streams' && Boolean(activeDataset) && Object.keys(activeDataset!.streams).length === 0;
 
   return (
     <div className="space-y-5">
@@ -128,7 +128,7 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
             </Link>
           </div>
         </div>
-      ) : specialtiesEmpty ? (
+      ) : streamsEmpty ? (
         <div className="mx-auto my-8 max-w-xl space-y-3 rounded-xl border border-border bg-card p-8 text-center shadow-sm sm:p-12">
           <div className="text-3xl">🎓</div>
           <h2 className="font-display text-base font-bold text-foreground">لا توجد شعب مسجلة</h2>

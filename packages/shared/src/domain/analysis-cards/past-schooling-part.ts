@@ -10,7 +10,7 @@ import type { Finding } from '../findings';
 /**
  * PAST_SCHOOLING card part: the past-schooling findings as per-entity guidance.
  * Pure: no database. LEVEL and STREAM findings must already carry numeric ids
- * (levelId / streamId), resolved by the caller; STREAM maps to the SPECIALTY scope.
+ * (levelId / streamId), resolved by the caller; STREAM maps to the STREAM scope.
  * SUBJECT and PROFESSOR findings produce no card part (only the establishment sees them).
  */
 
@@ -38,7 +38,7 @@ function bucket(findings: Finding[], kind: Finding['target']['kind']): Map<numbe
 export const pastSchoolingPart: CardPartProducer = {
   key: 'PAST_SCHOOLING',
   titleAr: TITLE_AR,
-  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'SPECIALTY', 'ESTABLISHMENT'],
+  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'ESTABLISHMENT'],
   order: 2,
   produce(input: CardComputeInput): PartsByEntity {
     const part = (findings: Finding[]): CardPart => ({
@@ -57,7 +57,7 @@ export const pastSchoolingPart: CardPartProducer = {
       students: parts('STUDENT'),
       classes: parts('CLASS'),
       levels: parts('LEVEL'),
-      specialties: parts('STREAM'),
+      streams: parts('STREAM'),
       establishment: part(input.findings),
     };
   },

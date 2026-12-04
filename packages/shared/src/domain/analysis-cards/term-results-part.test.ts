@@ -26,8 +26,8 @@ function cardInput(terms: TermKey[]): CardComputeInput {
   return {
     subjectNamesAr: { MATH: 'الرياضيات' },
     classes: [
-      { id: 1, label: '4 م 1', levelId: 10, levelLabel: 'رابعة متوسط', specialtyId: null, specialtyLabel: null, isSecondary: false },
-      { id: 2, label: '2 ث ع ت 1', levelId: 20, levelLabel: 'ثانية ثانوي', specialtyId: 5, specialtyLabel: 'علوم تجريبية', isSecondary: true },
+      { id: 1, label: '4 م 1', levelId: 10, levelLabel: 'رابعة متوسط', streamId: null, streamLabel: null, isSecondary: false },
+      { id: 2, label: '2 ث ع ت 1', levelId: 20, levelLabel: 'ثانية ثانوي', streamId: 5, streamLabel: 'علوم تجريبية', isSecondary: true },
     ],
     students: [
       { id: 7, nameAr: 'أحمد', classId: 1, marksByTerm: { T1: {}, T2: {}, T3: {} } },
@@ -44,7 +44,7 @@ describe('TERM_RESULTS card part', () => {
   it('declares all six scopes and order 3', () => {
     expect(termResultsPart.key).toBe('TERM_RESULTS');
     expect(termResultsPart.order).toBe(3);
-    expect(termResultsPart.scopes).toEqual(['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'SPECIALTY', 'ESTABLISHMENT']);
+    expect(termResultsPart.scopes).toEqual(['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'STREAM', 'ESTABLISHMENT']);
   });
 
   it('gives each entity one row per saved term, in term order', () => {
@@ -59,7 +59,7 @@ describe('TERM_RESULTS card part', () => {
   it('maps levels and streams to the card ids, subjects to their code', () => {
     const out = termResultsPart.produce(cardInput(['T1']));
     expect(rows(out.levels?.[10])?.[0]?.average).toBe(8.5);
-    expect(rows(out.specialties?.[5])?.[0]?.average).toBe(14);
+    expect(rows(out.streams?.[5])?.[0]?.average).toBe(14);
     expect(rows(out.subjects?.MATH)?.[0]).toMatchObject({ term: 'T1', average: 11.25, passRate: 50 });
     expect(rows(out.establishment)?.[0]).toMatchObject({ term: 'T1', average: 11.25, passRate: 50 });
   });

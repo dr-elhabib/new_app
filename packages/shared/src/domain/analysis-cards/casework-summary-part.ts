@@ -70,12 +70,12 @@ function addToBucket<K, T extends { id: number }>(
 
 /**
  * CASEWORK_SUMMARY card part: summarizes interviews and follow-ups at the top of every card
- * across all six scopes (student, class, level, subject, specialty, establishment).
+ * across all six scopes (student, class, level, subject, stream, establishment).
  */
 export const caseworkSummaryPart: CardPartProducer = {
   key: 'CASEWORK_SUMMARY',
   titleAr: TITLE_AR,
-  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'SPECIALTY', 'ESTABLISHMENT'],
+  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'STREAM', 'ESTABLISHMENT'],
   order: 0,
   produce(input: CardComputeInput): PartsByEntity {
     const interviews = input.interviews ?? [];
@@ -108,13 +108,13 @@ export const caseworkSummaryPart: CardPartProducer = {
     const ivByStudent = new Map<number, Map<number, InterviewItem>>();
     const ivByClass = new Map<number, Map<number, InterviewItem>>();
     const ivByLevel = new Map<number, Map<number, InterviewItem>>();
-    const ivBySpecialty = new Map<number, Map<number, InterviewItem>>();
+    const ivByStream = new Map<number, Map<number, InterviewItem>>();
     const ivBySubject = new Map<string, Map<number, InterviewItem>>();
 
     const fuByStudent = new Map<number, Map<number, FollowUpItem>>();
     const fuByClass = new Map<number, Map<number, FollowUpItem>>();
     const fuByLevel = new Map<number, Map<number, FollowUpItem>>();
-    const fuBySpecialty = new Map<number, Map<number, FollowUpItem>>();
+    const fuByStream = new Map<number, Map<number, FollowUpItem>>();
     const fuBySubject = new Map<string, Map<number, FollowUpItem>>();
 
     const distribute = <T extends { id: number; studentIds: number[] }>(
@@ -122,7 +122,7 @@ export const caseworkSummaryPart: CardPartProducer = {
       byStudent: Map<number, Map<number, T>>,
       byClass: Map<number, Map<number, T>>,
       byLevel: Map<number, Map<number, T>>,
-      bySpecialty: Map<number, Map<number, T>>,
+      byStream: Map<number, Map<number, T>>,
       bySubject: Map<string, Map<number, T>>,
     ) => {
       for (const item of items) {
@@ -134,8 +134,8 @@ export const caseworkSummaryPart: CardPartProducer = {
           if (cl) {
             addToBucket(byClass, cl.id, item);
             addToBucket(byLevel, cl.levelId, item);
-            if (cl.isSecondary && cl.specialtyId !== null) {
-              addToBucket(bySpecialty, cl.specialtyId, item);
+            if (cl.isSecondary && cl.streamId !== null) {
+              addToBucket(byStream, cl.streamId, item);
             }
           }
           for (const code of subjectsByStudent.get(sid) ?? []) {
@@ -145,8 +145,8 @@ export const caseworkSummaryPart: CardPartProducer = {
       }
     };
 
-    distribute(interviews, ivByStudent, ivByClass, ivByLevel, ivBySpecialty, ivBySubject);
-    distribute(followUps, fuByStudent, fuByClass, fuByLevel, fuBySpecialty, fuBySubject);
+    distribute(interviews, ivByStudent, ivByClass, ivByLevel, ivByStream, ivBySubject);
+    distribute(followUps, fuByStudent, fuByClass, fuByLevel, fuByStream, fuBySubject);
 
     const buildRecord = <K extends string | number>(
       keys: Iterable<K>,
@@ -163,10 +163,10 @@ export const caseworkSummaryPart: CardPartProducer = {
     };
 
     const levelIds = new Set(input.classes.map((c) => c.levelId));
-    const specialtyIds = new Set(
+    const streamIds = new Set(
       input.classes
-        .filter((c) => c.isSecondary && c.specialtyId !== null)
-        .map((c) => c.specialtyId as number),
+        .filter((c) => c.isSecondary && c.streamId !== null)
+        .map((c) => c.streamId as number),
     );
 
     return {
@@ -181,7 +181,7 @@ export const caseworkSummaryPart: CardPartProducer = {
         fuByClass,
       ) as Record<number, CardPart>,
       levels: buildRecord(levelIds, ivByLevel, fuByLevel) as Record<number, CardPart>,
-      specialties: buildRecord(specialtyIds, ivBySpecialty, fuBySpecialty) as Record<number, CardPart>,
+      streams: buildRecord(streamIds, ivByStream, fuByStream) as Record<number, CardPart>,
       subjects: buildRecord(subjectCodes, ivBySubject, fuBySubject),
       establishment: part(summarize(interviews, followUps)),
     };

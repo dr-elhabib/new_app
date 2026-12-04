@@ -43,7 +43,7 @@ export const classes = pgTable(
     levelId: integer('level_id')
       .notNull()
       .references(() => levels.id),
-    specialtyId: integer('specialty_id').references(() => streams.id),
+    streamId: integer('stream_id').references(() => streams.id),
     headTeacherProfessorId: integer('head_teacher_professor_id'),
     presidentStudentId: integer('president_student_id'),
     breakSlots: jsonb('break_slots')

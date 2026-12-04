@@ -56,13 +56,13 @@ export class ClassesRepository {
           .where(eq(levels.code, parsed.level));
         if (!levelRow) throw new AppError(ErrorCode.VALIDATION);
 
-        let specialtyId: number | null = null;
+        let streamId: number | null = null;
         if (parsed.stream && levelRow.schoolType === 'SECONDARY') {
           const [streamRow] = await executor
             .select({ id: streams.id })
             .from(streams)
             .where(eq(streams.code, parsed.stream));
-          specialtyId = streamRow?.id ?? null;
+          streamId = streamRow?.id ?? null;
         }
 
         const [inserted] = await executor
@@ -72,7 +72,7 @@ export class ClassesRepository {
             schoolYearId: scope.yearId,
             code,
             levelId: levelRow.id,
-            specialtyId,
+            streamId,
           })
           .returning();
         if (inserted) codeMap.set(inserted.code, inserted.id);
@@ -127,13 +127,13 @@ export class ClassesRepository {
         levelId: classes.levelId,
         levelCode: levels.code,
         levelNameAr: levels.nameAr,
-        specialtyId: classes.specialtyId,
-        specialtyCode: streams.code,
-        specialtyNameAr: streams.nameAr,
+        streamId: classes.streamId,
+        streamCode: streams.code,
+        streamNameAr: streams.nameAr,
       })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(and(...conditions))
       .orderBy(classes.code);
 
@@ -175,11 +175,11 @@ export class ClassesRepository {
         id: c.id,
         code: c.code,
         level: c.levelCode,
-        stream: c.specialtyCode,
+        stream: c.streamCode,
         levelId: c.levelId,
         levelNameAr: c.levelNameAr,
-        specialtyId: c.specialtyId,
-        specialtyNameAr: c.specialtyNameAr,
+        streamId: c.streamId,
+        streamNameAr: c.streamNameAr,
         ...st,
       };
     });
@@ -228,13 +228,13 @@ export class ClassesRepository {
         levelId: classes.levelId,
         levelCode: levels.code,
         levelNameAr: levels.nameAr,
-        specialtyId: classes.specialtyId,
-        specialtyCode: streams.code,
-        specialtyNameAr: streams.nameAr,
+        streamId: classes.streamId,
+        streamCode: streams.code,
+        streamNameAr: streams.nameAr,
       })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(and(eq(classes.id, id), eq(classes.adviserId, scope.adviserId)));
 
     if (!cls) return null;
@@ -300,11 +300,11 @@ export class ClassesRepository {
       id: cls.id,
       code: cls.code,
       level: cls.levelCode,
-      stream: cls.specialtyCode,
+      stream: cls.streamCode,
       levelId: cls.levelId,
       levelNameAr: cls.levelNameAr,
-      specialtyId: cls.specialtyId,
-      specialtyNameAr: cls.specialtyNameAr,
+      streamId: cls.streamId,
+      streamNameAr: cls.streamNameAr,
       headcount: enrolledStudents.length,
       boys: enrolledStudents.filter((s) => s.sex === 'M').length,
       girls: enrolledStudents.filter((s) => s.sex === 'F').length,

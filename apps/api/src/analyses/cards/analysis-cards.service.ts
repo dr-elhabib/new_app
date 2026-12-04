@@ -59,8 +59,8 @@ export class AnalysisCardsService {
         label: formatClassCodeAr(c.code),
         levelId: c.levelId,
         levelLabel: c.levelNameAr,
-        specialtyId: c.specialtyId,
-        specialtyLabel: c.streamNameAr ?? null,
+        streamId: c.streamId,
+        streamLabel: c.streamNameAr ?? null,
         isSecondary: c.schoolType === 'SECONDARY',
       })),
       students: studentRows.map((s) => ({
@@ -118,10 +118,10 @@ export class AnalysisCardsService {
         produced.subjects as Record<string, typeof produced.establishment>,
         (code) => input.subjectNamesAr[code] ?? code,
       ),
-      specialties: toCards<number>(
-        produced.specialties as Record<string, typeof produced.establishment>,
-        (id) => input.classes.find((c) => c.specialtyId === id)?.specialtyLabel ?? undefined,
-      ) as AnalysisCardDataset['specialties'],
+      streams: toCards<number>(
+        produced.streams as Record<string, typeof produced.establishment>,
+        (id) => input.classes.find((c) => c.streamId === id)?.streamLabel ?? undefined,
+      ) as AnalysisCardDataset['streams'],
       establishment: {
         label: 'المؤسسة',
         parts: produced.establishment ? [produced.establishment] : [],
@@ -241,8 +241,8 @@ export class AnalysisCardsService {
         label: formatClassCodeAr(c.code),
         levelId: c.levelId,
         levelLabel: c.levelNameAr,
-        specialtyId: c.specialtyId,
-        specialtyLabel: c.streamNameAr ?? null,
+        streamId: c.streamId,
+        streamLabel: c.streamNameAr ?? null,
         isSecondary: c.schoolType === 'SECONDARY',
       })),
       students: studentRows.map((s) => ({

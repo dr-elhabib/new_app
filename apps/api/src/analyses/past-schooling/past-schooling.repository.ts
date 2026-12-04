@@ -52,7 +52,7 @@ export class PastSchoolingRepository {
       .innerJoin(students, eq(students.id, enrollments.studentId))
       .innerJoin(classes, eq(classes.id, enrollments.classId))
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(
         and(
           eq(enrollments.schoolYearId, scope.yearId),
@@ -79,7 +79,7 @@ export class PastSchoolingRepository {
       .innerJoin(students, eq(students.id, enrollments.studentId))
       .innerJoin(classes, eq(classes.id, enrollments.classId))
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(
         and(
           eq(enrollments.schoolYearId, scope.yearId),

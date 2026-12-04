@@ -87,7 +87,7 @@ export class OfficialReportRepository {
       .from(enrollments)
       .innerJoin(classes, eq(classes.id, enrollments.classId))
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .innerJoin(students, eq(students.id, enrollments.studentId))
       .where(
         and(

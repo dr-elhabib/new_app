@@ -29,8 +29,8 @@ const input: CardComputeInput = {
       label: '1 علوم 1',
       levelId: 10,
       levelLabel: 'الأولى ثانوي',
-      specialtyId: 5,
-      specialtyLabel: 'علوم',
+      streamId: 5,
+      streamLabel: 'علوم',
       isSecondary: true,
     },
     {
@@ -38,8 +38,8 @@ const input: CardComputeInput = {
       label: '1 علوم 2',
       levelId: 10,
       levelLabel: 'الأولى ثانوي',
-      specialtyId: 5,
-      specialtyLabel: 'علوم',
+      streamId: 5,
+      streamLabel: 'علوم',
       isSecondary: true,
     },
   ],
@@ -90,13 +90,13 @@ describe('calculateAnalysisCards', () => {
     expect(ds.subjects.MATH?.label).toBe('الرياضيات');
   });
 
-  it('keys levels and specialties by id with labels from classes', () => {
+  it('keys levels and streams by id with labels from classes', () => {
     expect(Object.keys(ds.levels)).toEqual(['10']);
     expect(ds.levels[10]?.label).toBe('الأولى ثانوي');
     expect(keys(ds.levels[10])).toEqual(['CASEWORK_SUMMARY', 'GRADES', 'PAST_SCHOOLING']);
-    expect(Object.keys(ds.specialties)).toEqual(['5']);
-    expect(ds.specialties[5]?.label).toBe('علوم');
-    expect(keys(ds.specialties[5])).toEqual(['CASEWORK_SUMMARY', 'GRADES', 'PAST_SCHOOLING']);
+    expect(Object.keys(ds.streams)).toEqual(['5']);
+    expect(ds.streams[5]?.label).toBe('علوم');
+    expect(keys(ds.streams[5])).toEqual(['CASEWORK_SUMMARY', 'GRADES', 'PAST_SCHOOLING']);
   });
 
   it('labels students by nameAr and establishment by constant', () => {

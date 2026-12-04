@@ -16,8 +16,8 @@ vi.mock('@/lib/api', () => ({
 }));
 
 const mockClasses = [
-  { id: 1, code: '2AS-LP1', level: '2AS', specialty: 'LP' },
-  { id: 2, code: '1AS-S1', level: '1AS', specialty: 'S' },
+  { id: 1, code: '2AS-LP1', level: '2AS', stream: 'LP' },
+  { id: 2, code: '1AS-S1', level: '1AS', stream: 'S' },
 ];
 
 const mockGridData = {

@@ -86,7 +86,7 @@ export function GroupCreateModal({
       return {
         value: c.id,
         label: `قسم ${codeAr}`,
-        description: `${c.levelNameAr}${c.specialtyNameAr ? ` · ${c.specialtyNameAr}` : ''}`,
+        description: `${c.levelNameAr}${c.streamNameAr ? ` · ${c.streamNameAr}` : ''}`,
         badge: `${c.headcount} تلميذ`,
         badgeTone: 'blue' as const,
         icon: (

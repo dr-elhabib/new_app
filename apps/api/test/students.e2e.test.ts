@@ -396,12 +396,12 @@ describe('students & classes domain and import', () => {
     const class1 = classRows.find((c) => c.code === '1AS-L1');
     expect(class1).toBeDefined();
     expect(class1?.levelId).toBe(LEVEL_ID['1AS']!);
-    expect(class1?.specialtyId).toBe(STREAM_ID['L']!);
+    expect(class1?.streamId).toBe(STREAM_ID['L']!);
 
     const class2 = classRows.find((c) => c.code === '2AS-SE2');
     expect(class2).toBeDefined();
     expect(class2?.levelId).toBe(LEVEL_ID['2AS']!);
-    expect(class2?.specialtyId).toBe(STREAM_ID['SE']!);
+    expect(class2?.streamId).toBe(STREAM_ID['SE']!);
   });
 
   it('GET /api/students returns only students enrolled in the active school year', async () => {

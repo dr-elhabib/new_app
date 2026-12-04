@@ -52,7 +52,7 @@ describe('pastSchoolingPart', () => {
       'STUDENT',
       'CLASS',
       'LEVEL',
-      'SPECIALTY',
+      'STREAM',
       'ESTABLISHMENT',
     ]);
   });
@@ -80,7 +80,7 @@ describe('pastSchoolingPart', () => {
     expect(d.diagnosisCount).toBe(2);
   });
 
-  it('maps CLASS, LEVEL and STREAM (to specialties) by numeric id', () => {
+  it('maps CLASS, LEVEL and STREAM (to streams) by numeric id', () => {
     expect(data(out.classes?.[7])).toEqual({
       findings: [{ diagnosisTitleAr: 'تشخيص 100', whyAr: 'w5' }],
       diagnosisCount: 1,
@@ -88,7 +88,7 @@ describe('pastSchoolingPart', () => {
     expect(data(out.levels?.[10]).findings).toEqual([
       { diagnosisTitleAr: 'تشخيص 200', whyAr: 'w6' },
     ]);
-    expect(data(out.specialties?.[5]).findings).toEqual([
+    expect(data(out.streams?.[5]).findings).toEqual([
       { diagnosisTitleAr: 'تشخيص 300', whyAr: 'w7' },
     ]);
   });
@@ -98,7 +98,7 @@ describe('pastSchoolingPart', () => {
     expect(Object.keys(out.students ?? {})).toEqual(['1', '2']);
     expect(Object.keys(out.classes ?? {})).toEqual(['7']);
     expect(Object.keys(out.levels ?? {})).toEqual(['10']);
-    expect(Object.keys(out.specialties ?? {})).toEqual(['5']);
+    expect(Object.keys(out.streams ?? {})).toEqual(['5']);
   });
 
   it('establishment aggregates all findings', () => {

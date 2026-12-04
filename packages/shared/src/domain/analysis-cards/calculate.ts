@@ -21,7 +21,7 @@ export const CARD_PART_PRODUCERS: CardPartProducer[] = [
 
 const ESTABLISHMENT_LABEL = 'المؤسسة';
 
-type MapKey = 'students' | 'classes' | 'levels' | 'subjects' | 'specialties';
+type MapKey = 'students' | 'classes' | 'levels' | 'subjects' | 'streams';
 
 function collect<K extends string | number>(
   results: PartsByEntity[],
@@ -65,8 +65,8 @@ export function calculateAnalysisCards(input: CardComputeInput, now: string): An
   };
   const classLabel = (id: number) => input.classes.find((c) => c.id === id)?.label;
   const levelLabel = (id: number) => input.classes.find((c) => c.levelId === id)?.levelLabel;
-  const specialtyLabel = (id: number) =>
-    input.classes.find((c) => c.specialtyId === id)?.specialtyLabel ?? undefined;
+  const streamLabel = (id: number) =>
+    input.classes.find((c) => c.streamId === id)?.streamLabel ?? undefined;
   const subjectLabel = (code: string) => input.subjectNamesAr[code] ?? code;
 
   const establishmentParts = results
@@ -79,7 +79,7 @@ export function calculateAnalysisCards(input: CardComputeInput, now: string): An
     classes: collect<number>(results, 'classes', classLabel),
     levels: collect<number>(results, 'levels', levelLabel),
     subjects: collect<string>(results, 'subjects', subjectLabel),
-    specialties: collect<number>(results, 'specialties', specialtyLabel),
+    streams: collect<number>(results, 'streams', streamLabel),
     establishment: { label: ESTABLISHMENT_LABEL, parts: establishmentParts },
   };
 }

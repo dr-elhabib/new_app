@@ -536,7 +536,7 @@ export function StudentFormDialog({
               </div>
               <span className="text-xs text-muted-foreground mt-0.5 block">
                 {selectedClass
-                  ? `${selectedClass.levelNameAr || ''} ${selectedClass.specialtyNameAr || ''} ${formatClassCodeAr(selectedClass.code)}`
+                  ? `${selectedClass.levelNameAr || ''} ${selectedClass.streamNameAr || ''} ${formatClassCodeAr(selectedClass.code)}`
                   : 'لم يتم تحديد القسم بعد'}
               </span>
             </div>

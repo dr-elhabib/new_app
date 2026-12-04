@@ -44,7 +44,7 @@ export class TermAnalysisRepository {
       .select({ id: classes.id, code: classes.code, levelCode: levels.code, streamCode: streams.code })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(and(eq(classes.adviserId, scope.adviserId), eq(classes.schoolYearId, scope.yearId)))
       .orderBy(classes.code);
   }

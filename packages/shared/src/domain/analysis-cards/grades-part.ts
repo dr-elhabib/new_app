@@ -154,7 +154,7 @@ const TITLE_AR = 'النتائج الدراسية';
 export const gradesPart: CardPartProducer = {
   key: 'GRADES',
   titleAr: TITLE_AR,
-  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'SPECIALTY', 'ESTABLISHMENT'],
+  scopes: ['STUDENT', 'CLASS', 'LEVEL', 'SUBJECT', 'STREAM', 'ESTABLISHMENT'],
   order: 1,
   produce(input: CardComputeInput): PartsByEntity {
     const codes = subjectCodes(input);
@@ -180,23 +180,23 @@ export const gradesPart: CardPartProducer = {
 
     const classes: Record<number, CardPart> = {};
     const byLevel = new Map<number, ClassInfo[]>();
-    const bySpecialty = new Map<number, ClassInfo[]>();
+    const byStream = new Map<number, ClassInfo[]>();
     for (const c of input.classes) {
       classes[c.id] = part(aggregate(studentsByClass.get(c.id) ?? [], codes, names));
       const lv = byLevel.get(c.levelId);
       if (lv) lv.push(c);
       else byLevel.set(c.levelId, [c]);
-      if (c.isSecondary && c.specialtyId !== null) {
-        const sp = bySpecialty.get(c.specialtyId);
+      if (c.isSecondary && c.streamId !== null) {
+        const sp = byStream.get(c.streamId);
         if (sp) sp.push(c);
-        else bySpecialty.set(c.specialtyId, [c]);
+        else byStream.set(c.streamId, [c]);
       }
     }
 
     const levels: Record<number, CardPart> = {};
     for (const [id, cs] of byLevel) levels[id] = part(aggregate(studentsOf(cs), codes, names));
-    const specialties: Record<number, CardPart> = {};
-    for (const [id, cs] of bySpecialty) specialties[id] = part(aggregate(studentsOf(cs), codes, names));
+    const streams: Record<number, CardPart> = {};
+    for (const [id, cs] of byStream) streams[id] = part(aggregate(studentsOf(cs), codes, names));
 
     const subjects: Record<string, CardPart> = {};
     for (const code of codes) subjects[code] = part(subjectData(code, input, studentsByClass));
@@ -206,7 +206,7 @@ export const gradesPart: CardPartProducer = {
       classes,
       levels,
       subjects,
-      specialties,
+      streams,
       establishment: part(aggregate(studentsOf(input.classes), codes, names)),
     };
   },

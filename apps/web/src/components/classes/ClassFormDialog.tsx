@@ -297,7 +297,7 @@ export function ClassFormDialog({
               </FormField>
 
               {phase === 'SECONDARY' && availableStreams.length > 0 ? (
-                <FormField label="الشعبة / التخصص" htmlFor="class-stream" required>
+                <FormField label="الشعبة" htmlFor="class-stream" required>
                   <select
                     id="class-stream"
                     value={stream}

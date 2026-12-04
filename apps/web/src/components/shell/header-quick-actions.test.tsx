@@ -125,7 +125,7 @@ describe('HeaderQuickActions', () => {
     ).toHaveAttribute('href', '/analyses/cards/subject');
     expect(
       screen.getByRole('menuitem', { name: /بطاقة الشعبة/i }),
-    ).toHaveAttribute('href', '/analyses/cards/specialty');
+    ).toHaveAttribute('href', '/analyses/cards/stream');
     expect(
       screen.getByRole('menuitem', { name: /بطاقة المؤسسة/i }),
     ).toHaveAttribute('href', '/analyses/cards/establishment');

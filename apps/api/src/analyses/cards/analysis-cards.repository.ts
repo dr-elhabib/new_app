@@ -68,12 +68,12 @@ export class AnalysisCardsRepository {
         levelCode: levels.code,
         levelNameAr: levels.nameAr,
         schoolType: levels.schoolType,
-        specialtyId: classes.specialtyId,
+        streamId: classes.streamId,
         streamNameAr: streams.nameAr,
       })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
-      .leftJoin(streams, eq(streams.id, classes.specialtyId))
+      .leftJoin(streams, eq(streams.id, classes.streamId))
       .where(and(eq(classes.adviserId, scope.adviserId), eq(classes.schoolYearId, scope.yearId)));
   }
 

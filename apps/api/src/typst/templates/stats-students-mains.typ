@@ -24,7 +24,7 @@
             ..rows.map(r => (
               s-val(r.at("classCode", default: none)),
               s-val(r.at("levelNameAr", default: none)),
-              s-val(r.at("specialtyNameAr", default: none)),
+              s-val(r.at("streamNameAr", default: none)),
               [#r.at("female", default: 0)],
               [#r.at("male", default: 0)],
               [#r.at("total", default: 0)],

@@ -45,7 +45,7 @@ const studentsMains: StudentsMainStatsView = {
       classId: 1,
       classCode: '1AS1',
       levelNameAr: 'أولى ثانوي',
-      specialtyNameAr: 'ج م ع وتك',
+      streamNameAr: 'ج م ع وتك',
       female: 18,
       male: 14,
       total: 32,

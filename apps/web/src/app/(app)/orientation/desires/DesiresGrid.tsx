@@ -66,7 +66,7 @@ export function DesiresGrid({
                           const val = e.target.value;
                           onWishChange(student.studentId, rIdx, val ? Number(val) : null);
                         }}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-100 disabled:text-slate-400"
                       >
                         <option value="">— اختر —</option>
                         {allowedOptions.map((opt) => (

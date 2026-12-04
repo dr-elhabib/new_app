@@ -34,6 +34,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/analyses': 'analyses.centre',
   '/analyses/past-schooling': 'analyses.past-schooling',
   '/analyses/term-analysis': 'analyses.term-analysis',
+  '/orientation/desires': 'orientation.desires',
   '/admin': 'admin.home',
   '/admin/members': 'admin.members',
   '/admin/school-years': 'admin.school-years',

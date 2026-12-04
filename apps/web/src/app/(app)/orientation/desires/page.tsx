@@ -249,7 +249,7 @@ function DesiresPageContent() {
                 setSelectedClassId(nextId);
                 setClassInUrl(nextId);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-600 focus:outline-none"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
             >
               {classesList.length === 0 ? (
                 <option value="">لا توجد أقسام 4AM أو 1AS</option>

@@ -72,6 +72,7 @@ export * from './domain/analysis-cards/casework-summary-part';
 export * from './domain/analysis-cards/grades-part';
 export * from './domain/analysis-cards/past-schooling-part';
 export * from './domain/analysis-cards/term-results-part';
+export * from './domain/analysis-cards/orientation-part';
 export * from './domain/analysis-cards/calculate';
 export * from './domain/week-fill';
 export * from './calendar/ics';

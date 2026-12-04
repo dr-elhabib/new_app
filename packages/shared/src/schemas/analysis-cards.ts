@@ -1,5 +1,7 @@
 import type { Finding } from '../domain/findings';
+import type { PlacementOutcome, PreOrientationResult } from '../domain/pre-orientation/types';
 import type { TermAnalysisResult, TermKey } from '../domain/term-analysis/types';
+import type { OrientationStation, PreOrientationStudentStatus } from './pre-orientation';
 
 export type CardScope = 'STUDENT' | 'CLASS' | 'LEVEL' | 'SUBJECT' | 'STREAM' | 'ESTABLISHMENT';
 
@@ -165,6 +167,38 @@ export interface TermResultsPartData {
   rows: TermResultRow[];
 }
 
+/** One station of a student's pre-orientation, as finalized. */
+export interface OrientationStudentStation {
+  station: OrientationStation;
+  status: PreOrientationStudentStatus;
+  statusOverridden: boolean;
+  generalAverage: number | null;
+  wishes: Array<{ rank: number; optionNameAr: string; profileAverage: number | null; satisfied: boolean | null }>;
+  proposedOptionNameAr: string | null;
+  proposedByOverride: boolean;
+  outsideWishes: boolean;
+  proposalWhyAr: string;
+  placementOutcome: PlacementOutcome;
+  placedOptionNameAr: string | null;
+  placedByOverride: boolean;
+  grantedWishRank: number;
+}
+
+/** One station of a group of students: counts per status and per placed option. */
+export interface OrientationGroupStation {
+  station: OrientationStation;
+  total: number;
+  byStatus: Record<PreOrientationStudentStatus, number>;
+  placed: number;
+  waiting: number;
+  byPlacedOption: Array<{ nameAr: string; count: number }>;
+}
+
+/** ORIENTATION card part: the latest finalized pre-orientation, per station. */
+export type OrientationPartData =
+  | { kind: 'STUDENT'; stations: OrientationStudentStation[] }
+  | { kind: 'GROUP'; stations: OrientationGroupStation[] };
+
 // ---- Compute input and producer contract ----
 
 export interface CardComputeInput {
@@ -185,6 +219,8 @@ export interface CardComputeInput {
     marksByTerm: Record<'T1' | 'T2' | 'T3', Record<string, number | null>>;
   }>;
   findings: Finding[];
+  /** The latest finalized pre-orientation of the year, by station (absent = never finalized). */
+  orientation?: Partial<Record<OrientationStation, PreOrientationResult>>;
   /** The saved term analyses of the year, by term (absent = not saved). */
   termResults?: Partial<Record<TermKey, TermAnalysisResult>>;
   interviews?: Array<{

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type CardComputeInput, type CardSnapshotResponse } from '@oriachad/shared';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
@@ -14,6 +14,7 @@ import {
   interviewAttendance,
   interviews,
   levels,
+  orientationDraftHistory,
   streams,
   students,
   subjects,
@@ -190,6 +191,29 @@ export class AnalysisCardsRepository {
     ]);
 
     return { interviewRows, followUpRows, attendanceRows, groupMemberRows };
+  }
+
+  /**
+   * The latest finalized pre-orientation of the adviser's year, by station (ORIENTATION card part).
+   * Read from the append-only history, so a reopened draft keeps feeding its last finalized copy.
+   */
+  async listOrientationResults(
+    executor: Executor,
+    scope: OwnerScope,
+  ): Promise<NonNullable<CardComputeInput['orientation']>> {
+    const rows = await executor
+      .select({ station: orientationDraftHistory.station, result: orientationDraftHistory.result })
+      .from(orientationDraftHistory)
+      .where(
+        and(
+          eq(orientationDraftHistory.adviserId, scope.adviserId),
+          eq(orientationDraftHistory.schoolYearId, scope.yearId),
+        ),
+      )
+      .orderBy(desc(orientationDraftHistory.finalizedAt), desc(orientationDraftHistory.id));
+    const out: NonNullable<CardComputeInput['orientation']> = {};
+    for (const r of rows) out[r.station] ??= r.result;
+    return out;
   }
 
   /** The saved term analyses of the adviser's year, by term (TERM_RESULTS card part). */

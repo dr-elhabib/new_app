@@ -1,4 +1,5 @@
 import type {
+  CardSnapshotResponse,
   ClassDesiresResponse,
   ClassRow,
   PreOrientationOverridesResponse,
@@ -257,6 +258,10 @@ describe('pre-orientation workspace', () => {
       .where(and(eq(analysisCompletions.adviserId, id), eq(analysisCompletions.analysisCode, 'STREAM_FIT')));
     expect(completion.map((c) => c.term)).toEqual(['T1']);
 
+    const cards = (await send(agent, 'get', '/api/analyses/cards')).body as CardSnapshotResponse;
+    const estPart = cards.dataset!.establishment.parts.find((p) => p.key === 'ORIENTATION');
+    expect(estPart?.data).toMatchObject({ kind: 'GROUP', stations: [{ station: 'T1', total: 30 }] });
+    expect(cards.dataset!.students[ahmed]!.parts.some((p) => p.key === 'ORIENTATION')).toBe(true);
 
     expect((await generate(agent)).status).toBe(409);
     const override = { station: 'T1', studentId: ahmed, phase: 'STATUS', optionId: null, reasonAr: 'سبب', version: 2 };

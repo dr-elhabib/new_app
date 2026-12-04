@@ -9,6 +9,7 @@ import type {
 } from '../../schemas/analysis-cards';
 import { caseworkSummaryPart } from './casework-summary-part';
 import { gradesPart } from './grades-part';
+import { orientationPart } from './orientation-part';
 import { pastSchoolingPart } from './past-schooling-part';
 import { termResultsPart } from './term-results-part';
 
@@ -17,6 +18,7 @@ export const CARD_PART_PRODUCERS: CardPartProducer[] = [
   gradesPart,
   pastSchoolingPart,
   termResultsPart,
+  orientationPart,
 ];
 
 const ESTABLISHMENT_LABEL = 'المؤسسة';

@@ -72,6 +72,7 @@ describe('calculateAnalysisCards', () => {
       'GRADES',
       'PAST_SCHOOLING',
       'TERM_RESULTS',
+      'ORIENTATION',
     ]);
   });
 

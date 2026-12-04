@@ -17,6 +17,7 @@ import { deltaToneClass, formatAverageAr, formatDeltaAr, formatPercentAr } from 
 import { cn } from '@/lib/utils';
 import { CardPartsWorkspace, type RenderedCardPart } from './CardPartsWorkspace';
 import { GradeBandTable } from './GradeBandTable';
+import { renderOrientationPart } from './orientation-part-renderer';
 import { StatTile } from './StatTile';
 
 function formatNumber(val: number | null | undefined): string {
@@ -584,6 +585,7 @@ export const CARD_PART_RENDERERS: Record<string, (data: unknown) => React.ReactN
   GRADES: renderGradesPart,
   PAST_SCHOOLING: renderPastSchoolingPart,
   TERM_RESULTS: renderTermResultsPart,
+  ORIENTATION: renderOrientationPart,
 };
 
 /** Display title per part key, overriding the stored one (the grades card reflects last year's results). */

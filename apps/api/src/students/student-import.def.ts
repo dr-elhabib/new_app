@@ -100,10 +100,10 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
     const uniqueCodes = [...new Set(codeByLabel.values())];
 
     const classMap = await this.classesService.ensureClasses(ctx.tx, ctx.scope, uniqueCodes);
-    const entries = Array.from(codeByLabel.entries()).map(([rawLabel, code]) => ({
-      classId: classMap.get(code)!,
-      rawLabel,
-    }));
+    const entries = Array.from(codeByLabel.entries()).flatMap(([rawLabel, code]) => {
+      const classId = classMap.get(code);
+      return classId === undefined ? [] : [{ classId, rawLabel }];
+    });
     const notices = await this.classSpecialty.resolveForClasses(ctx.tx, ctx.scope, entries);
 
     let count = 0;

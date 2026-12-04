@@ -13,6 +13,7 @@ import type { OwnerScope } from '../access/scope';
 import { AuditService } from '../common/audit.service';
 import type { Executor } from '../db/client';
 import { UnitOfWork } from '../db/unit-of-work';
+import { ClassSpecialtyService } from './class-specialty.service';
 import { ClassesRepository } from './classes.repository';
 
 @Injectable()
@@ -20,6 +21,7 @@ export class ClassesService {
   constructor(
     private readonly uow: UnitOfWork,
     private readonly repo: ClassesRepository,
+    private readonly classSpecialty: ClassSpecialtyService,
     private readonly audit: AuditService,
   ) {}
 
@@ -48,6 +50,9 @@ export class ClassesService {
       if (!createdId) {
         throw new AppError(ErrorCode.UNKNOWN, { message: 'فشل إنشاء القسم' });
       }
+      await this.classSpecialty.resolveForClasses(tx, scope, [
+        { classId: createdId, rawLabel: input.code },
+      ]);
       return createdId;
     });
 
@@ -104,6 +109,18 @@ export class ClassesService {
     }
     if (input.breakSlots !== undefined) {
       updates.breakSlots = input.breakSlots;
+    }
+    if (input.specialtyId !== undefined) {
+      if (input.specialtyId !== null) {
+        await this.classSpecialty.assertCanAssignSpecialty(
+          this.repo.executor,
+          scope,
+          id,
+          input.specialtyId,
+        );
+      }
+      updates.specialtyId = input.specialtyId;
+      updates.pendingSpecialtyId = null;
     }
 
     if (Object.keys(updates).length > 0) {

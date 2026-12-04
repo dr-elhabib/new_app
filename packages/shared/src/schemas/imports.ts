@@ -27,10 +27,19 @@ export const importCommitSchema = importCheckSchema.extend({
 });
 export type ImportCommitInput = z.infer<typeof importCommitSchema>;
 
+export interface SpecialtyNotice {
+  classId: number;
+  classCode: string;
+  specialtyId: number;
+  specialtyNameAr: string;
+  messageAr: string;
+}
+
 /** Result of a committed import. */
 export interface ImportCommitResult {
   batchId: number;
   committed: number;
+  notices: SpecialtyNotice[];
 }
 
 /** Teach the matcher that a raw spreadsheet value means a canonical one (`POST /aliases`). */

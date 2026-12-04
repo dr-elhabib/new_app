@@ -4,6 +4,7 @@ import {
   normalizeName,
   parseClassCode,
   type RowIssue,
+  type SpecialtyNotice,
   studentImportColumns,
   type StudentImportRow,
   studentRowSchema,
@@ -14,6 +15,7 @@ import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { classes, enrollments, students } from '../db/schema/index';
 import type { ApiImportDefinition, ImportContext } from '../imports/registry';
+import { ClassSpecialtyService } from './class-specialty.service';
 import { ClassesService } from './classes.service';
 
 @Injectable()
@@ -31,6 +33,7 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly classesService: ClassesService,
+    private readonly classSpecialty: ClassSpecialtyService,
   ) {}
 
   async resolve(
@@ -85,7 +88,7 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
   async commit(
     rows: StudentImportRow[],
     ctx: ImportContext & { tx: Database },
-  ): Promise<{ committed: number }> {
+  ): Promise<{ committed: number; notices: SpecialtyNotice[] }> {
     const codeByLabel = new Map<string, string>();
     for (const r of rows) {
       const rawLabel = r.classLabel;
@@ -97,6 +100,11 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
     const uniqueCodes = [...new Set(codeByLabel.values())];
 
     const classMap = await this.classesService.ensureClasses(ctx.tx, ctx.scope, uniqueCodes);
+    const entries = Array.from(codeByLabel.entries()).map(([rawLabel, code]) => ({
+      classId: classMap.get(code)!,
+      rawLabel,
+    }));
+    const notices = await this.classSpecialty.resolveForClasses(ctx.tx, ctx.scope, entries);
 
     let count = 0;
     for (const r of rows) {
@@ -212,6 +220,6 @@ export class StudentImportDef implements ApiImportDefinition<StudentImportRow> {
       count++;
     }
 
-    return { committed: count };
+    return { committed: count, notices };
   }
 }

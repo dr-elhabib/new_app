@@ -4,6 +4,7 @@ import {
   type ImportCheckInput,
   importCommitSchema,
   type ImportCommitInput,
+  type ImportCommitResult,
   type ImportReport,
 } from '@oriachad/shared';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
@@ -37,7 +38,7 @@ export class ImportsController {
     @Scope() scope: OwnerScope,
     @Param('kind') kind: string,
     @Body(new ZodValidationPipe(importCommitSchema)) body: ImportCommitInput,
-  ): Promise<{ batchId: number; committed: number }> {
+  ): Promise<ImportCommitResult> {
     return this.imports.commit(scope, kind, body.fileId, body.skipRows ?? [], body.options);
   }
 

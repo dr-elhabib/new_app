@@ -11,12 +11,14 @@ import {
   normalizeName,
   parseClassCode,
   type RowIssue,
+  type SpecialtyNotice,
 } from '@oriachad/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { DB } from '../db/db.module';
 import { curriculum, enrollments, grades, levels, streams } from '../db/schema/index';
 import type { ApiImportDefinition, ImportContext } from '../imports/registry';
+import { ClassSpecialtyService } from '../students/class-specialty.service';
 import { ClassesService } from '../students/classes.service';
 import { resolveSubject } from '../subjects/subject-resolver';
 import { GradesService } from './grades.service';
@@ -71,6 +73,7 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
     private readonly matchingService: MatchingService,
     private readonly gradesService: GradesService,
     private readonly classesService: ClassesService,
+    private readonly classSpecialty: ClassSpecialtyService,
   ) {}
 
   async resolve(
@@ -191,7 +194,7 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
   async commit(
     rows: GradeImportRow[],
     ctx: ImportContext<GradeImportOptions> & { tx: Database },
-  ): Promise<{ committed: number }> {
+  ): Promise<{ committed: number; notices: SpecialtyNotice[] }> {
     const options = ctx.options!;
     await this.gradesService.assertUnlocked(ctx.scope, options.term, ctx.tx);
 
@@ -200,6 +203,9 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
       options.classCode,
     ]);
     const classId = classMap.get(options.classCode)!;
+    const notices = await this.classSpecialty.resolveForClasses(ctx.tx, ctx.scope, [
+      { classId, rawLabel: options.classCode },
+    ]);
 
     // Resolve subject headers to subject codes
     const subjectHeaders = new Set<string>();
@@ -308,6 +314,6 @@ export class GradeImportDef implements ApiImportDefinition<GradeImportRow, Grade
       null,
     );
 
-    return { committed: count };
+    return { committed: count, notices };
   }
 }

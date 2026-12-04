@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, ErrorCode, type ImportDefinition, type RowIssue } from '@oriachad/shared';
+import { AppError, ErrorCode, type ImportDefinition, type RowIssue, type SpecialtyNotice } from '@oriachad/shared';
 import type { ZodType } from 'zod';
 import type { OwnerScope } from '../access/scope';
 import type { AliasesService } from '../aliases/aliases.service';
@@ -22,7 +22,7 @@ export interface ApiImportDefinition<Row = unknown, Options = unknown>
   commit(
     rows: Row[],
     ctx: ImportContext<Options> & { tx: Database },
-  ): Promise<{ committed: number }>;
+  ): Promise<{ committed: number; notices?: SpecialtyNotice[] }>;
 }
 
 @Injectable()

@@ -3,6 +3,7 @@ import {
   AppError,
   checkRows,
   ErrorCode,
+  type ImportCommitResult,
   type ImportReport,
   locateHeader,
   normalizeArabic,
@@ -203,7 +204,7 @@ export class ImportsService {
     fileId: number,
     skipRows: number[] = [],
     options?: unknown,
-  ): Promise<{ batchId: number; committed: number }> {
+  ): Promise<ImportCommitResult> {
     const { grid, def, schoolType } = await this.loadAndVerifyFile(scope, kind, fileId, options);
 
     if (scope.readOnly && !(scope.isPreviousYear && def.allowPreviousYear)) {
@@ -268,7 +269,7 @@ export class ImportsService {
       .map((i) => ({ row: i.row, code: i.code, column: i.column }));
 
     const result = await this.uow.execute(async (tx) => {
-      const { committed } = await def.commit(commitRows, {
+      const { committed, notices = [] } = await def.commit(commitRows, {
         scope,
         aliases: this.aliases,
         options: parsedOptions,
@@ -290,7 +291,7 @@ export class ImportsService {
         fileId,
         committed,
       });
-      return { batchId: batch.id, committed };
+      return { batchId: batch.id, committed, notices };
     });
 
     if (result.committed > 0) {

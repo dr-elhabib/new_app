@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { timestamps } from './columns';
 import { schoolYears, users } from './core';
-import { levels, streams } from './curriculum';
+import { levels, specialties, streams } from './curriculum';
 
 export const studentSexEnum = pgEnum('student_sex', ['M', 'F']);
 export const studentStatusEnum = pgEnum('student_status', [
@@ -44,6 +44,8 @@ export const classes = pgTable(
       .notNull()
       .references(() => levels.id),
     streamId: integer('stream_id').references(() => streams.id),
+    specialtyId: integer('specialty_id').references(() => specialties.id),
+    pendingSpecialtyId: integer('pending_specialty_id').references(() => specialties.id),
     headTeacherProfessorId: integer('head_teacher_professor_id'),
     presidentStudentId: integer('president_student_id'),
     breakSlots: jsonb('break_slots')

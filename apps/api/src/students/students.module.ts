@@ -7,6 +7,8 @@ import { type ApiImportDefinition, ImportRegistry } from '../imports/registry';
 import { ClassesController } from './classes.controller';
 import { ClassesRepository } from './classes.repository';
 import { ClassesService } from './classes.service';
+import { ClassSpecialtyRepository } from './class-specialty.repository';
+import { ClassSpecialtyService } from './class-specialty.service';
 import { PurgeJob } from './purge.job';
 import { PurgeRepository } from './purge.repository';
 import { StudentImportDef } from './student-import.def';
@@ -20,13 +22,15 @@ import { StudentsService } from './students.service';
   providers: [
     ClassesRepository,
     ClassesService,
+    ClassSpecialtyRepository,
+    ClassSpecialtyService,
     StudentsRepository,
     StudentsService,
     StudentImportDef,
     PurgeRepository,
     PurgeJob,
   ],
-  exports: [ClassesService, StudentsService, StudentImportDef],
+  exports: [ClassesService, ClassSpecialtyService, StudentsService, StudentImportDef],
 })
 export class StudentsModule implements OnModuleInit {
   constructor(

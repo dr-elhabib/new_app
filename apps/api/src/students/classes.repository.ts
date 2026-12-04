@@ -9,6 +9,7 @@ import {
   type SchoolSlot,
 } from '@oriachad/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { OwnerScope } from '../access/scope';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
@@ -18,9 +19,26 @@ import {
   levels,
   professorAssignments,
   professors,
+  specialties,
   streams,
   students,
 } from '../db/schema/index';
+
+function toSpecialtyFields(row: {
+  specialtyId: number | null;
+  specialtyNameAr: string | null;
+  pendingSpecialtyId: number | null;
+  pendingSpecialtyNameAr: string | null;
+}): Pick<ClassRow, 'specialtyId' | 'specialtyNameAr' | 'pendingSpecialty'> {
+  return {
+    specialtyId: row.specialtyId,
+    specialtyNameAr: row.specialtyNameAr ?? null,
+    pendingSpecialty:
+      row.pendingSpecialtyId !== null && row.pendingSpecialtyNameAr !== null
+        ? { id: row.pendingSpecialtyId, nameAr: row.pendingSpecialtyNameAr }
+        : null,
+  };
+}
 
 @Injectable()
 export class ClassesRepository {
@@ -120,6 +138,9 @@ export class ClassesRepository {
     ];
     if (filters?.level) conditions.push(eq(levels.code, filters.level));
 
+    const spec = alias(specialties, 'class_specialty');
+    const pendingSpec = alias(specialties, 'class_pending_specialty');
+
     const classList = await executor
       .select({
         id: classes.id,
@@ -130,10 +151,16 @@ export class ClassesRepository {
         streamId: classes.streamId,
         streamCode: streams.code,
         streamNameAr: streams.nameAr,
+        specialtyId: classes.specialtyId,
+        specialtyNameAr: spec.nameAr,
+        pendingSpecialtyId: classes.pendingSpecialtyId,
+        pendingSpecialtyNameAr: pendingSpec.nameAr,
       })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
       .leftJoin(streams, eq(streams.id, classes.streamId))
+      .leftJoin(spec, eq(spec.id, classes.specialtyId))
+      .leftJoin(pendingSpec, eq(pendingSpec.id, classes.pendingSpecialtyId))
       .where(and(...conditions))
       .orderBy(classes.code);
 
@@ -180,6 +207,7 @@ export class ClassesRepository {
         levelNameAr: c.levelNameAr,
         streamId: c.streamId,
         streamNameAr: c.streamNameAr,
+        ...toSpecialtyFields(c),
         ...st,
       };
     });
@@ -218,6 +246,9 @@ export class ClassesRepository {
     scope: OwnerScope,
     id: number,
   ): Promise<ClassDetail | null> {
+    const spec = alias(specialties, 'class_specialty');
+    const pendingSpec = alias(specialties, 'class_pending_specialty');
+
     const [cls] = await executor
       .select({
         id: classes.id,
@@ -231,10 +262,16 @@ export class ClassesRepository {
         streamId: classes.streamId,
         streamCode: streams.code,
         streamNameAr: streams.nameAr,
+        specialtyId: classes.specialtyId,
+        specialtyNameAr: spec.nameAr,
+        pendingSpecialtyId: classes.pendingSpecialtyId,
+        pendingSpecialtyNameAr: pendingSpec.nameAr,
       })
       .from(classes)
       .innerJoin(levels, eq(levels.id, classes.levelId))
       .leftJoin(streams, eq(streams.id, classes.streamId))
+      .leftJoin(spec, eq(spec.id, classes.specialtyId))
+      .leftJoin(pendingSpec, eq(pendingSpec.id, classes.pendingSpecialtyId))
       .where(and(eq(classes.id, id), eq(classes.adviserId, scope.adviserId)));
 
     if (!cls) return null;
@@ -305,6 +342,7 @@ export class ClassesRepository {
       levelNameAr: cls.levelNameAr,
       streamId: cls.streamId,
       streamNameAr: cls.streamNameAr,
+      ...toSpecialtyFields(cls),
       headcount: enrolledStudents.length,
       boys: enrolledStudents.filter((s) => s.sex === 'M').length,
       girls: enrolledStudents.filter((s) => s.sex === 'F').length,

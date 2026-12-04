@@ -10,6 +10,14 @@ export const classRowViewSchema = z.object({
   levelNameAr: z.string(),
   streamId: z.number().int().nullable(),
   streamNameAr: z.string().nullable(),
+  specialtyId: z.number().int().nullable(),
+  specialtyNameAr: z.string().nullable(),
+  pendingSpecialty: z
+    .object({
+      id: z.number().int(),
+      nameAr: z.string(),
+    })
+    .nullable(),
   headcount: z.number().int(),
   repeaters: z.number().int(),
   girls: z.number().int(),
@@ -45,6 +53,7 @@ export type ClassDetail = z.infer<typeof classDetailViewSchema>;
 export const patchClassSchema = z.object({
   headTeacherProfessorId: z.number().int().nullable().optional(),
   presidentStudentId: z.number().int().nullable().optional(),
+  specialtyId: z.number().int().nullable().optional(),
   breakSlots: z
     .array(schoolSlotSchema)
     .optional()

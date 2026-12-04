@@ -90,6 +90,7 @@ export function detectFileSchoolType(
         norm.includes('جذع مشترك') ||
         norm.includes('علوم تجريبيه') ||
         norm.includes('تقني رياضي') ||
+        norm.includes('هندسه') ||
         norm.includes('تسيير واقتصاد') ||
         norm.includes('اداب وفلسفه') ||
         norm.includes('لغات اجنبيه')

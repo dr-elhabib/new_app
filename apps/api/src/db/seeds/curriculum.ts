@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from '../client';
-import { levels, streams, curriculum } from '../schema/index';
+import { levels, streams, specialties, curriculum } from '../schema/index';
 
 export const LEVELS_SEED = [
   { code: '1AP', nameAr: 'أولى ابتدائي', schoolType: 'PRIMARY' as const, orderIndex: 1 },
@@ -26,6 +26,58 @@ export const STREAMS_SEED = [
   { code: 'GE', nameAr: 'تسيير واقتصاد' },
   { code: 'LP', nameAr: 'آداب وفلسفة' },
   { code: 'LE', nameAr: 'لغات أجنبية' },
+];
+
+export const SPECIALTIES_SEED = [
+  {
+    code: 'ENG_CIV',
+    streamCode: 'TM',
+    nameAr: 'هندسة مدنية',
+    nameVariants: ['هندسة مدنية', 'مدنية', 'ه م'],
+    orderIndex: 1,
+  },
+  {
+    code: 'ENG_ELEC',
+    streamCode: 'TM',
+    nameAr: 'هندسة كهربائية',
+    nameVariants: ['هندسة كهربائية', 'كهربائية', 'كهرباء', 'ه ك'],
+    orderIndex: 2,
+  },
+  {
+    code: 'ENG_MEC',
+    streamCode: 'TM',
+    nameAr: 'هندسة ميكانيكية',
+    nameVariants: ['هندسة ميكانيكية', 'ميكانيكية', 'ميكانيك', 'ه مك'],
+    orderIndex: 3,
+  },
+  {
+    code: 'ENG_PROC',
+    streamCode: 'TM',
+    nameAr: 'هندسة الطرائق',
+    nameVariants: ['هندسة الطرائق', 'الطرائق', 'طرائق', 'ه ط'],
+    orderIndex: 4,
+  },
+  {
+    code: 'LE_DE',
+    streamCode: 'LE',
+    nameAr: 'اللغة الألمانية',
+    nameVariants: ['ألمانية', 'المانية', 'الماني'],
+    orderIndex: 5,
+  },
+  {
+    code: 'LE_ES',
+    streamCode: 'LE',
+    nameAr: 'اللغة الإسبانية',
+    nameVariants: ['إسبانية', 'اسبانية', 'اسباني'],
+    orderIndex: 6,
+  },
+  {
+    code: 'LE_IT',
+    streamCode: 'LE',
+    nameAr: 'اللغة الإيطالية',
+    nameVariants: ['إيطالية', 'ايطالية', 'ايطالي'],
+    orderIndex: 7,
+  },
 ];
 
 type CurrRow = { subject: string; level: string; stream: string | null; coeff: number };
@@ -152,6 +204,27 @@ export async function seedCurriculum(db: Database): Promise<void> {
   const streamRows = await db.select({ id: streams.id, code: streams.code }).from(streams);
   const streamMap = new Map(streamRows.map((r) => [r.code, r.id]));
 
+  await db
+    .insert(specialties)
+    .values(
+      SPECIALTIES_SEED.map((s) => ({
+        code: s.code,
+        streamId: streamMap.get(s.streamCode)!,
+        nameAr: s.nameAr,
+        nameVariants: s.nameVariants,
+        orderIndex: s.orderIndex,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: specialties.code,
+      set: {
+        streamId: sql`excluded.stream_id`,
+        nameAr: sql`excluded.name_ar`,
+        nameVariants: sql`excluded.name_variants`,
+        orderIndex: sql`excluded.order_index`,
+      },
+    });
+
   const curriculumValues = ALL_CURRICULUM.map((r) => ({
     subjectCode: r.subject,
     levelId: levelMap.get(r.level)!,
@@ -163,5 +236,7 @@ export async function seedCurriculum(db: Database): Promise<void> {
     await db.insert(curriculum).values(val).onConflictDoNothing();
   }
 
-  console.log(`  Seeded ${LEVELS_SEED.length} levels, ${STREAMS_SEED.length} streams, ${curriculumValues.length} curriculum rows.`);
+  console.log(
+    `  Seeded ${LEVELS_SEED.length} levels, ${STREAMS_SEED.length} streams, ${SPECIALTIES_SEED.length} specialties, ${curriculumValues.length} curriculum rows.`,
+  );
 }

@@ -145,7 +145,7 @@ Examples:
 
 **Stream profile**: only for `STREAM` options. It says how the student is judged for that stream.
 
-- `stream_profiles(option_id, default_threshold)`
+- `stream_profiles(option_id, default_threshold, updated_at)`
 - `stream_profile_subjects(option_id, subject_code, coefficient)`
 
 Vocational options have no profile and no threshold. Both lists live on admin pages under `/admin`. The admin page
@@ -179,8 +179,9 @@ Each draft keeps a copy of the settings it used.
 | Subject mark | T1 mark | mean of the T1 and T2 marks |
 | General average | resolved T1 average (`term-average.ts`: official sheet, else complete computed) | mean of the resolved T1 and T2 averages |
 
-If any part is missing, the value is **unknown (null)**, never 0. A student whose profile for a wished stream is
-unknown is **INCOMPLETE** (§7.3).
+If any part is missing, the value is **unknown (null)**, never 0. For stream profiles, `weightedTermAverage` must have
+`complete === true`; a missing mark in any profile subject makes that profile average `null` and marks the student
+**INCOMPLETE** (§7.3).
 
 ### 7.3 Stage 0 — classification (before any proposal)
 
@@ -197,8 +198,9 @@ unknown is **INCOMPLETE** (§7.3).
   import and documents it.
 - **Vocational options have no seats.** They are not distributed; the minutes list them per option **(call)**.
 
-Repeat and leave are **estimates**, because the final decision is the council's. The adviser can move any student
-out of these lists with a reason **(call, user did not object)**.
+Repeat and leave are **estimates**, because the final decision is the council's. The adviser can move any
+`EXPECTED_REPEAT` or `EXPECTED_LEAVE` student out of these lists with a reason (`STATUS` override, which treats the
+student as a normal `candidate` in stages 1 and 2) **(call, user did not object)**.
 
 **Age reference date** = 31 December of the school year's first calendar year **(call; to confirm with experts)**.
 
@@ -221,7 +223,8 @@ out of these lists with a reason **(call, user did not object)**.
   - This includes options the student never wished for, and students in any status (`NO_WISHES`, `INCOMPLETE`,
     `EXPECTED_*`, `NO_STREAM_WISH`).
   - The minutes mark such a line «خارج الرغبات».
-  - A stream override counts as the student's first satisfied wish in the distribution.
+  - A `PROPOSAL` stream override counts as the student's first satisfied wish in the distribution (it competes by priority and can be displaced if the stream is full).
+  - A `PLACEMENT` override fixes the student directly in stage 2 (§7.5), bypassing capacity.
   - A vocational override takes the student out of the distribution.
   - "Never outside the wishes" binds the algorithm only, not the adviser.
 
@@ -269,9 +272,9 @@ Extend `packages/shared/src/domain/conditions.ts` and `schemas/analysis-rules.ts
 - **Vocational wishes:** `WISH_PROFILE` and `WISH_PROFILE_RANK` are null (no finding) when wish N is vocational.
 - **When:** rules are evaluated after the distribution, inside the same pure computation.
 - **Unknown values:** a null value gives no finding (existing three-valued logic).
+- **Bounds:** `WISH_PROFILE` uses `/20` (`0..20`), `WISH_SATISFIED_RATE` uses `%` (`0..100`), `WISH_PROFILE_RANK` uses `1..k`, and `GRANTED_WISH` uses `0..k`.
 - **Groups:** proposed groups follow the existing `proposeGroup` and `ProposedGroup` path.
-- **Establishment rules:** there is no ESTABLISHMENT rule target. LEVEL covers the school, because only one level is
-  oriented.
+- **Targets:** `STREAM_FIT` allows only `STUDENT`, `CLASS`, `LEVEL`, and `STREAM` (no `ESTABLISHMENT`, `SUBJECT`, or `PROFESSOR`). `LEVEL` covers the school, because only one level is oriented.
 
 ### 7.7 Draft lifecycle and storage
 
@@ -283,7 +286,7 @@ Extend `packages/shared/src/domain/conditions.ts` and `schemas/analysis-rules.ts
   - `inputs` is the frozen copy of everything the pure function needs: students, station marks, wishes, settings,
     profiles and resolved rules.
 - **`orientation_overrides`:**
-  - Columns: `(draft_id, student_id, phase 'PROPOSAL'|'PLACEMENT'|'STATUS', stream_code NULL, reason_ar, updated_at)`.
+  - Columns: `(draft_id, student_id, phase 'PROPOSAL'|'PLACEMENT'|'STATUS', option_id NULL, reason_ar, updated_at)` (`option_id` FK to `orientation_options`; null for `STATUS` overrides).
   - Unique on (draft, student, phase).
 - **`orientation_draft_history`:** append-only copy of each finalized result, used for diffs and audit.
 
@@ -299,7 +302,7 @@ Extend `packages/shared/src/domain/conditions.ts` and `schemas/analysis-rules.ts
 5. **Finalize:**
    - recompute on the server, freeze `result`, append to history,
    - recompute the analysis-card snapshot,
-   - mark the `OPEN_ANALYSIS STREAM_FIT` step complete for that term.
+   - mark the `OPEN_ANALYSIS STREAM_FIT` step complete for that term (`'T1'` → `Term.T1`, `'T1T2'` → `Term.T2`).
 6. **Reopen a finalized draft:** allowed at any time **(call)**, including ف1 after ف2 was generated.
    - The draft goes back to DRAFT.
    - Every consumer reads the **latest row of `orientation_draft_history`**, not the draft row: the card part, the
@@ -344,7 +347,7 @@ only:
 | Scope | Shows |
 |---|---|
 | STUDENT | per station: wishes, profiles, proposal, placement, overrides |
-| CLASS, LEVEL, SPECIALTY (secondary), ESTABLISHMENT | counts per status and per placed stream |
+| CLASS, LEVEL, STREAM (secondary), ESTABLISHMENT | counts per status and per placed stream |
 
 `CardComputeInput` gains the finalized drafts.
 

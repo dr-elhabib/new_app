@@ -240,7 +240,7 @@ export default function ProfilePage() {
             </div>
             <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all"
+                className="h-full rounded-full bg-emerald-500 transition-[width]"
                 style={{ width: `${subProgress}%` }}
               />
             </div>

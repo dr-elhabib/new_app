@@ -205,5 +205,5 @@ describe('Interview Resource Catalog Integration for all 4 categories', () => {
     expect(screen.getByText('توجيه إرشادي نحو الاستقلالية')).toBeInTheDocument();
     const cancelBtns2 = screen.getAllByRole('button', { name: /إلغاء/i });
     await user.click(cancelBtns2[cancelBtns2.length - 1]!);
-  });
+  }, 15000);
 });

@@ -47,6 +47,18 @@ function createMockFilesService() {
   } as unknown as FilesService;
 }
 
+function makeStatus(key: string) {
+  return {
+    id: 1,
+    key,
+    labelAr: key,
+    color: 'slate' as const,
+    position: 0,
+    isInitial: key === 'draft',
+    isTerminal: key === 'published',
+  };
+}
+
 function createMockDb() {
   const tx = { __isTx: true };
   const db = {
@@ -65,6 +77,7 @@ describe('DevTodosAdminService', () => {
     });
 
     const repo = {
+      findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
       insertTodo: vi.fn().mockResolvedValue({ id: 42 }),
       insertEvent: vi.fn().mockResolvedValue(undefined),
       findDetailById: vi.fn().mockResolvedValue(detail),
@@ -109,6 +122,7 @@ describe('DevTodosAdminService', () => {
     const { db, tx } = createMockDb();
     const repo = {
       findSummaryById: vi.fn().mockResolvedValue(null),
+      findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
       conditionalTransitionStatus: vi.fn(),
       insertEvent: vi.fn(),
     } as unknown as DevTodosAdminRepository;
@@ -127,14 +141,15 @@ describe('DevTodosAdminService', () => {
   });
 
   it.each([
-    { from: 'draft' as const, to: 'published' as const },
-    { from: 'reported' as const, to: 'published' as const },
+    { from: 'draft' as const, to: 'draft' as const },
+    { from: 'reported' as const, to: 'reported' as const },
   ])(
-    'transition throws CONFLICT on illegal transition ($from -> $to) without calling conditionalTransitionStatus',
+    'transition throws CONFLICT on same-status transition ($from -> $to) without calling conditionalTransitionStatus',
     async ({ from, to }) => {
       const { db, tx } = createMockDb();
       const repo = {
         findSummaryById: vi.fn().mockResolvedValue(makeSummary({ id: 5, status: from })),
+        findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
         conditionalTransitionStatus: vi.fn(),
         insertEvent: vi.fn(),
       } as unknown as DevTodosAdminRepository;
@@ -155,6 +170,7 @@ describe('DevTodosAdminService', () => {
     const { db, tx } = createMockDb();
     const repo = {
       findSummaryById: vi.fn().mockResolvedValue(makeSummary({ id: 5, status: 'draft' })),
+      findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
       conditionalTransitionStatus: vi.fn().mockResolvedValue(false),
       insertEvent: vi.fn(),
     } as unknown as DevTodosAdminRepository;
@@ -184,6 +200,7 @@ describe('DevTodosAdminService', () => {
         findSummaryById: vi
           .fn()
           .mockResolvedValue(makeSummary({ id: 10, status: 'draft', reportedAt: null })),
+        findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
         conditionalTransitionStatus: vi.fn().mockResolvedValue(true),
         insertEvent: vi.fn().mockResolvedValue(undefined),
         findDetailById: vi.fn().mockResolvedValue(detail),
@@ -228,6 +245,7 @@ describe('DevTodosAdminService', () => {
           .mockResolvedValue(
             makeSummary({ id: 10, status: 'draft', reportedAt: originalReportedAt }),
           ),
+        findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
         conditionalTransitionStatus: vi.fn().mockResolvedValue(true),
         insertEvent: vi.fn().mockResolvedValue(undefined),
         findDetailById: vi.fn().mockResolvedValue(detail),
@@ -255,6 +273,7 @@ describe('DevTodosAdminService', () => {
               reportedAt: '2026-11-20T08:00:00.000Z',
             }),
           ),
+        findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
         conditionalTransitionStatus: vi.fn().mockResolvedValue(true),
         insertEvent: vi.fn().mockResolvedValue(undefined),
         findDetailById: vi.fn().mockResolvedValue(detail),
@@ -288,6 +307,7 @@ describe('DevTodosAdminService', () => {
               publishedAt: '2026-11-25T10:00:00.000Z',
             }),
           ),
+        findStatusByKey: vi.fn(async (_ex: unknown, key: string) => makeStatus(key)),
         conditionalTransitionStatus: vi.fn().mockResolvedValue(true),
         insertEvent: vi.fn().mockResolvedValue(undefined),
         findDetailById: vi.fn().mockResolvedValue(detail),

@@ -94,7 +94,7 @@ describe('SearchSelection Component', () => {
     });
 
     it('executes backend search via searchEndpoint', async () => {
-      mockApiFetch.mockResolvedValueOnce([
+      mockApiFetch.mockResolvedValue([
         { id: 42, code: '2AS-TM1', nameAr: 'ثانية ثانوي تقني رياضي 1' },
       ]);
 

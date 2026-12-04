@@ -83,7 +83,7 @@ export function CardPartsWorkspace({ items }: { items: RenderedCardPart[] }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`ابحث في التحليلات (${items.length})…`}
             aria-label="ابحث في التحليلات"
-            className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50/50 pe-8 ps-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+            className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50/50 pe-8 ps-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20"
           />
         </div>
 

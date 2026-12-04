@@ -136,7 +136,7 @@ describe('Analysis rules (admin, 2.26)', () => {
     const admin = await as('ADMIN');
     const res = await admin.get('/api/admin/analysis-rules/subjects');
     expect(res.status).toBe(200);
-    expect(res.body).toContainEqual({ code: 'MATH', nameAr: 'الرياضيات' });
+    expect(res.body).toContainEqual(expect.objectContaining({ code: 'MATH', nameAr: 'الرياضيات' }));
   });
   describe('term analysis rules (D8, D9)', () => {
     const termRule = (over: Record<string, unknown> = {}) =>

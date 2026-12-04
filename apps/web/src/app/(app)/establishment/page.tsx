@@ -450,7 +450,7 @@ export default function EstablishmentSettingsPage() {
                       role="radio"
                       aria-checked={active}
                       onClick={() => setRegime(opt.value)}
-                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                         active
                           ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground hover:bg-background/60'

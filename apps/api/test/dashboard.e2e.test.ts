@@ -366,11 +366,23 @@ describe('Today home and setup wizard (2.19, 2.20)', () => {
     });
 
     let res = await agent.get('/api/dashboard/today');
-    expect(res.body.gradeProgress).toEqual({ term: 'T1', percent: 50, locked: false });
+    expect(res.body.gradeProgress).toEqual({
+      term: 'T1',
+      percent: 50,
+      locked: false,
+      classesDone: 0,
+      classesTotal: 1,
+    });
 
     await agent.post('/api/grades/lock').send({ term: 'T1' });
     res = await agent.get('/api/dashboard/today');
-    expect(res.body.gradeProgress).toEqual({ term: 'T1', percent: 50, locked: true });
+    expect(res.body.gradeProgress).toEqual({
+      term: 'T1',
+      percent: 50,
+      locked: true,
+      classesDone: 0,
+      classesTotal: 1,
+    });
   });
 
   it('falls back to the last ended term when none contains today', async () => {
@@ -393,6 +405,12 @@ describe('Today home and setup wizard (2.19, 2.20)', () => {
     ]);
 
     const res = await agent.get('/api/dashboard/today');
-    expect(res.body.gradeProgress).toEqual({ term: 'T2', percent: 0, locked: false });
+    expect(res.body.gradeProgress).toEqual({
+      term: 'T2',
+      percent: 0,
+      locked: false,
+      classesDone: 0,
+      classesTotal: 0,
+    });
   });
 });

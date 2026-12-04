@@ -18,12 +18,18 @@ describe('dev-todos constants and transitions', () => {
     expect(DEV_TODO_TYPES).toEqual(['feature', 'bug']);
     expect(DEV_TODO_STATUSES).toEqual(['draft', 'reported', 'processing', 'development', 'published']);
     expect(DEV_TODO_PRIORITIES).toEqual(['low', 'medium', 'high', 'critical']);
-    expect(DEV_TODO_EVENT_TYPES).toEqual(['created', 'status_changed', 'bug_spawned']);
+    expect(DEV_TODO_EVENT_TYPES).toEqual([
+      'created',
+      'status_changed',
+      'bug_spawned',
+      'comment_added',
+      'attachment_added',
+    ]);
   });
 
   it('validates allowed and disallowed status transitions', () => {
     expect(canTransitionDevTodo('reported', 'processing')).toBe(true);
-    expect(canTransitionDevTodo('draft', 'published')).toBe(false);
+    expect(canTransitionDevTodo('draft', 'published')).toBe(true);
     expect(canTransitionDevTodo('published', 'development')).toBe(true);
     expect(canTransitionDevTodo('draft', 'reported')).toBe(true);
     expect(canTransitionDevTodo('reported', 'draft')).toBe(true);
@@ -31,7 +37,7 @@ describe('dev-todos constants and transitions', () => {
     expect(canTransitionDevTodo('processing', 'reported')).toBe(true);
     expect(canTransitionDevTodo('development', 'published')).toBe(true);
     expect(canTransitionDevTodo('development', 'processing')).toBe(true);
-    expect(canTransitionDevTodo('published', 'reported')).toBe(false);
+    expect(canTransitionDevTodo('draft', 'draft')).toBe(false);
     expect(DEV_TODO_TRANSITIONS.published).toEqual(['development']);
   });
 });
@@ -67,12 +73,12 @@ describe('devTodoCreateSchema', () => {
     ).toThrow();
   });
 
-  it('rejects invalid initialStatus such as published', () => {
+  it('rejects invalid initialStatus such as uppercase or spaces', () => {
     expect(() =>
       devTodoCreateSchema.parse({
         title: 'ميزة جديدة',
         type: 'feature',
-        initialStatus: 'published',
+        initialStatus: 'INVALID STATUS!',
       }),
     ).toThrow();
   });
@@ -99,10 +105,10 @@ describe('devTodoTransitionSchema', () => {
     expect(parsed.note).toBe('بدء المراجعة');
   });
 
-  it('rejects unknown target status', () => {
+  it('rejects invalid target status key', () => {
     expect(() =>
       devTodoTransitionSchema.parse({
-        toStatus: 'archived',
+        toStatus: 'INVALID STATUS!',
       }),
     ).toThrow();
   });

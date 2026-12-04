@@ -48,7 +48,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/admin/announcements': 'admin.announcements',
   '/admin/audit-log': 'admin.audit-log',
   '/admin/dev-todos': 'admin.dev-todos',
-  '/admin/dev-todos/[id]': 'admin.dev-todos',
+  '/admin/dev-todos/[id]': 'admin.dev-todos.detail',
 };
 
 /** Pages without help: the placeholder and the print-layout demo. Print sub-pages are skipped by path. */
@@ -65,6 +65,12 @@ export const HELP_EXEMPT_ROUTES = [
   '/analyses/cards/establishment',
   '/planning/journal/typst/[report]',
   '/documents/studio/[template]',
+  '/features',
+  '/guide',
+  '/landing',
+  '/outputs',
+  '/privacy',
+  '/subscription',
 ];
 
 const PATTERNS = Object.entries(HELP_SCREENS).map(([route, key]) => ({

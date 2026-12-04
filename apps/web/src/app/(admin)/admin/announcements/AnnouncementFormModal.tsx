@@ -252,7 +252,7 @@ export function AnnouncementFormModal({
                         key={value}
                         type="button"
                         onClick={() => setForm({ ...form, kind: value })}
-                        className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                           selected
                             ? `${meta.badgeClass} ring-2 ring-primary/25 shadow-2xs`
                             : 'border-border bg-background text-muted-foreground hover:bg-muted/40'

@@ -64,7 +64,7 @@ export function YearProgramKpis({ kpis, activeFilter, onSelectFilter }: YearProg
             type="button"
             aria-pressed={isActive}
             onClick={() => onSelectFilter(isActive && c.key !== 'all' ? 'all' : c.key)}
-            className={`flex items-center justify-between rounded-xl border bg-card px-4 py-3.5 text-start transition-all shadow-2xs hover:border-slate-300 ${
+            className={`flex items-center justify-between rounded-xl border bg-card px-4 py-3.5 text-start transition-colors shadow-2xs hover:border-slate-300 ${
               isActive ? 'border-slate-900 ring-1 ring-slate-900/15' : 'border-border'
             }`}
           >

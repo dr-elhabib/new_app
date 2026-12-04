@@ -141,3 +141,95 @@ describe('term-analysis metrics (D8)', () => {
     expect(formatMetricValue({ kind: 'PROGRESS' }, -2)).toBe('-2.00');
   });
 });
+
+describe('STREAM_FIT (pre-orientation) metrics', () => {
+  it('evaluates WISH_PROFILE, WISH_PROFILE_RANK, GRANTED_WISH, and WISH_SATISFIED_RATE', () => {
+    const v: MetricValues = {
+      subjects: {},
+      general: 13.5,
+      wishProfiles: { 1: 14.25, 2: null },
+      wishProfileRanks: { 1: 1, 2: 2 },
+      grantedWish: 1,
+      wishSatisfiedRates: { 1: 68.5 },
+    };
+    expect(
+      evaluateCondition({ metric: { kind: 'WISH_PROFILE', wish: 1 }, min: { value: 14, inclusive: true } }, v),
+    ).toBe(true);
+    expect(
+      evaluateCondition({ metric: { kind: 'WISH_PROFILE_RANK', wish: 2 }, max: { value: 2, inclusive: true } }, v),
+    ).toBe(true);
+    expect(
+      evaluateCondition({ metric: { kind: 'GRANTED_WISH' }, min: { value: 1, inclusive: true }, max: { value: 1, inclusive: true } }, v),
+    ).toBe(true);
+    expect(
+      evaluateCondition({ metric: { kind: 'WISH_SATISFIED_RATE', wish: 1 }, min: { value: 50, inclusive: true } }, v),
+    ).toBe(true);
+  });
+
+  it('missing or vocational wish evaluates to null (never 0), while grantedWish = 0 evaluates as 0', () => {
+    const v: MetricValues = {
+      subjects: {},
+      general: 11,
+      wishProfiles: { 1: null },
+      wishProfileRanks: {},
+      grantedWish: 0,
+      wishSatisfiedRates: {},
+    };
+    expect(
+      evaluateCondition({ metric: { kind: 'WISH_PROFILE', wish: 1 }, max: { value: 10, inclusive: true } }, v),
+    ).toBeNull();
+    expect(
+      evaluateCondition({ metric: { kind: 'WISH_PROFILE', wish: 3 }, max: { value: 10, inclusive: true } }, v),
+    ).toBeNull();
+    expect(
+      evaluateCondition({ metric: { kind: 'WISH_PROFILE_RANK', wish: 1 }, max: { value: 1, inclusive: true } }, v),
+    ).toBeNull();
+    expect(
+      evaluateCondition({ metric: { kind: 'WISH_SATISFIED_RATE', wish: 2 }, max: { value: 50, inclusive: true } }, v),
+    ).toBeNull();
+    expect(
+      evaluateCondition({ metric: { kind: 'GRANTED_WISH' }, max: { value: 0, inclusive: true } }, v),
+    ).toBe(true);
+    expect(
+      evaluateCondition({ metric: { kind: 'GRANTED_WISH' }, max: { value: 0, inclusive: true } }, { subjects: {}, general: 11 }),
+    ).toBeNull();
+  });
+
+  it('conditionSchema enforces bounds for STREAM_FIT metrics', () => {
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'WISH_PROFILE_RANK', wish: 1 }, min: { value: 0, inclusive: true } }).success,
+    ).toBe(false);
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'GRANTED_WISH' }, min: { value: -1, inclusive: true } }).success,
+    ).toBe(false);
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'WISH_PROFILE', wish: 1 }, max: { value: 21, inclusive: true } }).success,
+    ).toBe(false);
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'WISH_SATISFIED_RATE', wish: 1 }, max: { value: 101, inclusive: true } }).success,
+    ).toBe(false);
+
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'WISH_PROFILE_RANK', wish: 2 }, min: { value: 1, inclusive: true }, max: { value: 10, inclusive: true } }).success,
+    ).toBe(true);
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'GRANTED_WISH' }, min: { value: 0, inclusive: true }, max: { value: 10, inclusive: true } }).success,
+    ).toBe(true);
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'WISH_PROFILE', wish: 1 }, min: { value: 0, inclusive: true }, max: { value: 20, inclusive: true } }).success,
+    ).toBe(true);
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'WISH_SATISFIED_RATE', wish: 1 }, min: { value: 0, inclusive: true }, max: { value: 100, inclusive: true } }).success,
+    ).toBe(true);
+  });
+
+  it('formats STREAM_FIT metric values and conditions', () => {
+    expect(formatCondition({ metric: { kind: 'WISH_SATISFIED_RATE', wish: 1 }, max: { value: 50, inclusive: false } }, {})).toBe(
+      'نسبة استيفاء الرغبة 1 < 50%',
+    );
+    expect(formatMetricValue({ kind: 'WISH_PROFILE', wish: 1 }, 14.5)).toBe('14.50');
+    expect(formatMetricValue({ kind: 'WISH_PROFILE_RANK', wish: 1 }, 2)).toBe('2');
+    expect(formatMetricValue({ kind: 'GRANTED_WISH' }, 0)).toBe('0');
+    expect(formatMetricValue({ kind: 'WISH_SATISFIED_RATE', wish: 1 }, 65.5)).toBe('65.5%');
+  });
+});

@@ -17,7 +17,6 @@ const ANALYSIS_LABELS: Record<AnalysisCode, string> = {
   [AnalysisCode.TERM_ANALYSIS]: 'التحليل الفصلي للنتائج',
   [AnalysisCode.GUIDANCE_PATHWAY]: 'تحليل مسار التوجيه',
   [AnalysisCode.STREAM_FIT]: 'ملاءمة الشعب والمسارات',
-  [AnalysisCode.STREAM_DISTRIBUTION]: 'توزيع التلاميذ على الشعب',
   [AnalysisCode.EDUCATIONAL_ORGANIZATION]: 'التنظيم التربوي',
   [AnalysisCode.CLASS_COUNCIL]: 'مجالس الأقسام',
 };

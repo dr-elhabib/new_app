@@ -13,19 +13,39 @@ export type Metric =
   /** Change since the previous term, in points: of the general average, or of one subject. */
   | { kind: 'PROGRESS'; subject?: string }
   /** Share of marks ≥ 10, in %: of the general averages, or of one subject's marks. Groups only. */
-  | { kind: 'PASS_RATE'; subject?: string };
+  | { kind: 'PASS_RATE'; subject?: string }
+  /** Profile average (/20) of wish N (1-based). Stream fit only. */
+  | { kind: 'WISH_PROFILE'; wish: number }
+  /** Rank of wish N's profile among the student's profiles (1..k). Stream fit only. */
+  | { kind: 'WISH_PROFILE_RANK'; wish: number }
+  /** Rank of the placed wish (0 = not placed). Stream fit only. */
+  | { kind: 'GRANTED_WISH' }
+  /** Share of candidates whose wish N met its threshold, in %. Stream fit groups only. */
+  | { kind: 'WISH_SATISFIED_RATE'; wish: number };
 
 export type MetricKind = Metric['kind'];
 
 /** Metrics only the term analysis can evaluate (D8). */
 export const TERM_ONLY_METRICS: ReadonlySet<MetricKind> = new Set(['PROGRESS']);
 
-/** The range a bound may take, by metric: averages and marks /20, progress ±20 points, pass rate %. */
+/** Metrics only the stream-fit (pre-orientation) analysis can evaluate. */
+export const STREAM_FIT_ONLY_METRICS: ReadonlySet<MetricKind> = new Set([
+  'WISH_PROFILE',
+  'WISH_PROFILE_RANK',
+  'GRANTED_WISH',
+  'WISH_SATISFIED_RATE',
+]);
+
+/** The range a bound may take, by metric: averages and marks /20, progress ±20 points, rates %, ranks 1..10 / 0..10. */
 export const METRIC_BOUND_RANGE: Record<MetricKind, { min: number; max: number }> = {
   SUBJECT_AVERAGE: { min: 0, max: 20 },
   GENERAL_AVERAGE: { min: 0, max: 20 },
   PROGRESS: { min: -20, max: 20 },
   PASS_RATE: { min: 0, max: 100 },
+  WISH_PROFILE: { min: 0, max: 20 },
+  WISH_PROFILE_RANK: { min: 1, max: 10 },
+  GRANTED_WISH: { min: 0, max: 10 },
+  WISH_SATISFIED_RATE: { min: 0, max: 100 },
 };
 export interface Bound {
   value: number;
@@ -50,6 +70,14 @@ export interface MetricValues {
   progress?: { general: number | null; subjects: ValuesBySubject };
   /** Pass rate in %; only groups have one. */
   passRate?: { general: number | null; subjects: ValuesBySubject };
+  /** Profile average (/20) of wish N; null/absent if missing or vocational. */
+  wishProfiles?: Record<number, number | null>;
+  /** Rank of wish N's profile among the student's profiles (1..k); null/absent if missing or vocational. */
+  wishProfileRanks?: Record<number, number | null>;
+  /** Rank of the placed wish (0 = not placed); null/absent if unknown. */
+  grantedWish?: number | null;
+  /** Share of candidates whose wish N met its threshold, in %; groups only. */
+  wishSatisfiedRates?: Record<number, number | null>;
 }
 export interface ValueInBand {
   metric: Metric;
@@ -59,6 +87,7 @@ export interface ValueInBand {
 
 const boundSchema = z.object({ value: z.number().finite(), inclusive: z.boolean() });
 const subjectCode = z.string().min(1).max(10);
+const wishRank = z.number().int().min(1).max(10);
 export const conditionSchema = z
   .object({
     metric: z.discriminatedUnion('kind', [
@@ -66,6 +95,10 @@ export const conditionSchema = z
       z.object({ kind: z.literal('GENERAL_AVERAGE') }),
       z.object({ kind: z.literal('PROGRESS'), subject: subjectCode.optional() }),
       z.object({ kind: z.literal('PASS_RATE'), subject: subjectCode.optional() }),
+      z.object({ kind: z.literal('WISH_PROFILE'), wish: wishRank }),
+      z.object({ kind: z.literal('WISH_PROFILE_RANK'), wish: wishRank }),
+      z.object({ kind: z.literal('GRANTED_WISH') }),
+      z.object({ kind: z.literal('WISH_SATISFIED_RATE'), wish: wishRank }),
     ]),
     min: boundSchema.optional(),
     max: boundSchema.optional(),
@@ -102,6 +135,18 @@ function valueOf(metric: Metric, values: MetricValues): number | null {
       break;
     case 'PASS_RATE':
       v = pick(values.passRate?.general, values.passRate?.subjects, metric.subject);
+      break;
+    case 'WISH_PROFILE':
+      v = values.wishProfiles?.[metric.wish];
+      break;
+    case 'WISH_PROFILE_RANK':
+      v = values.wishProfileRanks?.[metric.wish];
+      break;
+    case 'GRANTED_WISH':
+      v = values.grantedWish;
+      break;
+    case 'WISH_SATISFIED_RATE':
+      v = values.wishSatisfiedRates?.[metric.wish];
       break;
   }
   return v === undefined || v === null || Number.isNaN(v) ? null : v;
@@ -162,16 +207,26 @@ export function metricNameAr(
       return metric.subject === undefined
         ? 'نسبة النجاح'
         : `نسبة النجاح في ${subjectName(metric.subject)}`;
+    case 'WISH_PROFILE':
+      return `معدل ملمح الرغبة ${metric.wish}`;
+    case 'WISH_PROFILE_RANK':
+      return `ترتيب ملمح الرغبة ${metric.wish}`;
+    case 'GRANTED_WISH':
+      return 'رتبة الرغبة الممنوحة';
+    case 'WISH_SATISFIED_RATE':
+      return `نسبة استيفاء الرغبة ${metric.wish}`;
   }
 }
 
 const num = (n: number) => String(Number(n.toFixed(2)));
-const unit = (metric: Metric) => (metric.kind === 'PASS_RATE' ? '%' : '');
+const unit = (metric: Metric) =>
+  metric.kind === 'PASS_RATE' || metric.kind === 'WISH_SATISFIED_RATE' ? '%' : '';
 
-/** A value as the "why" line shows it: `12.50`, `+1.25` / `-2.00` for progress, `45.5%` for a pass rate. */
+/** A value as the "why" line shows it: `12.50`, `+1.25` / `-2.00` for progress, `45.5%` for a rate, `1` for rank. */
 export function formatMetricValue(metric: Metric, value: number): string {
   if (metric.kind === 'PROGRESS') return `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
-  if (metric.kind === 'PASS_RATE') return `${num(value)}%`;
+  if (metric.kind === 'PASS_RATE' || metric.kind === 'WISH_SATISFIED_RATE') return `${num(value)}%`;
+  if (metric.kind === 'WISH_PROFILE_RANK' || metric.kind === 'GRANTED_WISH') return num(value);
   return value.toFixed(2);
 }
 

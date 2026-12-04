@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { analysisRuleInputSchema } from './analysis-rules';
+import type { Metric } from '../domain/conditions';
+import { analysisRuleInputSchema, STREAM_FIT_ALLOWED_TARGETS } from './analysis-rules';
 
 const rule = (analysis: string, target: string, kind: 'PROGRESS' | 'PASS_RATE') => ({
   analysis,
@@ -7,6 +8,15 @@ const rule = (analysis: string, target: string, kind: 'PROGRESS' | 'PASS_RATE') 
   target,
   combine: 'AND',
   conditions: [{ metric: { kind }, max: { value: kind === 'PASS_RATE' ? 50 : -2, inclusive: true } }],
+  diagnosisId: 1,
+});
+
+const streamFitRule = (analysis: string, target: string, metric: Metric, max = 10) => ({
+  analysis,
+  schoolType: 'SECONDARY',
+  target,
+  combine: 'AND',
+  conditions: [{ metric, max: { value: max, inclusive: true } }],
   diagnosisId: 1,
 });
 
@@ -31,5 +41,64 @@ describe('analysisRuleInputSchema — term-only metrics (D8)', () => {
   it('accepts PASS_RATE on a class rule of past schooling, but refuses it on a student rule', () => {
     expect(analysisRuleInputSchema.safeParse(rule('PAST_SCHOOLING', 'CLASS', 'PASS_RATE')).success).toBe(true);
     expect(messages(rule('PAST_SCHOOLING', 'STUDENT', 'PASS_RATE'))).toContain('METRIC_NOT_ALLOWED');
+  });
+});
+
+describe('analysisRuleInputSchema — STREAM_FIT rules', () => {
+  it('exposes the allowed STREAM_FIT targets', () => {
+    expect(STREAM_FIT_ALLOWED_TARGETS).toEqual(['STUDENT', 'CLASS', 'LEVEL', 'STREAM']);
+  });
+
+  it('rejects STREAM_DISTRIBUTION as an analysis code', () => {
+    expect(
+      analysisRuleInputSchema.safeParse(streamFitRule('STREAM_DISTRIBUTION', 'STUDENT', { kind: 'GENERAL_AVERAGE' })).success,
+    ).toBe(false);
+  });
+
+  it('rejects STREAM_FIT metrics on TERM_ANALYSIS and PAST_SCHOOLING', () => {
+    const streamMetrics: Metric[] = [
+      { kind: 'WISH_PROFILE', wish: 1 },
+      { kind: 'WISH_PROFILE_RANK', wish: 1 },
+      { kind: 'GRANTED_WISH' },
+      { kind: 'WISH_SATISFIED_RATE', wish: 1 },
+    ];
+    for (const analysis of ['TERM_ANALYSIS', 'PAST_SCHOOLING']) {
+      for (const metric of streamMetrics) {
+        const target = metric.kind === 'WISH_SATISFIED_RATE' ? 'CLASS' : 'STUDENT';
+        expect(messages(streamFitRule(analysis, target, metric, 5))).toContain('METRIC_NOT_ALLOWED');
+      }
+    }
+  });
+
+  it('rejects STREAM_FIT with target ESTABLISHMENT, SUBJECT, or PROFESSOR', () => {
+    for (const target of ['ESTABLISHMENT', 'SUBJECT', 'PROFESSOR']) {
+      expect(
+        analysisRuleInputSchema.safeParse(streamFitRule('STREAM_FIT', target, { kind: 'GENERAL_AVERAGE' })).success,
+      ).toBe(false);
+    }
+  });
+
+  it('rejects WISH_SATISFIED_RATE on target STUDENT, but accepts it on CLASS, LEVEL, STREAM', () => {
+    expect(
+      messages(streamFitRule('STREAM_FIT', 'STUDENT', { kind: 'WISH_SATISFIED_RATE', wish: 1 }, 50)),
+    ).toContain('METRIC_NOT_ALLOWED');
+
+    for (const target of ['CLASS', 'LEVEL', 'STREAM']) {
+      expect(
+        analysisRuleInputSchema.safeParse(streamFitRule('STREAM_FIT', target, { kind: 'WISH_SATISFIED_RATE', wish: 1 }, 50)).success,
+      ).toBe(true);
+    }
+  });
+
+  it('accepts WISH_PROFILE, WISH_PROFILE_RANK, and GRANTED_WISH on STREAM_FIT STUDENT rules', () => {
+    expect(
+      analysisRuleInputSchema.safeParse(streamFitRule('STREAM_FIT', 'STUDENT', { kind: 'WISH_PROFILE', wish: 1 }, 12)).success,
+    ).toBe(true);
+    expect(
+      analysisRuleInputSchema.safeParse(streamFitRule('STREAM_FIT', 'STUDENT', { kind: 'WISH_PROFILE_RANK', wish: 2 }, 3)).success,
+    ).toBe(true);
+    expect(
+      analysisRuleInputSchema.safeParse(streamFitRule('STREAM_FIT', 'STUDENT', { kind: 'GRANTED_WISH' }, 2)).success,
+    ).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import {
   conditionSchema,
   type Condition,
   type MetricLabelOptions,
+  STREAM_FIT_ONLY_METRICS,
   TERM_ONLY_METRICS,
 } from '../domain/conditions';
 import { AnalysisCode } from '../domain/enums';
@@ -21,6 +22,8 @@ export interface RuleSubjectOption {
 }
 
 const RULE_TARGETS = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'SUBJECT', 'PROFESSOR'] as const;
+
+export const STREAM_FIT_ALLOWED_TARGETS = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM'] as const;
 
 export const RULE_TARGET_AR: Record<RuleTarget, string> = {
   STUDENT: 'التلميذ',
@@ -48,8 +51,17 @@ export const analysisRuleInputSchema = z
     levelCodes: z.array(z.string().min(2).max(4)).max(10).default([]),
   })
   .superRefine((r, ctx) => {
+    if (
+      r.analysis === AnalysisCode.STREAM_FIT &&
+      !(STREAM_FIT_ALLOWED_TARGETS as readonly string[]).includes(r.target)
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['target'], message: 'TARGET_NOT_ALLOWED' });
+    }
     r.conditions.forEach((c, i) => {
       if (TERM_ONLY_METRICS.has(c.metric.kind) && r.analysis !== AnalysisCode.TERM_ANALYSIS) {
+        ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
+      }
+      if (STREAM_FIT_ONLY_METRICS.has(c.metric.kind) && r.analysis !== AnalysisCode.STREAM_FIT) {
         ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
       }
       if (
@@ -58,6 +70,9 @@ export const analysisRuleInputSchema = z
           (r.analysis !== AnalysisCode.TERM_ANALYSIS &&
             r.analysis !== AnalysisCode.PAST_SCHOOLING))
       ) {
+        ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
+      }
+      if (c.metric.kind === 'WISH_SATISFIED_RATE' && r.target === 'STUDENT') {
         ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
       }
     });

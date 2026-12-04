@@ -32,13 +32,28 @@ const INPUT_CLASS =
   'h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400 disabled:opacity-40 disabled:bg-slate-50 transition-colors';
 
 /** Select value of a metric: `GENERAL_AVERAGE`, `SUBJECT_AVERAGE:MATH`, `PROGRESS`, `PASS_RATE:MATH`… */
-const metricValue = (m: Metric) => (m.kind === 'GENERAL_AVERAGE' || !m.subject ? m.kind : `${m.kind}:${m.subject}`);
+const metricValue = (m: Metric) => {
+  if (m.kind === 'SUBJECT_AVERAGE' || m.kind === 'PROGRESS' || m.kind === 'PASS_RATE') {
+    return m.subject ? `${m.kind}:${m.subject}` : m.kind;
+  }
+  if (m.kind === 'WISH_PROFILE' || m.kind === 'WISH_PROFILE_RANK' || m.kind === 'WISH_SATISFIED_RATE') {
+    return `${m.kind}:${m.wish}`;
+  }
+  return m.kind;
+};
 
 function metricFrom(value: string): Metric {
-  const [kind, subject] = value.split(':') as [Metric['kind'], string | undefined];
-  if (kind === 'SUBJECT_AVERAGE') return { kind, subject: subject ?? '' };
-  if (kind === 'GENERAL_AVERAGE') return { kind };
-  return subject ? { kind, subject } : { kind };
+  const [kind, param] = value.split(':') as [Metric['kind'], string | undefined];
+  if (kind === 'SUBJECT_AVERAGE') return { kind, subject: param ?? '' };
+  if (kind === 'PROGRESS' || kind === 'PASS_RATE') {
+    return param ? { kind, subject: param } : { kind };
+  }
+  if (kind === 'WISH_PROFILE' || kind === 'WISH_PROFILE_RANK' || kind === 'WISH_SATISFIED_RATE') {
+    const wish = Number(param);
+    return { kind, wish: Number.isInteger(wish) && wish >= 1 ? wish : 1 };
+  }
+  if (kind === 'GRANTED_WISH') return { kind: 'GRANTED_WISH' };
+  return { kind: 'GENERAL_AVERAGE' };
 }
 
 type MetricFilter = 'ALL' | 'AVERAGE' | 'PROGRESS' | 'PASS_RATE';

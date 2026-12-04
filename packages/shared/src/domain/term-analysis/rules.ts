@@ -27,7 +27,9 @@ const delta = (cur: number | null | undefined, prev: number | null | undefined) 
 const rate = (xs: number[]) => (xs.length ? (xs.filter((x) => x >= 10).length / xs.length) * 100 : null);
 
 function subjectOf(metric: Metric): string | undefined {
-  return metric.kind === 'GENERAL_AVERAGE' ? undefined : metric.subject;
+  return metric.kind === 'SUBJECT_AVERAGE' || metric.kind === 'PROGRESS' || metric.kind === 'PASS_RATE'
+    ? metric.subject
+    : undefined;
 }
 
 function studentMetrics(v: StudentValues, hasPrevious: boolean): MetricValues {

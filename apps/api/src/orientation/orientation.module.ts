@@ -1,6 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { ImportsModule } from '../imports/imports.module';
-import { type ApiImportDefinition, ImportRegistry } from '../imports/registry';
+import { ImportRegistry } from '../imports/registry';
 import { DesiresImportDef } from './desires-import.def';
 import { DesiresController } from './desires.controller';
 import { DesiresRepository } from './desires.repository';
@@ -33,8 +33,6 @@ export class OrientationModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.registry.register(
-      this.desiresImportDef as unknown as ApiImportDefinition<unknown, unknown>,
-    );
+    this.registry.register(this.desiresImportDef);
   }
 }

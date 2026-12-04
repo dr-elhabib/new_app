@@ -6,6 +6,7 @@ import {
   type ProfileInput,
   type ProfileView,
   SchoolRegime,
+  SchoolType,
   type StaffInput,
   type StaffMemberView,
   StaffRole,
@@ -29,6 +30,7 @@ import { filesService } from '@/services/files.service';
 import { profileService } from '@/services/profile.service';
 import { staffService } from '@/services/staff.service';
 import { toast } from '@/components/ui/use-toast';
+import { OfferedSpecialtiesSection } from './components/OfferedSpecialtiesSection';
 import {
   OdooAvatar,
   OdooConfirmDialog,
@@ -583,6 +585,8 @@ export default function EstablishmentSettingsPage() {
           </button>
         </form>
       </section>
+
+      {profile?.schoolType === SchoolType.SECONDARY && <OfferedSpecialtiesSection />}
 
       {/* Staff Directory Card */}
       <section className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">

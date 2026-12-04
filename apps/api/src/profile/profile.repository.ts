@@ -1,14 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type StaffMemberView, StaffRole } from '@oriachad/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  adviserSpecialties,
   establishments,
   files,
   schoolProfiles,
   schoolYears,
+  specialties,
   staffMembers,
   users,
 } from '../db/schema/index';
@@ -185,5 +187,39 @@ export class ProfileRepository {
     values: Partial<typeof staffMembers.$inferInsert>,
   ): Promise<void> {
     await executor.update(staffMembers).set(values).where(eq(staffMembers.id, id));
+  }
+
+  /** Specialty ids the adviser's establishment offers, in catalogue order. */
+  async listOfferedSpecialtyIds(executor: Executor, adviserId: number): Promise<number[]> {
+    const rows = await executor
+      .select({ id: adviserSpecialties.specialtyId })
+      .from(adviserSpecialties)
+      .innerJoin(specialties, eq(specialties.id, adviserSpecialties.specialtyId))
+      .where(eq(adviserSpecialties.adviserId, adviserId))
+      .orderBy(asc(specialties.orderIndex), asc(specialties.id));
+    return rows.map((r) => r.id);
+  }
+
+  /** The subset of `ids` that exist in the catalogue and are not retired. */
+  async findActiveSpecialtyIds(executor: Executor, ids: number[]): Promise<number[]> {
+    if (ids.length === 0) return [];
+    const rows = await executor
+      .select({ id: specialties.id })
+      .from(specialties)
+      .where(and(inArray(specialties.id, ids), isNull(specialties.retiredAt)));
+    return rows.map((r) => r.id);
+  }
+
+  /** Replace the adviser's offer with exactly `specialtyIds`. Runs inside the caller's Unit of Work. */
+  async replaceOfferedSpecialties(
+    executor: Executor,
+    adviserId: number,
+    specialtyIds: number[],
+  ): Promise<void> {
+    await executor.delete(adviserSpecialties).where(eq(adviserSpecialties.adviserId, adviserId));
+    if (specialtyIds.length === 0) return;
+    await executor
+      .insert(adviserSpecialties)
+      .values(specialtyIds.map((specialtyId) => ({ adviserId, specialtyId })));
   }
 }

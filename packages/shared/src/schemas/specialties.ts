@@ -29,3 +29,13 @@ export const adviserSpecialtiesInputSchema = z.object({
     }),
 });
 export type AdviserSpecialtiesInput = z.infer<typeof adviserSpecialtiesInputSchema>;
+
+/** `GET /api/profile/specialties` — the specialty ids the adviser's establishment offers. */
+export interface AdviserSpecialtiesView {
+  offered: number[];
+}
+
+/** `PUT /api/profile/specialties` — the saved offer and how many classes took a specialty automatically. */
+export interface AdviserSpecialtiesSaveResult extends AdviserSpecialtiesView {
+  filledClasses: number;
+}

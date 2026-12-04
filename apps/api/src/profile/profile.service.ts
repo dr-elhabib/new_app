@@ -1,17 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type AdviserSpecialtiesInput,
+  type AdviserSpecialtiesSaveResult,
+  type AdviserSpecialtiesView,
   AppError,
   ErrorCode,
   type PrintHeader,
   type ProfileInput,
   type ProfileView,
   SchoolRegime,
+  SchoolType,
   type StaffInput,
   type StaffMemberView,
 } from '@oriachad/shared';
 import { SchoolYearService } from '../access/school-year.service';
 import type { OwnerScope } from '../access/scope';
 import { UnitOfWork } from '../db/unit-of-work';
+import { ClassSpecialtyService } from '../students/class-specialty.service';
 import { ProfileRepository } from './profile.repository';
 
 @Injectable()
@@ -20,7 +25,40 @@ export class ProfileService {
     private readonly uow: UnitOfWork,
     private readonly repo: ProfileRepository,
     private readonly yearService: SchoolYearService,
+    private readonly classSpecialty: ClassSpecialtyService,
   ) {}
+
+  async getSpecialties(scope: OwnerScope): Promise<AdviserSpecialtiesView> {
+    return {
+      offered: await this.repo.listOfferedSpecialtyIds(this.repo.executor, scope.adviserId),
+    };
+  }
+
+  /**
+   * Replace the adviser's offered specialties, then give every current-year class that has no
+   * specialty the single offered one of its stream (and promote pending ones now offered).
+   * Classes that already have a specialty keep it, even when it is no longer offered.
+   */
+  async saveSpecialties(
+    schoolType: SchoolType | null,
+    scope: OwnerScope,
+    input: AdviserSpecialtiesInput,
+  ): Promise<AdviserSpecialtiesSaveResult> {
+    if (schoolType !== SchoolType.SECONDARY) {
+      throw new AppError(ErrorCode.VALIDATION, { field: 'schoolType' });
+    }
+
+    return this.uow.execute(async (tx) => {
+      const active = await this.repo.findActiveSpecialtyIds(tx, input.specialtyIds);
+      if (active.length !== input.specialtyIds.length) {
+        throw new AppError(ErrorCode.VALIDATION, { field: 'specialtyIds' });
+      }
+      await this.repo.replaceOfferedSpecialties(tx, scope.adviserId, input.specialtyIds);
+      const filledClasses = await this.classSpecialty.fillFromOffer(tx, scope);
+      const offered = await this.repo.listOfferedSpecialtyIds(tx, scope.adviserId);
+      return { offered, filledClasses };
+    });
+  }
 
   async getProfile(adviserId: number): Promise<ProfileView> {
     const [userInfo, profile] = await Promise.all([

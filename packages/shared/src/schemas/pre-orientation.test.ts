@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classDesiresUpsertSchema,
+  orientationOptionUpsertSchema,
   preOrientationOverrideDeleteQuerySchema,
   preOrientationOverrideUpsertSchema,
 } from './pre-orientation';
@@ -36,5 +38,38 @@ describe('preOrientationOverrideDeleteQuerySchema', () => {
   it('coerces the version from the query string', () => {
     expect(preOrientationOverrideDeleteQuerySchema.parse({ version: '4' })).toEqual({ version: 4 });
     expect(preOrientationOverrideDeleteQuerySchema.safeParse({ version: '0' }).success).toBe(false);
+  });
+});
+
+describe('orientationOptionUpsertSchema', () => {
+  const stream = { levelCode: '4AM', sourceStreamCode: null, type: 'STREAM', targetStreamId: 1, targetSpecialtyId: null, nameAr: 'جذع مشترك علوم' } as const;
+
+  it('accepts a 4AM stream option and defaults its order', () => {
+    expect(orientationOptionUpsertSchema.parse(stream).orderIndex).toBe(0);
+  });
+
+  it('needs a source stream for 1AS and refuses one for 4AM', () => {
+    expect(orientationOptionUpsertSchema.safeParse({ ...stream, levelCode: '1AS' }).error?.issues[0]?.message).toBe('SOURCE_STREAM_REQUIRED');
+    expect(orientationOptionUpsertSchema.safeParse({ ...stream, sourceStreamCode: 'ST' }).error?.issues[0]?.message).toBe('NO_SOURCE_STREAM_FOR_4AM');
+  });
+
+  it('needs a target stream for a STREAM option and none for a vocational one', () => {
+    expect(orientationOptionUpsertSchema.safeParse({ ...stream, targetStreamId: null }).error?.issues[0]?.message).toBe('TARGET_STREAM_REQUIRED');
+    expect(orientationOptionUpsertSchema.safeParse({ ...stream, type: 'VOCATIONAL_TRAINING' }).error?.issues[0]?.message).toBe('NO_TARGET_FOR_VOCATIONAL');
+    expect(orientationOptionUpsertSchema.safeParse({ ...stream, type: 'VOCATIONAL_TRAINING', targetStreamId: null }).success).toBe(true);
+  });
+
+  it('refuses another level and an empty name', () => {
+    expect(orientationOptionUpsertSchema.safeParse({ ...stream, levelCode: '2AS' }).success).toBe(false);
+    expect(orientationOptionUpsertSchema.safeParse({ ...stream, nameAr: '  ' }).success).toBe(false);
+  });
+});
+
+describe('classDesiresUpsertSchema', () => {
+  const wishes = [{ rank: 1, optionId: 4 }];
+  it('refuses the same student twice in one class save', () => {
+    const res = classDesiresUpsertSchema.safeParse({ items: [{ studentId: 7, wishes }, { studentId: 7, wishes: [] }] });
+    expect(res.error?.issues[0]?.message).toBe('DUPLICATE_STUDENT');
+    expect(classDesiresUpsertSchema.safeParse({ items: [{ studentId: 7, wishes }, { studentId: 8, wishes }] }).success).toBe(true);
   });
 });

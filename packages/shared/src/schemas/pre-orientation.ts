@@ -38,6 +38,40 @@ export interface OrientationOptionView {
   orderIndex: number;
 }
 
+/** Levels whose students are oriented: 4AM → 1AS and 1AS → 2AS. */
+export const ORIENTATION_LEVELS = ['4AM', '1AS'] as const;
+
+/**
+ * `POST/PUT /admin/orientation/options`. 4AM has no source stream, 1AS needs one. A STREAM option
+ * targets a stream (and a specialty when that stream has specialties); vocational options target nothing.
+ */
+export const orientationOptionUpsertSchema = z
+  .object({
+    levelCode: z.enum(ORIENTATION_LEVELS),
+    sourceStreamCode: z.string().trim().min(1).max(10).nullable(),
+    type: orientationOptionTypeSchema,
+    targetStreamId: z.number().int().positive().nullable(),
+    targetSpecialtyId: z.number().int().positive().nullable(),
+    nameAr: z.string().trim().min(1).max(150),
+    orderIndex: z.number().int().min(0).max(1000).default(0),
+  })
+  .superRefine((v, ctx) => {
+    if (v.levelCode === '4AM' && v.sourceStreamCode !== null) {
+      ctx.addIssue({ code: 'custom', path: ['sourceStreamCode'], message: 'NO_SOURCE_STREAM_FOR_4AM' });
+    }
+    if (v.levelCode === '1AS' && v.sourceStreamCode === null) {
+      ctx.addIssue({ code: 'custom', path: ['sourceStreamCode'], message: 'SOURCE_STREAM_REQUIRED' });
+    }
+    if (v.type === 'STREAM' && v.targetStreamId === null) {
+      ctx.addIssue({ code: 'custom', path: ['targetStreamId'], message: 'TARGET_STREAM_REQUIRED' });
+    }
+    if (v.type !== 'STREAM' && (v.targetStreamId !== null || v.targetSpecialtyId !== null)) {
+      ctx.addIssue({ code: 'custom', path: ['targetStreamId'], message: 'NO_TARGET_FOR_VOCATIONAL' });
+    }
+  });
+export type OrientationOptionUpsertInput = z.infer<typeof orientationOptionUpsertSchema>;
+export type OrientationOptionUpsertRequest = z.input<typeof orientationOptionUpsertSchema>;
+
 export const streamProfileSubjectInputSchema = z.object({
   subjectCode: z.string().min(1).max(10),
   coefficient: z.number().int().min(1).max(20),
@@ -122,9 +156,20 @@ export const desiresClassQuerySchema = z.object({
 });
 export type DesiresClassQuery = z.infer<typeof desiresClassQuerySchema>;
 
-export const classDesiresUpsertSchema = z.object({
-  items: z.array(studentDesiresUpsertSchema).max(200),
-});
+export const classDesiresUpsertSchema = z
+  .object({
+    items: z.array(studentDesiresUpsertSchema).max(200),
+  })
+  .superRefine((v, ctx) => {
+    // One row per student: a repeated student would make the second row silently replace the first.
+    const seen = new Set<number>();
+    v.items.forEach((item, i) => {
+      if (seen.has(item.studentId)) {
+        ctx.addIssue({ code: 'custom', path: ['items', i, 'studentId'], message: 'DUPLICATE_STUDENT' });
+      }
+      seen.add(item.studentId);
+    });
+  });
 export type ClassDesiresUpsertInput = z.infer<typeof classDesiresUpsertSchema>;
 
 export const unofferedOptionToggleSchema = z.object({

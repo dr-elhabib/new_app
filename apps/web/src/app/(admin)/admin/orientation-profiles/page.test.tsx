@@ -1,13 +1,17 @@
-import type { AdminOrientationOptionView, StreamProfileView, SubjectRow } from '@oriachad/shared';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { AdminOrientationOptionView, SpecialtyView, StreamProfileView, StreamRow, SubjectRow } from '@oriachad/shared';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchSubjects } from '@/lib/curriculum-data';
+import { fetchStreams, fetchSubjects } from '@/lib/curriculum-data';
 import { orientationAdminService } from '@/services/orientation-admin.service';
+import { specialtiesService } from '@/services/specialties.service';
 import AdminOrientationProfilesPage from './page';
 
 vi.mock('@/services/orientation-admin.service', () => ({
   orientationAdminService: {
     listOptions: vi.fn(),
+    createOption: vi.fn(),
+    updateOption: vi.fn(),
+    deleteOption: vi.fn(),
     upsertProfile: vi.fn(),
     copyFrom: vi.fn(),
   },
@@ -15,7 +19,24 @@ vi.mock('@/services/orientation-admin.service', () => ({
 
 vi.mock('@/lib/curriculum-data', () => ({
   fetchSubjects: vi.fn(),
+  fetchStreams: vi.fn(),
 }));
+
+vi.mock('@/services/specialties.service', () => ({
+  specialtiesService: { list: vi.fn() },
+}));
+
+const MOCK_STREAMS: StreamRow[] = [
+  { id: 1, code: 'ST', nameAr: 'جذع مشترك علوم وتكنولوجيا', levels: ['1AS'] },
+  { id: 2, code: 'L', nameAr: 'جذع مشترك آداب', levels: ['1AS'] },
+  { id: 5, code: 'TM', nameAr: 'الهندسة', levels: ['2AS', '3AS'] },
+  { id: 3, code: 'SE', nameAr: 'علوم تجريبية', levels: ['2AS', '3AS'] },
+];
+
+const MOCK_SPECIALTIES: SpecialtyView[] = [
+  { id: 2, code: 'ENG_ELEC', streamCode: 'TM', streamNameAr: 'الهندسة', nameAr: 'هندسة كهربائية', nameVariants: [], orderIndex: 2, retired: false },
+  { id: 9, code: 'ENG_OLD', streamCode: 'TM', streamNameAr: 'الهندسة', nameAr: 'تخصص مسحوب', nameVariants: [], orderIndex: 9, retired: true },
+];
 
 const MOCK_SUBJECTS: SubjectRow[] = [
   { code: 'MATH', nameAr: 'الرياضيات', schoolTypes: ['MIDDLE', 'SECONDARY'] },
@@ -99,6 +120,63 @@ describe('AdminOrientationProfilesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(fetchSubjects).mockResolvedValue(MOCK_SUBJECTS);
+    vi.mocked(fetchStreams).mockResolvedValue(MOCK_STREAMS);
+    vi.mocked(specialtiesService.list).mockResolvedValue(MOCK_SPECIALTIES);
+  });
+
+  it('adds a specialty option from an empty catalogue, naming it after the specialty', async () => {
+    vi.mocked(orientationAdminService.listOptions).mockResolvedValue([]);
+    vi.mocked(orientationAdminService.createOption).mockResolvedValue(MOCK_OPTIONS[2]!);
+    render(<AdminOrientationProfilesPage />);
+
+    expect(await screen.findByText('لا توجد خيارات توجيه بعد.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'إضافة خيار' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(fetchStreams).toHaveBeenCalled());
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'المستوى' }), { target: { value: '1AS' } });
+    fireEvent.change(await within(dialog).findByRole('combobox', { name: 'الشعبة المصدر' }), { target: { value: 'ST' } });
+    const target = within(dialog).getByRole('combobox', { name: 'الشعبة الهدف' });
+    expect(Array.from((target as HTMLSelectElement).options).map((o) => o.textContent)).toEqual([
+      'اختر الشعبة',
+      'الهندسة',
+      'علوم تجريبية',
+    ]);
+    fireEvent.change(target, { target: { value: '5' } });
+    const specialty = within(dialog).getByRole('combobox', { name: 'التخصص' });
+    expect(Array.from((specialty as HTMLSelectElement).options).map((o) => o.textContent)).toEqual([
+      'اختر التخصص',
+      'هندسة كهربائية',
+    ]);
+    fireEvent.change(specialty, { target: { value: '2' } });
+    expect(within(dialog).getByLabelText('الاسم المعروض')).toHaveValue('هندسة كهربائية — تابعة لشعبة الهندسة');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+    await waitFor(() =>
+      expect(orientationAdminService.createOption).toHaveBeenCalledWith({
+        levelCode: '1AS',
+        sourceStreamCode: 'ST',
+        type: 'STREAM',
+        targetStreamId: 5,
+        targetSpecialtyId: 2,
+        nameAr: 'هندسة كهربائية — تابعة لشعبة الهندسة',
+        orderIndex: 0,
+      }),
+    );
+    expect(await screen.findByRole('heading', { name: 'هندسة كهربائية — تابعة لشعبة الهندسة' })).toBeInTheDocument();
+  });
+
+  it('lists vocational options and deletes one after confirmation', async () => {
+    vi.mocked(orientationAdminService.listOptions).mockResolvedValue([MOCK_OPTIONS[0]!, MOCK_OPTIONS[3]!]);
+    vi.mocked(orientationAdminService.deleteOption).mockResolvedValue(undefined);
+    render(<AdminOrientationProfilesPage />);
+
+    const section = await screen.findByRole('region', { name: /الخيارات المهنية/ });
+    fireEvent.click(within(section).getByRole('button', { name: 'حذف' }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'حذف' }));
+    await waitFor(() => expect(orientationAdminService.deleteOption).toHaveBeenCalledWith(4));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /الخيارات المهنية/ })).not.toBeInTheDocument());
   });
 
   it('groups STREAM options by (levelCode, sourceStreamCode) and hides vocational editors', async () => {

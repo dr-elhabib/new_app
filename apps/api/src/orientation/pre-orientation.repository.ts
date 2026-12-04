@@ -1,12 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  OrientationDraftStatus,
-  OrientationOverridePhase,
-  OrientationStation,
-  PreOrientationInput,
-  PreOrientationResult,
-  SchoolType,
-  StoredTermAverageSource,
+import {
+  ORIENTATION_LEVELS,
+  type OrientationDraftStatus,
+  type OrientationOverridePhase,
+  type OrientationStation,
+  type PreOrientationInput,
+  type PreOrientationResult,
+  type SchoolType,
+  type StoredTermAverageSource,
 } from '@oriachad/shared';
 import { and, asc, desc, eq, inArray, max, notInArray } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
@@ -33,9 +34,6 @@ import {
   termAverages,
   users,
 } from '../db/schema/index';
-
-/** Levels whose students are oriented: 4AM → 1AS and 1AS → 2AS. */
-export const ORIENTATION_LEVEL_CODES = ['4AM', '1AS'] as const;
 
 export interface OrientationStudentRow {
   id: number;
@@ -187,7 +185,7 @@ export class PreOrientationRepository {
           eq(students.adviserId, scope.adviserId),
           eq(classes.adviserId, scope.adviserId),
           eq(students.status, 'ACTIVE'),
-          inArray(levels.code, [...ORIENTATION_LEVEL_CODES]),
+          inArray(levels.code, [...ORIENTATION_LEVELS]),
         ),
       )
       .orderBy(asc(students.id));
@@ -252,7 +250,7 @@ export class PreOrientationRepository {
       .from(curriculum)
       .innerJoin(levels, eq(levels.id, curriculum.levelId))
       .leftJoin(streams, eq(streams.id, curriculum.streamId))
-      .where(inArray(levels.code, [...ORIENTATION_LEVEL_CODES]));
+      .where(inArray(levels.code, [...ORIENTATION_LEVELS]));
     const out: PreOrientationInput['curriculum'] = {};
     for (const r of rows) {
       (out[`${r.levelCode}|${r.streamCode ?? ''}`] ??= []).push({ code: r.code, coefficient: Number(r.coefficient) });
@@ -273,7 +271,7 @@ export class PreOrientationRepository {
         orderIndex: orientationOptions.orderIndex,
       })
       .from(orientationOptions)
-      .where(inArray(orientationOptions.levelCode, [...ORIENTATION_LEVEL_CODES]))
+      .where(inArray(orientationOptions.levelCode, [...ORIENTATION_LEVELS]))
       .orderBy(asc(orientationOptions.orderIndex), asc(orientationOptions.id));
   }
 

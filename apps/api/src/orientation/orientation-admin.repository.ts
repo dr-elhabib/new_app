@@ -3,14 +3,17 @@ import {
   type AdminOrientationOptionView,
   AppError,
   ErrorCode,
+  type OrientationOptionUpsertInput,
   type StreamProfileSubjectInput,
   type StreamProfileView,
 } from '@oriachad/shared';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, type SQL } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import {
+  desires,
   orientationOptions,
+  orientationOverrides,
   type OrientationOptionRow,
   specialties,
   streamProfiles,
@@ -220,5 +223,121 @@ export class OrientationAdminRepository {
       throw new AppError(ErrorCode.UNKNOWN);
     }
     return view;
+  }
+
+  async streamIdByCode(executor: Executor, code: string): Promise<number | null> {
+    const [row] = await executor.select({ id: streams.id }).from(streams).where(eq(streams.code, code));
+    return row?.id ?? null;
+  }
+
+  async streamExists(executor: Executor, streamId: number): Promise<boolean> {
+    const [row] = await executor.select({ id: streams.id }).from(streams).where(eq(streams.id, streamId));
+    return Boolean(row);
+  }
+
+  async findSpecialty(executor: Executor, specialtyId: number): Promise<{ streamId: number; retired: boolean } | null> {
+    const [row] = await executor
+      .select({ streamId: specialties.streamId, retiredAt: specialties.retiredAt })
+      .from(specialties)
+      .where(eq(specialties.id, specialtyId));
+    return row ? { streamId: row.streamId, retired: row.retiredAt !== null } : null;
+  }
+
+  /** Whether the stream has specialties still in the catalogue: they then replace the bare stream. */
+  async streamHasActiveSpecialties(executor: Executor, streamId: number): Promise<boolean> {
+    const [row] = await executor
+      .select({ id: specialties.id })
+      .from(specialties)
+      .where(and(eq(specialties.streamId, streamId), isNull(specialties.retiredAt)))
+      .limit(1);
+    return Boolean(row);
+  }
+
+  /** Another option of the same level and source stream with the same target (or the same name). */
+  async findDuplicate(executor: Executor, input: OrientationOptionUpsertInput, excludeId: number | null): Promise<boolean> {
+    const scope: SQL[] = [eq(orientationOptions.levelCode, input.levelCode)];
+    scope.push(
+      input.sourceStreamCode === null
+        ? isNull(orientationOptions.sourceStreamCode)
+        : eq(orientationOptions.sourceStreamCode, input.sourceStreamCode),
+    );
+    if (excludeId !== null) scope.push(ne(orientationOptions.id, excludeId));
+    const rows = await executor
+      .select({
+        type: orientationOptions.type,
+        targetStreamId: orientationOptions.targetStreamId,
+        targetSpecialtyId: orientationOptions.targetSpecialtyId,
+        nameAr: orientationOptions.nameAr,
+      })
+      .from(orientationOptions)
+      .where(and(...scope));
+    return rows.some(
+      (r) =>
+        r.nameAr.trim() === input.nameAr ||
+        (input.type === 'STREAM' &&
+          r.type === 'STREAM' &&
+          r.targetStreamId === input.targetStreamId &&
+          r.targetSpecialtyId === input.targetSpecialtyId),
+    );
+  }
+
+  /** Whether any adviser's wishes or overrides point to the option. */
+  async isOptionInUse(executor: Executor, optionId: number): Promise<boolean> {
+    const [[wish], [override]] = await Promise.all([
+      executor.select({ id: desires.id }).from(desires).where(eq(desires.optionId, optionId)).limit(1),
+      executor
+        .select({ id: orientationOverrides.id })
+        .from(orientationOverrides)
+        .where(eq(orientationOverrides.optionId, optionId))
+        .limit(1),
+    ]);
+    return Boolean(wish ?? override);
+  }
+
+  async insertOption(executor: Executor, input: OrientationOptionUpsertInput): Promise<number> {
+    const [row] = await executor
+      .insert(orientationOptions)
+      .values({
+        levelCode: input.levelCode,
+        sourceStreamCode: input.sourceStreamCode,
+        type: input.type,
+        targetStreamId: input.targetStreamId,
+        targetSpecialtyId: input.targetSpecialtyId,
+        nameAr: input.nameAr,
+        orderIndex: input.orderIndex,
+      })
+      .returning();
+    if (!row) throw new AppError(ErrorCode.UNKNOWN);
+    return row.id;
+  }
+
+  async updateOption(executor: Executor, optionId: number, input: OrientationOptionUpsertInput): Promise<void> {
+    await executor
+      .update(orientationOptions)
+      .set({
+        levelCode: input.levelCode,
+        sourceStreamCode: input.sourceStreamCode,
+        type: input.type,
+        targetStreamId: input.targetStreamId,
+        targetSpecialtyId: input.targetSpecialtyId,
+        nameAr: input.nameAr,
+        orderIndex: input.orderIndex,
+      })
+      .where(eq(orientationOptions.id, optionId));
+  }
+
+  /** A vocational option has no profile: switching an option away from STREAM drops it (subjects cascade). */
+  async deleteProfile(executor: Executor, optionId: number): Promise<void> {
+    await executor.delete(streamProfiles).where(eq(streamProfiles.optionId, optionId));
+  }
+
+  /** Deletes the option; its profile and profile subjects cascade. */
+  async deleteOption(executor: Executor, optionId: number): Promise<void> {
+    await executor.delete(orientationOptions).where(eq(orientationOptions.id, optionId));
+  }
+
+  async findOptionView(executor: Executor, optionId: number): Promise<AdminOrientationOptionView | null> {
+    const all = await this.listOptionsWithProfiles(executor);
+    return all.find((o) => o.id === optionId) ?? null;
   }
 }

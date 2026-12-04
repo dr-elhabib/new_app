@@ -4,6 +4,7 @@ import {
   calculatePreOrientation,
   diffPreOrientationStations,
   ErrorCode,
+  ORIENTATION_LEVELS,
   type OrientationOverrideView,
   type OrientationStation,
   type PreOrientationGenerateInput,
@@ -24,7 +25,6 @@ import { UnitOfWork } from '../db/unit-of-work';
 import { type LiveStationInputs, PreOrientationInputsService } from './pre-orientation-inputs.service';
 import {
   type DraftRow,
-  ORIENTATION_LEVEL_CODES,
   type OverrideRow,
   PreOrientationRepository,
   type SettingsRow,
@@ -124,7 +124,7 @@ export class PreOrientationService {
     if (Object.keys(input.body.targetStreams).some((id) => !streamIds.has(id))) {
       throw new AppError(ErrorCode.VALIDATION, { field: 'body.targetStreams' });
     }
-    const levels = new Set<string>(ORIENTATION_LEVEL_CODES);
+    const levels = new Set<string>(ORIENTATION_LEVELS);
     if (Object.keys(input.body.levelStreamRules).some((k) => !levels.has(k.split('|')[0] ?? ''))) {
       throw new AppError(ErrorCode.VALIDATION, { field: 'body.levelStreamRules' });
     }

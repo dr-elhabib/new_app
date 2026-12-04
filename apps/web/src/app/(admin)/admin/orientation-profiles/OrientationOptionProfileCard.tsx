@@ -7,7 +7,7 @@ import {
   type SubjectRow,
   streamProfileUpsertSchema,
 } from '@oriachad/shared';
-import { Copy, Plus, Save, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { orientationAdminService } from '@/services/orientation-admin.service';
 
@@ -22,6 +22,8 @@ interface OrientationOptionProfileCardProps {
   subjects: SubjectRow[];
   siblingOptions: AdminOrientationOptionView[];
   onProfileSaved: (optionId: number, profile: StreamProfileView) => void;
+  onEdit: (option: AdminOrientationOptionView) => void;
+  onDelete: (option: AdminOrientationOptionView) => void;
 }
 
 function toDraftRows(
@@ -48,6 +50,8 @@ export function OrientationOptionProfileCard({
   subjects,
   siblingOptions,
   onProfileSaved,
+  onEdit,
+  onDelete,
 }: OrientationOptionProfileCardProps) {
   const keySeq = useRef(0);
   const nextRowKey = () => {
@@ -174,6 +178,16 @@ export function OrientationOptionProfileCard({
                 دون ملمح
               </span>
             )}
+          </div>
+          <div className="flex gap-1">
+            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => onEdit(option)}>
+              <Pencil className="size-3.5" aria-hidden="true" />
+              <span>تعديل الخيار</span>
+            </Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-destructive" onClick={() => onDelete(option)}>
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              <span>حذف الخيار</span>
+            </Button>
           </div>
           <p className="text-xs text-muted-foreground">
             {option.targetStreamNameAr ?? option.targetStreamCode ?? 'شعبة توجيه'}

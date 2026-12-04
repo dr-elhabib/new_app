@@ -3,9 +3,11 @@ import {
   type AdminOrientationOptionView,
   AppError,
   ErrorCode,
+  type OrientationOptionUpsertInput,
   type StreamProfileUpsertInput,
   type StreamProfileView,
 } from '@oriachad/shared';
+import type { Executor } from '../db/client';
 import { UnitOfWork } from '../db/unit-of-work';
 import { OrientationAdminRepository } from './orientation-admin.repository';
 
@@ -18,6 +20,78 @@ export class OrientationAdminService {
 
   listOptions(): Promise<AdminOrientationOptionView[]> {
     return this.repo.listOptionsWithProfiles(this.uow.db);
+  }
+
+  /** Adds an option to the national catalogue (spec §6); 409 when it repeats another one. */
+  createOption(input: OrientationOptionUpsertInput): Promise<AdminOrientationOptionView> {
+    return this.uow.execute(async (tx) => {
+      await this.assertValidOption(tx, input, null);
+      const id = await this.repo.insertOption(tx, input);
+      return this.optionView(tx, id);
+    });
+  }
+
+  /**
+   * Edits an option. While wishes or overrides point to it, only its name and order may change:
+   * moving it to another level, stream or type would silently change what students wished for.
+   */
+  updateOption(optionId: number, input: OrientationOptionUpsertInput): Promise<AdminOrientationOptionView> {
+    return this.uow.execute(async (tx) => {
+      const current = await this.repo.findOptionById(tx, optionId);
+      if (!current) throw new AppError(ErrorCode.NOT_FOUND, { field: 'optionId' });
+      const meaningChanged =
+        current.levelCode !== input.levelCode ||
+        current.sourceStreamCode !== input.sourceStreamCode ||
+        current.type !== input.type ||
+        current.targetStreamId !== input.targetStreamId ||
+        current.targetSpecialtyId !== input.targetSpecialtyId;
+      if (meaningChanged && (await this.repo.isOptionInUse(tx, optionId))) {
+        throw new AppError(ErrorCode.CONFLICT, { field: 'optionId' });
+      }
+      await this.assertValidOption(tx, input, optionId);
+      await this.repo.updateOption(tx, optionId, input);
+      if (current.type === 'STREAM' && input.type !== 'STREAM') await this.repo.deleteProfile(tx, optionId);
+      return this.optionView(tx, optionId);
+    });
+  }
+
+  /** Removes an option nobody wished for or overrode to (409 otherwise); its profile goes with it. */
+  deleteOption(optionId: number): Promise<void> {
+    return this.uow.execute(async (tx) => {
+      const current = await this.repo.findOptionById(tx, optionId);
+      if (!current) throw new AppError(ErrorCode.NOT_FOUND, { field: 'optionId' });
+      if (await this.repo.isOptionInUse(tx, optionId)) throw new AppError(ErrorCode.CONFLICT, { field: 'optionId' });
+      await this.repo.deleteOption(tx, optionId);
+    });
+  }
+
+  /** Source stream and targets must exist; a stream with specialties is wished for through one of them. */
+  private async assertValidOption(tx: Executor, input: OrientationOptionUpsertInput, excludeId: number | null): Promise<void> {
+    if (input.sourceStreamCode !== null && (await this.repo.streamIdByCode(tx, input.sourceStreamCode)) === null) {
+      throw new AppError(ErrorCode.VALIDATION, { field: 'sourceStreamCode' });
+    }
+    if (input.type === 'STREAM' && input.targetStreamId !== null) {
+      if (!(await this.repo.streamExists(tx, input.targetStreamId))) {
+        throw new AppError(ErrorCode.VALIDATION, { field: 'targetStreamId' });
+      }
+      if (input.targetSpecialtyId !== null) {
+        const specialty = await this.repo.findSpecialty(tx, input.targetSpecialtyId);
+        if (!specialty || specialty.retired || specialty.streamId !== input.targetStreamId) {
+          throw new AppError(ErrorCode.VALIDATION, { field: 'targetSpecialtyId' });
+        }
+      } else if (await this.repo.streamHasActiveSpecialties(tx, input.targetStreamId)) {
+        throw new AppError(ErrorCode.VALIDATION, { field: 'targetSpecialtyId' });
+      }
+    }
+    if (await this.repo.findDuplicate(tx, input, excludeId)) {
+      throw new AppError(ErrorCode.CONFLICT, { field: 'nameAr' });
+    }
+  }
+
+  private async optionView(tx: Executor, optionId: number): Promise<AdminOrientationOptionView> {
+    const view = await this.repo.findOptionView(tx, optionId);
+    if (!view) throw new AppError(ErrorCode.NOT_FOUND, { field: 'optionId' });
+    return view;
   }
 
   async upsertProfile(optionId: number, input: StreamProfileUpsertInput): Promise<StreamProfileView> {

@@ -4,6 +4,7 @@ import {
   type ClassDesiresResponse,
   type ClassDesiresUpsertInput,
   ErrorCode,
+  ORIENTATION_LEVELS,
   type OrientationOptionView,
   preOrientationSettingsBodySchema,
   type StudentDesireView,
@@ -21,7 +22,7 @@ import {
   type OwnedOrientationClassRow,
 } from './desires.repository';
 
-const ORIENTATION_LEVELS = new Set(['4AM', '1AS']);
+const ORIENTATION_LEVEL_SET: ReadonlySet<string> = new Set(ORIENTATION_LEVELS);
 
 export interface ClassDesiresContext {
   cls: OwnedOrientationClassRow;
@@ -46,7 +47,7 @@ export class DesiresService {
     if (!cls) {
       throw new AppError(ErrorCode.NOT_FOUND, { field: 'classId' });
     }
-    if (!ORIENTATION_LEVELS.has(cls.levelCode)) {
+    if (!ORIENTATION_LEVEL_SET.has(cls.levelCode)) {
       throw new AppError(ErrorCode.VALIDATION, { field: 'classId' });
     }
 
@@ -174,7 +175,9 @@ export class DesiresService {
   }
 
   async buildTemplateXlsx(scope: OwnerScope, classId: number): Promise<Buffer> {
-    const response = await this.buildClassDesiresResponse(this.uow.db, scope, classId);
+    const { ctx, response } = await this.loadClassDesires(this.uow.db, scope, classId);
+    // The birth date tells apart two students with the same name when the file is imported back.
+    const birthDateOf = new Map(ctx.students.map((s) => [s.studentId, s.birthDate]));
     const wishCount = Math.max(1, Math.min(6, response.allowedOptions.length));
 
     const wb = new ExcelJS.Workbook();
@@ -195,7 +198,7 @@ export class DesiresService {
       const wishMap = new Map(st.wishes.map((w) => [w.rank, w.optionNameAr]));
       const rowValues = [
         st.studentNameAr,
-        '',
+        birthDateOf.get(st.studentId) ?? '',
         ...Array.from({ length: wishCount }, (_, i) => wishMap.get(i + 1) ?? ''),
       ];
       sheet.addRow(rowValues);
@@ -234,6 +237,14 @@ export class DesiresService {
     scope: OwnerScope,
     classId: number,
   ): Promise<ClassDesiresResponse> {
+    return (await this.loadClassDesires(executor, scope, classId)).response;
+  }
+
+  private async loadClassDesires(
+    executor: Database,
+    scope: OwnerScope,
+    classId: number,
+  ): Promise<{ ctx: ClassDesiresContext; response: ClassDesiresResponse }> {
     const ctx = await this.getClassContext(executor, scope, classId);
     const studentIds = ctx.students.map((s) => s.studentId);
     const desireRows = await this.repo.listDesiresForStudents(executor, scope, studentIds);
@@ -264,7 +275,7 @@ export class DesiresService {
       .filter((s) => s.wishes.length === 0)
       .map((s) => ({ studentId: s.studentId, studentNameAr: s.studentNameAr }));
 
-    return {
+    const response: ClassDesiresResponse = {
       classId: ctx.cls.id,
       classCode: ctx.cls.code,
       levelCode: ctx.cls.levelCode,
@@ -278,5 +289,6 @@ export class DesiresService {
         missingStudents,
       },
     };
+    return { ctx, response };
   }
 }

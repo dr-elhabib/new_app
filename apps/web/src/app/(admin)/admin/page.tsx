@@ -11,6 +11,7 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardList,
+  Compass,
   FolderCog,
   Layers,
   ShieldCheck,
@@ -43,6 +44,7 @@ const QUICK_LINKS = [
   { href: '/admin/diagnoses', label: 'دليل التشخيص', icon: Stethoscope },
   { href: '/admin/diagnosis-resources', label: 'موارد التشخيص', icon: FolderCog },
   { href: '/admin/school-years', label: 'السنوات الدراسية', icon: Calendar },
+  { href: '/admin/orientation-profiles', label: 'ملمح شعب التوجيه', icon: Compass },
 ] as const;
 
 function AdminDashboardSkeleton() {

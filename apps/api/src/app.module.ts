@@ -18,6 +18,7 @@ import { ImportsModule } from './imports/imports.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { OrientationModule } from './orientation/orientation.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { ProfileModule } from './profile/profile.module';
 import { ProfessorsModule } from './professors/professors.module';
@@ -70,6 +71,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     FilesModule,
     JobsModule,
     NotificationsModule,
+    OrientationModule,
     AnnouncementsModule,
     SchoolYearsModule,
     StatisticsModule,

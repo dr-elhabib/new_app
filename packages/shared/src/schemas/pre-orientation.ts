@@ -68,6 +68,14 @@ export interface StreamProfileView {
   updatedAt: string;
 }
 
+export interface AdminOrientationOptionView extends OrientationOptionView {
+  targetStreamCode: string | null;
+  targetStreamNameAr: string | null;
+  targetSpecialtyCode: string | null;
+  targetSpecialtyNameAr: string | null;
+  profile: StreamProfileView | null;
+}
+
 export const desireItemInputSchema = z.object({
   rank: z.number().int().min(1).max(10),
   optionId: z.number().int().positive(),

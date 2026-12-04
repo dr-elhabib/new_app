@@ -38,6 +38,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/admin/members': 'admin.members',
   '/admin/school-years': 'admin.school-years',
   '/admin/specialties': 'admin.specialties',
+  '/admin/orientation-profiles': 'admin.orientation-profiles',
   '/admin/cards': 'admin.cards.list',
   '/admin/cards/[id]': 'admin.cards.edit',
   '/admin/card-lookups': 'admin.card-lookups',

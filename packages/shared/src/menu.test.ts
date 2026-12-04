@@ -66,6 +66,7 @@ describe('menuFor', () => {
       'diagnosis-resources',
       'school-years',
       'specialties',
+      'orientation-profiles',
       'announcements',
       'dev-todos',
       'audit-log',

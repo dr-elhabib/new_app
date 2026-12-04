@@ -52,6 +52,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   diagnoses: Stethoscope,
   'diagnosis-resources': BookOpen,
   'school-years': CalendarClock,
+  'orientation-profiles': Compass,
   'audit-log': ShieldCheck,
   announcements: Megaphone,
   'dev-todos': ListTodo,

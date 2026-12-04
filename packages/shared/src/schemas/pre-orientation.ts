@@ -198,6 +198,7 @@ export const preOrientationSettingsUpsertSchema = z.object({
   version: z.number().int().positive().optional(),
 });
 export type PreOrientationSettingsUpsertInput = z.infer<typeof preOrientationSettingsUpsertSchema>;
+export type PreOrientationSettingsUpsertRequest = z.input<typeof preOrientationSettingsUpsertSchema>;
 
 export interface PreOrientationSettingsView {
   body: PreOrientationSettingsBody;
@@ -205,21 +206,29 @@ export interface PreOrientationSettingsView {
   updatedAt: string | null;
 }
 
+const orientationOverrideFields = {
+  studentId: z.number().int().positive(),
+  phase: orientationOverridePhaseSchema,
+  optionId: z.number().int().positive().nullable(),
+  reasonAr: z.string().trim().min(1).max(500),
+};
+
+/** A STATUS override carries no option; PROPOSAL and PLACEMENT overrides need one. */
+function refineOverrideOption(
+  v: { phase: OrientationOverridePhase; optionId: number | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (v.phase === 'STATUS' && v.optionId !== null) {
+    ctx.addIssue({ code: 'custom', path: ['optionId'], message: 'OPTION_NOT_ALLOWED_FOR_STATUS' });
+  }
+  if (v.phase !== 'STATUS' && v.optionId === null) {
+    ctx.addIssue({ code: 'custom', path: ['optionId'], message: 'OPTION_REQUIRED' });
+  }
+}
+
 export const orientationOverrideInputSchema = z
-  .object({
-    studentId: z.number().int().positive(),
-    phase: orientationOverridePhaseSchema,
-    optionId: z.number().int().positive().nullable(),
-    reasonAr: z.string().trim().min(1).max(500),
-  })
-  .superRefine((v, ctx) => {
-    if (v.phase === 'STATUS' && v.optionId !== null) {
-      ctx.addIssue({ code: 'custom', path: ['optionId'], message: 'OPTION_NOT_ALLOWED_FOR_STATUS' });
-    }
-    if (v.phase !== 'STATUS' && v.optionId === null) {
-      ctx.addIssue({ code: 'custom', path: ['optionId'], message: 'OPTION_REQUIRED' });
-    }
-  });
+  .object(orientationOverrideFields)
+  .superRefine(refineOverrideOption);
 export type OrientationOverrideInput = z.infer<typeof orientationOverrideInputSchema>;
 
 export const orientationOverrideDeleteSchema = z.object({
@@ -227,6 +236,28 @@ export const orientationOverrideDeleteSchema = z.object({
   phase: orientationOverridePhaseSchema,
 });
 export type OrientationOverrideDeleteInput = z.infer<typeof orientationOverrideDeleteSchema>;
+
+/** `PUT /orientation/pre/overrides`: one override on the station's draft, guarded by the draft `version`. */
+export const preOrientationOverrideUpsertSchema = z
+  .object({
+    ...orientationOverrideFields,
+    station: orientationStationSchema,
+    version: z.number().int().positive(),
+  })
+  .superRefine(refineOverrideOption);
+export type PreOrientationOverrideUpsertInput = z.infer<typeof preOrientationOverrideUpsertSchema>;
+
+/** `DELETE /orientation/pre/overrides/:overrideId?version=…`. */
+export const preOrientationOverrideDeleteQuerySchema = z.object({
+  version: z.coerce.number().int().positive(),
+});
+export type PreOrientationOverrideDeleteQuery = z.infer<typeof preOrientationOverrideDeleteQuerySchema>;
+
+/** Answer to an override change: the draft's new version and every override it now carries. */
+export interface PreOrientationOverridesResponse {
+  draftVersion: number;
+  overrides: OrientationOverrideView[];
+}
 
 export interface OrientationOverrideView {
   id?: number;
@@ -248,6 +279,7 @@ export const preOrientationGenerateSchema = z.object({
   version: z.number().int().positive().optional(),
 });
 export type PreOrientationGenerateInput = z.infer<typeof preOrientationGenerateSchema>;
+export type PreOrientationGenerateRequest = z.input<typeof preOrientationGenerateSchema>;
 
 export const preOrientationFinalizeSchema = z.object({
   station: orientationStationSchema,

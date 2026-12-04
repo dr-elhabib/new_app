@@ -37,7 +37,7 @@ import { TermAnalysisService } from './term-analysis/term-analysis.service';
     TermAnalysisActionsService,
     TermAnalysisExportService,
   ],
-  exports: [RulesService, AnalysisCompletionsRepository],
+  exports: [RulesService, AnalysisCompletionsRepository, AnalysisCardsService],
 })
 export class AnalysesModule implements OnModuleInit {
   constructor(

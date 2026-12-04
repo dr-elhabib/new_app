@@ -1,4 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import { AnalysesModule } from '../analyses/analyses.module';
+import { CaseworkModule } from '../casework/casework.module';
 import { ImportsModule } from '../imports/imports.module';
 import { ImportRegistry } from '../imports/registry';
 import { DesiresImportDef } from './desires-import.def';
@@ -8,16 +10,25 @@ import { DesiresService } from './desires.service';
 import { OrientationAdminController } from './orientation-admin.controller';
 import { OrientationAdminRepository } from './orientation-admin.repository';
 import { OrientationAdminService } from './orientation-admin.service';
+import { PreOrientationDraftService } from './pre-orientation-draft.service';
+import { PreOrientationInputsService } from './pre-orientation-inputs.service';
+import { PreOrientationController } from './pre-orientation.controller';
+import { PreOrientationRepository } from './pre-orientation.repository';
+import { PreOrientationService } from './pre-orientation.service';
 
 @Module({
-  imports: [ImportsModule],
-  controllers: [OrientationAdminController, DesiresController],
+  imports: [ImportsModule, AnalysesModule, CaseworkModule],
+  controllers: [OrientationAdminController, DesiresController, PreOrientationController],
   providers: [
     OrientationAdminRepository,
     OrientationAdminService,
     DesiresRepository,
     DesiresService,
     DesiresImportDef,
+    PreOrientationRepository,
+    PreOrientationInputsService,
+    PreOrientationService,
+    PreOrientationDraftService,
   ],
   exports: [
     OrientationAdminRepository,

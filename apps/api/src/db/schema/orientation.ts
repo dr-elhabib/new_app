@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
+import type { PreOrientationInput, PreOrientationResult } from '@oriachad/shared';
 import { schoolYears, users } from './core';
 import { specialties, streams } from './curriculum';
 import { students } from './students';
@@ -156,8 +157,8 @@ export const orientationDrafts = pgTable(
     inputsVersion: timestamp('inputs_version', { withTimezone: true }).notNull(),
     generatedAt: timestamp('generated_at', { withTimezone: true }).notNull(),
     finalizedAt: timestamp('finalized_at', { withTimezone: true }),
-    inputs: jsonb('inputs').$type<Record<string, unknown>>().notNull(),
-    result: jsonb('result').$type<Record<string, unknown>>().notNull(),
+    inputs: jsonb('inputs').$type<PreOrientationInput>().notNull(),
+    result: jsonb('result').$type<PreOrientationResult>().notNull(),
   },
   (t) => [
     uniqueIndex('orientation_drafts_adviser_year_station_uq').on(
@@ -216,8 +217,8 @@ export const orientationDraftHistory = pgTable(
       .references(() => orientationDrafts.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
     finalizedAt: timestamp('finalized_at', { withTimezone: true }).notNull(),
-    inputs: jsonb('inputs').$type<Record<string, unknown>>().notNull(),
-    result: jsonb('result').$type<Record<string, unknown>>().notNull(),
+    inputs: jsonb('inputs').$type<PreOrientationInput>().notNull(),
+    result: jsonb('result').$type<PreOrientationResult>().notNull(),
   },
   (t) => [
     index('orientation_draft_history_lookup_idx').on(

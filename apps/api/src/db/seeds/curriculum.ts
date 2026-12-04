@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { Database } from '../client';
 import { levels, streams, curriculum } from '../schema/index';
 
@@ -21,7 +22,7 @@ export const STREAMS_SEED = [
   { code: 'L', nameAr: 'جذع مشترك آداب' },
   { code: 'SE', nameAr: 'علوم تجريبية' },
   { code: 'M', nameAr: 'رياضيات' },
-  { code: 'TM', nameAr: 'تقني رياضي' },
+  { code: 'TM', nameAr: 'الهندسة' },
   { code: 'GE', nameAr: 'تسيير واقتصاد' },
   { code: 'LP', nameAr: 'آداب وفلسفة' },
   { code: 'LE', nameAr: 'لغات أجنبية' },
@@ -140,7 +141,10 @@ const ALL_CURRICULUM: CurrRow[] = [
 
 export async function seedCurriculum(db: Database): Promise<void> {
   await db.insert(levels).values(LEVELS_SEED).onConflictDoNothing();
-  await db.insert(streams).values(STREAMS_SEED).onConflictDoNothing();
+  await db
+    .insert(streams)
+    .values(STREAMS_SEED)
+    .onConflictDoUpdate({ target: streams.code, set: { nameAr: sql`excluded.name_ar` } });
 
   const levelRows = await db.select({ id: levels.id, code: levels.code }).from(levels);
   const levelMap = new Map(levelRows.map((r) => [r.code, r.id]));

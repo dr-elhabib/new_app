@@ -267,4 +267,34 @@ describe('imports pipeline (check-all report and all-or-nothing commit)', () => 
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('FILE_SCHOOL_TYPE_MISMATCH');
   });
+
+  it('imports Ministry sheet with «تقني رياضي» as class 2AS-TM1 with streamNameAr «الهندسة»', async () => {
+    await createCurrentYear(t);
+    const secondaryEstId = await createEstablishment(t.db, 'ثانوية الاختبار', 'SECONDARY');
+    const { user, password } = await createUser(t.db, {
+      role: 'ADVISER',
+      status: 'ACTIVE',
+      establishmentId: secondaryEstId,
+      schoolType: 'SECONDARY',
+    });
+    const agent = await loginAgent(t, user.email, password);
+
+    const buffer = await makeXlsx([
+      ['رقم التعريف', 'اللقب', 'الاسم', 'الجنس', 'تاريخ الازدياد', 'السنة', 'الشعبة', 'القسم'],
+      ['1000839280164199', 'بن علي', 'أحمد', 'ذكر', '2007-04-12', 'ثانية', 'تقني رياضي', '1'],
+    ]);
+    const fileId = await uploadSpreadsheet(agent, buffer);
+
+    const commitRes = await agent
+      .post('/api/imports/STUDENTS/commit')
+      .set('x-oriachad', '1')
+      .send({ fileId });
+    expect(commitRes.status).toBe(200);
+
+    const classesRes = await agent.get('/api/classes').set('x-oriachad', '1');
+    expect(classesRes.status).toBe(200);
+    const tmClass = classesRes.body.find((c: { code: string }) => c.code === '2AS-TM1');
+    expect(tmClass).toBeDefined();
+    expect(tmClass.streamNameAr).toBe('الهندسة');
+  });
 });

@@ -91,7 +91,7 @@ const OUTPUT_CARD_ITEMS = [
   {
     href: '/analyses/cards/stream',
     title: 'بطاقة الشعبة',
-    subtitle: 'توزيع الشعب والتخصصات',
+    subtitle: 'نتائج ومتابعة الشعب',
     icon: GitBranch,
     iconBoxClass: 'bg-violet-50 text-violet-600',
   },

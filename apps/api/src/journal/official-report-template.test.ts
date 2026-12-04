@@ -112,7 +112,7 @@ describe('official-report.typ prints the official report', () => {
     const text = await print(input);
 
     expectPrinted(text, 'الشعبة');
-    for (const stream of ['ج م ع وتك', 'ج م آداب', 'علوم تجريبية', 'تقني رياضي']) {
+    for (const stream of ['ج م ع وتك', 'ج م آداب', 'علوم تجريبية', 'الهندسة']) {
       expectPrinted(text, stream);
     }
     expectPrinted(text, 'غير محدد');

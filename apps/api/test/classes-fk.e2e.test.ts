@@ -32,9 +32,9 @@ describe('classes level/stream foreign keys', () => {
     const map = await ensure(user.id, ['2AS-SE1']);
     const [row] = await t.db.select().from(classes).where(eq(classes.id, map.get('2AS-SE1')!));
     const [lvl] = await t.db.select().from(levels).where(eq(levels.id, row!.levelId));
-    const [spec] = await t.db.select().from(streams).where(eq(streams.id, row!.streamId!));
+    const [streamRow] = await t.db.select().from(streams).where(eq(streams.id, row!.streamId!));
     expect(lvl?.code).toBe('2AS');
-    expect(spec?.code).toBe('SE');
+    expect(streamRow?.code).toBe('SE');
   });
 
   it('leaves streamId null for a middle-school class', async () => {

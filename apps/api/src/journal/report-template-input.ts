@@ -128,7 +128,7 @@ const UPPER_STREAMS = [
   { code: 'LP', label: 'آداب وفلسفة' },
   { code: 'GE', label: 'تسيير واقتصاد' },
   { code: 'M', label: 'رياضيات' },
-  { code: 'TM', label: 'تقني رياضي' },
+  { code: 'TM', label: 'الهندسة' },
 ] as const;
 
 const SECTOR_STREAMS_BY_LEVEL: Partial<Record<Level, ReadonlyArray<{ code: string; label: string }>>> = {

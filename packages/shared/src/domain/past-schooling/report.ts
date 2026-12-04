@@ -393,8 +393,8 @@ function buildRecommendations(
     if (weakStreams.length > 0) {
       items.push({
         priority: 'HIGH',
-        categoryAr: 'توجيه الشعب والتخصصات (ثانوي)',
-        titleAr: `تخصصات تحتاج مرافقة توجيهية: ${weakStreams.map((s) => s.labelAr).join('، ')}`,
+        categoryAr: 'توجيه الشعب (ثانوي)',
+        titleAr: `شعب تحتاج مرافقة توجيهية: ${weakStreams.map((s) => s.labelAr).join('، ')}`,
         detailAr: weakStreams
           .map((s) => `${s.labelAr} (معدل ${s.mean?.toFixed(2)}، نجاح ${s.above10Pct}%)`)
           .join(' | '),
@@ -538,7 +538,7 @@ export function buildPastSchoolingReport(input: PastSchoolingReportInput): PastS
         streamTables.push({
           streamCode,
           streamNameAr: group.streamNameAr,
-          titleAr: `النتائج العامة في الماضي الدراسي (ثانوي) — التخصص: ${group.streamNameAr}`,
+          titleAr: `النتائج العامة في الماضي الدراسي (ثانوي) — الشعبة: ${group.streamNameAr}`,
           subtitleAr: `${group.students.length} تلميذ`,
           studentCount: group.students.length,
           columns: buildColumnsForGroup(group.students, subjects),
@@ -548,8 +548,8 @@ export function buildPastSchoolingReport(input: PastSchoolingReportInput): PastS
 
       const allStreamFindings = findings.filter((f) => f.target.kind === 'STREAM');
       streamSummaryTable = {
-        titleAr: 'جدول إجمالي التخصصات في المؤسسة / حسب المعدل السنوي',
-        subtitleAr: 'مقارنة الشعب والتخصصات في التعليم الثانوي',
+        titleAr: 'جدول إجمالي الشعب في المؤسسة / حسب المعدل السنوي',
+        subtitleAr: 'مقارنة الشعب في التعليم الثانوي',
         studentCount: withDataStudents.length,
         columns: streamAnnualCols,
         diagnostic: buildDiagnosticFromFindings(allStreamFindings),

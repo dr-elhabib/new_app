@@ -109,10 +109,15 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
       normMiddle.includes('علوم تجريبيه')
     ) {
       stream = 'SE';
+    } else if (
+      normMiddle === 'ت ر' ||
+      normMiddle.startsWith('ت ر ') ||
+      normMiddle.includes('تقني رياضي') ||
+      normMiddle.includes('هندسه')
+    ) {
+      stream = 'TM';
     } else if (normMiddle === 'ر' || normMiddle.includes('رياضيات')) {
       stream = 'M';
-    } else if (normMiddle === 'ت ر' || normMiddle.includes('تقني رياضي')) {
-      stream = 'TM';
     } else if (normMiddle === 'ت ا' || normMiddle.includes('تسيير واقتصاد')) {
       stream = 'GE';
     } else if (
@@ -123,8 +128,12 @@ export function parseClassCode(raw: string): ParsedClassCode | null {
       stream = 'LP';
     } else if (
       normMiddle === 'ل ا' ||
+      normMiddle.startsWith('ل ا ') ||
       normMiddle.includes('لغات اجنبية') ||
-      normMiddle.includes('لغات اجنبيه')
+      normMiddle.includes('لغات اجنبيه') ||
+      normMiddle.includes('المانيه') ||
+      normMiddle.includes('اسبانيه') ||
+      normMiddle.includes('ايطاليه')
     ) {
       stream = 'LE';
     }
@@ -179,7 +188,7 @@ const STREAM_ARABIC: Record<string, string> = {
   L: 'جذع مشترك آداب',
   SE: 'علوم تجريبية',
   M: 'رياضيات',
-  TM: 'تقني رياضي',
+  TM: 'الهندسة',
   GE: 'تسيير واقتصاد',
   LP: 'آداب وفلسفة',
   LE: 'لغات أجنبية',

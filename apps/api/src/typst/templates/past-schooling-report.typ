@@ -512,7 +512,7 @@
     let comp-items = ()
     if is-secondary and stream-summary != none {
       for c in stream-summary.at("columns", default: ()) {
-        comp-items.push((..c, labelAr: "تخصص: " + c.at("labelAr", default: "")))
+        comp-items.push((..c, labelAr: "شعبة: " + c.at("labelAr", default: "")))
       }
     }
     for lt in level-tables {
@@ -522,7 +522,7 @@
       }
     }
     if comp-items.len() > 0 {
-      chart-grade-distribution("د- مقارنة توزيع المعدلات حسب التخصصات والمستويات الدراسية", comp-items)
+      chart-grade-distribution("د- مقارنة توزيع المعدلات حسب الشعب والمستويات الدراسية", comp-items)
     }
     doc-custom-blocks("advanced-charts", edits)
   })
@@ -537,14 +537,14 @@
   })
 
   // 5. Streams (SECONDARY ONLY), Levels & Classes
-  doc-section("scopes-section", "النتائج العامة حسب التخصصات، المستويات والأقسام", edits, {
-    black-section-heading(5, "sec.scopes", if is-secondary { "النتائج العامة حسب التخصصات، المستويات والأقسام" } else { "النتائج العامة حسب المستويات والأقسام" }, edits)
+  doc-section("scopes-section", "النتائج العامة حسب الشعب، المستويات والأقسام", edits, {
+    black-section-heading(5, "sec.scopes", if is-secondary { "النتائج العامة حسب الشعب، المستويات والأقسام" } else { "النتائج العامة حسب المستويات والأقسام" }, edits)
     if is-secondary and stream-summary != none {
-      render-matrix-table(stream-summary, "stream-summary-matrix", "جدول إجمالي التخصصات حسب المعدل السنوي")
+      render-matrix-table(stream-summary, "stream-summary-matrix", "جدول إجمالي الشعب حسب المعدل السنوي")
     }
     if is-secondary {
       for (idx, st) in stream-tables.enumerate() {
-        render-matrix-table(st, "stream-matrix-" + str(idx), st.at("titleAr", default: "جدول التخصص"))
+        render-matrix-table(st, "stream-matrix-" + str(idx), st.at("titleAr", default: "جدول الشعبة"))
       }
     }
     for (idx, lt) in level-tables.enumerate() {
@@ -612,7 +612,7 @@
           ..non-student-findings.map(f => {
             let tgt = f.at("target", default: (:))
             let kind = tgt.at("kind", default: "")
-            let kind-ar = if kind == "CLASS" { "قسم" } else if kind == "LEVEL" { "مستوى" } else if kind == "STREAM" { "تخصص" } else if kind == "SUBJECT" { "مادة" } else if kind == "PROFESSOR" { "أستاذ" } else { kind }
+            let kind-ar = if kind == "CLASS" { "قسم" } else if kind == "LEVEL" { "مستوى" } else if kind == "STREAM" { "شعبة" } else if kind == "SUBJECT" { "مادة" } else if kind == "PROFESSOR" { "أستاذ" } else { kind }
             (
               kind-ar,
               align(right, tgt.at("labelAr", default: "")),

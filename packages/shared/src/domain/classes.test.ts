@@ -62,6 +62,17 @@ describe('parseClassCode', () => {
     const res = parseClassCode('قسم مجهول');
     expect(res).toBeNull();
   });
+
+  it.each([
+    ['ثانية ثانوي تقني رياضي 1', '2AS-TM1'],
+    ['ثانية ثانوي تقني رياضي هندسة كهربائية 1', '2AS-TM1'],
+    ['2 ث ت ر ه ك 1', '2AS-TM1'],
+    ['3 ث الهندسة هندسة مدنية 2', '3AS-TM2'],
+    ['2 ث لغات أجنبية ألمانية 1', '2AS-LE1'],
+    ['2 ث ل ا اسبانية 3', '2AS-LE3'],
+  ])('parses %s with specialty words to %s', (raw, code) => {
+    expect(parseClassCode(raw)?.code).toBe(code);
+  });
 });
 
 describe('formatClassCodeAr', () => {
@@ -105,5 +116,10 @@ describe('formatStreamAr', () => {
     expect(formatStreamAr('SE')).toBe('علوم تجريبية');
     expect(formatStreamAr('LP')).toBe('آداب وفلسفة');
     expect(formatStreamAr('UNKNOWN')).toBe('UNKNOWN');
+  });
+
+  it('labels TM as الهندسة', () => {
+    expect(formatStreamAr('TM')).toBe('الهندسة');
+    expect(formatClassCodeAr('2AS-TM1')).toBe('ثانية ثانوي الهندسة 1');
   });
 });

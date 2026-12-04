@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Query, Res } from '@nestjs/common';
 import {
   type PreOrientationFinalizeInput,
   preOrientationFinalizeSchema,
@@ -18,10 +18,12 @@ import {
   preOrientationStationQuerySchema,
   type PreOrientationWorkspaceResponse,
 } from '@oriachad/shared';
+import type { Response } from 'express';
 import { AdviserScoped, AllowPreviousYear, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { PreOrientationDraftService } from './pre-orientation-draft.service';
+import { PreOrientationMinutesService } from './pre-orientation-minutes.service';
 import { PreOrientationService } from './pre-orientation.service';
 
 @AdviserScoped()
@@ -30,6 +32,7 @@ export class PreOrientationController {
   constructor(
     private readonly workspace: PreOrientationService,
     private readonly drafts: PreOrientationDraftService,
+    private readonly minutes: PreOrientationMinutesService,
   ) {}
 
   @Get()
@@ -39,6 +42,20 @@ export class PreOrientationController {
     @Query(new ZodValidationPipe(preOrientationStationQuerySchema)) query: PreOrientationStationQuery,
   ): Promise<PreOrientationWorkspaceResponse> {
     return this.workspace.getWorkspace(scope, query.station);
+  }
+
+  /** The official minutes (PDF) of the station's latest finalized copy; 409 when never finalized. */
+  @Get('minutes')
+  @AllowPreviousYear()
+  async downloadMinutes(
+    @Scope() scope: OwnerScope,
+    @Query(new ZodValidationPipe(preOrientationStationQuerySchema)) query: PreOrientationStationQuery,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { bytes, filename } = await this.minutes.pdf(scope, query.station);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(bytes);
   }
 
   @Put('settings')

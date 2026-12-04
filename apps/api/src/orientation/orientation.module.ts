@@ -2,6 +2,8 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { AnalysesModule } from '../analyses/analyses.module';
 import { CaseworkModule } from '../casework/casework.module';
 import { ImportsModule } from '../imports/imports.module';
+import { ProfileModule } from '../profile/profile.module';
+import { TypstModule } from '../typst/typst.module';
 import { ImportRegistry } from '../imports/registry';
 import { DesiresImportDef } from './desires-import.def';
 import { DesiresController } from './desires.controller';
@@ -12,12 +14,13 @@ import { OrientationAdminRepository } from './orientation-admin.repository';
 import { OrientationAdminService } from './orientation-admin.service';
 import { PreOrientationDraftService } from './pre-orientation-draft.service';
 import { PreOrientationInputsService } from './pre-orientation-inputs.service';
+import { PreOrientationMinutesService } from './pre-orientation-minutes.service';
 import { PreOrientationController } from './pre-orientation.controller';
 import { PreOrientationRepository } from './pre-orientation.repository';
 import { PreOrientationService } from './pre-orientation.service';
 
 @Module({
-  imports: [ImportsModule, AnalysesModule, CaseworkModule],
+  imports: [ImportsModule, AnalysesModule, CaseworkModule, ProfileModule, TypstModule],
   controllers: [OrientationAdminController, DesiresController, PreOrientationController],
   providers: [
     OrientationAdminRepository,
@@ -29,6 +32,7 @@ import { PreOrientationService } from './pre-orientation.service';
     PreOrientationInputsService,
     PreOrientationService,
     PreOrientationDraftService,
+    PreOrientationMinutesService,
   ],
   exports: [
     OrientationAdminRepository,

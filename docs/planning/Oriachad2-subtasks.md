@@ -124,9 +124,9 @@ Order follows the data flow: desires → stream fit → organization → distrib
 |---|------|--------|------|---|
 | 4.1 | Desires: grid entry (one save per class), Excel template export/import, completeness, validation, printable form | 6.1 | 1.13 | M |
 | 4.2 | Stream configs (stream → key subjects + coefficients) per level (admin) | 11.3 | 3.1 | M |
-| 4.3 | Stream fit (pre-orientation, T1 or T1+T2), as a draft (generate → edit → finalize): explained proposals, overrides with reason, minutes | 6.3 | 4.1, 4.2, 0.3 | M |
+| 4.3 | Pre-orientation (stream fit and distribution, merged with 4.5 on 2026-12-04): stations ف1 (T1) and ف2 (T1+T2), as a draft (generate → edit → finalize → reopen); explained proposals, seats typed by the adviser (4AM and 1AS), weakest-out allocation, repeaters and leavers kept apart, cut-offs, overrides with reason, unsaved «what if» on seats, ف1 → ف2 diff, card part, minutes | 6.3, 6.4 | 4.1, 4.2, 0.3 | M |
 | 4.4 | Educational organization (T1 or T1+T2): counts promotions from the level below, rate per target stream, scenarios, apply, print | 6.5 | 3.2 | M |
-| 4.5 | Stream distribution (T1 or T1+T2): capacities from 4.4 (1AS) or typed by the adviser (4AM); weakest-out allocation; repeaters and leavers kept apart; cut-offs; scenarios; overrides; minutes | 6.4 | 4.3, 4.4 | M |
+| 4.5 | ~~Stream distribution~~ — merged into 4.3 (2026-12-04). Its saved "scenarios" are replaced by the unsaved «what if» on seats. | 6.4 | — | — |
 
 ---
 
@@ -134,7 +134,7 @@ Order follows the data flow: desires → stream fit → organization → distrib
 
 | # | Task | Source | Dep. | P |
 |---|------|--------|------|---|
-| 5.1 | Class councils (4AM and 1AS, one module): wizard prepare → study → close, closed councils protected on the server, re-open with reason, per-class minutes, appeals, parent letters | 6.6 | 4.5 | M |
+| 5.1 | Class councils (4AM and 1AS, one module): wizard prepare → study → close, closed councils protected on the server, re-open with reason, per-class minutes, appeals, parent letters | 6.6 | 4.3 | M |
 | 5.2 | Year rollover assistant: promotions from council decisions and final averages, re-implement permanent cards, carry open follow-ups (needed in September of year 2) | 1.5 | 5.1, 2.24 | M |
 | 5.3 | University catalogue (yearly import) + proposals: estimate source, expected/real BAC, margins, near misses | 9.1 | 3.2 | S |
 | 5.4 | Vocational catalogue (yearly import) + proposals: any level, filters, expired sessions hidden, pre-filled from wishes and council | 9.2 | 5.1 | S |
@@ -175,8 +175,8 @@ The new analyses must not repeat today's bugs. Each of the 19 bugs (plus the 3 e
 |------|-----------------|
 | 1, 2, 3 | 2.26 Past schooling, 3.5 actions (one group per rule) |
 | 5, 6 + age, extra: 0%/100% comparison | 3.2 calculators, 3.6 term analysis |
-| 4, 7, 8 | 4.3 stream fit |
-| 9, 10, 11, 12 + extra: failed students distributed | 4.5 stream distribution |
+| 4, 7, 8 | 4.3 pre-orientation (stream fit) |
+| 9, 10, 11, 12 + extra: failed students distributed | 4.3 pre-orientation (distribution, merged from 4.5) |
 | 13, 14, 15, 16 | 4.4 educational organization |
 | 17, 18 | 5.1 class councils |
 | 19 + extra: transactions | not applicable (no placeholder script; each saved result, draft and finalize is written in one transaction) |

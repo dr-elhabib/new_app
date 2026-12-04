@@ -25,6 +25,7 @@
 | `GRADES` | `1` | النتائج الدراسية (يُعرض بعنوان «الماضي الدراسي» عبر `CARD_PART_TITLES_AR`) | جميع النطاقات الستة | `grades-part.ts` | `renderGradesPart` |
 | `PAST_SCHOOLING` | `2` | المتابعة والتشخيص | `STUDENT`, `CLASS`, `LEVEL`, `STREAM`, `ESTABLISHMENT` | `past-schooling-part.ts` | `renderPastSchoolingPart` |
 | `TERM_RESULTS` | `3` | نتائج الفصول | جميع النطاقات الستة | `term-results-part.ts` | `renderTermResultsPart` |
+| `ORIENTATION` | `4` | التوجيه المسبق | `STUDENT`, `CLASS`, `LEVEL`, `STREAM`, `ESTABLISHMENT` | `orientation-part.ts` | `renderOrientationPart` (`orientation-part-renderer.tsx`) |
 
 ---
 

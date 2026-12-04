@@ -241,6 +241,7 @@ describe('pre-orientation workspace', () => {
   it('finalizes into the history, completes the step, and reopens without losing it', async () => {
     const { agent, id, ahmed } = await ready();
     await generate(agent);
+    expect((await send(agent, 'get', '/api/orientation/pre/minutes?station=T1')).status).toBe(409);
     expect((await send(agent, 'post', '/api/orientation/pre/finalize', { station: 'T1', version: 5 })).status).toBe(409);
 
     const fin = await send(agent, 'post', '/api/orientation/pre/finalize', { station: 'T1', version: 1 });
@@ -273,6 +274,17 @@ describe('pre-orientation workspace', () => {
     expect(after.draft).toMatchObject({ status: 'DRAFT', version: 3, finalizedAt: null });
     expect(after.draft!.lastFinalizedAt).toBe(ws.draft!.lastFinalizedAt);
     expect(await t.db.select().from(orientationDraftHistory)).toHaveLength(1);
+
+    const minutes = await send(agent, 'get', '/api/orientation/pre/minutes?station=T1')
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    expect(minutes.status).toBe(200);
+    expect(minutes.headers['content-type']).toContain('application/pdf');
+    expect((minutes.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
   });
 
   it('compares ف2 with the finalized ف1', async () => {
@@ -306,6 +318,7 @@ describe('pre-orientation workspace', () => {
     expect((await send(b.agent, 'delete', `/api/orientation/pre/overrides/${overrideId}?version=2`)).status).toBe(404);
     expect((await send(b.agent, 'post', '/api/orientation/pre/finalize', { station: 'T1', version: 2 })).status).toBe(404);
     expect((await send(b.agent, 'post', '/api/orientation/pre/reopen', { station: 'T1', version: 2 })).status).toBe(404);
+    expect((await send(b.agent, 'get', '/api/orientation/pre/minutes?station=T1')).status).toBe(409);
     expect(
       (
         await send(b.agent, 'put', '/api/orientation/pre/overrides', {

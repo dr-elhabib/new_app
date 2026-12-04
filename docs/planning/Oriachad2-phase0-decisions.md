@@ -6,8 +6,8 @@ Tracks the Phase 0 tasks from `Oriachad2-subtasks.md`.
 |---|----------|--------|-------|
 | 0.1 | Dates and team size per phase | Open | Author |
 | 0.2 | List of the 19 script bugs | **Done** (below) | — |
-| 0.3 | Title ↔ algorithm mapping for TCO001–004 | Open — external | Domain experts |
-| 0.4 | Source of 4AM stream capacities | **Decided 2026-11-11:** the adviser enters capacity per stream (as given by the receiving lycées or directorate). 1AS keeps capacities from the educational organization (6.5). | — |
+| 0.3 | Title ↔ algorithm mapping for TCO001–004 | **Resolved 2026-12-04** (pre-orientation spec): the old titles are dropped; the stations are ف1 (T1) and ف2 (T1+T2), each running stream fit then distribution in one workspace; the final orientation uses annual averages, in the class council (5.1). | — |
+| 0.4 | Source of 4AM stream capacities | **Decided 2026-11-11:** the adviser enters capacity per stream (as given by the receiving lycées or directorate). 1AS keeps capacities from the educational organization (6.5). **Amended 2026-12-04:** 1AS capacities are typed by the adviser too, per target option, like 4AM (pre-orientation spec §7.1). | — |
 | 0.5 | What primary-school advisers use | **Decided 2026-11-11:** shared modules + term analysis (TCE003–005) + guidance pathway (TCG001). No stream orientation, councils, desires or post-school. | — |
 | 0.6 | Retention period for sensitive personal data | **Decided 2026-11-11:** purged one school year after the student leaves the school (health, needs, orphan status, confidential interview notes). | — |
 | 0.7 | Subscription enforcement in phase 1? | **Decided 2026-11-11:** yes, moved to phase 1 (read-only on lapse, reminder 15 days before). | — |

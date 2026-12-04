@@ -163,6 +163,24 @@ export function usePreOrientation(station: OrientationStation) {
     [run, data, station],
   );
 
+  const acceptGroup = useCallback(
+    (ruleId: number) =>
+      run(async () => {
+        const group = await preOrientationService.acceptGroup({ station, ruleId });
+        return { text: `تم إنشاء الفوج «${group.nameAr}».` };
+      }),
+    [run, station],
+  );
+
+  const planInterview = useCallback(
+    (ruleId: number, studentId: number) =>
+      run(async () => {
+        await preOrientationService.planInterview({ station, ruleId, studentId, clientSubmissionId: crypto.randomUUID() });
+        return { text: 'تمت برمجة المقابلة.' };
+      }),
+    [run, station],
+  );
+
   const downloadMinutes = useCallback(
     () =>
       run(async () => {
@@ -185,6 +203,8 @@ export function usePreOrientation(station: OrientationStation) {
     deleteOverride,
     finalize,
     reopen,
+    acceptGroup,
+    planInterview,
     downloadMinutes,
   };
 }

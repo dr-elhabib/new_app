@@ -344,10 +344,12 @@ export const preOrientationGroupSchema = z.object({
 });
 export type PreOrientationGroupInput = z.infer<typeof preOrientationGroupSchema>;
 
+/** `clientSubmissionId` makes a retried request return the first interview instead of planning a second. */
 export const preOrientationInterviewSchema = z.object({
   station: orientationStationSchema,
   ruleId: z.number().int().positive(),
   studentId: z.number().int().positive(),
+  clientSubmissionId: z.string().uuid(),
 });
 export type PreOrientationInterviewInput = z.infer<typeof preOrientationInterviewSchema>;
 

@@ -159,6 +159,11 @@ function PreOrientationContent() {
                 canEdit={!isFinal && !readOnly && !po.busy}
                 onOverride={setOverrideFor}
                 onDeleteOverride={po.deleteOverride}
+                actions={
+                  isFinal && !readOnly
+                    ? { onAcceptGroup: po.acceptGroup, onPlanInterview: po.planInterview, busy: po.busy }
+                    : undefined
+                }
               />
             ) : (
               <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">

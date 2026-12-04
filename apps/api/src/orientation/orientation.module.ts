@@ -12,6 +12,7 @@ import { DesiresService } from './desires.service';
 import { OrientationAdminController } from './orientation-admin.controller';
 import { OrientationAdminRepository } from './orientation-admin.repository';
 import { OrientationAdminService } from './orientation-admin.service';
+import { PreOrientationActionsService } from './pre-orientation-actions.service';
 import { PreOrientationDraftService } from './pre-orientation-draft.service';
 import { PreOrientationInputsService } from './pre-orientation-inputs.service';
 import { PreOrientationMinutesService } from './pre-orientation-minutes.service';
@@ -33,6 +34,7 @@ import { PreOrientationService } from './pre-orientation.service';
     PreOrientationService,
     PreOrientationDraftService,
     PreOrientationMinutesService,
+    PreOrientationActionsService,
   ],
   exports: [
     OrientationAdminRepository,

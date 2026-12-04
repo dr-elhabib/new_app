@@ -6,11 +6,14 @@ import type {
   PreOrientationSettingsView,
   PreOrientationWorkspaceResponse,
 } from '@oriachad/shared';
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   analysisCompletions,
+  analysisRules,
+  diagnoses,
   orientationDraftHistory,
   orientationOptions,
   streamProfiles,
@@ -295,6 +298,47 @@ describe('pre-orientation workspace', () => {
     expect(f2.draft).toBeNull();
     expect(f2.diffFromF1).toBeNull();
     expect(level(f2, 'NO_STATION_GRADES')).toBe('BLOCKING');
+  });
+
+  it('creates the proposed group and plans an interview from the finalized copy only', async () => {
+    const [d] = await t.db.insert(diagnoses).values({ categoryAr: 'دراسي', titleAr: 'تعثر دراسي' }).returning();
+    const [rule] = await t.db
+      .insert(analysisRules)
+      .values({
+        analysis: 'STREAM_FIT',
+        schoolType: 'ALL',
+        target: 'STUDENT',
+        combine: 'AND',
+        conditions: [{ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 10, inclusive: false } }],
+        diagnosisId: d!.id,
+        proposeGroup: true,
+      })
+      .returning();
+    const { agent, ahmed, samir } = await ready();
+    const generated = (await generate(agent)).body as PreOrientationWorkspaceResponse;
+    expect(generated.draft!.result.proposedGroups.map((g) => g.studentIds)).toEqual([[ahmed]]);
+
+    const group = { station: 'T1', ruleId: rule!.id };
+    expect((await send(agent, 'post', '/api/orientation/pre/groups', group)).status).toBe(404);
+    await send(agent, 'post', '/api/orientation/pre/finalize', { station: 'T1', version: 1 });
+
+    const created = await send(agent, 'post', '/api/orientation/pre/groups', group);
+    expect(created.status).toBe(201);
+    const again = await send(agent, 'post', '/api/orientation/pre/groups', group);
+    expect(again.body.id).toBe(created.body.id);
+
+    const interview = { station: 'T1', ruleId: rule!.id, studentId: ahmed, clientSubmissionId: randomUUID() };
+    const first = await send(agent, 'post', '/api/orientation/pre/interviews', interview);
+    expect(first.status).toBe(201);
+    const retry = await send(agent, 'post', '/api/orientation/pre/interviews', interview);
+    expect(retry.status).toBe(200);
+    expect(retry.body.id).toBe(first.body.id);
+    const unmatched = { ...interview, studentId: samir, clientSubmissionId: randomUUID() };
+    expect((await send(agent, 'post', '/api/orientation/pre/interviews', unmatched)).status).toBe(404);
+
+    const b = await adviser();
+    expect((await send(b.agent, 'post', '/api/orientation/pre/groups', group)).status).toBe(404);
+    expect((await send(b.agent, 'post', '/api/orientation/pre/interviews', { ...interview, clientSubmissionId: randomUUID() })).status).toBe(404);
   });
 
   it("adviser B can neither see nor change adviser A's draft", async () => {

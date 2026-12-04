@@ -153,9 +153,46 @@ function DistributionView({ result }: { result: PreOrientationResult }) {
   );
 }
 
-function DiagnosesView({ result }: { result: PreOrientationResult }) {
+/** Group and interview actions; given only for a finalized station, whose copy the API acts on. */
+export interface DiagnosisActions {
+  onAcceptGroup: (ruleId: number) => void;
+  onPlanInterview: (ruleId: number, studentId: number) => void;
+  busy: boolean;
+}
+
+function DiagnosesView({ result, actions }: { result: PreOrientationResult; actions?: DiagnosisActions }) {
   if (result.byDiagnosis.length === 0) return <p className="text-sm text-slate-500">لا توجد تشخيصات.</p>;
+  /** The first student rule of this diagnosis that matched the student: the interview's source. */
+  const ruleFor = (diagnosisId: number, studentId: number) =>
+    result.findings.find(
+      (f) => f.diagnosis.id === diagnosisId && f.target.kind === 'STUDENT' && Number(f.target.id) === studentId,
+    )?.ruleId;
   return (
+    <div className="space-y-3">
+      {!actions && (
+        <p className="text-xs text-slate-500">إنشاء الأفواج وبرمجة المقابلات متاحان بعد اعتماد النتيجة.</p>
+      )}
+      {result.proposedGroups.length > 0 && (
+        <section aria-labelledby="po-groups-title" className="rounded-xl border border-slate-200 bg-white p-3">
+          <h3 id="po-groups-title" className="text-sm font-semibold text-slate-800">
+            الأفواج المقترحة
+          </h3>
+          <ul className="mt-2 space-y-1 text-xs">
+            {result.proposedGroups.map((g) => (
+              <li key={g.ruleId} className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {g.nameAr} <span className="text-slate-500">({g.studentIds.length})</span>
+                </span>
+                {actions && (
+                  <Button type="button" size="sm" variant="outline" disabled={actions.busy} onClick={() => actions.onAcceptGroup(g.ruleId)}>
+                    إنشاء الفوج
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     <ul className="space-y-3">
       {result.byDiagnosis.map((group) => (
         <li key={group.diagnosis.id} className="rounded-xl border border-slate-200 bg-white p-3">
@@ -164,11 +201,27 @@ function DiagnosesView({ result }: { result: PreOrientationResult }) {
             <span className="text-xs text-slate-500">({group.students.length + group.others.length})</span>
           </h3>
           <ul className="mt-2 space-y-1 text-xs text-slate-700">
-            {group.students.map((st) => (
-              <li key={`s-${st.studentId}`}>
-                <span className="font-medium">{st.nameAr}</span> — {st.whyAr.join('؛ ')}
-              </li>
-            ))}
+            {group.students.map((st) => {
+              const ruleId = ruleFor(group.diagnosis.id, st.studentId);
+              return (
+                <li key={`s-${st.studentId}`} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <span className="font-medium">{st.nameAr}</span> — {st.whyAr.join('؛ ')}
+                  </span>
+                  {actions && ruleId !== undefined && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={actions.busy}
+                      onClick={() => actions.onPlanInterview(ruleId, st.studentId)}
+                    >
+                      برمجة مقابلة
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
             {group.others.map((f) => (
               <li key={`${f.ruleId}-${f.target.kind}-${f.target.id}`}>
                 <span className="font-medium">{f.target.labelAr}</span> — {f.whyAr}
@@ -178,6 +231,7 @@ function DiagnosesView({ result }: { result: PreOrientationResult }) {
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 
@@ -189,6 +243,7 @@ export function PreOrientationResults({
   canEdit,
   onOverride,
   onDeleteOverride,
+  actions,
 }: {
   result: PreOrientationResult;
   overrides: OrientationOverrideView[];
@@ -196,6 +251,7 @@ export function PreOrientationResults({
   canEdit: boolean;
   onOverride: (row: StudentOrientationRow) => void;
   onDeleteOverride: (overrideId: number) => void;
+  actions?: DiagnosisActions;
 }) {
   const [tab, setTab] = useState<Tab>('proposals');
   const tabs: Array<{ key: Tab; label: string }> = [
@@ -247,7 +303,7 @@ export function PreOrientationResults({
         />
       )}
       {active === 'distribution' && <DistributionView result={result} />}
-      {active === 'diagnoses' && <DiagnosesView result={result} />}
+      {active === 'diagnoses' && <DiagnosesView result={result} actions={actions} />}
       {active === 'diff' && diff && <PreOrientationDiff diff={diff} />}
     </section>
   );

@@ -24,6 +24,8 @@ const service = vi.hoisted(() => ({
   deleteOverride: vi.fn(),
   finalize: vi.fn(),
   reopen: vi.fn(),
+  acceptGroup: vi.fn(),
+  planInterview: vi.fn(),
   downloadMinutes: vi.fn(),
 }));
 vi.mock('@/services/pre-orientation.service', () => ({ preOrientationService: service }));
@@ -222,5 +224,46 @@ describe('pre-orientation workspace page', () => {
       }),
     );
     expect(await screen.findByText('الحالة: قرار المجلس')).toBeInTheDocument();
+  });
+
+  it('offers group and interview actions only once the station is finalized', async () => {
+    const user = userEvent.setup();
+    const inp: PreOrientationInput = {
+      ...inputs(),
+      rules: [
+        {
+          id: 9,
+          target: 'STUDENT',
+          combine: 'AND',
+          conditions: [{ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 12, inclusive: false } }],
+          proposeGroup: true,
+          diagnosis: { id: 4, version: 1, titleAr: 'تعثر دراسي', categoryAr: 'دراسي', supports: [], supportStudents: [], supportCounselors: [], requiredProcedures: [], directionSheds: [] },
+        },
+      ],
+    };
+    const ws = workspace({}, true);
+    const draft = { ...ws.draft!, inputs: inp, result: calculatePreOrientation(inp) };
+    expect(draft.result.proposedGroups).toHaveLength(1);
+
+    service.getWorkspace.mockResolvedValueOnce({ ...ws, draft });
+    const { unmount } = render(<PreOrientationPage />);
+    await user.click(await screen.findByRole('tab', { name: /التشخيصات/ }));
+    expect(screen.getByText('إنشاء الأفواج وبرمجة المقابلات متاحان بعد اعتماد النتيجة.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'إنشاء الفوج' })).not.toBeInTheDocument();
+    unmount();
+
+    service.getWorkspace.mockResolvedValueOnce({ ...ws, draft: { ...draft, status: 'FINAL', finalizedAt: '2026-12-04T10:00:00.000Z' } });
+    service.acceptGroup.mockResolvedValue({ id: 3, nameAr: 'تعثر دراسي' });
+    service.planInterview.mockResolvedValue({ id: 11 });
+    render(<PreOrientationPage />);
+    await user.click(await screen.findByRole('tab', { name: /التشخيصات/ }));
+    await user.click(screen.getByRole('button', { name: 'إنشاء الفوج' }));
+    await waitFor(() => expect(service.acceptGroup).toHaveBeenCalledWith({ station: 'T1', ruleId: 9 }));
+    expect(await screen.findByText('تم إنشاء الفوج «تعثر دراسي».')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'برمجة مقابلة' }));
+    await waitFor(() =>
+      expect(service.planInterview).toHaveBeenCalledWith(expect.objectContaining({ station: 'T1', ruleId: 9, studentId: 102 })),
+    );
   });
 });

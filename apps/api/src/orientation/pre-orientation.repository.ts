@@ -20,6 +20,7 @@ import {
   desires,
   enrollments,
   grades,
+  guidanceGroups,
   levels,
   orientationDraftHistory,
   orientationDrafts,
@@ -538,5 +539,13 @@ export class PreOrientationRepository {
       .orderBy(desc(orientationDraftHistory.finalizedAt), desc(orientationDraftHistory.id))
       .limit(1);
     return row ?? null;
+  }
+
+  /** Links an adviser's group to the diagnosis of the rule that proposed it. */
+  async setGroupDiagnosis(executor: Executor, scope: OwnerScope, groupId: number, diagnosisId: number): Promise<void> {
+    await executor
+      .update(guidanceGroups)
+      .set({ diagnosisId })
+      .where(and(eq(guidanceGroups.id, groupId), eq(guidanceGroups.adviserId, scope.adviserId)));
   }
 }

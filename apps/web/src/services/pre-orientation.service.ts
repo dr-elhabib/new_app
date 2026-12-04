@@ -1,8 +1,12 @@
 import type {
+  GroupView,
+  InterviewView,
   OrientationOverrideView,
   OrientationStation,
   PreOrientationFinalizeInput,
   PreOrientationGenerateRequest,
+  PreOrientationGroupInput,
+  PreOrientationInterviewInput,
   PreOrientationOverrideUpsertInput,
   PreOrientationOverridesResponse,
   PreOrientationReopenInput,
@@ -59,6 +63,14 @@ export const preOrientationService = {
   finalize: (input: PreOrientationFinalizeInput): Promise<PreOrientationWorkspaceResponse> => post('finalize', input),
 
   reopen: (input: PreOrientationReopenInput): Promise<PreOrientationWorkspaceResponse> => post('reopen', input),
+
+  /** Creates (or completes) the group a rule proposed in the latest finalized copy. */
+  acceptGroup: (input: PreOrientationGroupInput): Promise<GroupView> =>
+    apiFetch<GroupView>(`${BASE}/groups`, { method: 'POST', body: JSON.stringify(input) }),
+
+  /** A retry with the same `clientSubmissionId` returns the first interview. */
+  planInterview: (input: PreOrientationInterviewInput): Promise<InterviewView> =>
+    apiFetch<InterviewView>(`${BASE}/interviews`, { method: 'POST', body: JSON.stringify(input) }),
 
   /** The official minutes (PDF) of the station's latest finalized result. */
   downloadMinutes: (station: OrientationStation): Promise<Blob> => apiFetchBlob(`${BASE}/minutes?station=${station}`),

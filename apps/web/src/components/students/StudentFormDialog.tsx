@@ -8,6 +8,7 @@ import {
   type StudentDetail,
   type StudentSex,
   formatClassCodeAr,
+  formatClassLabelAr,
 } from '@oriachad/shared';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -338,7 +339,7 @@ export function StudentFormDialog({
             <option value="">-- اختر القسم --</option>
             {classes.map((cls) => (
               <option key={cls.id} value={cls.id}>
-                {formatClassCodeAr(cls.code)}
+                {formatClassLabelAr(cls.code, cls.specialtyNameAr)}
               </option>
             ))}
           </select>

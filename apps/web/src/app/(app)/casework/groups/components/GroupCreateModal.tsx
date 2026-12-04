@@ -13,7 +13,7 @@ import type {
   GroupView,
   StudentSearchResult,
 } from '@oriachad/shared';
-import { formatClassCodeAr } from '@oriachad/shared';
+import { formatClassCodeAr, formatClassLabelAr } from '@oriachad/shared';
 import { SearchSelection, type SearchSelectionOption } from '@/components/ui/form/search-selection';
 import { getInitials } from '@/lib/utils';
 import { classesService } from '@/services/classes.service';
@@ -82,10 +82,9 @@ export function GroupCreateModal({
 
   const classOptions: SearchSelectionOption<ClassRow>[] = useMemo(() => {
     return classes.map((c) => {
-      const codeAr = formatClassCodeAr(c.code);
       return {
         value: c.id,
-        label: `قسم ${codeAr}`,
+        label: `قسم ${formatClassLabelAr(c.code, c.specialtyNameAr)}`,
         description: `${c.levelNameAr}${c.streamNameAr ? ` · ${c.streamNameAr}` : ''}`,
         badge: `${c.headcount} تلميذ`,
         badgeTone: 'blue' as const,

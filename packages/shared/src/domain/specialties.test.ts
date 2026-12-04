@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { detectSpecialty, type SpecialtyRef } from './specialties';
+import {
+  classNeedsSpecialty,
+  detectSpecialty,
+  formatClassLabelAr,
+  type SpecialtyRef,
+  unofferedSpecialtyMessage,
+} from './specialties';
 
 const CAT: SpecialtyRef[] = [
   {
@@ -81,5 +87,31 @@ describe('detectSpecialty', () => {
   it('returns null on empty label or null streamCode', () => {
     expect(detectSpecialty('', CAT, 'TM')).toBeNull();
     expect(detectSpecialty('2 ث ت ر ه ك 1', CAT, null)).toBeNull();
+  });
+});
+
+describe('classNeedsSpecialty', () => {
+  it('is true only for 2AS/3AS classes of the TM and LE streams', () => {
+    expect(classNeedsSpecialty('2AS-TM1')).toBe(true);
+    expect(classNeedsSpecialty('3AS-LE2')).toBe(true);
+    expect(classNeedsSpecialty('1AS-ST1')).toBe(false);
+    expect(classNeedsSpecialty('2AS-SE1')).toBe(false);
+    expect(classNeedsSpecialty('4AM1')).toBe(false);
+    expect(classNeedsSpecialty('')).toBe(false);
+  });
+});
+
+describe('formatClassLabelAr', () => {
+  it('appends the specialty after the class name when there is one', () => {
+    expect(formatClassLabelAr('1AM1', null)).toBe('أولى متوسط 1');
+    expect(formatClassLabelAr('2AS-TM1', 'هندسة كهربائية')).toMatch(/ · هندسة كهربائية$/);
+  });
+});
+
+describe('unofferedSpecialtyMessage', () => {
+  it('uses the exact notice text', () => {
+    expect(unofferedSpecialtyMessage('هندسة مدنية', '2AS-TM2')).toBe(
+      'التخصص «هندسة مدنية» (القسم 2AS-TM2) غير موجود في التخصصات المتوفرة في المؤسسة، يجب إضافته',
+    );
   });
 });

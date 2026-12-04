@@ -87,6 +87,15 @@ export function SpecialtyFormDialog({
     setFormError(null);
   }, [open, specialty]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, saving, onClose]);
+
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -127,10 +136,11 @@ export function SpecialtyFormDialog({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="specialty-dialog-title"
     >
       <div className="w-full max-w-xl flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden text-start">
         <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-foreground">
+          <h2 id="specialty-dialog-title" className="text-lg font-bold text-foreground">
             {specialty ? 'تعديل التخصص' : 'إضافة تخصص جديد'}
           </h2>
           <button

@@ -111,4 +111,17 @@ describe('AdminSpecialtiesPage', () => {
 
     await waitFor(() => expect(specialtiesService.retire).toHaveBeenCalledWith(1));
   });
+
+  it('names the create dialog by its title and closes it on Escape', async () => {
+    vi.mocked(specialtiesService.adminList).mockResolvedValue([]);
+
+    render(<AdminSpecialtiesPage />);
+    await waitFor(() => expect(specialtiesService.adminList).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'إضافة تخصص' }));
+    expect(screen.getByRole('dialog', { name: 'إضافة تخصص جديد' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

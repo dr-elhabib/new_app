@@ -18,9 +18,12 @@ export const importsService = {
       body: JSON.stringify(input),
     }),
 
-  commit: (kind: ImportKind, input: ImportCommitInput) =>
-    apiFetch<ImportCommitResult>(`/imports/${kind}/commit`, {
+  /** Commit a checked file; `notices` lists classes whose specialty is not offered yet. */
+  commit: async (kind: ImportKind, input: ImportCommitInput): Promise<ImportCommitResult> => {
+    const res = await apiFetch<ImportCommitResult>(`/imports/${kind}/commit`, {
       method: 'POST',
       body: JSON.stringify(input),
-    }),
+    });
+    return { ...res, notices: Array.isArray(res?.notices) ? res.notices : [] };
+  },
 };

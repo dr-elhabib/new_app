@@ -9,6 +9,7 @@ import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { ClassBreakSlotsDialog } from '@/components/classes/ClassBreakSlotsDialog';
 import { ClassFormDialog } from '@/components/classes/ClassFormDialog';
+import { ClassSpecialtyNotices } from '@/components/classes/ClassSpecialtyNotices';
 import { useCurriculumData } from '@/lib/curriculum-data';
 import { useSession } from '@/lib/session';
 import { Label } from '@/components/ui/label';
@@ -178,6 +179,16 @@ function ClassesContent() {
       ),
     },
     {
+      key: 'specialty',
+      label: 'التخصص',
+      render: (cls) =>
+        cls.specialtyNameAr ? (
+          <span className="text-xs font-medium text-foreground">{cls.specialtyNameAr}</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
       key: 'headcount',
       label: 'التعداد الإجمالي',
       sortable: true,
@@ -275,6 +286,8 @@ function ClassesContent() {
       />
 
       <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
+
+      {!loading && <ClassSpecialtyNotices classes={classesList} onOfferChanged={loadClasses} />}
 
       <ListPage.KpiRow>
         <ListPage.KpiCard

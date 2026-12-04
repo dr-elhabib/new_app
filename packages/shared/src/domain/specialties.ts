@@ -1,6 +1,31 @@
 import { normalizeArabic } from '../text/normalize';
+import { formatClassCodeAr, parseClassCode } from './classes';
 
 export const SPECIALTY_LEVELS = ['2AS', '3AS'] as const;
+
+/** The only streams whose classes carry a specialty (تخصص). */
+export const SPECIALTY_STREAMS = ['TM', 'LE'] as const;
+
+/** True for a class that should carry a specialty: level 2AS/3AS in stream TM or LE. */
+export function classNeedsSpecialty(code: string): boolean {
+  const parsed = parseClassCode(code);
+  if (!parsed?.stream) return false;
+  return (
+    (SPECIALTY_LEVELS as readonly string[]).includes(parsed.level) &&
+    (SPECIALTY_STREAMS as readonly string[]).includes(parsed.stream)
+  );
+}
+
+/** A class name for pickers, with its specialty after it: «ثانية ثانوي الهندسة 1 · هندسة كهربائية». */
+export function formatClassLabelAr(code: string, specialtyNameAr: string | null): string {
+  const name = formatClassCodeAr(code);
+  return specialtyNameAr ? `${name} · ${specialtyNameAr}` : name;
+}
+
+/** The notice shown when a class's detected specialty is not offered by the establishment. */
+export function unofferedSpecialtyMessage(specialtyNameAr: string, classCode: string): string {
+  return `التخصص «${specialtyNameAr}» (القسم ${classCode}) غير موجود في التخصصات المتوفرة في المؤسسة، يجب إضافته`;
+}
 
 export interface SpecialtyRef {
   id: number;

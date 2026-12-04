@@ -5,6 +5,7 @@ import {
   ErrorCode,
   SPECIALTY_LEVELS,
   type SpecialtyNotice,
+  unofferedSpecialtyMessage,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 import type { Executor } from '../db/client';
@@ -22,10 +23,6 @@ interface ClassSpecialtyAssignment {
 
 function isSpecialtyLevel(levelCode: string): boolean {
   return (SPECIALTY_LEVELS as readonly string[]).includes(levelCode);
-}
-
-function formatUnofferedNoticeMessage(specialtyNameAr: string, classCode: string): string {
-  return `التخصص «${specialtyNameAr}» (القسم ${classCode}) غير موجود في التخصصات المتوفرة في المؤسسة، يجب إضافته`;
 }
 
 function buildSingleOfferByStream(offered: OfferedSpecialtyRow[]): Map<string, number> {
@@ -120,7 +117,7 @@ export class ClassSpecialtyService {
             classCode: cls.code,
             specialtyId: detected.id,
             specialtyNameAr: detected.nameAr,
-            messageAr: formatUnofferedNoticeMessage(detected.nameAr, cls.code),
+            messageAr: unofferedSpecialtyMessage(detected.nameAr, cls.code),
           });
         }
         continue;

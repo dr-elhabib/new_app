@@ -9,6 +9,7 @@ import {
   type ClassRow,
   FileKind,
   type ImportReport,
+  type SpecialtyNotice,
   type StudentRow,
   formatClassCodeAr,
 } from '@oriachad/shared';
@@ -102,6 +103,7 @@ function StudentsContent() {
   const [checkReport, setCheckReport] = useState<ImportReport | null>(null);
   const [committing, setCommitting] = useState(false);
   const [importSuccessMsg, setImportSuccessMsg] = useState<string | null>(null);
+  const [importNotices, setImportNotices] = useState<SpecialtyNotice[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
@@ -199,6 +201,7 @@ function StudentsContent() {
       const res = await importsService.commit('STUDENTS', { fileId: checkReport.fileId });
 
       setImportSuccessMsg(`تم استيراد ${res.committed} تلميذ بنجاح.`);
+      setImportNotices(res.notices);
       setCheckReport(null);
       setSelectedFile(null);
       loadStudents();
@@ -372,6 +375,22 @@ function StudentsContent() {
         message={importSuccessMsg ? { type: 'ok', text: importSuccessMsg } : null}
         onDismiss={() => setImportSuccessMsg(null)}
       />
+
+      {importNotices.length > 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1.5"
+        >
+          <ul className="space-y-1">
+            {importNotices.map((notice) => (
+              <li key={notice.classId}>{notice.messageAr}</li>
+            ))}
+          </ul>
+          <Link href="/data/classes" className="font-semibold underline underline-offset-2">
+            إضافة التخصصات من صفحة الأقسام
+          </Link>
+        </div>
+      )}
 
       <ListPage.KpiRow>
         <ListPage.KpiCard

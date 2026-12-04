@@ -21,6 +21,7 @@ import type {
 } from '@oriachad/shared';
 import {
   formatClassCodeAr,
+  formatClassLabelAr,
   isParentInterview,
   PARENT_INTERVIEW_PREFIX,
 } from '@oriachad/shared';
@@ -278,7 +279,7 @@ export function InterviewFormModal({
         id: `class-${c.id}`,
         type: 'CLASS',
         rawId: c.id,
-        title: `قسم ${fullArabicClass} (${c.headcount} ${c.headcount > 10 ? 'تلميذ' : 'تلاميذ'})`,
+        title: `قسم ${formatClassLabelAr(c.code, c.specialtyNameAr)} (${c.headcount} ${c.headcount > 10 ? 'تلميذ' : 'تلاميذ'})`,
         subtitle: `${c.levelNameAr} ${c.streamNameAr ? `• ${c.streamNameAr}` : ''}`,
         badge: fullArabicClass,
         initials: `ف.${idx + 1}`,

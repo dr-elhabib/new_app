@@ -20,11 +20,13 @@ import {
   PERIOD_TIMES,
   type SchoolDay,
   type SchoolSlot,
+  classNeedsSpecialty,
   formatClassCodeAr,
 } from '@oriachad/shared';
 import { ClassBreakSlotsDialog } from '@/components/classes/ClassBreakSlotsDialog';
 import { ClassHeadTeacherDialog } from '@/components/classes/ClassHeadTeacherDialog';
 import { ClassPresidentDialog } from '@/components/classes/ClassPresidentDialog';
+import { ClassSpecialtyDialog } from '@/components/classes/ClassSpecialtyDialog';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { getInitials } from '@/lib/utils';
 import { classesService } from '@/services/classes.service';
@@ -54,6 +56,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
   const [breakDialogOpen, setBreakDialogOpen] = useState(false);
   const [headTeacherDialogOpen, setHeadTeacherDialogOpen] = useState(false);
   const [presidentDialogOpen, setPresidentDialogOpen] = useState(false);
+  const [specialtyDialogOpen, setSpecialtyDialogOpen] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -185,6 +188,21 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
                 <span>الشعبة:</span>
                 <span className="font-bold text-foreground">{cls.streamNameAr || 'عام'}</span>
               </p>
+              {classNeedsSpecialty(cls.code) && (
+                <p className="text-xs text-muted-foreground mt-1 font-medium flex flex-wrap items-center gap-1.5">
+                  <span>التخصص:</span>
+                  <span className="font-bold text-foreground">
+                    {cls.specialtyNameAr ?? 'بلا تخصص'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSpecialtyDialogOpen(true)}
+                    className="text-xs font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900"
+                  >
+                    {cls.specialtyNameAr ? 'تغيير التخصص' : 'تحديد التخصص'}
+                  </button>
+                </p>
+              )}
             </div>
           </div>
 
@@ -499,6 +517,23 @@ export default function ClassDetailPage({ params }: { params: Promise<{ id: stri
             text: updated.headTeacher
               ? `تم تعيين ${updated.headTeacher.fullName} أستاذًا رئيسيًا للقسم.`
               : 'تم إلغاء تعيين الأستاذ الرئيسي للقسم.',
+          });
+        }}
+      />
+
+      <ClassSpecialtyDialog
+        open={specialtyDialogOpen}
+        onOpenChange={setSpecialtyDialogOpen}
+        classId={cls.id}
+        classCode={cls.code}
+        currentSpecialtyId={cls.specialtyId}
+        onSuccess={(updated) => {
+          setCls(updated);
+          setMsg({
+            type: 'ok',
+            text: updated.specialtyNameAr
+              ? `تم تحديد تخصص القسم: ${updated.specialtyNameAr}.`
+              : 'تم إلغاء تخصص القسم.',
           });
         }}
       />

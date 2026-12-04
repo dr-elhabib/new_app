@@ -9,6 +9,7 @@ import {
   type PreOrientationInput,
   type PreOrientationReadinessItem,
   type PreOrientationSettingsBody,
+  type PreOrientationSettingsScope,
   preOrientationSettingsBodySchema,
   type PreOrientationStudent,
   type PreOrientationWorkspaceResponse,
@@ -37,6 +38,7 @@ export interface LiveStationInputs {
   input: PreOrientationInput;
   readiness: PreOrientationReadinessItem[];
   rules: WorkspaceRule[];
+  settingsScope: PreOrientationSettingsScope;
   changedAt: Date | null;
 }
 
@@ -100,7 +102,9 @@ export class PreOrientationInputsService {
       rules: resolved,
     };
 
-    const readiness = this.readiness(input, optionRows, offered, station);
+    const relevant = this.relevantStreamOptions(input, optionRows, offered);
+    const readiness = this.readiness(input, optionRows, relevant, station);
+    const settingsScope = this.settingsScope(input, relevant);
     const rules: WorkspaceRule[] = ruleRows.map((r) => ({
       id: r.id,
       target: r.target as RuleTarget,
@@ -108,7 +112,7 @@ export class PreOrientationInputsService {
       diagnosisId: r.diagnosisId,
       proposeGroup: r.proposeGroup,
     }));
-    return { input, readiness, rules, changedAt };
+    return { input, readiness, rules, settingsScope, changedAt };
   }
 
   private buildStudents(
@@ -173,22 +177,42 @@ export class PreOrientationInputsService {
     });
   }
 
-  private readiness(
+  /** Options an adviser must configure: STREAM options of a present level/stream, minus specialties neither offered nor switched on. */
+  private relevantStreamOptions(
     input: PreOrientationInput,
     optionRows: OrientationOptionRow[],
     offered: Set<number>,
-    station: OrientationStation,
-  ): PreOrientationReadinessItem[] {
-    const { settings, students } = input;
-    const presentKeys = new Set(students.map((s) => key(s.levelCode, s.sourceStreamCode)));
-    const enabled = new Set(settings.enabledUnofferedOptionIds);
-    // Options an adviser must configure: STREAM options of a present level/stream, minus specialties neither offered nor switched on.
-    const relevant = optionRows.filter(
+  ): OrientationOptionRow[] {
+    const presentKeys = new Set(input.students.map((s) => key(s.levelCode, s.sourceStreamCode)));
+    const enabled = new Set(input.settings.enabledUnofferedOptionIds);
+    return optionRows.filter(
       (o) =>
         o.type === 'STREAM' &&
         presentKeys.has(key(o.levelCode, o.sourceStreamCode)) &&
         (o.levelCode !== '1AS' || o.targetSpecialtyId === null || offered.has(o.targetSpecialtyId) || enabled.has(o.id)),
     );
+  }
+
+  private settingsScope(input: PreOrientationInput, relevant: OrientationOptionRow[]): PreOrientationSettingsScope {
+    const levels = new Map<string, { key: string; levelCode: string; sourceStreamCode: string | null }>();
+    for (const s of input.students) {
+      const k = key(s.levelCode, s.sourceStreamCode);
+      if (!levels.has(k)) levels.set(k, { key: k, levelCode: s.levelCode, sourceStreamCode: s.sourceStreamCode });
+    }
+    return {
+      levels: [...levels.values()].sort((a, b) => a.key.localeCompare(b.key)),
+      streamOptions: relevant.map((o) => ({ id: o.id, nameAr: o.nameAr, levelCode: o.levelCode, sourceStreamCode: o.sourceStreamCode })),
+    };
+  }
+
+  private readiness(
+    input: PreOrientationInput,
+    optionRows: OrientationOptionRow[],
+    relevant: OrientationOptionRow[],
+    station: OrientationStation,
+  ): PreOrientationReadinessItem[] {
+    const { settings, students } = input;
+    const presentKeys = new Set(students.map((s) => key(s.levelCode, s.sourceStreamCode)));
     const profiled = new Set(input.profiles.filter((p) => p.subjects.length > 0).map((p) => p.optionId));
     const missingProfiles = relevant.filter((o) => !profiled.has(o.id));
     const seatsOf = (optionId: number): number | null => {

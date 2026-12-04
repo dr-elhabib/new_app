@@ -92,6 +92,7 @@ export class PreOrientationService {
       station,
       readiness: live?.readiness ?? [],
       settings: toSettingsView(settingsRow),
+      settingsScope: live?.settingsScope ?? { levels: [], streamOptions: [] },
       draft:
         draft && current
           ? {

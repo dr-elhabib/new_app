@@ -157,6 +157,13 @@ describe('pre-orientation workspace', () => {
     expect(level(ws, 'MISSING_PROFILES')).toBe('BLOCKING');
     expect(level(ws, 'MISSING_SETTINGS')).toBe('BLOCKING');
     expect(ws.draft).toBeNull();
+    expect(ws.settingsScope).toEqual({
+      levels: [{ key: '4AM|', levelCode: '4AM', sourceStreamCode: null }],
+      streamOptions: [
+        { id: optionST, nameAr: 'جذع مشترك علوم وتكنولوجيا', levelCode: '4AM', sourceStreamCode: null },
+        { id: optionL, nameAr: 'جذع مشترك آداب', levelCode: '4AM', sourceStreamCode: null },
+      ],
+    });
     expect((await generate(agent)).status).toBe(409);
   });
 
@@ -249,6 +256,7 @@ describe('pre-orientation workspace', () => {
       .from(analysisCompletions)
       .where(and(eq(analysisCompletions.adviserId, id), eq(analysisCompletions.analysisCode, 'STREAM_FIT')));
     expect(completion.map((c) => c.term)).toEqual(['T1']);
+
 
     expect((await generate(agent)).status).toBe(409);
     const override = { station: 'T1', studentId: ahmed, phase: 'STATUS', optionId: null, reasonAr: 'سبب', version: 2 };

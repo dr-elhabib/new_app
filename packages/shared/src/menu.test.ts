@@ -93,6 +93,7 @@ describe('menuFor', () => {
         'cards',
         'orientation',
         'desires',
+        'pre-orientation',
         'documents',
         'help',
       ]);
@@ -115,6 +116,7 @@ describe('menuFor', () => {
     expect(href('ADVISER', 'catalogue')).toBe('/casework/catalogue');
     expect(href('ADVISER', 'journal')).toBe('/planning/journal');
     expect(href('ADVISER', 'orientation')).toBe('/analyses');
+    expect(href('ADVISER', 'pre-orientation')).toBe('/orientation/pre');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
     expect(href('ADMIN', 'audit-log')).toBe('/admin/audit-log');

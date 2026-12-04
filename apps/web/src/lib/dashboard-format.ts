@@ -51,6 +51,13 @@ export function formatTimeAr(isoDatetime: string | null | undefined): string | n
   return `${hh}:${mm} ${period}`;
 }
 
+/** «4 ديس 2026 10:30 م» for an ISO timestamp (medium date in local time, then the time). */
+export function formatDateTimeAr(isoDatetime: string): string {
+  const d = new Date(isoDatetime);
+  if (Number.isNaN(d.getTime())) return isoDatetime;
+  return `${MEDIUM.format(d)} ${formatTimeAr(isoDatetime) ?? ''}`.trim();
+}
+
 /** Semantic text color class for a signed numeric delta (positive = emerald, negative = rose). */
 export function deltaToneClass(value: number | null | undefined): string {
   if (value === null || value === undefined || value === 0) return 'text-slate-500';

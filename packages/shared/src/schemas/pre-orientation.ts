@@ -306,10 +306,17 @@ export const preOrientationInterviewSchema = z.object({
 });
 export type PreOrientationInterviewInput = z.infer<typeof preOrientationInterviewSchema>;
 
+/** What the settings form edits: the present level/streams and the STREAM options that need seats. */
+export interface PreOrientationSettingsScope {
+  levels: Array<{ key: string; levelCode: string; sourceStreamCode: string | null }>;
+  streamOptions: Array<{ id: number; nameAr: string; levelCode: string; sourceStreamCode: string | null }>;
+}
+
 export interface PreOrientationWorkspaceResponse {
   station: OrientationStation;
   readiness: import('../domain/pre-orientation/readiness').PreOrientationReadinessItem[];
   settings: PreOrientationSettingsView;
+  settingsScope: PreOrientationSettingsScope;
   draft: {
     id: number;
     status: OrientationDraftStatus;

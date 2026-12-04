@@ -64,6 +64,7 @@ export {
   type StudentStationChange,
 } from './domain/pre-orientation/calculate';
 export { samePreOrientationInputs } from './domain/pre-orientation/inputs';
+export * from './domain/pre-orientation/labels';
 export * from './domain/past-schooling/calculate';
 export * from './domain/past-schooling/readiness';
 export * from './domain/past-schooling/report';

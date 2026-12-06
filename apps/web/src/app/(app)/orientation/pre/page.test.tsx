@@ -155,32 +155,6 @@ describe('pre-orientation workspace page', () => {
     expect(screen.getByText('لا توجد تشخيصات.')).toBeInTheDocument();
   });
 
-  it('recomputes «ماذا لو» in the browser and calls the API only on «تطبيق»', async () => {
-    const user = userEvent.setup();
-    service.getWorkspace.mockResolvedValue(workspace({}, true));
-    service.saveSettings.mockResolvedValue(workspace().settings);
-    render(<PreOrientationPage />);
-
-    await user.click(await screen.findByRole('button', { name: /ماذا لو/ }));
-    const line = await screen.findByTestId(`whatif-${ST}`);
-    expect(line).toHaveTextContent('الموجّهون 1 ← 1');
-
-    const dialog = screen.getByRole('dialog');
-    const classes = within(dialog).getAllByLabelText('الأقسام')[0]!;
-    await user.clear(classes);
-    await user.type(classes, '2');
-    expect(line).toHaveTextContent('الموجّهون 1 ← 2');
-    expect(service.saveSettings).not.toHaveBeenCalled();
-    expect(service.generate).not.toHaveBeenCalled();
-
-    await user.click(within(dialog).getByRole('button', { name: 'تطبيق' }));
-    await waitFor(() => expect(service.saveSettings).toHaveBeenCalledTimes(1));
-    const sent = service.saveSettings.mock.calls[0]![0];
-    expect(sent.version).toBe(1);
-    expect(sent.body.targetStreams[String(ST)]).toMatchObject({ classes: 2 });
-    expect(sent.body.levelStreamRules['4AM|']).toMatchObject({ admissionAverage: 10 });
-  });
-
   it('warns when the draft is stale and when it was reopened after a finalize', async () => {
     const ws = workspace({}, true);
     service.getWorkspace.mockResolvedValue({

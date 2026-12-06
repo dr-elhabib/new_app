@@ -60,14 +60,14 @@ describe('menuFor', () => {
     ).toEqual([
       'home',
       'members',
-      'reference-cards',
-      'card-lookups',
+      'school-years',
+      'announcements',
       'diagnoses',
       'diagnosis-resources',
-      'school-years',
+      'reference-cards',
+      'card-lookups',
       'specialties',
       'orientation-profiles',
-      'announcements',
       'dev-todos',
       'audit-log',
       'help',
@@ -84,6 +84,7 @@ describe('menuFor', () => {
         'classes',
         'professors',
         'grades',
+        'desires',
         'program',
         'journal',
         'interviews',
@@ -92,8 +93,6 @@ describe('menuFor', () => {
         'groups',
         'cards',
         'orientation',
-        'desires',
-        'pre-orientation',
         'documents',
         'help',
       ]);
@@ -116,7 +115,7 @@ describe('menuFor', () => {
     expect(href('ADVISER', 'catalogue')).toBe('/casework/catalogue');
     expect(href('ADVISER', 'journal')).toBe('/planning/journal');
     expect(href('ADVISER', 'orientation')).toBe('/analyses');
-    expect(href('ADVISER', 'pre-orientation')).toBe('/orientation/pre');
+    expect(href('ADVISER', 'desires')).toBe('/orientation/desires');
     expect(href('ADMIN', 'reference-cards')).toBe('/admin/cards');
     expect(href('ADMIN', 'diagnoses')).toBe('/admin/diagnoses');
     expect(href('ADMIN', 'audit-log')).toBe('/admin/audit-log');
@@ -168,6 +167,8 @@ describe('menu groups', () => {
 
   it('puts casework routes together for the secondary adviser', () => {
     const groups = groupMenu(menuFor('ADVISER', 'SECONDARY'));
+    const school = groups.find((g) => g.group === 'school');
+    expect(school?.items.map((i) => i.key)).toContain('desires');
     const casework = groups.find((g) => g.group === 'casework');
     expect(casework?.items.map((i) => i.key)).toEqual(
       expect.arrayContaining(['interviews', 'catalogue', 'orientation']),
@@ -186,16 +187,20 @@ describe('menu groups', () => {
     expect(byKey.cards).toBe('/casework/cards');
   });
 
-  it('separates admin menu into manage app, dev-monitoring, settings, and support', () => {
+  it('separates admin menu into app management, guidance, orientation, dev-monitoring, settings, and support', () => {
     const groups = groupMenu(menuFor(UserRole.ADMIN, null));
     expect(groups.map((g) => g.group)).toEqual([
       'main',
       'admin',
+      'admin-guidance',
+      'admin-orientation',
       'dev-monitoring',
       'admin-settings',
       'support',
     ]);
     expect(MENU_GROUP_LABELS.admin).toBe('إدارة التطبيق');
+    expect(MENU_GROUP_LABELS['admin-guidance']).toBe('التشخيص والبطاقات');
+    expect(MENU_GROUP_LABELS['admin-orientation']).toBe('التوجيه والتخصصات');
     expect(MENU_GROUP_LABELS['dev-monitoring']).toBe('التطوير والمراقبة');
     expect(MENU_GROUP_LABELS['admin-settings']).toBe('الإعدادات');
   });

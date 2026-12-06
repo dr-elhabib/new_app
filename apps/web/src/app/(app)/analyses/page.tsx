@@ -18,10 +18,10 @@ const ANALYSES = [
     available: true,
   },
   {
-    href: '/soon',
+    href: '/orientation/pre',
     titleAr: 'التوجيه المسبق',
     descriptionAr: 'اقتراح الشعب والمسارات حسب الرغبات والمعدلات.',
-    available: false,
+    available: true,
   },
   {
     href: '/soon',

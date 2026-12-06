@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/api';
 
 export interface AnalysisRulesListParams {
   diagnosisId: number;
+  analysis?: string;
   target?: string;
   q?: string;
 }
@@ -15,6 +16,7 @@ export interface AnalysisRulesListParams {
 export const analysisRulesService = {
   list: (params: AnalysisRulesListParams) => {
     const sp = new URLSearchParams({ diagnosisId: String(params.diagnosisId) });
+    if (params.analysis && params.analysis !== 'ALL') sp.set('analysis', params.analysis);
     if (params.target && params.target !== 'ALL') sp.set('target', params.target);
     if (params.q?.trim()) sp.set('q', params.q.trim());
     return apiFetch<AnalysisRuleView[]>(`/admin/analysis-rules?${sp.toString()}`);

@@ -1,11 +1,13 @@
 import type {
   CardComputeInput,
+  CardDiagnosisItem,
   CardPart,
   CardPartProducer,
   PartsByEntity,
   TermResultRow,
   TermResultsPartData,
 } from '../../schemas/analysis-cards';
+import type { Finding } from '../findings';
 import type { GroupStats, StudentLine, SubjectStats, TermAnalysisResult, TermKey } from '../term-analysis/types';
 
 /**
@@ -89,6 +91,7 @@ const fromGroup = (
   g: GroupStats,
   rank: number | null,
   groupSubjects?: GroupSubjectRow[],
+  diagnoses?: CardDiagnosisItem[],
 ): TermResultRow => ({
   term,
   average: g.average,
@@ -104,6 +107,7 @@ const fromGroup = (
   lowest: g.lowest,
   bands: g.bands,
   ...(groupSubjects && groupSubjects.length > 0 ? { groupSubjects } : {}),
+  ...(diagnoses && diagnoses.length > 0 ? { diagnoses } : {}),
 });
 
 function toParts<K extends string | number>(rows: Rows<K>): Record<K, CardPart> {
@@ -125,6 +129,30 @@ function idMaps(input: CardComputeInput, result: TermAnalysisResult) {
   return { levelId, streamId };
 }
 
+function findingsLookup(findings: Finding[], ids: ReturnType<typeof idMaps>) {
+  const byStudent = new Map<number, CardDiagnosisItem[]>();
+  const byClass = new Map<number, CardDiagnosisItem[]>();
+  const byLevel = new Map<number, CardDiagnosisItem[]>();
+  const byStream = new Map<number, CardDiagnosisItem[]>();
+  const bySubject = new Map<string, CardDiagnosisItem[]>();
+  const establishment: CardDiagnosisItem[] = [];
+
+  const add = <K>(map: Map<K, CardDiagnosisItem[]>, k: K | undefined, item: CardDiagnosisItem) => {
+    if (k === undefined) return;
+    map.set(k, [...(map.get(k) ?? []), item]);
+  };
+
+  for (const f of findings) {
+    const item: CardDiagnosisItem = { diagnosisTitleAr: f.diagnosis.titleAr, whyAr: f.whyAr };
+    if (f.target.kind === 'STUDENT') add(byStudent, Number(f.target.id), item);
+    else if (f.target.kind === 'CLASS') add(byClass, Number(f.target.id), item);
+    else if (f.target.kind === 'LEVEL') add(byLevel, ids.levelId.get(String(f.target.id)), item);
+    else if (f.target.kind === 'STREAM') add(byStream, ids.streamId.get(String(f.target.id)), item);
+    else if (f.target.kind === 'SUBJECT') add(bySubject, String(f.target.id), item);
+  }
+  return { byStudent, byClass, byLevel, byStream, bySubject, establishment };
+}
+
 export const termResultsPart: CardPartProducer = {
   key: KEY,
   titleAr: TITLE_AR,
@@ -143,7 +171,9 @@ export const termResultsPart: CardPartProducer = {
 
     for (const [term, result] of saved) {
       const ids = idMaps(input, result);
+      const diags = findingsLookup(result.findings ?? [], ids);
       for (const s of result.students) {
+        const stDiags = diags.byStudent.get(s.studentId);
         push(students, s.studentId, {
           term,
           average: s.average,
@@ -158,6 +188,7 @@ export const termResultsPart: CardPartProducer = {
             previous: m.previous,
             delta: m.delta,
           })),
+          ...(stDiags && stDiags.length > 0 ? { diagnoses: stDiags } : {}),
         });
       }
       for (const c of result.classes) {
@@ -165,14 +196,16 @@ export const termResultsPart: CardPartProducer = {
         push(
           classes,
           c.classId,
-          fromGroup(term, c, c.rankInLevel, subjectsFromStudents(classStudents, input.subjectNamesAr)),
+          fromGroup(term, c, c.rankInLevel, subjectsFromStudents(classStudents, input.subjectNamesAr), diags.byClass.get(c.classId)),
         );
       }
       for (const l of result.levels) {
+        const levelId = ids.levelId.get(l.levelCode);
         const levelSubjects = mapSubjectStats(result.subjects.filter((x) => x.levelCode === l.levelCode));
-        push(levels, ids.levelId.get(l.levelCode), fromGroup(term, l, null, levelSubjects));
+        push(levels, levelId, fromGroup(term, l, null, levelSubjects, levelId !== undefined ? diags.byLevel.get(levelId) : undefined));
       }
       for (const s of result.streams) {
+        const streamId = ids.streamId.get(`${s.levelCode}|${s.streamCode}`);
         const streamClassIds = new Set(
           result.classes
             .filter((c) => c.levelCode === s.levelCode && c.streamCode === s.streamCode)
@@ -181,11 +214,12 @@ export const termResultsPart: CardPartProducer = {
         const streamStudents = result.students.filter((st) => streamClassIds.has(st.classId));
         push(
           streams,
-          ids.streamId.get(`${s.levelCode}|${s.streamCode}`),
-          fromGroup(term, s, s.rankInLevel, subjectsFromStudents(streamStudents, input.subjectNamesAr)),
+          streamId,
+          fromGroup(term, s, s.rankInLevel, subjectsFromStudents(streamStudents, input.subjectNamesAr), streamId !== undefined ? diags.byStream.get(streamId) : undefined),
         );
       }
       for (const s of result.subjects.filter((x) => x.levelCode === null)) {
+        const subDiags = diags.bySubject.get(s.subjectCode);
         push(subjects, s.subjectCode, {
           term,
           average: s.mean,
@@ -194,11 +228,12 @@ export const termResultsPart: CardPartProducer = {
           progress: s.progress,
           headcount: s.count,
           bands: s.bands,
+          ...(subDiags && subDiags.length > 0 ? { diagnoses: subDiags } : {}),
         });
       }
       const estSubjects = mapSubjectStats(result.subjects.filter((x) => x.levelCode === null));
       establishment.push({
-        ...fromGroup(term, result.establishment, null, estSubjects),
+        ...fromGroup(term, result.establishment, null, estSubjects, diags.establishment),
         byGender: {
           M: {
             headcount: result.establishment.byGender.M.headcount,

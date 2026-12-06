@@ -62,11 +62,9 @@ describe('SlimSidebar', () => {
     await user.click(toggle);
 
     const schoolGroupButton = screen.getByRole('button', { name: /تسجيل بيانات/ });
-    // Manually collapse the group
-    await user.click(schoolGroupButton);
     expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Controlled list remains in DOM but is hidden
+    // Controlled list remains in DOM but is hidden initially
     const listId = schoolGroupButton.getAttribute('aria-controls')!;
     expect(document.getElementById(listId)).toHaveAttribute('hidden');
 
@@ -77,6 +75,10 @@ describe('SlimSidebar', () => {
     // Must auto-expand
     expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(listId)).not.toHaveAttribute('hidden');
+
+    // Active group can still be collapsed manually
+    await user.click(schoolGroupButton);
+    expect(schoolGroupButton).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('does not mark /admin home active on admin sub-pages', async () => {

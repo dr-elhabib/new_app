@@ -43,45 +43,50 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('button', { name: /الرئيسية/ })).not.toBeInTheDocument();
   });
 
-  it('renders group headers as collapsible buttons with aria-expanded and toggles on click while keeping controlled list in DOM', async () => {
+  it('renders group headers collapsed initially and toggles on click while keeping controlled list in DOM', async () => {
     const user = userEvent.setup();
     render(<Sidebar items={items} />);
 
     const schoolButton = screen.getByRole('button', { name: /تسجيل بيانات/ });
     expect(schoolButton).toBeInTheDocument();
-    expect(schoolButton).toHaveAttribute('aria-expanded', 'true');
+    expect(schoolButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Target element exists
+    // Target element exists in DOM, hidden initially
     const listId = schoolButton.getAttribute('aria-controls')!;
     const controlledList = document.getElementById(listId);
     expect(controlledList).toBeInTheDocument();
-    expect(controlledList).not.toHaveAttribute('hidden');
+    expect(controlledList).toHaveAttribute('hidden');
 
-    // Click to collapse
+    // Click to expand
+    await user.click(schoolButton);
+    expect(schoolButton).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById(listId)).not.toHaveAttribute('hidden');
+
+    // Click to collapse again
     await user.click(schoolButton);
     expect(schoolButton).toHaveAttribute('aria-expanded', 'false');
-    // Still in DOM to satisfy W3C ARIA specs, but hidden
-    expect(document.getElementById(listId)).toBeInTheDocument();
     expect(document.getElementById(listId)).toHaveAttribute('hidden');
   });
 
   it('auto-expands a collapsed group when pathname matches an active child inside it', async () => {
-    const user = userEvent.setup();
     const { rerender } = render(<Sidebar items={items} />);
 
     const schoolButton = screen.getByRole('button', { name: /تسجيل بيانات/ });
-    // Manually collapse the group
-    await user.click(schoolButton);
     expect(schoolButton).toHaveAttribute('aria-expanded', 'false');
 
     // Simulate navigation to /data/students/123
     pathname.mockReturnValue('/data/students/123');
     rerender(<Sidebar items={items} />);
 
-    // Must auto-expand back to true
+    // Must auto-expand to true
     expect(schoolButton).toHaveAttribute('aria-expanded', 'true');
     const link = screen.getByRole('link', { name: /التلاميذ/ });
     expect(link).toHaveAttribute('aria-current', 'page');
+
+    // Active group can still be collapsed manually
+    const user = userEvent.setup();
+    await user.click(schoolButton);
+    expect(schoolButton).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('marks unavailable items as arriving soon and gives links a focus ring', () => {

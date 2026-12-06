@@ -78,7 +78,7 @@ describe('Admin Diagnosis Rules Page', () => {
     });
   });
 
-  it('renders ListPage header, KPI cards, and existing rules', async () => {
+  it('renders header, registered rules card, badges, Arabic description, and formula pill', async () => {
     render(<DiagnosisRulesPage />);
 
     expect(
@@ -86,8 +86,12 @@ describe('Admin Diagnosis Rules Page', () => {
         name: /شروط اقتراح: صعوبة استيعاب الرياضيات/,
       }),
     ).toBeInTheDocument();
-    expect(await screen.findByText('0 ≤ معدل الرياضيات < 10')).toBeInTheDocument();
-    expect(screen.getByText('إجمالي الشروط')).toBeInTheDocument();
+    expect(await screen.findByText('الشروط المسجلة (1)')).toBeInTheDocument();
+    expect(
+      screen.getByText('الرياضيات محصورة أكبر أو يساوي 0 وأقل من 10 نقطة'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('0 ≤ معدل الرياضيات < 10')).toBeInTheDocument();
+    expect(screen.getByText('اقتراح فوج تلقائي')).toBeInTheDocument();
   });
 
   it('opens RuleFormDialog, adds a condition, and creates a rule', async () => {
@@ -96,7 +100,9 @@ describe('Admin Diagnosis Rules Page', () => {
 
     await screen.findByText('0 ≤ معدل الرياضيات < 10');
 
-    await user.click(screen.getByRole('button', { name: 'شرط جديد' }));
+    await user.click(
+      screen.getByRole('button', { name: 'إضافة شرط اقتراح جديد' }),
+    );
 
     expect(
       await screen.findByRole('heading', { name: 'إضافة شرط اقتراح جديد' }),

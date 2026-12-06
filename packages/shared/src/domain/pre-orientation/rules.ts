@@ -30,7 +30,7 @@ function studentMetricValues(
     subjects: marks,
     wishProfiles,
     wishProfileRanks,
-    grantedWish: row.grantedWishRank,
+    grantedWish: row.status === 'CANDIDATE' ? row.grantedWishRank : null,
   };
 }
 

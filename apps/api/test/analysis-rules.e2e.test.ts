@@ -121,14 +121,18 @@ describe('Analysis rules (admin, 2.26)', () => {
     expect((await adviser.get('/api/admin/analysis-rules')).status).toBe(403);
   });
 
-  it('the seed adds default past-schooling rules, each linked to a diagnosis, once', async () => {
+  it('the seed adds default rules for each analysis, linked to a diagnosis, once', async () => {
     await seedAnalysisRules(t.db);
     await seedAnalysisRules(t.db);
     const rules = await t.db.select().from(analysisRules);
-    expect(rules.length).toBeGreaterThanOrEqual(3);
-    expect(rules.every((r) => r.analysis === 'PAST_SCHOOLING' && r.diagnosisId > 0)).toBe(true);
+    expect(rules.length).toBeGreaterThanOrEqual(6);
+    expect(rules.every((r) => r.diagnosisId > 0)).toBe(true);
+    expect(new Set(rules.map((r) => r.analysis))).toEqual(
+      new Set(['PAST_SCHOOLING', 'TERM_ANALYSIS', 'STREAM_FIT']),
+    );
     const admin = await as('ADMIN');
     const views = (await admin.get('/api/admin/analysis-rules?analysis=PAST_SCHOOLING')).body;
+    expect(views.length).toBeGreaterThanOrEqual(3);
     expect(views.every((v: { diagnosisTitleAr: string }) => v.diagnosisTitleAr.length > 0)).toBe(true);
   });
 

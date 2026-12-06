@@ -14,7 +14,7 @@ import type { Finding } from '../findings';
  * SUBJECT and PROFESSOR findings produce no card part (only the establishment sees them).
  */
 
-const TITLE_AR = 'المتابعة والتشخيص';
+const TITLE_AR = 'الماضي الدراسي';
 
 function toData(findings: Finding[]): PastSchoolingPartData {
   return {

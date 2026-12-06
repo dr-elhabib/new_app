@@ -9,6 +9,7 @@ import {
   type PreOrientationStudentStatus,
 } from '@oriachad/shared';
 import { formatAverageAr } from '@/lib/dashboard-format';
+import { CardDiagnosesBlock } from './CardDiagnosesBlock';
 
 const STATUS_ORDER: PreOrientationStudentStatus[] = [
   'CANDIDATE',
@@ -50,6 +51,7 @@ function StudentStation({ s }: { s: OrientationStudentStation }) {
         {s.grantedWishRank > 0 && ` (الرغبة ${s.grantedWishRank})`}
         {s.placedByOverride && ' (تعديل المستشار)'}
       </p>
+      <CardDiagnosesBlock diagnoses={s.diagnoses} />
     </div>
   );
 }
@@ -83,6 +85,7 @@ function GroupStation({ g }: { g: OrientationGroupStation }) {
           </tbody>
         </table>
       )}
+      <CardDiagnosesBlock diagnoses={g.diagnoses} />
     </div>
   );
 }

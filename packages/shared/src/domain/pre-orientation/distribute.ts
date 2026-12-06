@@ -175,7 +175,14 @@ export function distributeStage2(params: {
   warnings: string[];
 } {
   const { states, options, optionsById, profilesByOptionId, settings } = params;
-  const streamOptions = options.filter((o) => o.type === 'STREAM');
+  const presentLevelStreams = new Set(
+    states.map((s) => `${s.student.levelCode}|${s.student.sourceStreamCode ?? ''}`),
+  );
+  const streamOptions = options.filter(
+    (o) =>
+      o.type === 'STREAM' &&
+      (states.length === 0 || presentLevelStreams.has(`${o.levelCode}|${o.sourceStreamCode ?? ''}`)),
+  );
   const warnings: string[] = [];
 
   const totalSeatsByStream = new Map<number, number>();

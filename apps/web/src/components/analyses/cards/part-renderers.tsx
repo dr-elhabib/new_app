@@ -15,6 +15,7 @@ import {
 import { DataTable } from '@/components/ui/data-table';
 import { deltaToneClass, formatAverageAr, formatDeltaAr, formatPercentAr } from '@/lib/dashboard-format';
 import { cn } from '@/lib/utils';
+import { CardDiagnosesBlock } from './CardDiagnosesBlock';
 import { CardPartsWorkspace, type RenderedCardPart } from './CardPartsWorkspace';
 import { GradeBandTable } from './GradeBandTable';
 import { renderOrientationPart } from './orientation-part-renderer';
@@ -26,8 +27,10 @@ function formatNumber(val: number | null | undefined): string {
 }
 
 /** Renders the GRADES card part for student, subject, or aggregated scopes. */
-export function renderGradesPart(data: unknown): React.ReactNode {
+export function renderGradesPart(data: unknown, pastSchoolingData?: PastSchoolingPartData): React.ReactNode {
   if (!data || typeof data !== 'object') return null;
+
+  const diagnosesNode = <CardDiagnosesBlock diagnoses={pastSchoolingData?.findings ?? []} />;
 
   // Student scope
   if ('generalAverage' in data && 'subjects' in data && !('totalStudents' in data)) {
@@ -83,13 +86,19 @@ export function renderGradesPart(data: unknown): React.ReactNode {
             </tbody>
           </table>
         </div>
+        {diagnosesNode}
       </div>
     );
   }
 
   // Aggregated scope (Class, Level, Stream, Establishment) or Subject scope
   if ('subjects' in data || 'classes' in data) {
-    return <GradeBandTable data={data as AggregatedGradesData | SubjectGradesData} />;
+    return (
+      <div className="space-y-4">
+        <GradeBandTable data={data as AggregatedGradesData | SubjectGradesData} />
+        {diagnosesNode}
+      </div>
+    );
   }
 
   return null;
@@ -109,25 +118,7 @@ export function renderPastSchoolingPart(data: unknown): React.ReactNode {
     );
   }
 
-  return (
-    <div className="space-y-3">
-      {findings.map((f, idx) => (
-        <div
-          key={idx}
-          className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 sm:p-4 text-start space-y-1"
-        >
-          <div className="font-semibold text-sm sm:text-base text-amber-900 dark:text-amber-200">
-            {f.diagnosisTitleAr}
-          </div>
-          {f.whyAr && (
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              {f.whyAr}
-            </p>
-          )}
-        </div>
-      ))}
-    </div>
-  );
+  return <CardDiagnosesBlock diagnoses={findings} />;
 }
 
 /** Renders the CASEWORK_SUMMARY card part (interviews and follow-ups summary). */
@@ -283,6 +274,7 @@ function renderTermSingleBlock(row: TermResultRow, allRows: TermResultRow[]): Re
             rowKey={(m) => `${row.term}-${m.subjectCode}`}
           />
         )}
+        <CardDiagnosesBlock diagnoses={row.diagnoses} />
       </div>
     );
   }
@@ -532,6 +524,7 @@ function renderTermSingleBlock(row: TermResultRow, allRows: TermResultRow[]): Re
           />
         </div>
       )}
+      <CardDiagnosesBlock diagnoses={row.diagnoses} />
     </div>
   );
 }
@@ -600,10 +593,16 @@ const CARD_PART_TITLES_AR: Record<string, string> = {
 export function renderParts(parts: CardPart[] | undefined | null): React.ReactNode {
   if (!parts || parts.length === 0) return null;
 
+  const hasGrades = parts.some((p) => p.key === 'GRADES');
+  const pastSchoolingPart = parts.find((p) => p.key === 'PAST_SCHOOLING');
+  const pastSchoolingData = pastSchoolingPart?.data as PastSchoolingPartData | undefined;
+
   const renderedItems: RenderedCardPart[] = parts.flatMap((part) => {
+    if (part.key === 'PAST_SCHOOLING' && hasGrades) return [];
     const renderer = CARD_PART_RENDERERS[part.key];
     if (!renderer) return [];
-    const content = renderer(part.data);
+    const content =
+      part.key === 'GRADES' ? renderGradesPart(part.data, pastSchoolingData) : renderer(part.data);
     if (content === null || content === undefined) return [];
     return [
       {

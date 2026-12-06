@@ -2,9 +2,8 @@ import { z } from 'zod';
 import {
   conditionSchema,
   type Condition,
+  type MetricKind,
   type MetricLabelOptions,
-  STREAM_FIT_ONLY_METRICS,
-  TERM_ONLY_METRICS,
 } from '../domain/conditions';
 import { AnalysisCode } from '../domain/enums';
 import type { RuleTarget } from '../domain/findings';
@@ -25,6 +24,60 @@ const RULE_TARGETS = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM', 'SUBJECT', 'PROFESS
 
 export const STREAM_FIT_ALLOWED_TARGETS = ['STUDENT', 'CLASS', 'LEVEL', 'STREAM'] as const;
 
+export interface AnalysisRuleMeta {
+  allowedTargets: readonly RuleTarget[];
+  supportsLevels: boolean;
+  studentMetrics: readonly MetricKind[];
+  groupMetrics: readonly MetricKind[];
+}
+
+export const ANALYSIS_RULE_META: Record<string, AnalysisRuleMeta> = {
+  [AnalysisCode.PAST_SCHOOLING]: {
+    allowedTargets: RULE_TARGETS,
+    supportsLevels: false,
+    studentMetrics: ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE'],
+    groupMetrics: ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE', 'PASS_RATE'],
+  },
+  [AnalysisCode.TERM_ANALYSIS]: {
+    allowedTargets: RULE_TARGETS,
+    supportsLevels: true,
+    studentMetrics: ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE', 'PROGRESS'],
+    groupMetrics: ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE', 'PROGRESS', 'PASS_RATE'],
+  },
+  [AnalysisCode.STREAM_FIT]: {
+    allowedTargets: STREAM_FIT_ALLOWED_TARGETS,
+    supportsLevels: true,
+    studentMetrics: [
+      'GENERAL_AVERAGE',
+      'SUBJECT_AVERAGE',
+      'WISH_PROFILE',
+      'WISH_PROFILE_RANK',
+      'GRANTED_WISH',
+    ],
+    groupMetrics: ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE', 'WISH_SATISFIED_RATE'],
+  },
+};
+
+export function allowedMetricsForRule(analysis: string, target: RuleTarget): readonly MetricKind[] {
+  const meta = ANALYSIS_RULE_META[analysis];
+  if (!meta) return ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE'];
+  return target === 'STUDENT' ? meta.studentMetrics : meta.groupMetrics;
+}
+
+export function maxWishRankForRule(
+  schoolType: 'ALL' | 'PRIMARY' | 'MIDDLE' | 'SECONDARY',
+  levelCodes?: readonly string[] | null,
+): number {
+  const codes = levelCodes ?? [];
+  if (codes.length > 0) {
+    if (codes.every((c) => c === '4AM')) return 4;
+    if (codes.every((c) => c === '1AS')) return 6;
+  }
+  if (schoolType === 'MIDDLE') return 4;
+  if (schoolType === 'SECONDARY') return 6;
+  return 10;
+}
+
 export const RULE_TARGET_AR: Record<RuleTarget, string> = {
   STUDENT: 'التلميذ',
   CLASS: 'القسم',
@@ -36,7 +89,7 @@ export const RULE_TARGET_AR: Record<RuleTarget, string> = {
 
 /**
  * A rule always leads to a diagnosis of the catalogue (diagnosisId is required).
- * Progress and pass rate exist only in the term analysis, and a pass rate only for groups (D8).
+ * Allowed targets and metrics are governed per analysis by `ANALYSIS_RULE_META` (D8/D9).
  */
 export const analysisRuleInputSchema = z
   .object({
@@ -51,28 +104,13 @@ export const analysisRuleInputSchema = z
     levelCodes: z.array(z.string().min(2).max(4)).max(10).default([]),
   })
   .superRefine((r, ctx) => {
-    if (
-      r.analysis === AnalysisCode.STREAM_FIT &&
-      !(STREAM_FIT_ALLOWED_TARGETS as readonly string[]).includes(r.target)
-    ) {
+    const meta = ANALYSIS_RULE_META[r.analysis];
+    if (meta && !meta.allowedTargets.includes(r.target)) {
       ctx.addIssue({ code: 'custom', path: ['target'], message: 'TARGET_NOT_ALLOWED' });
     }
+    const allowedMetrics = new Set(allowedMetricsForRule(r.analysis, r.target));
     r.conditions.forEach((c, i) => {
-      if (TERM_ONLY_METRICS.has(c.metric.kind) && r.analysis !== AnalysisCode.TERM_ANALYSIS) {
-        ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
-      }
-      if (STREAM_FIT_ONLY_METRICS.has(c.metric.kind) && r.analysis !== AnalysisCode.STREAM_FIT) {
-        ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
-      }
-      if (
-        c.metric.kind === 'PASS_RATE' &&
-        (r.target === 'STUDENT' ||
-          (r.analysis !== AnalysisCode.TERM_ANALYSIS &&
-            r.analysis !== AnalysisCode.PAST_SCHOOLING))
-      ) {
-        ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
-      }
-      if (c.metric.kind === 'WISH_SATISFIED_RATE' && r.target === 'STUDENT') {
+      if (!allowedMetrics.has(c.metric.kind)) {
         ctx.addIssue({ code: 'custom', path: ['conditions', i, 'metric'], message: 'METRIC_NOT_ALLOWED' });
       }
     });

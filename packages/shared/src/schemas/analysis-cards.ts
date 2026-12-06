@@ -108,8 +108,13 @@ export interface CaseworkSummaryPartData {
 
 // ---- Part data: PAST_SCHOOLING ----
 
+export interface CardDiagnosisItem {
+  diagnosisTitleAr: string;
+  whyAr: string;
+}
+
 export interface PastSchoolingPartData {
-  findings: Array<{ diagnosisTitleAr: string; whyAr: string }>;
+  findings: CardDiagnosisItem[];
   diagnosisCount: number;
 }
 
@@ -161,6 +166,7 @@ export interface TermResultRow {
     progress: number | null;
   }>;
   byGender?: { M: TermResultGenderStats; F: TermResultGenderStats };
+  diagnoses?: CardDiagnosisItem[];
 }
 
 export interface TermResultsPartData {
@@ -182,6 +188,7 @@ export interface OrientationStudentStation {
   placedOptionNameAr: string | null;
   placedByOverride: boolean;
   grantedWishRank: number;
+  diagnoses?: CardDiagnosisItem[];
 }
 
 /** One station of a group of students: counts per status and per placed option. */
@@ -192,6 +199,7 @@ export interface OrientationGroupStation {
   placed: number;
   waiting: number;
   byPlacedOption: Array<{ nameAr: string; count: number }>;
+  diagnoses?: CardDiagnosisItem[];
 }
 
 /** ORIENTATION card part: the latest finalized pre-orientation, per station. */

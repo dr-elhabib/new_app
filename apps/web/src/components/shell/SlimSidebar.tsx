@@ -25,21 +25,23 @@ export function SlimSidebar({
 }) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const sections = groupMenu(items);
 
-  // Auto-expand any group when navigation leads to an active child inside it
-  useEffect(() => {
-    const activeGroup = sections.find((section) =>
+  const activeGroup = sections.find(
+    (section) =>
+      section.group !== 'main' &&
       section.items.some((item) => item.available && isActive(pathname, item.href)),
-    )?.group;
+  )?.group;
 
+  // Auto-expand when navigation enters a different group, without blocking manual collapse
+  useEffect(() => {
     if (activeGroup) {
-      setCollapsedSections((prev) =>
-        prev[activeGroup] ? { ...prev, [activeGroup]: false } : prev,
+      setOpenSections((prev) =>
+        prev[activeGroup] ? prev : { ...prev, [activeGroup]: true },
       );
     }
-  }, [pathname, sections]);
+  }, [activeGroup]);
 
   return (
     <nav
@@ -149,7 +151,7 @@ export function SlimSidebar({
             );
           }
 
-          const isOpen = !collapsedSections[section.group];
+          const isOpen = Boolean(openSections[section.group]);
 
           return (
             <div key={section.group} className="w-full flex flex-col gap-1">
@@ -158,9 +160,9 @@ export function SlimSidebar({
                 aria-expanded={isOpen}
                 aria-controls={`slim-section-${section.group}`}
                 onClick={() =>
-                  setCollapsedSections((prev) => ({
+                  setOpenSections((prev) => ({
                     ...prev,
-                    [section.group]: isOpen,
+                    [section.group]: !isOpen,
                   }))
                 }
                 className="flex w-full items-center justify-between px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted/50 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

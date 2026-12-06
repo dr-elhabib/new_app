@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RuleFormDialog } from './RuleFormDialog';
@@ -79,20 +79,32 @@ describe('RuleFormDialog — term analysis', () => {
 
     await user.selectOptions(screen.getByLabelText('التحليل'), 'TERM_ANALYSIS');
     await user.selectOptions(screen.getByLabelText('يُطبّق على'), 'CLASS');
-    await user.selectOptions(screen.getByLabelText('المادة'), 'PASS_RATE');
+    await user.click(screen.getByLabelText('المادة'));
+    await user.click(
+      within(screen.getByRole('listbox', { name: 'قائمة المؤشرات' })).getAllByRole(
+        'option',
+        { name: /نسبة النجاح/ },
+      )[0]!,
+    );
     const maxInput = screen.getByLabelText('الحد الأعلى');
     await user.clear(maxInput);
     await user.type(maxInput, '80');
 
     // Switching back to STUDENT disallows PASS_RATE -> resets to GENERAL_AVERAGE and clamps max to 20
     await user.selectOptions(screen.getByLabelText('يُطبّق على'), 'STUDENT');
-    expect(screen.getByLabelText('المادة')).toHaveValue('GENERAL_AVERAGE');
+    expect(screen.getByLabelText('المادة')).toHaveTextContent('معدل الفصل');
     expect(screen.getByLabelText('الحد الأعلى')).toHaveValue(20);
 
     // Selecting PROGRESS then switching back to PAST_SCHOOLING resets to SUBJECT_AVERAGE
-    await user.selectOptions(screen.getByLabelText('المادة'), 'PROGRESS:MATH');
+    await user.click(screen.getByLabelText('المادة'));
+    await user.click(
+      within(screen.getByRole('listbox', { name: 'قائمة المؤشرات' })).getByRole(
+        'option',
+        { name: /تطور الرياضيات/ },
+      ),
+    );
     await user.selectOptions(screen.getByLabelText('التحليل'), 'PAST_SCHOOLING');
-    expect(screen.getByLabelText('المادة')).toHaveValue('SUBJECT_AVERAGE:MATH');
+    expect(screen.getByLabelText('المادة')).toHaveTextContent('الرياضيات');
   });
 
   it('shows secondary streams and filters subjects by schoolType, level, and stream', async () => {
@@ -124,21 +136,26 @@ describe('RuleFormDialog — term analysis', () => {
       />,
     );
 
-    const subjectLabels = () =>
-      Array.from(screen.getByLabelText('المادة').querySelectorAll('option')).map(
-        (o) => o.textContent,
-      );
+    const subjectLabels = async () => {
+      await user.click(screen.getByLabelText('المادة'));
+      const listbox = screen.getByRole('listbox', { name: 'قائمة المؤشرات' });
+      const labels = within(listbox)
+        .getAllByRole('option')
+        .map((o) => o.querySelector('span')?.textContent ?? o.textContent);
+      await user.click(screen.getByLabelText('المادة'));
+      return labels;
+    };
 
     await user.selectOptions(screen.getByLabelText('التحليل'), 'TERM_ANALYSIS');
     await user.selectOptions(screen.getByLabelText('الطور الدراسي'), 'MIDDLE');
     expect(screen.queryByRole('checkbox', { name: 'علوم تجريبية' })).not.toBeInTheDocument();
-    expect(subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
+    expect(await subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
 
     await user.selectOptions(screen.getByLabelText('الطور الدراسي'), 'SECONDARY');
     expect(screen.getByRole('checkbox', { name: 'علوم تجريبية' })).toBeInTheDocument();
-    expect(subjectLabels()).toContain('الاقتصاد والمانجمنت');
+    expect(await subjectLabels()).toContain('الاقتصاد والمانجمنت');
 
     await user.click(screen.getByRole('checkbox', { name: 'علوم تجريبية' }));
-    expect(subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
+    expect(await subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
   });
 });

@@ -1,8 +1,17 @@
 'use client';
 
-import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { type Condition, METRIC_BOUND_RANGE, type Metric, type RuleTarget } from '@oriachad/shared';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Info, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  allowedMetricsForRule,
+  ANALYSIS_RULE_META,
+  type Condition,
+  maxWishRankForRule,
+  METRIC_BOUND_RANGE,
+  type Metric,
+  type MetricKind,
+  type RuleTarget,
+} from '@oriachad/shared';
 
 const MIN_OPS = [
   { value: 'lt', label: 'أكبر من' },
@@ -14,18 +23,31 @@ const MAX_OPS = [
   { value: 'lt', label: 'أقل من' },
 ] as const;
 
-type CompareMode = 'between' | 'gt' | 'lt';
+type CompareMode = 'between' | 'gt' | 'ge' | 'lt' | 'le' | 'eq';
 
 const COMPARE_MODES: Array<{ value: CompareMode; label: string }> = [
+  { value: 'eq', label: 'يساوي (=)' },
+  { value: 'le', label: 'أقل من أو يساوي (≤)' },
+  { value: 'lt', label: 'أقل من (<)' },
+  { value: 'ge', label: 'أكبر أو يساوي (≥)' },
+  { value: 'gt', label: 'أكبر من (>)' },
   { value: 'between', label: 'محصور بين (نطاق)' },
-  { value: 'gt', label: 'أكبر من' },
-  { value: 'lt', label: 'أقل من' },
 ];
 
 const compareModeOf = (c: Condition): CompareMode => {
+  if (
+    c.min &&
+    c.max &&
+    c.min.inclusive &&
+    c.max.inclusive &&
+    c.min.value === c.max.value
+  ) {
+    return 'eq';
+  }
   if (c.min && c.max) return 'between';
-  if (c.min) return 'gt';
-  return 'lt';
+  if (c.min) return c.min.inclusive ? 'ge' : 'gt';
+  if (c.max) return c.max.inclusive ? 'le' : 'lt';
+  return 'le';
 };
 
 const INPUT_CLASS =
@@ -56,10 +78,35 @@ function metricFrom(value: string): Metric {
   return { kind: 'GENERAL_AVERAGE' };
 }
 
-type MetricFilter = 'ALL' | 'AVERAGE' | 'PROGRESS' | 'PASS_RATE';
+type MetricFilter = 'ALL' | 'AVERAGE' | 'PROGRESS' | 'PASS_RATE' | 'WISH';
 
-const metricFilterOf = (kind: Metric['kind']): Exclude<MetricFilter, 'ALL'> =>
-  kind === 'PROGRESS' || kind === 'PASS_RATE' ? kind : 'AVERAGE';
+const CATEGORY_LABEL: Record<Exclude<MetricFilter, 'ALL'>, string> = {
+  AVERAGE: 'المعدل / العلامة',
+  PROGRESS: 'التطور',
+  PASS_RATE: 'نسبة النجاح',
+  WISH: 'الملمح والرغبات',
+};
+
+const unitLabelOf = (kind: Metric['kind']): string =>
+  kind === 'PASS_RATE' || kind === 'WISH_SATISFIED_RATE'
+    ? '%'
+    : kind === 'WISH_PROFILE_RANK' || kind === 'GRANTED_WISH'
+      ? 'رتبة'
+      : 'نقطة';
+
+const DEFAULT_BOUNDS_BY_KIND: Record<
+  MetricKind,
+  { min: number; max: number; eq: number }
+> = {
+  SUBJECT_AVERAGE: { min: 10, max: 14, eq: 10 },
+  GENERAL_AVERAGE: { min: 10, max: 14, eq: 10 },
+  WISH_PROFILE: { min: 10, max: 14, eq: 10 },
+  PROGRESS: { min: -2, max: 2, eq: 0 },
+  PASS_RATE: { min: 50, max: 75, eq: 50 },
+  WISH_SATISFIED_RATE: { min: 50, max: 75, eq: 50 },
+  WISH_PROFILE_RANK: { min: 1, max: 2, eq: 1 },
+  GRANTED_WISH: { min: 0, max: 1, eq: 0 },
+};
 
 function clampBound(
   b: Condition['min'],
@@ -67,6 +114,23 @@ function clampBound(
 ): Condition['min'] {
   if (!b) return undefined;
   return { ...b, value: Math.min(range.max, Math.max(range.min, b.value)) };
+}
+
+function adaptConditionMetric(c: Condition, nextMetric: Metric): Condition {
+  if (nextMetric.kind === c.metric.kind) {
+    return { ...c, metric: nextMetric };
+  }
+  const range = METRIC_BOUND_RANGE[nextMetric.kind];
+  const min = clampBound(c.min, range);
+  let max = clampBound(c.max, range);
+  if (min && max && min.value > max.value) {
+    max = { ...max, value: min.value };
+  }
+  return {
+    metric: nextMetric,
+    ...(min ? { min } : {}),
+    ...(max ? { max } : {}),
+  };
 }
 
 /**
@@ -79,8 +143,10 @@ export function sanitizeConditionsForScope(
   target: RuleTarget | undefined,
   fallbackSubject: string,
   allowedSubjectCodes?: Set<string>,
+  maxWish?: number,
 ): Condition[] {
   const isTerm = analysis === 'TERM_ANALYSIS';
+  const isStreamFit = analysis === 'STREAM_FIT';
   const subjectOnly = target === 'SUBJECT' || target === 'PROFESSOR';
   const allowPassRate = (isTerm || analysis === 'PAST_SCHOOLING') && target !== 'STUDENT';
   const pickSubject = (code: string | undefined) => {
@@ -130,6 +196,26 @@ export function sanitizeConditionsForScope(
           nextMetric = { kind: 'PASS_RATE', subject };
         }
       }
+    } else if (
+      c.metric.kind === 'WISH_PROFILE' ||
+      c.metric.kind === 'WISH_PROFILE_RANK' ||
+      c.metric.kind === 'GRANTED_WISH'
+    ) {
+      if (!isStreamFit || target !== 'STUDENT') {
+        nextMetric = { kind: 'GENERAL_AVERAGE' };
+      } else if (
+        maxWish &&
+        c.metric.kind !== 'GRANTED_WISH' &&
+        c.metric.wish > maxWish
+      ) {
+        nextMetric = { kind: c.metric.kind, wish: maxWish };
+      }
+    } else if (c.metric.kind === 'WISH_SATISFIED_RATE') {
+      if (!isStreamFit || target === 'STUDENT') {
+        nextMetric = { kind: 'GENERAL_AVERAGE' };
+      } else if (maxWish && c.metric.wish > maxWish) {
+        nextMetric = { kind: 'WISH_SATISFIED_RATE', wish: maxWish };
+      }
     }
 
     if (nextMetric === c.metric) return c;
@@ -147,135 +233,408 @@ export function sanitizeConditionsForScope(
   });
 }
 
+interface MetricOption {
+  value: string;
+  label: string;
+  category: Exclude<MetricFilter, 'ALL'>;
+  unit: string;
+}
+
+function MetricPicker({
+  value,
+  options,
+  categories,
+  onSelect,
+}: {
+  value: string;
+  options: MetricOption[];
+  categories: Array<{ key: MetricFilter; label: string }>;
+  onSelect: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<MetricFilter>('ALL');
+  const [menuStyle, setMenuStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+  } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const updatePosition = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const dialogRect = el.closest('[role="dialog"]')?.getBoundingClientRect();
+      const width = Math.max(rect.width, 280);
+      const openUpward =
+        typeof window !== 'undefined' &&
+        window.innerHeight - rect.bottom < 320 &&
+        rect.top > 320;
+      if (dialogRect) {
+        setMenuStyle({
+          left: rect.left - dialogRect.left,
+          width,
+          ...(openUpward
+            ? { bottom: dialogRect.bottom - rect.top + 6 }
+            : { top: rect.bottom - dialogRect.top + 6 }),
+        });
+      } else {
+        setMenuStyle({
+          left: rect.left,
+          width,
+          ...(openUpward
+            ? { bottom: window.innerHeight - rect.top + 6 }
+            : { top: rect.bottom + 6 }),
+        });
+      }
+    };
+    updatePosition();
+    const onMouseDown = (e: MouseEvent) => {
+      if (!containerRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open]);
+
+  const current = options.find((o) => o.value === value) ?? options[0];
+  const effectiveCategory =
+    activeCategory === 'ALL' ||
+    categories.some((c) => c.key === activeCategory)
+      ? activeCategory
+      : 'ALL';
+
+  const trimmed = query.trim().toLowerCase();
+  const filtered = options.filter((o) => {
+    if (effectiveCategory !== 'ALL' && o.category !== effectiveCategory) {
+      return false;
+    }
+    if (trimmed && !o.label.toLowerCase().includes(trimmed)) {
+      return false;
+    }
+    return true;
+  });
+
+  return (
+    <div ref={containerRef} className="relative flex-1 min-w-[190px]">
+      <button
+        type="button"
+        aria-label="المادة"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((prev) => !prev);
+          setQuery('');
+        }}
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 shadow-2xs hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-400/30 transition-colors"
+      >
+        <span className="truncate">{current?.label ?? 'اختر المؤشر'}</span>
+        <span className="flex items-center gap-1.5 shrink-0">
+          {current && (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+              {CATEGORY_LABEL[current.category]}
+            </span>
+          )}
+          <ChevronDown
+            className={`size-3.5 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label="قائمة المؤشرات"
+          style={menuStyle ?? undefined}
+          className="fixed z-[100] min-w-[270px] rounded-xl border border-slate-200 bg-white p-2 shadow-xl space-y-2"
+        >
+          <div className="relative">
+            <Search
+              className="absolute start-2.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ابحث عن مؤشر أو مادة..."
+              aria-label="ابحث عن مؤشر أو مادة"
+              className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/70 ps-8 pe-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+              autoFocus
+            />
+          </div>
+
+          {categories.length > 2 && (
+            <div className="flex flex-wrap gap-1">
+              {categories.map((cat) => {
+                const active = effectiveCategory === cat.key;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setActiveCategory(cat.key)}
+                    className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#1e3a5f] text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="max-h-56 overflow-y-auto divide-y divide-slate-100/80">
+            {filtered.length === 0 ? (
+              <p className="py-4 text-center text-[11px] text-slate-400">
+                لا توجد نتائج مطابقة
+              </p>
+            ) : (
+              filtered.map((opt) => {
+                const selected = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onSelect(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start transition-colors ${
+                      selected
+                        ? 'bg-sky-50/80 text-slate-900'
+                        : 'hover:bg-slate-50 text-slate-800'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="block truncate text-xs font-semibold">
+                        {opt.label}
+                      </span>
+                      <span className="block text-[10px] text-slate-400">
+                        {CATEGORY_LABEL[opt.category]}
+                      </span>
+                    </div>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <span className="rounded border border-slate-200/80 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                        {opt.unit}
+                      </span>
+                      {selected && (
+                        <Check className="size-3.5 text-[#1e3a5f]" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * One row per band: [min op] metric [op max]. Empty bound = no limit on that side.
- * The term analysis also offers progress since the previous term and pass rate (D8),
- * and names the general average «معدل الفصل».
+ * One row per band: searchable metric picker, comparison mode, and bound value(s).
  */
 export function ConditionEditor({
   analysis,
   target,
+  schoolType,
+  levelCodes,
   conditions,
   subjects,
   onChange,
 }: {
   analysis: string;
   target?: RuleTarget;
+  schoolType?: 'ALL' | 'PRIMARY' | 'MIDDLE' | 'SECONDARY';
+  levelCodes?: readonly string[];
   conditions: Condition[];
   subjects: Array<{ code: string; nameAr: string }>;
   onChange: (next: Condition[]) => void;
 }) {
   const [modeOverrides, setModeOverrides] = useState<Record<number, CompareMode>>({});
-  const [metricFilters, setMetricFilters] = useState<Record<number, MetricFilter>>({});
   const set = (i: number, c: Condition) =>
     onChange(conditions.map((x, j) => (j === i ? c : x)));
   const isTerm = analysis === 'TERM_ANALYSIS';
+  const isStreamFit = analysis === 'STREAM_FIT';
   const generalAr = isTerm ? 'معدل الفصل' : 'المعدل العام';
   const subjectOnly = target === 'SUBJECT' || target === 'PROFESSOR';
-  const allowPassRate = (isTerm || analysis === 'PAST_SCHOOLING') && target !== 'STUDENT';
-  const showMetricFilter = isTerm || allowPassRate;
-  const options = [
-    ...(!subjectOnly ? [{ value: 'GENERAL_AVERAGE', label: generalAr }] : []),
-    ...subjects.map((s) => ({ value: `SUBJECT_AVERAGE:${s.code}`, label: s.nameAr })),
-    ...(isTerm
+  const meta = ANALYSIS_RULE_META[analysis];
+  const allowedKinds = new Set(
+    target
+      ? allowedMetricsForRule(analysis, target)
+      : meta
+        ? [...meta.studentMetrics, ...meta.groupMetrics]
+        : ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE'],
+  );
+  const allowProgress = allowedKinds.has('PROGRESS');
+  const allowPassRate = allowedKinds.has('PASS_RATE');
+  const allowWish =
+    allowedKinds.has('WISH_PROFILE') || allowedKinds.has('WISH_SATISFIED_RATE');
+  const maxWish = maxWishRankForRule(schoolType ?? 'ALL', levelCodes);
+  const wishRanks = Array.from({ length: maxWish }, (_, idx) => idx + 1);
+
+  const options: MetricOption[] = [
+    ...(!subjectOnly
       ? [
-          ...(!subjectOnly ? [{ value: 'PROGRESS', label: `تطور ${generalAr}` }] : []),
-          ...subjects.map((s) => ({ value: `PROGRESS:${s.code}`, label: `تطور ${s.nameAr}` })),
+          {
+            value: 'GENERAL_AVERAGE',
+            label: generalAr,
+            category: 'AVERAGE' as const,
+            unit: 'نقطة',
+          },
+        ]
+      : []),
+    ...subjects.map((s) => ({
+      value: `SUBJECT_AVERAGE:${s.code}`,
+      label: s.nameAr,
+      category: 'AVERAGE' as const,
+      unit: 'نقطة',
+    })),
+    ...(allowProgress
+      ? [
+          ...(!subjectOnly
+            ? [
+                {
+                  value: 'PROGRESS',
+                  label: `تطور ${generalAr}`,
+                  category: 'PROGRESS' as const,
+                  unit: 'نقطة',
+                },
+              ]
+            : []),
+          ...subjects.map((s) => ({
+            value: `PROGRESS:${s.code}`,
+            label: `تطور ${s.nameAr}`,
+            category: 'PROGRESS' as const,
+            unit: 'نقطة',
+          })),
         ]
       : []),
     ...(allowPassRate
       ? [
-          ...(!subjectOnly ? [{ value: 'PASS_RATE', label: 'نسبة النجاح' }] : []),
-          ...subjects.map((s) => ({ value: `PASS_RATE:${s.code}`, label: `نسبة النجاح في ${s.nameAr}` })),
+          ...(!subjectOnly
+            ? [
+                {
+                  value: 'PASS_RATE',
+                  label: 'نسبة النجاح',
+                  category: 'PASS_RATE' as const,
+                  unit: '%',
+                },
+              ]
+            : []),
+          ...subjects.map((s) => ({
+            value: `PASS_RATE:${s.code}`,
+            label: `نسبة النجاح في ${s.nameAr}`,
+            category: 'PASS_RATE' as const,
+            unit: '%',
+          })),
         ]
       : []),
+    ...(isStreamFit && allowedKinds.has('WISH_PROFILE')
+      ? [
+          ...wishRanks.map((r) => ({
+            value: `WISH_PROFILE:${r}`,
+            label: `معدل ملمح الرغبة ${r}`,
+            category: 'WISH' as const,
+            unit: 'نقطة',
+          })),
+          ...wishRanks.map((r) => ({
+            value: `WISH_PROFILE_RANK:${r}`,
+            label: `رتبة ملمح الرغبة ${r}`,
+            category: 'WISH' as const,
+            unit: 'رتبة',
+          })),
+          {
+            value: 'GRANTED_WISH',
+            label: 'الرغبة الممنوحة',
+            category: 'WISH' as const,
+            unit: 'رتبة',
+          },
+        ]
+      : []),
+    ...(isStreamFit && allowedKinds.has('WISH_SATISFIED_RATE') && !subjectOnly
+      ? wishRanks.map((r) => ({
+          value: `WISH_SATISFIED_RATE:${r}`,
+          label: `نسبة استيفاء الرغبة ${r} (%)`,
+          category: 'WISH' as const,
+          unit: '%',
+        }))
+      : []),
   ];
+
+  const categories: Array<{ key: MetricFilter; label: string }> = [
+    { key: 'ALL', label: 'الكل' },
+    { key: 'AVERAGE', label: CATEGORY_LABEL.AVERAGE },
+    ...(allowProgress ? [{ key: 'PROGRESS' as const, label: CATEGORY_LABEL.PROGRESS }] : []),
+    ...(allowPassRate ? [{ key: 'PASS_RATE' as const, label: CATEGORY_LABEL.PASS_RATE }] : []),
+    ...(allowWish ? [{ key: 'WISH' as const, label: CATEGORY_LABEL.WISH }] : []),
+  ];
+
   const boundProps = (c: Condition) => {
     const range = METRIC_BOUND_RANGE[c.metric.kind];
-    return { min: range.min, max: range.max, step: c.metric.kind === 'PASS_RATE' ? 1 : 0.25 };
+    const integerStep =
+      c.metric.kind === 'PASS_RATE' ||
+      c.metric.kind === 'WISH_PROFILE_RANK' ||
+      c.metric.kind === 'GRANTED_WISH' ||
+      c.metric.kind === 'WISH_SATISFIED_RATE';
+    return { min: range.min, max: range.max, step: integerStep ? 1 : 0.25 };
   };
 
   return (
     <div className="space-y-3">
       {conditions.map((c, i) => {
         const mode = modeOverrides[i] ?? compareModeOf(c);
-        const activeFilter = showMetricFilter ? (metricFilters[i] ?? 'ALL') : 'ALL';
-        const effectiveFilter =
-          (activeFilter === 'PASS_RATE' && !allowPassRate) ||
-          (activeFilter === 'PROGRESS' && !isTerm)
-            ? 'ALL'
-            : activeFilter;
-        const rowOptions =
-          effectiveFilter === 'ALL'
-            ? options
-            : options.filter((o) => metricFilterOf(metricFrom(o.value).kind) === effectiveFilter);
         const range = METRIC_BOUND_RANGE[c.metric.kind];
-        const unitLabel = c.metric.kind === 'PASS_RATE' ? '%' : 'نقطة';
-        const defaultMin = Math.min(range.max, Math.max(range.min, 10));
-        const defaultMax = Math.min(range.max, Math.max(range.min, 14));
+        const unitLabel = unitLabelOf(c.metric.kind);
+        const metricHint =
+          c.metric.kind === 'GRANTED_WISH'
+            ? '0 = غير موجه، 1 = الرغبة الأولى، 2 = الرغبة الثانية...'
+            : c.metric.kind === 'PROGRESS'
+              ? 'القيمة الموجبة تعني تحسناً والسالبة تراجعاً مقارنة بالفصل السابق'
+              : c.metric.kind === 'WISH_PROFILE_RANK'
+                ? '1 = أعلى ملمح للتلميذ، 2 = ثاني ملمح...'
+                : null;
+        const defaults = DEFAULT_BOUNDS_BY_KIND[c.metric.kind];
+        const singleValue =
+          mode === 'gt' || mode === 'ge'
+            ? (c.min?.value ?? '')
+            : mode === 'lt' || mode === 'le'
+              ? (c.max?.value ?? '')
+              : (c.min?.value ?? '');
 
         return (
           <div
             key={i}
-            className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-2.5 text-xs"
+            className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs shadow-2xs"
             dir="rtl"
           >
-            {/* Row 1: Metric filter + Metric + Comparison mode + Delete */}
+            {/* Primary Row: Searchable Metric + Compare Mode + Single Value (or Delete) */}
             <div className="flex flex-wrap items-center gap-2">
-              {showMetricFilter && (
-                <select
-                  aria-label="نوع المؤشر"
-                  value={effectiveFilter}
-                  onChange={(e) => {
-                    const nextFilter = e.target.value as MetricFilter;
-                    setMetricFilters((prev) => ({ ...prev, [i]: nextFilter }));
-                    if (nextFilter === 'ALL') return;
-                    const matching = options.filter(
-                      (o) => metricFilterOf(metricFrom(o.value).kind) === nextFilter,
-                    );
-                    if (matching.length === 0) return;
-                    if (metricFilterOf(c.metric.kind) !== nextFilter) {
-                      const currentSubject =
-                        'subject' in c.metric ? c.metric.subject : undefined;
-                      const preferred = currentSubject
-                        ? matching.find((o) => o.value.endsWith(`:${currentSubject}`))
-                        : undefined;
-                      const nextMetric = metricFrom((preferred ?? matching[0]!).value);
-                      const nextRange = METRIC_BOUND_RANGE[nextMetric.kind];
-                      const min = clampBound(c.min, nextRange);
-                      let max = clampBound(c.max, nextRange);
-                      if (min && max && min.value > max.value) {
-                        max = { ...max, value: min.value };
-                      }
-                      set(i, {
-                        metric: nextMetric,
-                        ...(min ? { min } : {}),
-                        ...(max ? { max } : {}),
-                      });
-                    }
-                  }}
-                  className={`${INPUT_CLASS} w-36 font-medium`}
-                >
-                  <option value="ALL">كل المؤشرات</option>
-                  <option value="AVERAGE">المعدل / العلامة</option>
-                  {isTerm && <option value="PROGRESS">التطور</option>}
-                  {allowPassRate && <option value="PASS_RATE">نسبة النجاح</option>}
-                </select>
-              )}
-              <select
-                aria-label="المادة"
+              <MetricPicker
                 value={metricValue(c.metric)}
-                onChange={(e) =>
-                  set(i, { ...c, metric: metricFrom(e.target.value) })
+                options={options}
+                categories={categories}
+                onSelect={(val) =>
+                  set(i, adaptConditionMetric(c, metricFrom(val)))
                 }
-                className={`${INPUT_CLASS} flex-1 min-w-[180px] font-semibold`}
-              >
-                {rowOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+              />
 
               <select
                 aria-label="نوع المقارنة"
@@ -283,23 +642,42 @@ export function ConditionEditor({
                 onChange={(e) => {
                   const nextMode = e.target.value as CompareMode;
                   setModeOverrides((prev) => ({ ...prev, [i]: nextMode }));
-                  if (nextMode === 'between') {
+                  const existingVal = Math.min(
+                    range.max,
+                    Math.max(
+                      range.min,
+                      c.min?.value ?? c.max?.value ?? defaults.eq,
+                    ),
+                  );
+                  if (nextMode === 'eq') {
                     set(i, {
                       ...c,
-                      min: c.min ?? { value: defaultMin, inclusive: false },
-                      max: c.max ?? { value: defaultMax, inclusive: true },
+                      min: { value: existingVal, inclusive: true },
+                      max: { value: existingVal, inclusive: true },
                     });
-                  } else if (nextMode === 'gt') {
+                  } else if (nextMode === 'gt' || nextMode === 'ge') {
                     set(i, {
                       ...c,
-                      min: c.min ?? { value: defaultMin, inclusive: false },
+                      min: {
+                        value: c.min?.value ?? existingVal,
+                        inclusive: nextMode === 'ge',
+                      },
                       max: undefined,
+                    });
+                  } else if (nextMode === 'lt' || nextMode === 'le') {
+                    set(i, {
+                      ...c,
+                      min: undefined,
+                      max: {
+                        value: c.max?.value ?? existingVal,
+                        inclusive: nextMode === 'le',
+                      },
                     });
                   } else {
                     set(i, {
                       ...c,
-                      min: undefined,
-                      max: c.max ?? { value: defaultMax, inclusive: true },
+                      min: c.min ?? { value: defaults.min, inclusive: false },
+                      max: c.max ?? { value: defaults.max, inclusive: true },
                     });
                   }
                 }}
@@ -312,12 +690,60 @@ export function ConditionEditor({
                 ))}
               </select>
 
+              {mode !== 'between' && (
+                <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 h-9">
+                  <input
+                    type="number"
+                    {...boundProps(c)}
+                    aria-label={
+                      mode === 'eq'
+                        ? 'القيمة'
+                        : mode === 'gt' || mode === 'ge'
+                          ? 'الحد الأدنى'
+                          : 'الحد الأعلى'
+                    }
+                    placeholder="القيمة"
+                    value={singleValue}
+                    onChange={(e) => {
+                      if (e.target.value === '') {
+                        setModeOverrides((prev) => ({ ...prev, [i]: mode }));
+                        set(i, { ...c, min: undefined, max: undefined });
+                        return;
+                      }
+                      const val = Number(e.target.value);
+                      if (mode === 'eq') {
+                        set(i, {
+                          ...c,
+                          min: { value: val, inclusive: true },
+                          max: { value: val, inclusive: true },
+                        });
+                      } else if (mode === 'gt' || mode === 'ge') {
+                        set(i, {
+                          ...c,
+                          min: { value: val, inclusive: mode === 'ge' },
+                          max: undefined,
+                        });
+                      } else {
+                        set(i, {
+                          ...c,
+                          min: undefined,
+                          max: { value: val, inclusive: mode === 'le' },
+                        });
+                      }
+                    }}
+                    className="h-7 w-16 bg-transparent text-center text-xs font-bold text-slate-900 tabular-nums focus:outline-none"
+                  />
+                  <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                    {unitLabel}
+                  </span>
+                </div>
+              )}
+
               <button
                 type="button"
                 aria-label="حذف الشرط"
                 onClick={() => {
                   setModeOverrides({});
-                  setMetricFilters({});
                   onChange(conditions.filter((_, j) => j !== i));
                 }}
                 disabled={conditions.length === 1}
@@ -328,10 +754,10 @@ export function ConditionEditor({
               </button>
             </div>
 
-            {/* Row 2: Bounds */}
-            <div className="flex flex-wrap items-center gap-3 pt-0.5">
-              {mode !== 'lt' && (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 flex-1 min-w-[220px]">
+            {/* Range Bounds Row (only for "between" mode) */}
+            {mode === 'between' && (
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/50 px-2.5 py-1.5 flex-1 min-w-[210px]">
                   <span className="text-[11px] font-medium text-slate-500 shrink-0">
                     الحد الأدنى:
                   </span>
@@ -346,7 +772,7 @@ export function ConditionEditor({
                         min: { ...c.min, inclusive: e.target.value === 'le' },
                       })
                     }
-                    className="h-7 rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+                    className="h-7 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
                   >
                     {MIN_OPS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -361,7 +787,7 @@ export function ConditionEditor({
                     placeholder="الأدنى"
                     value={c.min?.value ?? ''}
                     onChange={(e) => {
-                      if (e.target.value === '' && mode === 'between') {
+                      if (e.target.value === '') {
                         setModeOverrides((prev) => ({ ...prev, [i]: 'between' }));
                       }
                       set(i, {
@@ -375,16 +801,14 @@ export function ConditionEditor({
                               },
                       });
                     }}
-                    className="h-7 w-20 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+                    className="h-7 w-16 rounded-md border border-slate-200 bg-white px-2 text-center text-xs font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-400/30"
                   />
                   <span className="text-[11px] text-slate-400 shrink-0">
                     {unitLabel}
                   </span>
                 </div>
-              )}
 
-              {mode !== 'gt' && (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 flex-1 min-w-[220px]">
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/50 px-2.5 py-1.5 flex-1 min-w-[210px]">
                   <span className="text-[11px] font-medium text-slate-500 shrink-0">
                     الحد الأقصى:
                   </span>
@@ -399,7 +823,7 @@ export function ConditionEditor({
                         max: { ...c.max, inclusive: e.target.value === 'le' },
                       })
                     }
-                    className="h-7 rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+                    className="h-7 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
                   >
                     {MAX_OPS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -428,17 +852,25 @@ export function ConditionEditor({
                               },
                       });
                     }}
-                    className="h-7 w-20 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-400/30"
+                    className="h-7 w-16 rounded-md border border-slate-200 bg-white px-2 text-center text-xs font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-400/30"
                   />
                   <span className="text-[11px] text-slate-400 shrink-0">
                     {unitLabel}
                   </span>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+
+            {metricHint && (
+              <p className="flex items-center gap-1.5 text-[11px] text-slate-400 ps-0.5">
+                <Info className="size-3 shrink-0" aria-hidden="true" />
+                <span>{metricHint}</span>
+              </p>
+            )}
           </div>
         );
       })}
+
       <div className="flex items-center justify-between pt-1">
         <button
           type="button"
@@ -446,10 +878,12 @@ export function ConditionEditor({
             onChange([
               ...conditions,
               {
-                metric: {
-                  kind: 'SUBJECT_AVERAGE',
-                  subject: subjects[0]?.code ?? 'MATH',
-                },
+                metric:
+                  subjects.length > 0
+                    ? { kind: 'SUBJECT_AVERAGE', subject: subjects[0]!.code }
+                    : subjectOnly
+                      ? { kind: 'SUBJECT_AVERAGE', subject: 'MATH' }
+                      : { kind: 'GENERAL_AVERAGE' },
                 min: { value: 10, inclusive: false },
                 max: { value: 14, inclusive: true },
               },

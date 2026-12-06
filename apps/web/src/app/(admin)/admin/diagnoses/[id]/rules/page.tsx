@@ -1,33 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import {
-  Archive,
-  ArrowRight,
-  ChevronDown,
-  Filter,
-  GitBranch,
-  GraduationCap,
-  Pencil,
-  Plus,
-  RotateCcw,
-  UserRound,
-  Users,
-} from 'lucide-react';
+import { Archive, GitBranch, Plus } from 'lucide-react';
 import {
   type AnalysisRuleView,
+  type Condition,
   type DiagnosisView,
+  formatLevelAr,
   RULE_TARGET_AR,
   type RuleSubjectOption,
-  type RuleTarget,
 } from '@oriachad/shared';
-import {
-  ListPage,
-  type ListPageAlertMessage,
-  type ListPageColumn,
-} from '@/components/list-page';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { toast } from '@/components/ui/use-toast';
 import { adminDiagnosesService } from '@/services/admin-diagnoses.service';
@@ -38,7 +22,84 @@ import {
   RuleFormDialog,
 } from './components/RuleFormDialog';
 
-const PAGE_SIZE = 20;
+function formatConditionAr(
+  c: Condition,
+  analysis: string,
+  subjectMap: Map<string, string>,
+): string {
+  const generalAr = analysis === 'TERM_ANALYSIS' ? 'معدل الفصل' : 'المعدل العام';
+  const subName = (code?: string) =>
+    code ? (subjectMap.get(code) ?? code) : '';
+
+  let label: string;
+  switch (c.metric.kind) {
+    case 'GENERAL_AVERAGE':
+      label = generalAr;
+      break;
+    case 'SUBJECT_AVERAGE':
+      label = subName(c.metric.subject);
+      break;
+    case 'PROGRESS':
+      label = c.metric.subject
+        ? `تطور ${subName(c.metric.subject)}`
+        : `تطور ${generalAr}`;
+      break;
+    case 'PASS_RATE':
+      label = c.metric.subject
+        ? `نسبة النجاح في ${subName(c.metric.subject)}`
+        : 'نسبة النجاح';
+      break;
+    case 'WISH_PROFILE':
+      label = `معدل ملمح الرغبة ${c.metric.wish}`;
+      break;
+    case 'WISH_PROFILE_RANK':
+      label = `رتبة ملمح الرغبة ${c.metric.wish}`;
+      break;
+    case 'GRANTED_WISH':
+      label = 'الرغبة الممنوحة';
+      break;
+    case 'WISH_SATISFIED_RATE':
+      label = `نسبة استيفاء الرغبة ${c.metric.wish}`;
+      break;
+  }
+
+  const unit =
+    c.metric.kind === 'PASS_RATE' || c.metric.kind === 'WISH_SATISFIED_RATE'
+      ? '%'
+      : c.metric.kind === 'WISH_PROFILE_RANK' || c.metric.kind === 'GRANTED_WISH'
+        ? 'رتبة'
+        : 'نقطة';
+
+  const { min, max } = c;
+  if (min && max && min.inclusive && max.inclusive && min.value === max.value) {
+    return `${label} يساوي ${min.value} ${unit}`;
+  }
+  if (min && max) {
+    const minOp = min.inclusive ? 'أكبر أو يساوي' : 'أكبر من';
+    const maxOp = max.inclusive ? 'وحتى' : 'وأقل من';
+    return `${label} محصورة ${minOp} ${min.value} ${maxOp} ${max.value} ${unit}`;
+  }
+  if (min) {
+    const minOp = min.inclusive ? 'أكبر أو يساوي' : 'أكبر من';
+    return `${label} ${minOp} ${min.value} ${unit}`;
+  }
+  if (max) {
+    const maxOp = max.inclusive ? 'أقل أو يساوي' : 'أقل من';
+    return `${label} ${maxOp} ${max.value} ${unit}`;
+  }
+  return label;
+}
+
+function formatRuleConditionsAr(
+  rule: AnalysisRuleView,
+  subjectMap: Map<string, string>,
+): string {
+  if (rule.conditions.length === 0) return rule.textAr;
+  const sep = rule.combine === 'AND' ? ' و ' : ' أو ';
+  return rule.conditions
+    .map((c) => formatConditionAr(c, rule.analysis, subjectMap))
+    .join(sep);
+}
 
 /** "متى يُقترح هذا التشخيص": the analysis rules that lead to one diagnosis (2.26). */
 export default function DiagnosisRulesPage() {
@@ -50,26 +111,11 @@ export default function DiagnosisRulesPage() {
   const [subjects, setSubjects] = useState<RuleSubjectOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [alertMsg, setAlertMsg] = useState<ListPageAlertMessage | null>(null);
-
-  // Filters & pagination
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [targetFilter, setTargetFilter] = useState<string>('ALL');
-  const [page, setPage] = useState(1);
 
   // Modal & archive state
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AnalysisRuleView | null>(null);
   const [archiveRuleId, setArchiveRuleId] = useState<number | null>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery);
-      setPage(1);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
 
   const loadRules = useCallback(() => {
     let cancelled = false;
@@ -77,15 +123,14 @@ export default function DiagnosisRulesPage() {
     setLoadError(null);
 
     analysisRulesService
-      .list({ diagnosisId, target: targetFilter, q: debouncedSearch })
+      .list({ diagnosisId })
       .then((list) => {
         if (!cancelled) setRules(list);
       })
       .catch((e: unknown) => {
-        if (cancelled) return;
-        const text = e instanceof Error ? e.message : 'فشل التحميل.';
-        setLoadError(text);
-        setAlertMsg({ type: 'err', text });
+        if (!cancelled) {
+          setLoadError(e instanceof Error ? e.message : 'فشل التحميل.');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -94,7 +139,7 @@ export default function DiagnosisRulesPage() {
     return () => {
       cancelled = true;
     };
-  }, [diagnosisId, targetFilter, debouncedSearch]);
+  }, [diagnosisId]);
 
   useEffect(() => {
     return loadRules();
@@ -137,283 +182,174 @@ export default function DiagnosisRulesPage() {
     setDialogOpen(true);
   };
 
-  const clearFilters = () => {
-    setSearchQuery('');
-    setDebouncedSearch('');
-    setTargetFilter('ALL');
-    setPage(1);
-  };
-
-  const hasActiveFilters = Boolean(targetFilter !== 'ALL' || searchQuery.trim());
-
-  const safePage = Math.min(page, Math.max(1, Math.ceil(rules.length / PAGE_SIZE)));
-  const pagedRules = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return rules.slice(start, start + PAGE_SIZE);
-  }, [rules, safePage]);
-
-  const counts = useMemo(
-    () => ({
-      total: rules.length,
-      student: rules.filter((r) => r.target === 'STUDENT').length,
-      classCount: rules.filter((r) => r.target === 'CLASS').length,
-      level: rules.filter((r) => r.target === 'LEVEL').length,
-    }),
-    [rules],
-  );
-
-  const columns: ListPageColumn<AnalysisRuleView>[] = [
-    {
-      key: 'textAr',
-      label: 'الشرط التحليلي',
-      render: (r) => (
-        <span className="font-mono text-xs sm:text-sm text-slate-900 font-semibold block" dir="rtl">
-          {r.textAr}
-        </span>
-      ),
-    },
-    {
-      key: 'analysis',
-      label: 'التحليل',
-      render: (r) => (
-        <span className="text-xs font-medium text-slate-700">
-          {RULE_ANALYSES.find((a) => a.value === r.analysis)?.label ?? r.analysis}
-        </span>
-      ),
-    },
-    {
-      key: 'target',
-      label: 'يُطبّق على',
-      headerClassName: 'text-center',
-      cellClassName: 'text-center whitespace-nowrap',
-      render: (r) => (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-          {RULE_TARGET_AR[r.target]}
-        </span>
-      ),
-    },
-    {
-      key: 'schoolType',
-      label: 'الطور الدراسي',
-      headerClassName: 'text-center',
-      cellClassName: 'text-center whitespace-nowrap',
-      render: (r) => (
-        <span className="text-xs text-slate-600">
-          {RULE_SCHOOL_TYPES.find((s) => s.value === r.schoolType)?.label ?? r.schoolType}
-        </span>
-      ),
-    },
-    {
-      key: 'proposeGroup',
-      label: 'اقتراح فوج',
-      headerClassName: 'text-center',
-      cellClassName: 'text-center whitespace-nowrap',
-      render: (r) =>
-        r.proposeGroup ? (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-xs font-semibold">
-            يقترح فوجاً
-          </span>
-        ) : (
-          <span className="text-slate-400 text-xs">—</span>
-        ),
-    },
-    {
-      key: 'actions',
-      label: 'الإجراءات',
-      headerClassName: 'text-center w-36',
-      cellClassName: 'text-center whitespace-nowrap',
-      render: (r) => (
-        <ListPage.RowActions
-          primary={{
-            label: 'تعديل',
-            icon: <Pencil className="size-3 text-slate-400" />,
-            onClick: () => openEdit(r),
-          }}
-          menuItems={[
-            {
-              label: 'أرشفة',
-              variant: 'danger',
-              icon: <Archive className="size-3.5" />,
-              onClick: () => setArchiveRuleId(r.id),
-            },
-          ]}
-        />
-      ),
-    },
-  ];
-
-  const targetSelect = (
-    <div className="relative">
-      <Filter
-        aria-hidden="true"
-        className="absolute start-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 pointer-events-none"
-      />
-      <select
-        value={targetFilter}
-        onChange={(e) => {
-          setPage(1);
-          setTargetFilter(e.target.value);
-        }}
-        aria-label="تصفية حسب الفئة المستهدفة"
-        className="appearance-none h-9 rounded-xl border border-slate-200 bg-white ps-8 pe-8 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400 transition-colors"
-      >
-        <option value="ALL">جميع المستهدفين</option>
-        {(Object.entries(RULE_TARGET_AR) as Array<[RuleTarget, string]>).map(
-          ([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ),
-        )}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="absolute end-2.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 pointer-events-none"
-      />
-    </div>
-  );
+  const subjectMap = new Map(subjects.map((s) => [s.code, s.nameAr]));
 
   return (
-    <ListPage>
-      <ListPage.Header
-        breadcrumbs={[
-          { label: 'الإدارة', href: '/admin' },
-          { label: 'دليل التشخيصات', href: '/admin/diagnoses' },
-          { label: diagnosis ? diagnosis.titleAr : 'التشخيص' },
-          { label: 'شروط الاقتراح' },
-        ]}
-        title={
-          diagnosis
-            ? `شروط اقتراح: ${diagnosis.titleAr}`
-            : 'شروط اقتراح التشخيص'
-        }
-        subtitle="تعريف القواعد الحسابية والتحليلية التي تقترح هذا التشخيص للتلاميذ والأفواج آلياً."
-        actions={
-          <>
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6" dir="rtl">
+      {/* Page Header */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <nav
+            aria-label="مسار التنقل"
+            className="flex items-center gap-1.5 text-xs text-slate-400"
+          >
             <Link
               href="/admin/diagnoses"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              className="hover:text-slate-700 transition-colors"
             >
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-              <span>العودة للتشخيصات</span>
+              دليل التشخيص
             </Link>
+            <span aria-hidden="true">/</span>
+            <span className="font-medium text-slate-600">
+              شروط الاقتراح التلقائي
+            </span>
+          </nav>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            {diagnosis
+              ? `شروط اقتراح: ${diagnosis.titleAr}`
+              : 'شروط اقتراح التشخيص'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500">
+            ضبط القواعد الحسابية والتحليلية التي تطلق اقتراح هذا التشخيص تلقائياً أثناء تحليل النتائج
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1e3a5f] px-4 text-xs font-semibold text-white hover:bg-[#172e4d] transition-colors shadow-xs shrink-0"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          <span>إضافة شرط اقتراح جديد</span>
+        </button>
+      </header>
+
+      {/* Registered Rules Card */}
+      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-100">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <GitBranch className="size-4 text-slate-600" aria-hidden="true" />
+            <span>الشروط المسجلة ({rules.length})</span>
+          </div>
+          <span className="text-xs text-slate-400">
+            انقر على أي شرط لتعديله
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="px-5 py-12 text-center text-xs text-slate-500">
+            جاري تحميل شروط الاقتراح…
+          </div>
+        ) : loadError ? (
+          <div className="px-5 py-10 text-center space-y-3">
+            <p className="text-xs font-medium text-red-600">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadRules}
+              className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              إعادة المحاولة
+            </button>
+          </div>
+        ) : rules.length === 0 ? (
+          <div className="px-5 py-12 text-center space-y-3">
+            <p className="text-sm font-semibold text-slate-700">
+              لا توجد شروط بعد: لن يُقترح هذا التشخيص في أي تحليل.
+            </p>
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-4 text-xs font-semibold text-white hover:bg-[#172e4d] transition-colors"
             >
-              <Plus className="size-4" aria-hidden="true" />
-              <span>شرط جديد</span>
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>إضافة شرط اقتراح جديد</span>
             </button>
-          </>
-        }
-      />
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {rules.map((r) => {
+              const analysisLabel =
+                RULE_ANALYSES.find((a) => a.value === r.analysis)?.label ??
+                r.analysis;
+              const targetLabel = RULE_TARGET_AR[r.target] ?? r.target;
+              const schoolLabel =
+                RULE_SCHOOL_TYPES.find((s) => s.value === r.schoolType)
+                  ?.label ?? r.schoolType;
+              const scopeText =
+                r.levelCodes.length > 0
+                  ? `${schoolLabel}: ${r.levelCodes.map(formatLevelAr).join('، ')}`
+                  : `${schoolLabel} (كل المستويات)`;
 
-      <ListPage.Alert message={alertMsg} onDismiss={() => setAlertMsg(null)} />
+              const ruleDesc = formatRuleConditionsAr(r, subjectMap);
 
-      <ListPage.KpiRow>
-        <ListPage.KpiCard
-          label="إجمالي الشروط"
-          value={counts.total}
-          icon={<GitBranch className="size-4" />}
-          tone="slate"
-          active={targetFilter === 'ALL'}
-          onClick={() => {
-            setPage(1);
-            setTargetFilter('ALL');
-          }}
-        />
-        <ListPage.KpiCard
-          label="شروط التلميذ الفردي"
-          value={counts.student}
-          icon={<UserRound className="size-4" />}
-          tone="sky"
-          active={targetFilter === 'STUDENT'}
-          onClick={() => {
-            setPage(1);
-            setTargetFilter((p) => (p === 'STUDENT' ? 'ALL' : 'STUDENT'));
-          }}
-        />
-        <ListPage.KpiCard
-          label="شروط القسم"
-          value={counts.classCount}
-          icon={<Users className="size-4" />}
-          tone="emerald"
-          active={targetFilter === 'CLASS'}
-          onClick={() => {
-            setPage(1);
-            setTargetFilter((p) => (p === 'CLASS' ? 'ALL' : 'CLASS'));
-          }}
-        />
-        <ListPage.KpiCard
-          label="شروط المستوى"
-          value={counts.level}
-          icon={<GraduationCap className="size-4" />}
-          tone="amber"
-          active={targetFilter === 'LEVEL'}
-          onClick={() => {
-            setPage(1);
-            setTargetFilter((p) => (p === 'LEVEL' ? 'ALL' : 'LEVEL'));
-          }}
-        />
-      </ListPage.KpiRow>
+              return (
+                <li
+                  key={r.id}
+                  onClick={() => openEdit(r)}
+                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 sm:h-[84px] hover:bg-slate-50/70 cursor-pointer transition-colors"
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-center gap-1.5 overflow-hidden">
+                      <span className="inline-flex shrink-0 items-center rounded-md border border-sky-200/70 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
+                        {analysisLabel}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {targetLabel}
+                      </span>
+                      <span
+                        title={scopeText}
+                        className="inline-flex min-w-0 truncate items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                      >
+                        {scopeText}
+                      </span>
+                      {r.proposeGroup && (
+                        <span className="inline-flex shrink-0 items-center rounded-md border border-emerald-200/70 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          اقتراح فوج تلقائي
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      title={ruleDesc}
+                      className="text-sm font-bold text-slate-900 truncate"
+                    >
+                      {ruleDesc}
+                    </p>
+                  </div>
 
-      <ListPage.Card>
-        <ListPage.Toolbar
-          search={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder="بحث في شروط الاقتراح..."
-          filtersSlot={targetSelect}
-        />
-
-        <ListPage.Table
-          columns={columns}
-          items={pagedRules}
-          getRowKey={(r) => r.id}
-          loading={loading}
-          error={loadError}
-          loadingMessage="جاري تحميل شروط الاقتراح…"
-          emptyMessage={
-            hasActiveFilters
-              ? 'لا توجد شروط مطابقة لمعايير البحث أو التصفية.'
-              : 'لا توجد شروط بعد: لن يُقترح هذا التشخيص في أي تحليل.'
-          }
-          emptyDescription={
-            hasActiveFilters
-              ? 'حاول تعديل عبارة البحث أو تغيير المستهدف.'
-              : 'اضغط «شرط جديد» لإضافة معيار اقتراح.'
-          }
-          emptyAction={
-            hasActiveFilters ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                مسح الفلاتر
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openCreate}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
-              >
-                + شرط جديد
-              </button>
-            )
-          }
-          onRowClick={openEdit}
-        />
-
-        <ListPage.Pagination
-          page={safePage}
-          limit={PAGE_SIZE}
-          total={rules.length}
-          onPageChange={setPage}
-          showSinglePage
-        />
-      </ListPage.Card>
+                  <div
+                    className="flex items-center gap-2 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span
+                      dir="ltr"
+                      title={r.textAr}
+                      className="inline-block max-w-[220px] lg:max-w-[280px] truncate rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600"
+                    >
+                      {r.textAr}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(r)}
+                      className="inline-flex h-8 items-center justify-center rounded-lg border border-sky-200/60 bg-sky-50/80 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors"
+                    >
+                      تعديل
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="أرشفة الشرط"
+                      title="أرشفة الشرط"
+                      onClick={() => setArchiveRuleId(r.id)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
+                    >
+                      <Archive className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <RuleFormDialog
         open={dialogOpen}
@@ -437,6 +373,6 @@ export default function DiagnosisRulesPage() {
         confirmLabel="تأكيد الأرشفة"
         onConfirm={handleArchive}
       />
-    </ListPage>
+    </div>
   );
 }

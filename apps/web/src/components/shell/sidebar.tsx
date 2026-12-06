@@ -16,18 +16,20 @@ function isActive(pathname: string, href: string): boolean {
 export function Sidebar({ items, onNavigate }: { items: MenuItem[]; onNavigate?: () => void }) {
   const pathname = usePathname();
   const sections = groupMenu(items);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
 
-  // Auto-expand any group when navigation leads to an active child inside it
-  useEffect(() => {
-    const activeGroup = sections.find((section) =>
+  const activeGroup = sections.find(
+    (section) =>
+      section.group !== 'main' &&
       section.items.some((item) => item.available && isActive(pathname, item.href)),
-    )?.group;
+  )?.group;
 
+  // Auto-expand when navigation enters a different group, without blocking manual collapse
+  useEffect(() => {
     if (activeGroup) {
-      setCollapsed((prev) => (prev[activeGroup] ? { ...prev, [activeGroup]: false } : prev));
+      setOpenSections((prev) => (prev[activeGroup] ? prev : { ...prev, [activeGroup]: true }));
     }
-  }, [pathname, sections]);
+  }, [activeGroup]);
 
   return (
     <nav aria-label="القائمة الرئيسية" className="space-y-3">
@@ -67,7 +69,7 @@ export function Sidebar({ items, onNavigate }: { items: MenuItem[]; onNavigate?:
           );
         }
 
-        const isOpen = !collapsed[section.group];
+        const isOpen = Boolean(openSections[section.group]);
 
         return (
           <div key={section.group} className="space-y-1">
@@ -76,9 +78,9 @@ export function Sidebar({ items, onNavigate }: { items: MenuItem[]; onNavigate?:
               aria-expanded={isOpen}
               aria-controls={`menu-section-${section.group}`}
               onClick={() =>
-                setCollapsed((prev) => ({
+                setOpenSections((prev) => ({
                   ...prev,
-                  [section.group]: isOpen,
+                  [section.group]: !isOpen,
                 }))
               }
               className="flex w-full items-center justify-between px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted/50 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

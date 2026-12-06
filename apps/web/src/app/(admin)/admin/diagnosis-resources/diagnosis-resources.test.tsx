@@ -57,7 +57,6 @@ describe('Admin Diagnosis Resources Page', () => {
     expect(screen.getAllByText(/دعامات المستشار/)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/الإجراءات المطلوبة/)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/التوجيهات/)[0]).toBeInTheDocument();
-    expect(screen.getAllByText(/فئات التشخيص/)[0]).toBeInTheDocument();
 
     expect(await screen.findByText('بطاقة التنظيم الذاتي للتلميذ')).toBeInTheDocument();
   });

@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, buildPreOrientationMinutes, ErrorCode, type OrientationStation } from '@oriachad/shared';
+import {
+  AppError,
+  buildPreOrientationMinutes,
+  ErrorCode,
+  type OrientationStation,
+} from '@oriachad/shared';
+
+export type PreOrientationMinutesView = ReturnType<typeof buildPreOrientationMinutes>;
 import type { OwnerScope } from '../access/scope';
 import { ProfileService } from '../profile/profile.service';
 import { PrintLogoService } from '../typst/print-logo.service';
@@ -15,6 +22,18 @@ export class PreOrientationMinutesService {
     private readonly logos: PrintLogoService,
     private readonly renderer: TypstRenderer,
   ) {}
+
+  /** Returns the minutes data of the station's latest finalized copy; 409 when never finalized. */
+  async getData(scope: OwnerScope, station: OrientationStation): Promise<{ minutes: PreOrientationMinutesView }> {
+    const latest = await this.repo.findLatestHistory(this.repo.executor, scope, station);
+    if (!latest) throw new AppError(ErrorCode.CONFLICT, { field: 'station' });
+    const minutes = buildPreOrientationMinutes({
+      inputs: latest.inputs,
+      result: latest.result,
+      finalizedAt: latest.finalizedAt.toISOString(),
+    });
+    return { minutes };
+  }
 
   /** 409 when the station was never finalized. */
   async pdf(scope: OwnerScope, station: OrientationStation): Promise<{ bytes: Buffer; filename: string }> {

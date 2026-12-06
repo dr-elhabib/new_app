@@ -90,7 +90,6 @@ export function DiagnosesPanel({
         <section key={group.diagnosis.id} className="space-y-1.5">
           <h3 className="text-sm font-semibold text-slate-800">
             {group.diagnosis.titleAr}
-            <span className="ms-1.5 text-xs font-normal text-slate-500">{group.diagnosis.categoryAr}</span>
           </h3>
           <ul className="divide-y divide-slate-100 text-xs">
             {group.students.map((s) => {

@@ -47,7 +47,7 @@ export class AdminDiagnosesService {
   async create(input: CreateDiagnosisInput, actorUserId?: number): Promise<DiagnosisView> {
     const created = await this.uow.execute(async (tx) => {
       let categoryId = input.categoryId ?? null;
-      let categoryAr = input.categoryAr;
+      let categoryAr = input.categoryAr ?? '';
       if (categoryId !== null) {
         const cat = await this.resourcesRepo.findDiagnosisCategoryById(tx, categoryId);
         if (!cat) throw new AppError(ErrorCode.NOT_FOUND);

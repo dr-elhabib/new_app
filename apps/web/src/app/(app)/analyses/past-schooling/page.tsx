@@ -377,7 +377,7 @@ export default function PastSchoolingPage() {
                         <summary className="cursor-pointer bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-100/70 transition-colors">
                           <span>{d.diagnosis.titleAr}</span>
                           <span className="ms-1.5 text-xs font-normal text-slate-500">
-                            — {d.diagnosis.categoryAr} · {d.students.length} تلميذ
+                            · {d.students.length} تلميذ
                           </span>
                         </summary>
                         <div className="space-y-4 p-4">

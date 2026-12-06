@@ -55,9 +55,9 @@ describe('Admin Diagnoses & Settings Page', () => {
     // Breadcrumb
     expect(await screen.findByText('دليل التشخيصات والدعامات')).toBeInTheDocument();
 
-    // Diagnoses item rendered
+    // Diagnoses item rendered (title & description, no category)
     expect(await screen.findByText('صعوبة استيعاب الرياضيات')).toBeInTheDocument();
-    expect(screen.getAllByText('صعوبات تعلم').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('تدني مستمر في التحصيل الرياضي')).toBeInTheDocument();
   });
 
   it('opens OdooConfirmDialog when archiving diagnosis', async () => {

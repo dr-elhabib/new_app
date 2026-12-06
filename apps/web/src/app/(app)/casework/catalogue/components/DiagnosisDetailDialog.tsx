@@ -94,9 +94,6 @@ export function DiagnosisDetailDialog({ diagnosis, onClose }: DiagnosisDetailDia
                 </div>
                 <div className="min-w-0 space-y-1.5 text-start">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 font-semibold">
-                      {diagnosis.categoryAr}
-                    </span>
                     <span className="inline-flex items-center text-[11px] font-mono px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500 tabular-nums">
                       v{diagnosis.version}
                     </span>
@@ -125,7 +122,7 @@ export function DiagnosisDetailDialog({ diagnosis, onClose }: DiagnosisDetailDia
                 <section className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
                   <h4 className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
                     <FileText className="size-3.5 text-slate-400" aria-hidden="true" />
-                    <span>الوصف التشخيصي</span>
+                    <span>وصف التشخيص</span>
                   </h4>
                   <p className="text-sm leading-relaxed text-slate-700">
                     {diagnosis.descriptionAr}

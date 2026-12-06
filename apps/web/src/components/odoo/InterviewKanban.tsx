@@ -150,7 +150,7 @@ export function InterviewKanban({ items, onStart, onCancel, className }: Intervi
 
                       {item.diagnosisSnapshot && (
                         <div className="mt-1 text-[10px] text-muted-foreground truncate">
-                          {item.diagnosisSnapshot.categoryAr} — {item.diagnosisSnapshot.titleAr}
+                          {item.diagnosisSnapshot.titleAr}
                         </div>
                       )}
 

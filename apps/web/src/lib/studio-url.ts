@@ -7,12 +7,15 @@ const DEFAULT_BACK = '/documents';
 const STUDIO_SOURCE_PREFIXES = [
   '/analyses/past-schooling',
   '/analyses/term-analysis',
+  '/analyses/cards',
   '/program/year',
   '/program/week/',
   '/cards',
   '/journal/reports/',
   '/interviews',
   '/follow-ups',
+  '/groups',
+  '/orientation/pre',
   '/statistics/',
   '/tasks/',
 ] as const;

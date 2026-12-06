@@ -591,7 +591,7 @@ export function InterviewSupportsTab({
         </>
       ) : (
         <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl bg-white">
-          لم يتم تحديد تشخيص أو مظاهر تشخيص لهذه المقابلة بعد.
+          لم يتم تحديد تشخيص لهذه المقابلة بعد.
         </div>
       )}
     </div>

@@ -6,6 +6,7 @@ import { Clock, Printer } from 'lucide-react';
 import type { AnalysisCardDataset, CardSnapshotResponse } from '@oriachad/shared';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { studioUrl } from '@/lib/studio-url';
 import { analysesService } from '@/services/analyses.service';
 
 export interface CardPageShellProps {
@@ -90,12 +91,22 @@ export function CardPageShell({ title, scope, renderContent }: CardPageShellProp
 
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <Button
-            type="button"
-            onClick={() => window.print()}
+            asChild
             className="h-9 gap-1.5 rounded-xl bg-[#1E293B] text-white hover:bg-[#0F172A] text-xs"
           >
-            <Printer className="size-3.5" aria-hidden="true" />
-            <span>طباعة البطاقة</span>
+            <Link
+              href={studioUrl(
+                'analysis-card',
+                '/analyses/cards',
+                title,
+                `/analyses/cards/${scope}`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Printer className="size-3.5" aria-hidden="true" />
+              <span>طباعة البطاقة</span>
+            </Link>
           </Button>
         </div>
       </div>

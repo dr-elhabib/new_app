@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import {
   Check,
   ClipboardCheck,
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react';
 import type {
   CreateDiagnosisInput,
-  DiagnosisCategoryDto,
   DiagnosisView,
 } from '@oriachad/shared';
 import {
@@ -145,7 +143,6 @@ export function DiagnosisFormDialog({
   const isEditing = diagnosis !== null;
 
   const [activeTab, setActiveTab] = useState<'basic' | 'resources'>('basic');
-  const [categoryId, setCategoryId] = useState<string>('');
   const [titleAr, setTitleAr] = useState('');
   const [descriptionAr, setDescriptionAr] = useState('');
   const [selectedIds, setSelectedIds] =
@@ -153,7 +150,6 @@ export function DiagnosisFormDialog({
 
   const [availableResources, setAvailableResources] =
     useState<Record<ResourceCategoryType, ResourceOption[]>>(EMPTY_RESOURCES);
-  const [catalogCategories, setCatalogCategories] = useState<DiagnosisCategoryDto[]>([]);
   const [resourcesLoaded, setResourcesLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -163,14 +159,6 @@ export function DiagnosisFormDialog({
     setActiveTab('basic');
 
     if (diagnosis) {
-      if (diagnosis.categoryId) {
-        setCategoryId(String(diagnosis.categoryId));
-      } else {
-        const matched = catalogCategories.find(
-          (c) => c.nameAr === diagnosis.categoryAr,
-        );
-        setCategoryId(matched ? String(matched.id) : '');
-      }
       setTitleAr(diagnosis.titleAr);
       setDescriptionAr(diagnosis.descriptionAr ?? '');
       setSelectedIds({
@@ -180,41 +168,34 @@ export function DiagnosisFormDialog({
         direction: (diagnosis.directionSheds ?? []).map((d) => String(d.id)),
       });
     } else {
-      setCategoryId('');
       setTitleAr('');
       setDescriptionAr('');
       setSelectedIds(EMPTY_SELECTED_IDS);
     }
-  }, [open, diagnosis, catalogCategories]);
+  }, [open, diagnosis]);
 
-  // Lazy-load resource catalogs and diagnosis categories only when the dialog opens.
+  // Lazy-load resource catalogs only when the dialog opens.
   useEffect(() => {
     if (!open || resourcesLoaded) return;
     let cancelled = false;
 
-    Promise.all([
-      Promise.all(
-        RESOURCE_CATEGORIES.map((cat) =>
-          diagnosisResourcesService
-            .list(cat.key)
-            .then((items): [ResourceCategoryType, ResourceOption[]] => [
-              cat.key,
-              items.map((item) => ({ id: item.id, nameAr: item.nameAr })),
-            ])
-            .catch((): [ResourceCategoryType, ResourceOption[]] => [cat.key, []]),
-        ),
+    Promise.all(
+      RESOURCE_CATEGORIES.map((cat) =>
+        diagnosisResourcesService
+          .list(cat.key)
+          .then((items): [ResourceCategoryType, ResourceOption[]] => [
+            cat.key,
+            items.map((item) => ({ id: item.id, nameAr: item.nameAr })),
+          ])
+          .catch((): [ResourceCategoryType, ResourceOption[]] => [cat.key, []]),
       ),
-      diagnosisResourcesService
-        .listCategories()
-        .catch((): DiagnosisCategoryDto[] => []),
-    ]).then(([entries, cats]) => {
+    ).then((entries) => {
       if (cancelled) return;
       const next = { ...EMPTY_RESOURCES };
       for (const [key, items] of entries) {
         next[key] = items;
       }
       setAvailableResources(next);
-      setCatalogCategories(cats);
       setResourcesLoaded(true);
     });
 
@@ -222,39 +203,6 @@ export function DiagnosisFormDialog({
       cancelled = true;
     };
   }, [open, resourcesLoaded]);
-
-  const categoryOptions = useMemo(() => {
-    const opts = catalogCategories.map((c) => ({
-      value: String(c.id),
-      label: c.nameAr,
-      description: c.description ?? undefined,
-    }));
-    // Fallback option if editing a legacy diagnosis whose category isn't in catalog yet
-    if (
-      diagnosis &&
-      !categoryId &&
-      diagnosis.categoryAr &&
-      !catalogCategories.some((c) => c.nameAr === diagnosis.categoryAr)
-    ) {
-      opts.unshift({
-        value: `__legacy__:${diagnosis.categoryAr}`,
-        label: diagnosis.categoryAr,
-        description: 'فئة غير مسجلة في الدليل',
-      });
-    }
-    return opts;
-  }, [catalogCategories, diagnosis, categoryId]);
-
-  const selectedCategory = useMemo(
-    () => catalogCategories.find((c) => String(c.id) === categoryId) ?? null,
-    [catalogCategories, categoryId],
-  );
-
-  const effectiveCategoryAr =
-    selectedCategory?.nameAr ??
-    (categoryId.startsWith('__legacy__:')
-      ? categoryId.slice('__legacy__:'.length)
-      : '');
 
   const totalLinkedResources = useMemo(
     () =>
@@ -264,7 +212,7 @@ export function DiagnosisFormDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!effectiveCategoryAr || !titleAr.trim()) return;
+    if (!titleAr.trim()) return;
     setSaving(true);
 
     try {
@@ -279,8 +227,8 @@ export function DiagnosisFormDialog({
         : [];
 
       const payload: CreateDiagnosisInput = {
-        categoryId: selectedCategory ? selectedCategory.id : null,
-        categoryAr: effectiveCategoryAr,
+        categoryId: null,
+        categoryAr: '',
         titleAr: titleAr.trim(),
         descriptionAr: descriptionAr.trim() || null,
         supports: preservedSupports,
@@ -324,7 +272,7 @@ export function DiagnosisFormDialog({
     }
   };
 
-  const isMissingRequired = !effectiveCategoryAr || !titleAr.trim();
+  const isMissingRequired = !titleAr.trim();
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -425,59 +373,27 @@ export function DiagnosisFormDialog({
           <div className="px-6 py-5 overflow-y-auto flex-1 min-h-0">
             {activeTab === 'basic' ? (
               <div className="space-y-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-800 block">
-                        الفئة الرئيسية <span className="text-red-500">*</span>
-                      </span>
-                      <Link
-                        href="/admin/diagnosis-resources"
-                        className="text-[11px] text-primary hover:underline font-medium"
-                      >
-                        إدارة فئات التشخيص
-                      </Link>
-                    </div>
-                    <SearchSelection
-                      mode="single"
-                      variant="dropdown"
-                      value={
-                        categoryId ||
-                        (diagnosis && !diagnosis.categoryId
-                          ? `__legacy__:${diagnosis.categoryAr}`
-                          : undefined)
-                      }
-                      onChange={(val) => setCategoryId(val ? String(val) : '')}
-                      options={categoryOptions}
-                      placeholder="ابحث واختر فئة التشخيص..."
-                      searchPlaceholder="بحث في فئات التشخيص..."
-                      emptyText="لا توجد فئات مسجلة. أضفها من موارد التشخيص والدعم."
-                      noResultsText="لا توجد فئة مطابقة للبحث"
+                <div className="space-y-2">
+                  <label
+                    htmlFor="diag-title"
+                    className="text-xs font-semibold text-slate-800 block"
+                  >
+                    التشخيص <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Stethoscope
+                      className="size-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none z-10"
+                      aria-hidden="true"
                     />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="diag-title"
-                      className="text-xs font-semibold text-slate-800 block"
-                    >
-                      عنوان التشخيص <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Stethoscope
-                        className="size-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none z-10"
-                        aria-hidden="true"
-                      />
-                      <OdooInput
-                        id="diag-title"
-                        type="text"
-                        value={titleAr}
-                        onChange={(e) => setTitleAr(e.target.value)}
-                        onClear={() => setTitleAr('')}
-                        placeholder="مثال: صعوبة استيعاب الرياضيات"
-                        className="ps-9"
-                      />
-                    </div>
+                    <OdooInput
+                      id="diag-title"
+                      type="text"
+                      value={titleAr}
+                      onChange={(e) => setTitleAr(e.target.value)}
+                      onClear={() => setTitleAr('')}
+                      placeholder="مثال: صعوبة استيعاب الرياضيات"
+                      className="ps-9"
+                    />
                   </div>
                 </div>
 
@@ -487,7 +403,7 @@ export function DiagnosisFormDialog({
                       htmlFor="diag-description"
                       className="text-xs font-semibold text-slate-800"
                     >
-                      الوصف التفصيلي{' '}
+                      وصف التشخيص{' '}
                       <span className="text-slate-400 font-normal">(اختياري)</span>
                     </label>
                     <span className="text-[11px] text-slate-400 tabular-nums">
@@ -500,7 +416,7 @@ export function DiagnosisFormDialog({
                     value={descriptionAr}
                     onChange={(e) => setDescriptionAr(e.target.value)}
                     onClear={() => setDescriptionAr('')}
-                    placeholder="الوصف التفصيلي لحالة التلميذ أو المؤشرات السلوكية والتربوية المميزة لهذا التشخيص..."
+                    placeholder="وصف التشخيص وحالة التلميذ أو المؤشرات المميزة لهذا التشخيص..."
                   />
                 </div>
               </div>
@@ -641,7 +557,7 @@ export function DiagnosisFormDialog({
 
           <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
             <span className="text-xs text-slate-500 text-center sm:text-start">
-              <span className="text-red-500">*</span> الحقول المطلوبة: الفئة الرئيسية وعنوان التشخيص
+              <span className="text-red-500">*</span> الحقل المطلوب: التشخيص
             </span>
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
               <button

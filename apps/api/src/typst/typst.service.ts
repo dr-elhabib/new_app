@@ -16,12 +16,17 @@ import { SupersededError, TypstRenderer, type CompileOutput } from './typst-rend
  * official report (rendered from server data by the journal routes) are not among them.
  */
 export const DOCUMENT_TEMPLATES: readonly string[] = [
+  'analysis-card',
   'card-detail',
   'cards-index',
+  'follow-up-detail',
   'follow-ups-report',
+  'group-detail',
+  'interview-detail',
   'interviews-report',
   'journal-daily',
   'past-schooling-report',
+  'pre-orientation-minutes',
   'program-week',
   'program-year',
   'stats-general',

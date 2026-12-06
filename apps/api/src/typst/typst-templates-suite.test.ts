@@ -393,6 +393,62 @@ describe('generic document Typst templates', () => {
         }),
       ),
     },
+    {
+      template: 'interview-detail',
+      input: studioInput({
+        number: 1,
+        formattedNumber: '2026/2027-001',
+        kind: 'INDIVIDUAL',
+        student: { id: 1, fullName: 'يوسف كريم', classCode: '2AS2' },
+        conductedAt: '2026-10-12T10:00:00.000Z',
+        diagnosisSnapshot: { id: 1, titleAr: 'صعوبة استيعاب الرياضيات', categoryAr: '' },
+        notes: 'ملاحظات الجلسة',
+        outcome: 'CONTINUE',
+        nextStep: 'متابعة أسبوعية',
+        attendance: [{ studentId: 1, fullName: 'يوسف كريم', present: true }],
+      }),
+    },
+    {
+      template: 'follow-up-detail',
+      input: studioInput({
+        id: 1,
+        number: 1,
+        kind: 'INDIVIDUAL',
+        studentName: 'يوسف كريم',
+        titleAr: 'متابعة تحصيل دراسي',
+        diagnosisTitle: 'صعوبة استيعاب الرياضيات',
+        description: 'تدني في علامات الفروض',
+        status: 'OPEN',
+        openedOn: '2026-10-05',
+        lastActivityOn: '2026-10-12',
+      }),
+    },
+    {
+      template: 'group-detail',
+      input: studioInput({
+        id: 1,
+        nameAr: 'فوج الدعم في الرياضيات',
+        descriptionAr: 'تلاميذ السنة الثانية ثانوي',
+        members: [{ studentId: 1, fullName: 'يوسف كريم', classCode: '2AS2' }],
+      }),
+    },
+    {
+      template: 'analysis-card',
+      input: studioInput({
+        computedAt: '2026-10-12T10:00:00.000Z',
+        dataset: {
+          establishment: {
+            totalStudents: 540,
+            classesCount: 18,
+            generalAverage: 12.45,
+            passRate: 74.2,
+          },
+          levels: [{ level: '2AS', label: 'ثانية ثانوي', studentCount: 180, average: 12.1, passRate: 72.0 }],
+          classes: [{ classCode: '2AS2', studentCount: 32, average: 12.4, passRate: 75.0 }],
+          subjects: [{ code: 'MATH', label: 'الرياضيات', average: 11.8, passRate: 68.5 }],
+        },
+      }),
+    },
   ];
 
   it('compiles past-schooling-report.typ for SECONDARY school with streams', async () => {

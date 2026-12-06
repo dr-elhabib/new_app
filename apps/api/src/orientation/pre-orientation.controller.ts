@@ -30,7 +30,7 @@ import type { OwnerScope } from '../access/scope';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { PreOrientationActionsService } from './pre-orientation-actions.service';
 import { PreOrientationDraftService } from './pre-orientation-draft.service';
-import { PreOrientationMinutesService } from './pre-orientation-minutes.service';
+import { PreOrientationMinutesService, type PreOrientationMinutesView } from './pre-orientation-minutes.service';
 import { PreOrientationService } from './pre-orientation.service';
 
 @AdviserScoped()
@@ -64,6 +64,16 @@ export class PreOrientationController {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(bytes);
+  }
+
+  /** The official minutes data for Document Studio; 409 when never finalized. */
+  @Get('minutes/data')
+  @AllowPreviousYear()
+  getMinutesData(
+    @Scope() scope: OwnerScope,
+    @Query(new ZodValidationPipe(preOrientationStationQuerySchema)) query: PreOrientationStationQuery,
+  ): Promise<{ minutes: PreOrientationMinutesView }> {
+    return this.minutes.getData(scope, query.station);
   }
 
   @Put('settings')

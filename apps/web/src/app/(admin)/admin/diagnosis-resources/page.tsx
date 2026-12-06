@@ -57,7 +57,6 @@ const RESOURCE_TABS: readonly ResourceTabConfig[] = [
   { id: 'support-counselors', label: 'دعامات المستشار', nameColumnLabel: 'اسم الدعامة' },
   { id: 'required-procedures', label: 'الإجراءات المطلوبة', nameColumnLabel: 'نص الإجراء المطلوب' },
   { id: 'direction-sheds', label: 'التوجيهات', nameColumnLabel: 'نص التوجيه والإرشاد' },
-  { id: 'diagnosis-categories', label: 'فئات التشخيص', nameColumnLabel: 'اسم الفئة' },
 ];
 
 function renderPublishScopeBadge(isPublished: boolean | undefined) {

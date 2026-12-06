@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { CheckCircle2, Pencil, Plus, Printer } from 'lucide-react';
 import type { FollowUpRow, TimelineEntry } from '@oriachad/shared';
@@ -10,6 +11,7 @@ import { Chatter } from '@/components/odoo/Chatter';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { FollowUpFormModal } from '@/components/follow-ups/FollowUpFormModal';
 import { Button } from '@/components/ui/button';
+import { studioUrl } from '@/lib/studio-url';
 import { followUpsService } from '@/services/follow-ups.service';
 import {
   buildChatterActivities,
@@ -109,14 +111,24 @@ export default function FollowUpDetailPage() {
           row ? (
             <div className="flex items-center gap-2">
               <Button
-                type="button"
+                asChild
                 size="sm"
                 variant="outline"
-                onClick={() => window.print()}
                 className="h-9 gap-1.5 rounded-lg text-xs font-semibold print:hidden"
               >
-                <Printer className="size-3.5 text-muted-foreground" />
-                <span>طباعة</span>
+                <Link
+                  href={studioUrl(
+                    'follow-up-detail',
+                    `/follow-ups/${followUpId}`,
+                    `بطاقة المتابعة #${row.number}`,
+                    `/casework/follow-ups/${followUpId}`,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Printer className="size-3.5 text-muted-foreground" />
+                  <span>طباعة</span>
+                </Link>
               </Button>
               <Button
                 type="button"

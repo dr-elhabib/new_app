@@ -1,9 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
-  Layers,
   MessageSquarePlus,
   Plus,
 } from 'lucide-react';
@@ -11,25 +10,10 @@ import type { AdviserSupportDto, DiagnosisView } from '@oriachad/shared';
 import { ListPage, type ListPageAlertMessage } from '@/components/list-page';
 import { toast } from '@/components/ui/use-toast';
 import { adminDiagnosesService } from '@/services/admin-diagnoses.service';
-import {
-  OdooConfirmDialog,
-  OdooTagColorEdit,
-  type OdooTag,
-} from '@/components/odoo/widgets';
+import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { DiagnosisCatalogueTab } from './components/DiagnosisCatalogueTab';
 import { DiagnosisFormDialog } from './components/DiagnosisFormDialog';
 import { DiagnosisSuggestionsTab } from './components/DiagnosisSuggestionsTab';
-
-const CATEGORY_COLORS_STORAGE_KEY = 'oriachad.admin.diagnosisCategoryColors';
-
-function loadStoredCategoryColors(): Record<string, number> {
-  try {
-    const raw = window.localStorage.getItem(CATEGORY_COLORS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
-  } catch {
-    return {};
-  }
-}
 
 export default function AdminDiagnosesPage() {
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>([]);
@@ -43,13 +27,11 @@ export default function AdminDiagnosesPage() {
     'catalogue',
   );
 
-  // Search, filters, sorting, view
+  // Search, sorting, view
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [sortBy, setSortBy] = useState<string>('categoryAr');
+  const [sortBy, setSortBy] = useState<string>('titleAr');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [groupByCat, setGroupByCat] = useState(false);
   const [currentView, setCurrentView] = useState<'list' | 'kanban'>('list');
 
   // Suggestions state
@@ -67,13 +49,6 @@ export default function AdminDiagnosesPage() {
   const [acceptConfirmId, setAcceptConfirmId] = useState<number | null>(null);
   const [declineConfirmId, setDeclineConfirmId] = useState<number | null>(null);
 
-  // Category tag colors & known categories
-  const [editingTag, setEditingTag] = useState<OdooTag | null>(null);
-  const [categoryColors, setCategoryColors] = useState<Record<string, number>>(
-    () => (typeof window !== 'undefined' ? loadStoredCategoryColors() : {}),
-  );
-  const [allCategories, setAllCategories] = useState<string[]>([]);
-
   // Debounce search input at 250ms
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -82,31 +57,18 @@ export default function AdminDiagnosesPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Close tag color popover on Escape
-  useEffect(() => {
-    if (!editingTag) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditingTag(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editingTag]);
-
   const loadDiagnoses = useCallback(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
 
     adminDiagnosesService
-      .list({ category: categoryFilter, q: debouncedSearch, sortBy, sortOrder })
+      .list({ q: debouncedSearch, sortBy, sortOrder })
       .then((list) => {
         if (cancelled) return;
         setDiagnoses(list);
-        if (!categoryFilter && !debouncedSearch.trim()) {
+        if (!debouncedSearch.trim()) {
           setTotalCount(list.length);
-          setAllCategories(
-            Array.from(new Set(list.map((d) => d.categoryAr).filter(Boolean))),
-          );
         }
       })
       .catch((err: unknown) => {
@@ -123,7 +85,7 @@ export default function AdminDiagnosesPage() {
     return () => {
       cancelled = true;
     };
-  }, [categoryFilter, debouncedSearch, sortBy, sortOrder]);
+  }, [debouncedSearch, sortBy, sortOrder]);
 
   const loadSuggestions = useCallback(() => {
     setLoadingSuggestions(true);
@@ -150,16 +112,6 @@ export default function AdminDiagnosesPage() {
     loadSuggestions();
   }, [loadSuggestions]);
 
-  const categories = useMemo(
-    () =>
-      allCategories.length > 0
-        ? allCategories
-        : Array.from(
-            new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean)),
-          ),
-    [allCategories, diagnoses],
-  );
-
   const openCreateModal = () => {
     setEditingDiagnosis(null);
     setDiagModalOpen(true);
@@ -173,7 +125,6 @@ export default function AdminDiagnosesPage() {
   const clearFilters = () => {
     setSearch('');
     setDebouncedSearch('');
-    setCategoryFilter('');
   };
 
   const handleArchiveDiag = async () => {
@@ -225,24 +176,6 @@ export default function AdminDiagnosesPage() {
     }
   };
 
-  const handleTagColorUpdate = (tag: OdooTag) => {
-    if (tag.color !== undefined) {
-      setCategoryColors((prev) => {
-        const next = { ...prev, [tag.label]: tag.color! };
-        try {
-          window.localStorage.setItem(
-            CATEGORY_COLORS_STORAGE_KEY,
-            JSON.stringify(next),
-          );
-        } catch {
-          // Ignore storage quota errors
-        }
-        return next;
-      });
-    }
-    setEditingTag(null);
-  };
-
   return (
     <ListPage>
       <ListPage.Header
@@ -272,18 +205,7 @@ export default function AdminDiagnosesPage() {
           value={Math.max(totalCount, diagnoses.length)}
           icon={<BookOpen className="size-4" />}
           tone="slate"
-          active={activeTab === 'catalogue' && !categoryFilter}
-          onClick={() => {
-            setActiveTab('catalogue');
-            setCategoryFilter('');
-          }}
-        />
-        <ListPage.KpiCard
-          label="الفئات المعتمدة"
-          value={categories.length}
-          icon={<Layers className="size-4" />}
-          tone="sky"
-          active={activeTab === 'catalogue' && Boolean(categoryFilter)}
+          active={activeTab === 'catalogue'}
           onClick={() => setActiveTab('catalogue')}
         />
         <ListPage.KpiCard
@@ -345,26 +267,19 @@ export default function AdminDiagnosesPage() {
         {activeTab === 'catalogue' ? (
           <DiagnosisCatalogueTab
             diagnoses={diagnoses}
-            categories={categories}
             loading={loading}
             error={loadError}
             search={search}
             onSearchChange={setSearch}
-            categoryFilter={categoryFilter}
-            onCategoryFilterChange={setCategoryFilter}
             onClearFilters={clearFilters}
             currentView={currentView}
             onViewChange={setCurrentView}
-            groupByCat={groupByCat}
-            onToggleGroupByCat={() => setGroupByCat((prev) => !prev)}
             sortBy={sortBy}
             sortOrder={sortOrder}
             onSort={(col, dir) => {
               setSortBy(col);
               setSortOrder(dir);
             }}
-            categoryColors={categoryColors}
-            onEditTagColor={setEditingTag}
             onCreate={openCreateModal}
             onEdit={openEditModal}
             onArchive={setArchiveConfirmId}
@@ -381,22 +296,6 @@ export default function AdminDiagnosesPage() {
           </div>
         )}
       </ListPage.Card>
-
-      {editingTag && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setEditingTag(null)}
-        >
-          <div onClick={(e) => e.stopPropagation()}>
-            <OdooTagColorEdit
-              tag={editingTag}
-              isOpen={true}
-              onClose={() => setEditingTag(null)}
-              onUpdate={handleTagColorUpdate}
-            />
-          </div>
-        </div>
-      )}
 
       <OdooConfirmDialog
         open={archiveConfirmId !== null}

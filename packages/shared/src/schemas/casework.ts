@@ -15,7 +15,7 @@ export type DiagnosisSupport = z.infer<typeof diagnosisSupportSchema>;
 
 export const createDiagnosisSchema = z.object({
   categoryId: z.number().int().positive().nullable().optional(),
-  categoryAr: z.string().min(1).max(100),
+  categoryAr: z.string().max(100).optional().default(''),
   titleAr: z.string().min(1).max(255),
   descriptionAr: z.string().nullable().optional(),
   supports: z.array(diagnosisSupportSchema).default([]),
@@ -24,7 +24,7 @@ export type CreateDiagnosisInput = z.infer<typeof createDiagnosisSchema>;
 
 export const updateDiagnosisSchema = z.object({
   categoryId: z.number().int().positive().nullable().optional(),
-  categoryAr: z.string().min(1).max(100).optional(),
+  categoryAr: z.string().max(100).optional(),
   titleAr: z.string().min(1).max(255).optional(),
   descriptionAr: z.string().nullable().optional(),
   supports: z.array(diagnosisSupportSchema).optional(),

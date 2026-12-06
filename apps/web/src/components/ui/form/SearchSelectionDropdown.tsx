@@ -226,7 +226,8 @@ export function SearchSelectionDropdown<T>({
                 ) : (
                   <span
                     key={opt.value}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 text-xs font-medium shadow-2xs max-w-full"
+                    title={opt.description ? `${opt.label}\n${opt.description}` : undefined}
+                    className="relative group/tag inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 text-xs font-medium shadow-2xs max-w-full"
                   >
                     <span className="truncate max-w-[170px] sm:max-w-[210px] px-0.5">
                       {opt.label}
@@ -245,6 +246,16 @@ export function SearchSelectionDropdown<T>({
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
+                    )}
+                    {opt.description && (
+                      <div className="absolute bottom-full mb-2 start-0 hidden group-hover/tag:block w-72 p-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-xl z-50 text-start pointer-events-none">
+                        <div className="font-semibold text-[11px] text-foreground mb-1">
+                          {opt.label}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed whitespace-normal">
+                          {opt.description}
+                        </p>
+                      </div>
                     )}
                   </span>
                 ),

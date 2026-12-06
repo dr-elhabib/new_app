@@ -7,6 +7,7 @@ import { Pencil, Plus, Printer } from 'lucide-react';
 import type { GroupView } from '@oriachad/shared';
 import { ControlPanel } from '@/components/odoo/ControlPanel';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
+import { studioUrl } from '@/lib/studio-url';
 import { groupsService } from '@/services/groups.service';
 import { GroupCreateModal } from '../components/GroupCreateModal';
 import { GroupHeaderCard } from './components/GroupHeaderCard';
@@ -91,14 +92,20 @@ export default function GroupPage() {
         }}
         secondaryActions={
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => window.print()}
+            <Link
+              href={studioUrl(
+                'group-detail',
+                `/groups/${groupId}`,
+                `بطاقة الفوج: ${group.nameAr}`,
+                `/casework/groups/${groupId}`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex h-9 items-center gap-1.5 justify-center rounded-lg border border-input bg-background px-3 text-xs font-semibold hover:bg-muted transition-colors cursor-pointer print:hidden"
             >
               <Printer className="size-3.5 text-muted-foreground" />
               <span>طباعة</span>
-            </button>
+            </Link>
             <button
               type="button"
               onClick={() => setEditMembersOpen(true)}

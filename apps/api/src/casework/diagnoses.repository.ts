@@ -65,7 +65,7 @@ export class DiagnosesRepository {
     }
 
     const sortOrderFn = filters?.sortOrder === 'desc' ? desc : asc;
-    let orderClause = [asc(diagnoses.categoryAr), asc(diagnoses.titleAr)];
+    let orderClause = [asc(diagnoses.titleAr)];
     if (filters?.sortBy === 'titleAr') {
       orderClause = [sortOrderFn(diagnoses.titleAr), asc(diagnoses.categoryAr)];
     } else if (filters?.sortBy === 'categoryAr' || filters?.sortBy === 'category') {

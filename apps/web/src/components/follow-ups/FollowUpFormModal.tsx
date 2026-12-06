@@ -66,7 +66,6 @@ export function FollowUpFormModal({
 
   // Diagnosis
   const [diagnoses, setDiagnoses] = useState<DiagnosisView[]>(diagnosesCatalog ?? []);
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedDiagnosisIds, setSelectedDiagnosisIds] = useState<number[]>([]);
 
   // Fields
@@ -92,29 +91,20 @@ export function FollowUpFormModal({
       setTitleAr(followUp.titleAr || '');
       setResourceUrl(followUp.resourceUrl ?? '');
       setSelectedDiagnosisIds(followUp.diagnosisId ? [followUp.diagnosisId] : []);
-      setSelectedCategory('');
     } else {
       setKind('INDIVIDUAL');
       setStudentId(null);
       setSelectedStudent(null);
       setGroupId(null);
-      setSelectedCategory('');
       setSelectedDiagnosisIds([]);
       setTitleAr('');
       setResourceUrl('');
     }
   }, [open, followUp]);
 
-  // Seed category & matched manifestation IDs once diagnoses catalog loads in edit mode
+  // Seed matched diagnosis IDs once diagnoses catalog loads in edit mode
   useEffect(() => {
     if (!open || !followUp || diagnoses.length === 0) return;
-
-    if (followUp.diagnosisId) {
-      const matched = diagnoses.find((d) => d.id === followUp.diagnosisId);
-      if (matched) {
-        setSelectedCategory((prev) => prev || matched.categoryAr);
-      }
-    }
 
     if (followUp.description) {
       const parts = followUp.description
@@ -231,29 +221,12 @@ export function FollowUpFormModal({
     }));
   }, [groups]);
 
-  // Diagnosis category & item options
-  const diagnosisCategoryOptions: SearchSelectionOption[] = useMemo(() => {
-    const cats = Array.from(new Set(diagnoses.map((d) => d.categoryAr).filter(Boolean)));
-    return cats.map((cat) => ({
-      value: cat,
-      label: cat,
-      badge: 'تشخيص',
-      badgeTone: 'purple' as const,
-      icon: <Stethoscope className="size-4 text-purple-600 shrink-0" />,
-    }));
-  }, [diagnoses]);
-
-  const manifestationOptions: SearchSelectionOption[] = useMemo(() => {
-    const list = selectedCategory
-      ? diagnoses.filter((d) => d.categoryAr === selectedCategory)
-      : diagnoses;
-
-    const mapped: SearchSelectionOption[] = list.map((d) => ({
+  // Diagnosis options
+  const diagnosisOptions: SearchSelectionOption[] = useMemo(() => {
+    const mapped: SearchSelectionOption[] = diagnoses.map((d) => ({
       value: d.id,
       label: d.titleAr,
-      description: d.descriptionAr ?? d.categoryAr,
-      badge: d.categoryAr,
-      badgeTone: 'purple' as const,
+      description: d.descriptionAr ?? undefined,
       icon: <Stethoscope className="size-4 text-purple-600 shrink-0" />,
       raw: d,
     }));
@@ -275,7 +248,7 @@ export function FollowUpFormModal({
     }
 
     return mapped;
-  }, [diagnoses, selectedCategory, followUp]);
+  }, [diagnoses, followUp]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -304,7 +277,7 @@ export function FollowUpFormModal({
     }
 
     if (selectedDiagnosisIds.length === 0) {
-      const msg = 'يرجى اختيار مظهر تشخيصي واحد على الأقل.';
+      const msg = 'يرجى اختيار تشخيص واحد على الأقل.';
       setErrorMsg(msg);
       onError?.(msg);
       return;
@@ -563,37 +536,10 @@ export function FollowUpFormModal({
                 />
               </div>
 
-              {/* 1. اختيار التشخيص (المجال) */}
+              {/* التشخيص */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  التشخيص (المجال)
-                </label>
-                <SearchSelection
-                  mode="single"
-                  variant="dropdown"
-                  value={selectedCategory}
-                  onChange={(val) => {
-                    const cat = val ? String(val) : '';
-                    setSelectedCategory(cat);
-                    const validIds = selectedDiagnosisIds.filter((id) => {
-                      const d = diagnoses.find((item) => item.id === id);
-                      return d && (!cat || d.categoryAr === cat);
-                    });
-                    setSelectedDiagnosisIds(validIds);
-                  }}
-                  options={diagnosisCategoryOptions}
-                  placeholder="ابحث واختر التشخيص..."
-                  searchPlaceholder="ابحث في قائمة التشخيصات..."
-                  clearable={true}
-                  emptyText="لا توجد تشخيصات متاحة"
-                  noResultsText="لا توجد نتائج مطابقة للبحث"
-                />
-              </div>
-
-              {/* 2. مظاهر التشخيص المتفرعة منه */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  مظاهر التشخيص المتفرعة منه <span className="text-red-500">*</span>
+                  التشخيص <span className="text-red-500">*</span>
                 </label>
                 <SearchSelection
                   mode="multiple"
@@ -603,15 +549,11 @@ export function FollowUpFormModal({
                     const ids = Array.isArray(val) ? val.map(Number) : [];
                     setSelectedDiagnosisIds(ids);
                   }}
-                  options={manifestationOptions}
-                  placeholder="اختر مظاهر تشخيصية للمتابعة..."
-                  searchPlaceholder="ابحث بالاسم أو الوصف..."
+                  options={diagnosisOptions}
+                  placeholder="اختر التشخيص للمتابعة..."
+                  searchPlaceholder="ابحث في التشخيصات أو الوصف..."
                   clearable
-                  emptyText={
-                    selectedCategory
-                      ? 'لا توجد مظاهر لهذا التشخيص'
-                      : 'اختر تشخيصاً أولاً أو ابحث مباشرة في كل المظاهر'
-                  }
+                  emptyText="لا توجد تشخيصات متاحة"
                   noResultsText="لا توجد نتائج مطابقة للبحث"
                 />
               </div>

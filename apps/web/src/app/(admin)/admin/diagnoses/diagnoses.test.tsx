@@ -116,22 +116,7 @@ describe('Admin Diagnoses Page', () => {
     expect(mockApiFetch).not.toHaveBeenCalledWith('/admin/support-students');
   });
 
-  it('groups diagnoses by category when ListPage.Toolbar group-by toggle is clicked', async () => {
-    const user = userEvent.setup();
-    render(<AdminDiagnosesPage />);
-
-    await screen.findByText('صعوبة استيعاب الرياضيات');
-
-    const groupBtn = screen.getByRole('button', { name: /تجميع حسب الفئة/i });
-    await user.click(groupBtn);
-
-    // Grouped view in ListPage.Table renders group header rows with category names
-    expect(await screen.findByText('صعوبة استيعاب الرياضيات')).toBeInTheDocument();
-    expect(screen.getAllByText('صعوبات التعلم').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('التكيف المدرسي').length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('opens DiagnosisFormDialog, supports tab navigation and Enter key to add support, and submits', async () => {
+  it('opens DiagnosisFormDialog, supports tab navigation and submits without category', async () => {
     const user = userEvent.setup();
     render(<AdminDiagnosesPage />);
 
@@ -150,14 +135,8 @@ describe('Admin Diagnoses Page', () => {
       expect(mockApiFetch).toHaveBeenCalledWith('/admin/support-students');
     });
 
-    // Select category via SearchSelection
-    const catTrigger = (
-      await screen.findByText('ابحث واختر فئة التشخيص...')
-    ).closest('[role="combobox"]')!;
-    await user.click(catTrigger);
-    await user.click(await screen.findByRole('option', { name: 'صعوبات التعلم' }));
-
-    await user.type(screen.getByLabelText(/عنوان التشخيص/), 'تشخيص تجريبي');
+    await user.type(screen.getByLabelText(/^التشخيص/), 'تشخيص تجريبي');
+    await user.type(screen.getByLabelText(/وصف التشخيص/), 'وصف تجريبي للتشخيص');
 
     // Switch to linked resources tab inside modal
     await user.click(screen.getByRole('tab', { name: /الموارد الملحقة/ }));

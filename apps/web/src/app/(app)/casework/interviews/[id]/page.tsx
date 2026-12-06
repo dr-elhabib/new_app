@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { studioUrl } from '@/lib/studio-url';
 import { User, Stethoscope, FileText } from 'lucide-react';
 import type {
   DiagnosisView,
@@ -10,7 +11,6 @@ import type {
   InterviewActivityLogItem,
   InterviewView,
 } from '@oriachad/shared';
-import { escapeHtml } from '@/lib/escape-html';
 import { useSession } from '@/lib/session';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
 import { getInitials } from '@/lib/utils';
@@ -390,59 +390,15 @@ export default function InterviewDetailPage({ params }: { params: Promise<{ id: 
     }
   };
 
-  const handlePrint = async () => {
-    try {
-      const data = await interviewsService.print(interviewId);
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) return;
-      printWindow.document.write(`
-        <!DOCTYPE html>
-        <html lang="ar" dir="rtl">
-        <head>
-          <meta charset="utf-8" />
-          <title>طباعة المقابلة ${escapeHtml(data.formattedNumber ?? data.number)}</title>
-          <style>
-            body { font-family: 'Tajawal', 'Arial', sans-serif; margin: 2cm; direction: rtl; }
-            h1 { font-size: 18px; border-bottom: 2px solid #333; padding-bottom: 8px; }
-            .field { margin: 8px 0; }
-            .label { font-weight: bold; color: #555; }
-            table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-            th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: right; }
-            th { background: #f5f5f5; }
-            @media print { body { margin: 1cm; } }
-          </style>
-        </head>
-        <body>
-          <h1>محضر المقابلة رقم ${escapeHtml(data.formattedNumber ?? data.number)}</h1>
-          <div class="field"><span class="label">النوع:</span> ${data.kind === 'INDIVIDUAL' ? 'فردية' : 'جماعية'}</div>
-          ${data.student ? `<div class="field"><span class="label">التلميذ:</span> ${escapeHtml(data.student.fullName)}</div>` : ''}
-          ${data.conductedAt ? `<div class="field"><span class="label">تاريخ الإنجاز:</span> ${new Date(data.conductedAt).toLocaleDateString('ar-DZ')}</div>` : ''}
-          ${data.diagnosisSnapshot ? `<div class="field"><span class="label">التشخيص:</span> ${escapeHtml(data.diagnosisSnapshot.titleAr)} (${escapeHtml(data.diagnosisSnapshot.categoryAr)})</div>` : ''}
-          ${data.notes ? `<div class="field"><span class="label">الملاحظات:</span> ${escapeHtml(data.notes)}</div>` : ''}
-          ${data.outcome ? `<div class="field"><span class="label">النتيجة:</span> ${data.outcome === 'RESOLVED' ? 'تم الحل' : data.outcome === 'CONTINUE' ? 'متابعة' : 'تحويل'}</div>` : ''}
-          ${data.nextStep ? `<div class="field"><span class="label">الخطوة التالية:</span> ${escapeHtml(data.nextStep)}</div>` : ''}
-          ${
-            data.attendance && data.attendance.length > 0
-              ? `
-            <h2 style="margin-top:24px;font-size:15px;">سجل الحضور</h2>
-            <table>
-              <thead><tr><th>التلميذ</th><th>الحضور</th></tr></thead>
-              <tbody>${data.attendance.map((a) => `<tr><td>${escapeHtml(a.fullName ?? a.studentId)}</td><td>${a.present ? 'حاضر' : 'غائب'}</td></tr>`).join('')}</tbody>
-            </table>
-          `
-              : ''
-          }
-        </body>
-        </html>
-      `);
-      printWindow.document.close();
-      printWindow.print();
-    } catch (err: unknown) {
-      setMsg({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'تعذّر إعداد وثيقة الطباعة.',
-      });
-    }
+  const handlePrint = () => {
+    const num = interview?.formattedNumber ?? String(interview?.number ?? interviewId);
+    const href = studioUrl(
+      'interview-detail',
+      `/interviews/${interviewId}/print`,
+      `محضر المقابلة ${num}`,
+      `/casework/interviews/${interviewId}`,
+    );
+    window.open(href, '_blank', 'noopener,noreferrer');
   };
 
   const openEditForm = () => {

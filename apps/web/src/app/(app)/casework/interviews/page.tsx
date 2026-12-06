@@ -22,7 +22,6 @@ import { ListPage, type ListPageColumn, type ListPageGroup } from '@/components/
 import { InterviewKanban } from '@/components/odoo/InterviewKanban';
 import { type OdooViewType } from '@/components/odoo/ViewSwitcher';
 import { OdooConfirmDialog } from '@/components/odoo/widgets';
-import { escapeHtml } from '@/lib/escape-html';
 import { getSelectedYearId, useSession } from '@/lib/session';
 import { getInitials } from '@/lib/utils';
 import { useUrlParam } from '@/lib/use-url-param';
@@ -233,101 +232,14 @@ export default function InterviewsListPage() {
       .filter((g) => g.items.length > 0);
   }, [groupByStatus, interviews]);
 
-  const handleExportPrint = async () => {
-    try {
-      const res = await interviewsService.list(buildListParams(100));
-      const rows = res.items;
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) return;
-
-      const statusLabel: Record<string, string> = {
-        SCHEDULED: 'مبرمجة',
-        IN_PROGRESS: 'جارية الآن',
-        DONE: 'منجزة',
-        CANCELLED: 'ملغاة',
-      };
-      const outcomeLabel: Record<string, string> = {
-        RESOLVED: 'تم الحل',
-        CONTINUE: 'متابعة',
-        REFERRED: 'تحويل',
-      };
-
-      const rowsHtml = rows
-        .map((item) => {
-          const num =
-            item.formattedNumber ??
-            (activeYearLabel
-              ? formatInterviewNumber(activeYearLabel, item.number)
-              : String(item.number).padStart(3, '0'));
-          const kindLabel =
-            item.kind === 'GROUP'
-              ? 'جماعية'
-              : isParentInterview(item)
-                ? 'مع الولي'
-                : 'فردية';
-          const target = resolveTargetName(item);
-          const diag = item.diagnosisSnapshot?.titleAr ?? '—';
-          const dateStr = formatArabicDateTime(item.conductedAt || item.scheduledAt) || '—';
-          const status = statusLabel[item.status] ?? item.status;
-          const outcome = item.outcome ? outcomeLabel[item.outcome] ?? item.outcome : '—';
-          return `<tr>
-            <td>${escapeHtml(num)}</td>
-            <td>${escapeHtml(target)}</td>
-            <td>${escapeHtml(kindLabel)}</td>
-            <td>${escapeHtml(diag)}</td>
-            <td>${escapeHtml(dateStr)}</td>
-            <td>${escapeHtml(status)}</td>
-            <td>${escapeHtml(outcome)}</td>
-          </tr>`;
-        })
-        .join('');
-
-      printWindow.document.write(`<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>سجل المقابلات الإرشادية</title>
-  <style>
-    @page { size: A4 landscape; margin: 1.5cm; }
-    body { font-family: 'Tajawal', 'Arial', sans-serif; direction: rtl; color: #0f172a; margin: 0; }
-    .header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #1e435a; padding-bottom: 10px; margin-bottom: 16px; }
-    h1 { font-size: 18px; margin: 0; color: #1e435a; }
-    .meta { font-size: 12px; color: #475569; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; }
-    th { background: #f1f5f9; font-weight: bold; }
-    tr:nth-child(even) td { background: #f8fafc; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>سجل المقابلات الإرشادية ${activeYearLabel ? `(${escapeHtml(activeYearLabel)})` : ''}</h1>
-    <div class="meta">العدد: ${rows.length} مقابلة • تاريخ الطباعة: ${new Date().toLocaleDateString('ar-DZ')}</div>
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th>الرقم</th>
-        <th>التلميذ / المجموعة</th>
-        <th>النوع</th>
-        <th>التشخيص</th>
-        <th>التاريخ</th>
-        <th>الحالة</th>
-        <th>النتيجة</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml || '<tr><td colspan="7" style="text-align:center">لا توجد مقابلات</td></tr>'}</tbody>
-  </table>
-</body>
-</html>`);
-      printWindow.document.close();
-      printWindow.print();
-    } catch (err: unknown) {
-      setMsg({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'تعذّر إعداد سجل الطباعة.',
-      });
-    }
+  const handleExportPrint = () => {
+    const href = studioUrl(
+      'interviews-report',
+      '/interviews?limit=100',
+      'تقرير المقابلات الإرشادية',
+      '/casework/interviews',
+    );
+    window.open(href, '_blank', 'noopener,noreferrer');
   };
 
   const columns: ListPageColumn<InterviewView>[] = [

@@ -15,6 +15,7 @@ import {
   interviews,
   levels,
   orientationDraftHistory,
+  progressiveOrientationHistory,
   streams,
   students,
   subjects,
@@ -213,6 +214,42 @@ export class AnalysisCardsRepository {
       .orderBy(desc(orientationDraftHistory.finalizedAt), desc(orientationDraftHistory.id));
     const out: NonNullable<CardComputeInput['orientation']> = {};
     for (const r of rows) out[r.station] ??= r.result;
+    return out;
+  }
+
+  /**
+   * The latest finalized progressive orientation of the adviser's year, by station (PROGRESSIVE card part).
+   */
+  async listProgressiveResults(
+    executor: Executor,
+    scope: OwnerScope,
+  ): Promise<NonNullable<CardComputeInput['progressive']>> {
+    const rows = await executor
+      .select({
+        station: progressiveOrientationHistory.station,
+        result: progressiveOrientationHistory.result,
+        handled: progressiveOrientationHistory.handled,
+        finalizedAt: progressiveOrientationHistory.finalizedAt,
+      })
+      .from(progressiveOrientationHistory)
+      .where(
+        and(
+          eq(progressiveOrientationHistory.adviserId, scope.adviserId),
+          eq(progressiveOrientationHistory.schoolYearId, scope.yearId),
+        ),
+      )
+      .orderBy(
+        desc(progressiveOrientationHistory.finalizedAt),
+        desc(progressiveOrientationHistory.id),
+      );
+    const out: NonNullable<CardComputeInput['progressive']> = {};
+    for (const r of rows) {
+      out[r.station] ??= {
+        result: r.result,
+        handled: r.handled,
+        finalizedAt: r.finalizedAt.toISOString(),
+      };
+    }
     return out;
   }
 

@@ -387,6 +387,7 @@ function TermAnalysisContent() {
                       result={result}
                       canAct={Boolean(data.saved) && !historyOnly}
                       busy={busy}
+                      handledLinks={data.handledLinks}
                       onAcceptGroup={acceptGroup}
                       onPlanInterview={planInterview}
                       onCreateFollowUp={createFollowUp}

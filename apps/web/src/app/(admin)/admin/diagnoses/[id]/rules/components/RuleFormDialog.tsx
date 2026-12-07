@@ -38,6 +38,7 @@ export const RULE_ANALYSES = [
   { value: 'PAST_SCHOOLING', label: 'الماضي الدراسي' },
   { value: 'TERM_ANALYSIS', label: 'تحليل نتائج الفصل' },
   { value: 'STREAM_FIT', label: 'التوجيه المسبق' },
+  { value: 'PROGRESSIVE_ORIENTATION', label: 'التوجيه التدريجي' },
 ];
 
 interface RulePreset {

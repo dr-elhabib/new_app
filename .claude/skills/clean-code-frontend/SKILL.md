@@ -433,6 +433,27 @@ frameworks. Both cost the same.
 
 ---
 
+## 16. Analyses UI/UX Standard (Term Analysis Reference) 🟡
+
+All analysis & orientation workspaces (`term-analysis`, `past-schooling`, `orientation/pre`, `orientation/progressive`, and future analyses) MUST follow the Term Analysis UI/UX pattern:
+
+1. **Page shell & header:** Use `ListPage` + `ListPage.Header` with breadcrumbs, Arabic title/subtitle, and `h-9 gap-1.5 rounded-xl text-xs` header actions with standardized labels: `طباعة التقرير الرسمي` (`border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`) and primary `حفظ النتيجة` / `اعتماد النتيجة` (`bg-[#1E293B] text-white hover:bg-[#0F172A]`).
+2. **Control toolbar:** A `rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs` bar with a segmented switch (`bg-slate-100 p-1 rounded-xl border border-slate-200/60`, active `bg-[#1E293B] text-white shadow-xs`), optional level/class filters (`المستوى:`, `القسم:`), and the execute/re-run CTA on the end side labeled `تنفيذ التحليل` / `إعادة التحليل` (`جاري التحليل…` while running, `بدء التحليل` in the empty-ready card).
+3. **Alerts, skeletons, and readiness:**
+   - Use `ListPage.Alert` with `onDismiss`.
+   - Loading state uses `aria-busy="true" className="space-y-3"` with `sr-only` text and three `h-16 rounded-xl bg-slate-100 animate-pulse` placeholders.
+   - Readiness uses the collapsible `TermReadinessBanner` (`جاهزية البيانات` + count pills + `عرض التفاصيل`).
+   - When ready with no result yet, render a centered `ListPage.Card className="p-8 text-center"` with `text-base font-bold text-slate-900` title, `text-sm text-slate-600` description, and primary action button.
+4. **KPIs & Visual Distribution Card:**
+   - Top metrics use `ListPageKpiRow` (`columns={4}`) and `ListPageKpiCard` with Lucide `size-4` icons and semantic tones (`sky`, `emerald`, `amber`, `rose`, `violet`).
+   - Visual breakdown / chart card uses `rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs` with a `grid gap-6 lg:grid-cols-12` layout: horizontal progress bars (`h-2.5 w-full overflow-hidden rounded-full bg-slate-100`) on `lg:col-span-7` and summary/coverage subcards (`rounded-xl border border-slate-200/80 bg-slate-50/50 p-4`) on `lg:col-span-5`.
+5. **Tabbed workspace:** Main detail views sit inside `ListPage.Card` with `role="tablist"` (`border-b border-slate-100 px-3 pt-2`), underline active indicator (`border-b-2 border-[#1E293B] text-slate-900`), Lucide `size-3.5` icons, and `rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-600` count pills.
+6. **Typography & Arabic naming:**
+   - Section titles `text-sm font-bold text-slate-900`; subtitles `text-xs text-slate-500`; table headers `border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600`; body/controls `text-xs`; all numeric values use `tabular-nums`.
+   - 🔴 Always display full Arabic class names via `formatClassCodeAr` from `@oriachad/shared` — never raw `classCode` abbreviations.
+
+---
+
 ## Applying this
 
 1. **Before writing** — name the tier your change belongs to: service, context, selector, or

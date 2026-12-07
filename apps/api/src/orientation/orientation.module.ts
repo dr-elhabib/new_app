@@ -22,7 +22,11 @@ import { PreOrientationService } from './pre-orientation.service';
 
 @Module({
   imports: [ImportsModule, AnalysesModule, CaseworkModule, ProfileModule, TypstModule],
-  controllers: [OrientationAdminController, DesiresController, PreOrientationController],
+  controllers: [
+    OrientationAdminController,
+    DesiresController,
+    PreOrientationController,
+  ],
   providers: [
     OrientationAdminRepository,
     OrientationAdminService,

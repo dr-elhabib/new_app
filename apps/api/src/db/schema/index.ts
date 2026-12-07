@@ -24,3 +24,4 @@ export * from './help';
 export * from './announcements';
 export * from './dev-todos';
 export * from './orientation';
+export * from './progressive-orientation';

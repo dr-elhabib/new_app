@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type HandledActionLink,
   ORIENTATION_LEVELS,
   type OrientationDraftStatus,
   type OrientationOverridePhase,
@@ -9,7 +10,7 @@ import {
   type SchoolType,
   type StoredTermAverageSource,
 } from '@oriachad/shared';
-import { and, asc, desc, eq, inArray, max, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm';
 import type { OwnerScope } from '../access/scope';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
@@ -21,6 +22,7 @@ import {
   enrollments,
   grades,
   guidanceGroups,
+  interviews,
   levels,
   orientationDraftHistory,
   orientationDrafts,
@@ -87,6 +89,7 @@ export interface OverrideRow {
 export interface HistoryRow {
   id: number;
   version: number;
+  generatedAt: Date;
   finalizedAt: Date;
   inputs: PreOrientationInput;
   result: PreOrientationResult;
@@ -511,7 +514,14 @@ export class PreOrientationRepository {
     executor: Executor,
     scope: OwnerScope,
     station: OrientationStation,
-    values: { draftId: number; version: number; finalizedAt: Date; inputs: PreOrientationInput; result: PreOrientationResult },
+    values: {
+      draftId: number;
+      version: number;
+      generatedAt: Date;
+      finalizedAt: Date;
+      inputs: PreOrientationInput;
+      result: PreOrientationResult;
+    },
   ): Promise<void> {
     await executor
       .insert(orientationDraftHistory)
@@ -524,6 +534,7 @@ export class PreOrientationRepository {
       .select({
         id: orientationDraftHistory.id,
         version: orientationDraftHistory.version,
+        generatedAt: orientationDraftHistory.generatedAt,
         finalizedAt: orientationDraftHistory.finalizedAt,
         inputs: orientationDraftHistory.inputs,
         result: orientationDraftHistory.result,
@@ -547,5 +558,44 @@ export class PreOrientationRepository {
       .update(guidanceGroups)
       .set({ diagnosisId })
       .where(and(eq(guidanceGroups.id, groupId), eq(guidanceGroups.adviserId, scope.adviserId)));
+  }
+
+  async findHandledActionLinks(
+    executor: Executor,
+    scope: OwnerScope,
+    pairs: Array<{ studentId: number; diagnosisId: number }>,
+  ): Promise<Record<string, HandledActionLink>> {
+    const out: Record<string, HandledActionLink> = {};
+    if (pairs.length === 0) return out;
+    const studentIds = [...new Set(pairs.map((p) => p.studentId))];
+    const allowedKeys = new Set(pairs.map((p) => `${p.studentId}:${p.diagnosisId}`));
+
+    const indivRows = await executor
+      .select({
+        id: interviews.id,
+        studentId: interviews.studentId,
+        diagnosisSnapshot: interviews.diagnosisSnapshot,
+      })
+      .from(interviews)
+      .where(
+        and(
+          eq(interviews.adviserId, scope.adviserId),
+          eq(interviews.schoolYearId, scope.yearId),
+          eq(interviews.kind, 'INDIVIDUAL'),
+          inArray(interviews.studentId, studentIds),
+          isNull(interviews.archivedAt),
+        ),
+      )
+      .orderBy(desc(interviews.createdAt), desc(interviews.id));
+
+    for (const r of indivRows) {
+      if (!r.studentId || !r.diagnosisSnapshot) continue;
+      const key = `${r.studentId}:${r.diagnosisSnapshot.id}`;
+      if (!allowedKeys.has(key)) continue;
+      if (out[key]?.interviewId === undefined) {
+        out[key] = { ...out[key], interviewId: r.id };
+      }
+    }
+    return out;
   }
 }

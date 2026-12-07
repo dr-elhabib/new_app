@@ -87,6 +87,7 @@ export class PreOrientationDraftService {
       await this.repo.insertHistory(tx, scope, input.station, {
         draftId: draft.id,
         version: updated.version,
+        generatedAt: draft.generatedAt,
         finalizedAt,
         inputs,
         result,

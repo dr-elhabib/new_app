@@ -7,6 +7,7 @@ import {
   formatCondition,
   formatMetricValue,
   formatRule,
+  metricNameAr,
   type MetricValues,
   type RuleLogic,
 } from './conditions';
@@ -231,5 +232,37 @@ describe('STREAM_FIT (pre-orientation) metrics', () => {
     expect(formatMetricValue({ kind: 'WISH_PROFILE_RANK', wish: 1 }, 2)).toBe('2');
     expect(formatMetricValue({ kind: 'GRANTED_WISH' }, 0)).toBe('0');
     expect(formatMetricValue({ kind: 'WISH_SATISFIED_RATE', wish: 1 }, 65.5)).toBe('65.5%');
+  });
+});
+
+describe('PROGRESSIVE_ORIENTATION metrics', () => {
+  it('evaluates WISH_PROFILE_DELTA with true, false, and unknown on null', () => {
+    const logic = {
+      combine: 'AND' as const,
+      conditions: [{ metric: { kind: 'WISH_PROFILE_DELTA' as const, wish: 1 }, max: { value: -1, inclusive: true } }],
+    };
+    expect(evaluateRule(logic, { subjects: {}, general: null, wishProfileDeltas: { 1: -1.5 } }).match).toBe(true);
+    expect(evaluateRule(logic, { subjects: {}, general: null, wishProfileDeltas: { 1: null } }).match).toBeNull();
+    expect(evaluateRule(logic, { subjects: {}, general: null, wishProfileDeltas: { 1: -0.5 } }).match).toBe(false);
+  });
+
+  it('evaluates PROPOSAL_CHANGED min 1 as 1=true, 0=false, null=unknown', () => {
+    const logic = {
+      combine: 'AND' as const,
+      conditions: [{ metric: { kind: 'PROPOSAL_CHANGED' as const }, min: { value: 1, inclusive: true } }],
+    };
+    expect(evaluateRule(logic, { subjects: {}, general: null, proposalChanged: 1 }).match).toBe(true);
+    expect(evaluateRule(logic, { subjects: {}, general: null, proposalChanged: 0 }).match).toBe(false);
+    expect(evaluateRule(logic, { subjects: {}, general: null, proposalChanged: null }).match).toBeNull();
+  });
+
+  it('rejects out-of-range bounds on WISH_CHANGES and formats progressive labels', () => {
+    expect(
+      conditionSchema.safeParse({ metric: { kind: 'WISH_CHANGES' }, min: { value: 11, inclusive: true } }).success,
+    ).toBe(false);
+    expect(metricNameAr({ kind: 'WISH_PROFILE_DELTA', wish: 1 }, {})).toBe('تطور ملمح الرغبة 1');
+    expect(formatCondition({ metric: { kind: 'WISH_PROFILE_DELTA', wish: 1 }, max: { value: -1, inclusive: true } }, {})).toBe(
+      'تطور ملمح الرغبة 1 ≤ -1',
+    );
   });
 });

@@ -25,10 +25,18 @@ const DIAGNOSES = {
   unplacedOrientation: { categoryAr: 'التوجيه المدرسي', titleAr: 'تعذر التوجيه وفق الرغبات المسجلة' },
   weakFirstWishProfile: { categoryAr: 'التوجيه المدرسي', titleAr: 'ضعف التوافق مع ملمح الرغبة الأولى' },
   lowFirstWishSatisfaction: { categoryAr: 'التوجيه المدرسي', titleAr: 'انخفاض نسبة تلبية الرغبة الأولى' },
+  progressiveProposalChanged: { categoryAr: 'التوجيه المدرسي', titleAr: 'تغيّر مقترح التوجيه بين المحطتين' },
+  progressiveWish1Dropping: { categoryAr: 'التوجيه المدرسي', titleAr: 'تراجع ملمح الرغبة الأولى بين المحطتين' },
+  progressiveWish1Unsatisfied: { categoryAr: 'التوجيه المدرسي', titleAr: 'عدم تحقق عتبة الرغبة الأولى في المحطتين' },
+  progressiveStatusDowngrade: { categoryAr: 'التوجيه المدرسي', titleAr: 'الانتقال إلى إعادة أو مغادرة متوقعة' },
+  progressiveWaiting: { categoryAr: 'التوجيه المدرسي', titleAr: 'تلميذ في قائمة الانتظار عند التوزيع' },
+  progressiveUntappedGap: { categoryAr: 'التوجيه المدرسي', titleAr: 'قدرة غير مستغلة في شعبة أخرى' },
+  progressivePersistentMissing: { categoryAr: 'التوجيه المدرسي', titleAr: 'نقص مستمر في الرغبات أو البيانات بين المحطتين' },
+  progressiveWishChanges: { categoryAr: 'التوجيه المدرسي', titleAr: 'تغيير الرغبات المسجلة بين المحطتين' },
 } as const;
 
 interface SeedRuleDef {
-  analysis: 'PAST_SCHOOLING' | 'TERM_ANALYSIS' | 'STREAM_FIT';
+  analysis: 'PAST_SCHOOLING' | 'TERM_ANALYSIS' | 'STREAM_FIT' | 'PROGRESSIVE_ORIENTATION';
   diagnosis: keyof typeof DIAGNOSES;
   target: RuleTarget;
   combine: 'AND' | 'OR';
@@ -88,6 +96,70 @@ const DEFAULT_RULES: SeedRuleDef[] = [
     conditions: [{ metric: { kind: 'WISH_SATISFIED_RATE', wish: 1 }, max: { value: 50, inclusive: false } }],
     proposeGroup: false,
   },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressiveProposalChanged',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'PROPOSAL_CHANGED' }, min: { value: 1, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressiveWish1Dropping',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'WISH_PROFILE_DELTA', wish: 1 }, max: { value: -1, inclusive: true } }],
+    proposeGroup: true,
+  },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressiveWish1Unsatisfied',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'WISH_UNSATISFIED_POINTS', wish: 1 }, min: { value: 2, inclusive: true } }],
+    proposeGroup: true,
+  },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressiveStatusDowngrade',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'STATUS_DOWNGRADE' }, min: { value: 1, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressiveWaiting',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'WAITING' }, min: { value: 1, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressiveUntappedGap',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'UNTAPPED_PROFILE_GAP' }, min: { value: 2, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressivePersistentMissing',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'PERSISTENT_MISSING' }, min: { value: 1, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'PROGRESSIVE_ORIENTATION',
+    diagnosis: 'progressiveWishChanges',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'WISH_CHANGES' }, min: { value: 1, inclusive: true } }],
+    proposeGroup: false,
+  },
 ];
 
 /**
@@ -96,7 +168,12 @@ const DEFAULT_RULES: SeedRuleDef[] = [
  */
 export async function seedAnalysisRules(db: Database): Promise<void> {
   const analysesToSeed: Array<SeedRuleDef['analysis']> = [];
-  for (const analysis of ['PAST_SCHOOLING', 'TERM_ANALYSIS', 'STREAM_FIT'] as const) {
+  for (const analysis of [
+    'PAST_SCHOOLING',
+    'TERM_ANALYSIS',
+    'STREAM_FIT',
+    'PROGRESSIVE_ORIENTATION',
+  ] as const) {
     const existing = await db
       .select({ id: analysisRules.id })
       .from(analysisRules)
@@ -120,6 +197,10 @@ export async function seedAnalysisRules(db: Database): Promise<void> {
   for (const analysis of analysesToSeed) {
     const rules = DEFAULT_RULES.filter((r) => r.analysis === analysis);
     for (const schoolType of ['MIDDLE', 'SECONDARY'] as const) {
+      const levelCodes =
+        analysis === 'PROGRESSIVE_ORIENTATION'
+          ? [schoolType === 'MIDDLE' ? '4AM' : '1AS']
+          : [];
       for (const r of rules) {
         await db.insert(analysisRules).values({
           analysis: r.analysis,
@@ -129,6 +210,7 @@ export async function seedAnalysisRules(db: Database): Promise<void> {
           conditions: r.conditions,
           diagnosisId: ids.get(r.diagnosis)!,
           proposeGroup: r.proposeGroup,
+          levelCodes,
           position: position++,
         });
       }

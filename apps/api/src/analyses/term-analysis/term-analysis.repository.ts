@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { StoredTermAverageSource, TermAnalysisInput, TermKey } from '@oriachad/shared';
-import { and, desc, eq, inArray, lt, max, type SQL } from 'drizzle-orm';
+import type {
+  HandledActionLink,
+  StoredTermAverageSource,
+  TermAnalysisInput,
+  TermKey,
+} from '@oriachad/shared';
+import { and, desc, eq, inArray, isNull, lt, max, type SQL } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
@@ -11,6 +16,7 @@ import {
   followUps,
   grades,
   guidanceGroups,
+  interviews,
   levels,
   professorAssignments,
   professors,
@@ -307,5 +313,71 @@ export class TermAnalysisRepository {
       )
       .limit(1);
     return row?.id ?? null;
+  }
+
+  async findHandledActionLinks(
+    executor: Executor,
+    scope: OwnerScope,
+    pairs: Array<{ studentId: number; diagnosisId: number }>,
+  ): Promise<Record<string, HandledActionLink>> {
+    const out: Record<string, HandledActionLink> = {};
+    if (pairs.length === 0) return out;
+    const studentIds = [...new Set(pairs.map((p) => p.studentId))];
+    const allowedKeys = new Set(pairs.map((p) => `${p.studentId}:${p.diagnosisId}`));
+
+    const [indivRows, followUpRows] = await Promise.all([
+      executor
+        .select({
+          id: interviews.id,
+          studentId: interviews.studentId,
+          diagnosisSnapshot: interviews.diagnosisSnapshot,
+        })
+        .from(interviews)
+        .where(
+          and(
+            eq(interviews.adviserId, scope.adviserId),
+            eq(interviews.schoolYearId, scope.yearId),
+            eq(interviews.kind, 'INDIVIDUAL'),
+            inArray(interviews.studentId, studentIds),
+            isNull(interviews.archivedAt),
+          ),
+        )
+        .orderBy(desc(interviews.createdAt), desc(interviews.id)),
+      executor
+        .select({
+          id: followUps.id,
+          studentId: followUps.studentId,
+          diagnosisId: followUps.diagnosisId,
+        })
+        .from(followUps)
+        .where(
+          and(
+            eq(followUps.adviserId, scope.adviserId),
+            eq(followUps.schoolYearId, scope.yearId),
+            eq(followUps.kind, 'INDIVIDUAL'),
+            inArray(followUps.studentId, studentIds),
+            isNull(followUps.archivedAt),
+          ),
+        )
+        .orderBy(desc(followUps.createdAt), desc(followUps.id)),
+    ]);
+
+    for (const r of indivRows) {
+      if (!r.studentId || !r.diagnosisSnapshot) continue;
+      const key = `${r.studentId}:${r.diagnosisSnapshot.id}`;
+      if (!allowedKeys.has(key)) continue;
+      if (out[key]?.interviewId === undefined) {
+        out[key] = { ...out[key], interviewId: r.id };
+      }
+    }
+    for (const r of followUpRows) {
+      if (!r.studentId || !r.diagnosisId) continue;
+      const key = `${r.studentId}:${r.diagnosisId}`;
+      if (!allowedKeys.has(key)) continue;
+      if (out[key]?.followUpId === undefined) {
+        out[key] = { ...out[key], followUpId: r.id };
+      }
+    }
+    return out;
   }
 }

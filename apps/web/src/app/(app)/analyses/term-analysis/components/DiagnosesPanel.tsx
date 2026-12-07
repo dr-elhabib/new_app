@@ -1,12 +1,17 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
 import { SlidersHorizontal, Stethoscope } from 'lucide-react';
-import type { TermAnalysisResult } from '@oriachad/shared';
+import type { HandledActionLink, TermAnalysisResult } from '@oriachad/shared';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface DiagnosesPanelProps {
   result: TermAnalysisResult;
   /** Actions work on the saved copy: disabled until the result is saved. */
   canAct: boolean;
   busy: boolean;
+  handledLinks?: Record<string, HandledActionLink>;
   onAcceptGroup: (ruleId: number) => void;
   onPlanInterview: (ruleId: number, studentId: number) => void;
   onCreateFollowUp: (ruleId: number, studentId: number) => void;
@@ -25,10 +30,19 @@ export function DiagnosesPanel({
   result,
   canAct,
   busy,
+  handledLinks,
   onAcceptGroup,
   onPlanInterview,
   onCreateFollowUp,
 }: DiagnosesPanelProps) {
+  const [pendingAction, setPendingAction] = useState<{
+    kind: 'interview' | 'followup';
+    ruleId: number;
+    studentId: number;
+    studentName: string;
+    diagnosisTitle: string;
+  } | null>(null);
+
   if (result.byDiagnosis.length === 0) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-8 text-center">
@@ -94,6 +108,7 @@ export function DiagnosesPanel({
           <ul className="divide-y divide-slate-100 text-xs">
             {group.students.map((s) => {
               const ruleId = ruleIdFor(result, group.diagnosis.id, s.studentId);
+              const link = handledLinks?.[`${s.studentId}:${group.diagnosis.id}`];
               return (
                 <li key={s.studentId} className="flex items-start justify-between gap-3 py-1.5">
                   <div>
@@ -106,24 +121,58 @@ export function DiagnosesPanel({
                   </div>
                   {ruleId !== null && (
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={!canAct || busy}
-                        aria-label={`برمجة مقابلة لـ ${s.nameAr}`}
-                        onClick={() => onPlanInterview(ruleId, s.studentId)}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
-                      >
-                        برمجة مقابلة
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!canAct || busy}
-                        aria-label={`فتح بطاقة متابعة لـ ${s.nameAr}`}
-                        onClick={() => onCreateFollowUp(ruleId, s.studentId)}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
-                      >
-                        بطاقة متابعة
-                      </button>
+                      {link?.interviewId ? (
+                        <Link
+                          href={`/casework/interviews/${link.interviewId}`}
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          عرض المقابلة
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canAct || busy}
+                          aria-label={`برمجة مقابلة لـ ${s.nameAr}`}
+                          onClick={() =>
+                            setPendingAction({
+                              kind: 'interview',
+                              ruleId,
+                              studentId: s.studentId,
+                              studentName: s.nameAr,
+                              diagnosisTitle: group.diagnosis.titleAr,
+                            })
+                          }
+                          className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
+                        >
+                          برمجة مقابلة
+                        </button>
+                      )}
+                      {link?.followUpId ? (
+                        <Link
+                          href={`/casework/follow-ups/${link.followUpId}`}
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          عرض المتابعة
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canAct || busy}
+                          aria-label={`فتح بطاقة متابعة لـ ${s.nameAr}`}
+                          onClick={() =>
+                            setPendingAction({
+                              kind: 'followup',
+                              ruleId,
+                              studentId: s.studentId,
+                              studentName: s.nameAr,
+                              diagnosisTitle: group.diagnosis.titleAr,
+                            })
+                          }
+                          className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
+                        >
+                          بطاقة متابعة
+                        </button>
+                      )}
                     </div>
                   )}
                 </li>
@@ -138,6 +187,31 @@ export function DiagnosesPanel({
           </ul>
         </section>
       ))}
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        onOpenChange={(open) => !open && setPendingAction(null)}
+        title={pendingAction?.kind === 'interview' ? 'تأكيد برمجة مقابلة' : 'تأكيد فتح بطاقة متابعة'}
+        description={
+          pendingAction
+            ? pendingAction.kind === 'interview'
+              ? `سيتم برمجة مقابلة فردية للتلميذ ${pendingAction.studentName} بخصوص «${pendingAction.diagnosisTitle}».`
+              : `سيتم فتح بطاقة متابعة للتلميذ ${pendingAction.studentName} بخصوص «${pendingAction.diagnosisTitle}».`
+            : ''
+        }
+        confirmLabel={pendingAction?.kind === 'interview' ? 'تأكيد البرمجة' : 'تأكيد الفتح'}
+        busy={busy}
+        onConfirm={() => {
+          if (!pendingAction) return;
+          const act = pendingAction;
+          setPendingAction(null);
+          if (act.kind === 'interview') {
+            onPlanInterview(act.ruleId, act.studentId);
+          } else {
+            onCreateFollowUp(act.ruleId, act.studentId);
+          }
+        }}
+      />
     </div>
   );
 }

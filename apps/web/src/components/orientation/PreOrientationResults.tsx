@@ -15,6 +15,8 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  formatClassCodeAr,
+  type HandledActionLink,
   type OrientationOverrideView,
   OVERRIDE_PHASE_AR,
   PLACEMENT_OUTCOME_AR,
@@ -26,7 +28,9 @@ import {
 } from '@oriachad/shared';
 import { ListPage, ListPageKpiCard, ListPageKpiRow } from '@/components/list-page';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
+import { PreOrientationChartsCard } from './PreOrientationChartsCard';
 import { PreOrientationDiff } from './PreOrientationDiff';
 
 type Tab = 'proposals' | 'distribution' | 'diagnoses' | 'diff';
@@ -80,6 +84,7 @@ function ProposalsTable({
       return (
         s.nameAr.toLowerCase().includes(q) ||
         s.classCode.toLowerCase().includes(q) ||
+        formatClassCodeAr(s.classCode).toLowerCase().includes(q) ||
         (s.proposedOptionNameAr ?? '').toLowerCase().includes(q)
       );
     });
@@ -114,7 +119,7 @@ function ProposalsTable({
               <option value="ALL">كل الأقسام</option>
               {classCodes.map((code) => (
                 <option key={code} value={code}>
-                  {code}
+                  {formatClassCodeAr(code)}
                 </option>
               ))}
             </select>
@@ -168,7 +173,7 @@ function ProposalsTable({
               <tr key={s.studentId} className="align-middle transition-colors hover:bg-slate-50/60">
                 <td className="px-3 py-2.5">
                   <div className="font-semibold text-slate-900">{s.nameAr}</div>
-                  <div className="text-[11px] text-slate-400">{s.classCode}</div>
+                  <div className="text-[11px] text-slate-400">{formatClassCodeAr(s.classCode)}</div>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-xs">
                   <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-0.5 font-semibold', STATUS_BADGE[s.status])}>
@@ -285,6 +290,7 @@ function DistributionView({ result }: { result: PreOrientationResult }) {
       return (
         s.nameAr.toLowerCase().includes(q) ||
         s.classCode.toLowerCase().includes(q) ||
+        formatClassCodeAr(s.classCode).toLowerCase().includes(q) ||
         (s.placedOptionNameAr ?? '').toLowerCase().includes(q)
       );
     });
@@ -426,7 +432,7 @@ function DistributionView({ result }: { result: PreOrientationResult }) {
             {filteredStudents.map((s) => (
               <tr key={s.studentId} className="align-top transition-colors hover:bg-slate-50/50">
                 <td className="px-3 py-2.5 font-medium text-slate-900">
-                  {s.nameAr} <span className="text-xs font-normal text-slate-500">({s.classCode})</span>
+                  {s.nameAr} <span className="text-xs font-normal text-slate-500">({formatClassCodeAr(s.classCode)})</span>
                 </td>
                 <td className="px-3 py-2.5 text-xs">
                   <span
@@ -470,7 +476,22 @@ export interface DiagnosisActions {
   busy: boolean;
 }
 
-function DiagnosesView({ result, actions }: { result: PreOrientationResult; actions?: DiagnosisActions }) {
+function DiagnosesView({
+  result,
+  handledLinks,
+  actions,
+}: {
+  result: PreOrientationResult;
+  handledLinks?: Record<string, HandledActionLink>;
+  actions?: DiagnosisActions;
+}) {
+  const [pendingInterview, setPendingInterview] = useState<{
+    ruleId: number;
+    studentId: number;
+    studentName: string;
+    diagnosisTitle: string;
+  } | null>(null);
+
   if (result.byDiagnosis.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-center">
@@ -533,21 +554,42 @@ function DiagnosesView({ result, actions }: { result: PreOrientationResult; acti
           <ul className="mt-2 space-y-1 text-xs text-slate-700">
             {group.students.map((st) => {
               const ruleId = ruleFor(group.diagnosis.id, st.studentId);
+              const link = handledLinks?.[`${st.studentId}:${group.diagnosis.id}`];
               return (
                 <li key={`s-${st.studentId}`} className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     <span className="font-medium">{st.nameAr}</span> — {st.whyAr.join('؛ ')}
                   </span>
                   {actions && ruleId !== undefined && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={actions.busy}
-                      onClick={() => actions.onPlanInterview(ruleId, st.studentId)}
-                    >
-                      برمجة مقابلة
-                    </Button>
+                    link?.interviewId ? (
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-lg border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        <Link href={`/casework/interviews/${link.interviewId}`}>
+                          عرض المقابلة
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={actions.busy}
+                        onClick={() =>
+                          setPendingInterview({
+                            ruleId,
+                            studentId: st.studentId,
+                            studentName: st.nameAr,
+                            diagnosisTitle: group.diagnosis.titleAr,
+                          })
+                        }
+                      >
+                        برمجة مقابلة
+                      </Button>
+                    )
                   )}
                 </li>
               );
@@ -561,6 +603,25 @@ function DiagnosesView({ result, actions }: { result: PreOrientationResult; acti
         </li>
       ))}
     </ul>
+
+    <ConfirmDialog
+      open={pendingInterview !== null}
+      onOpenChange={(open) => !open && setPendingInterview(null)}
+      title="تأكيد برمجة مقابلة"
+      description={
+        pendingInterview
+          ? `سيتم برمجة مقابلة فردية للتلميذ ${pendingInterview.studentName} بخصوص «${pendingInterview.diagnosisTitle}».`
+          : ''
+      }
+      confirmLabel="تأكيد البرمجة"
+      busy={actions?.busy}
+      onConfirm={() => {
+        if (!pendingInterview || !actions) return;
+        const act = pendingInterview;
+        setPendingInterview(null);
+        actions.onPlanInterview(act.ruleId, act.studentId);
+      }}
+    />
     </div>
   );
 }
@@ -570,6 +631,7 @@ export function PreOrientationResults({
   result,
   overrides,
   diff,
+  handledLinks,
   canEdit,
   onOverride,
   onDeleteOverride,
@@ -578,6 +640,7 @@ export function PreOrientationResults({
   result: PreOrientationResult;
   overrides: OrientationOverrideView[];
   diff: PreOrientationStationDiff | null;
+  handledLinks?: Record<string, HandledActionLink>;
   canEdit: boolean;
   onOverride: (row: StudentOrientationRow) => void;
   onDeleteOverride: (overrideId: number) => void;
@@ -627,6 +690,8 @@ export function PreOrientationResults({
         />
       </ListPageKpiRow>
 
+      <PreOrientationChartsCard result={result} />
+
       {result.warnings.length > 0 && (
         <ul className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           {result.warnings.map((w) => (
@@ -675,7 +740,7 @@ export function PreOrientationResults({
             />
           )}
           {active === 'distribution' && <DistributionView result={result} />}
-          {active === 'diagnoses' && <DiagnosesView result={result} actions={actions} />}
+          {active === 'diagnoses' && <DiagnosesView result={result} handledLinks={handledLinks} actions={actions} />}
           {active === 'diff' && diff && <PreOrientationDiff diff={diff} />}
         </div>
       </ListPage.Card>

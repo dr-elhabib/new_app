@@ -171,7 +171,9 @@ export class DesiresImportDef
       }
     }
 
-    await this.repo.replaceStudentDesires(ctx.tx, ctx.scope, targetStudentIds, rowsToInsert);
+    await this.repo.replaceStudentDesires(ctx.tx, ctx.scope, targetStudentIds, rowsToInsert, {
+      source: 'IMPORT',
+    });
     return { committed: targetStudentIds.length };
   }
 }

@@ -53,6 +53,18 @@ const compareModeOf = (c: Condition): CompareMode => {
 const INPUT_CLASS =
   'h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400 disabled:opacity-40 disabled:bg-slate-50 transition-colors';
 
+const BOOLEAN_PROGRESSIVE_METRICS = new Set<MetricKind>([
+  'PROPOSAL_CHANGED',
+  'STATUS_DOWNGRADE',
+  'WAITING',
+  'PERSISTENT_MISSING',
+]);
+
+const WISH_RANK_PROGRESSIVE_METRICS = new Set<MetricKind>([
+  'WISH_PROFILE_DELTA',
+  'WISH_UNSATISFIED_POINTS',
+]);
+
 /** Select value of a metric: `GENERAL_AVERAGE`, `SUBJECT_AVERAGE:MATH`, `PROGRESS`, `PASS_RATE:MATH`… */
 const metricValue = (m: Metric) => {
   if (m.kind === 'SUBJECT_AVERAGE' || m.kind === 'PROGRESS' || m.kind === 'PASS_RATE') {
@@ -70,11 +82,28 @@ function metricFrom(value: string): Metric {
   if (kind === 'PROGRESS' || kind === 'PASS_RATE') {
     return param ? { kind, subject: param } : { kind };
   }
-  if (kind === 'WISH_PROFILE' || kind === 'WISH_PROFILE_RANK' || kind === 'WISH_SATISFIED_RATE') {
+  if (
+    kind === 'WISH_PROFILE' ||
+    kind === 'WISH_PROFILE_RANK' ||
+    kind === 'WISH_SATISFIED_RATE' ||
+    kind === 'WISH_PROFILE_DELTA' ||
+    kind === 'WISH_UNSATISFIED_POINTS'
+  ) {
     const wish = Number(param);
     return { kind, wish: Number.isInteger(wish) && wish >= 1 ? wish : 1 };
   }
-  if (kind === 'GRANTED_WISH') return { kind: 'GRANTED_WISH' };
+  if (
+    kind === 'GRANTED_WISH' ||
+    kind === 'PROPOSAL_CHANGED' ||
+    kind === 'STATUS_DOWNGRADE' ||
+    kind === 'WAITING' ||
+    kind === 'UNTAPPED_PROFILE_GAP' ||
+    kind === 'PERSISTENT_MISSING' ||
+    kind === 'WISH_CHANGES' ||
+    kind === 'PROPOSAL_CHANGE_RATE'
+  ) {
+    return { kind };
+  }
   return { kind: 'GENERAL_AVERAGE' };
 }
 
@@ -88,11 +117,15 @@ const CATEGORY_LABEL: Record<Exclude<MetricFilter, 'ALL'>, string> = {
 };
 
 const unitLabelOf = (kind: Metric['kind']): string =>
-  kind === 'PASS_RATE' || kind === 'WISH_SATISFIED_RATE'
+  kind === 'PASS_RATE' || kind === 'WISH_SATISFIED_RATE' || kind === 'PROPOSAL_CHANGE_RATE'
     ? '%'
     : kind === 'WISH_PROFILE_RANK' || kind === 'GRANTED_WISH'
       ? 'رتبة'
-      : 'نقطة';
+      : kind === 'WISH_UNSATISFIED_POINTS'
+        ? 'محطة'
+        : kind === 'WISH_CHANGES'
+          ? 'تغيير'
+          : 'نقطة';
 
 const DEFAULT_BOUNDS_BY_KIND: Record<
   MetricKind,
@@ -106,6 +139,15 @@ const DEFAULT_BOUNDS_BY_KIND: Record<
   WISH_SATISFIED_RATE: { min: 50, max: 75, eq: 50 },
   WISH_PROFILE_RANK: { min: 1, max: 2, eq: 1 },
   GRANTED_WISH: { min: 0, max: 1, eq: 0 },
+  PROPOSAL_CHANGED: { min: 1, max: 1, eq: 1 },
+  WISH_PROFILE_DELTA: { min: -2, max: -1, eq: 0 },
+  WISH_UNSATISFIED_POINTS: { min: 2, max: 2, eq: 2 },
+  STATUS_DOWNGRADE: { min: 1, max: 1, eq: 1 },
+  WAITING: { min: 1, max: 1, eq: 1 },
+  UNTAPPED_PROFILE_GAP: { min: 2, max: 5, eq: 2 },
+  PERSISTENT_MISSING: { min: 1, max: 1, eq: 1 },
+  WISH_CHANGES: { min: 1, max: 3, eq: 1 },
+  PROPOSAL_CHANGE_RATE: { min: 25, max: 50, eq: 25 },
 };
 
 function clampBound(
@@ -211,10 +253,27 @@ export function sanitizeConditionsForScope(
         nextMetric = { kind: c.metric.kind, wish: maxWish };
       }
     } else if (c.metric.kind === 'WISH_SATISFIED_RATE') {
-      if (!isStreamFit || target === 'STUDENT') {
+      if ((!isStreamFit && analysis !== 'PROGRESSIVE_ORIENTATION') || target === 'STUDENT') {
         nextMetric = { kind: 'GENERAL_AVERAGE' };
       } else if (maxWish && c.metric.wish > maxWish) {
         nextMetric = { kind: 'WISH_SATISFIED_RATE', wish: maxWish };
+      }
+    } else if (
+      BOOLEAN_PROGRESSIVE_METRICS.has(c.metric.kind) ||
+      WISH_RANK_PROGRESSIVE_METRICS.has(c.metric.kind) ||
+      c.metric.kind === 'UNTAPPED_PROFILE_GAP' ||
+      c.metric.kind === 'WISH_CHANGES' ||
+      c.metric.kind === 'PROPOSAL_CHANGE_RATE'
+    ) {
+      const allowed = new Set(allowedMetricsForRule(analysis, target ?? 'STUDENT'));
+      if (!allowed.has(c.metric.kind)) {
+        nextMetric = { kind: 'GENERAL_AVERAGE' };
+      } else if (
+        maxWish &&
+        (c.metric.kind === 'WISH_PROFILE_DELTA' || c.metric.kind === 'WISH_UNSATISFIED_POINTS') &&
+        c.metric.wish > maxWish
+      ) {
+        nextMetric = { kind: c.metric.kind, wish: maxWish };
       }
     }
 
@@ -473,6 +532,7 @@ export function ConditionEditor({
     onChange(conditions.map((x, j) => (j === i ? c : x)));
   const isTerm = analysis === 'TERM_ANALYSIS';
   const isStreamFit = analysis === 'STREAM_FIT';
+  const isProgressive = analysis === 'PROGRESSIVE_ORIENTATION';
   const generalAr = isTerm ? 'معدل الفصل' : 'المعدل العام';
   const subjectOnly = target === 'SUBJECT' || target === 'PROFESSOR';
   const meta = ANALYSIS_RULE_META[analysis];
@@ -486,7 +546,9 @@ export function ConditionEditor({
   const allowProgress = allowedKinds.has('PROGRESS');
   const allowPassRate = allowedKinds.has('PASS_RATE');
   const allowWish =
-    allowedKinds.has('WISH_PROFILE') || allowedKinds.has('WISH_SATISFIED_RATE');
+    allowedKinds.has('WISH_PROFILE') ||
+    allowedKinds.has('WISH_SATISFIED_RATE') ||
+    allowedKinds.has('WISH_PROFILE_DELTA');
   const maxWish = maxWishRankForRule(schoolType ?? 'ALL', levelCodes);
   const wishRanks = Array.from({ length: maxWish }, (_, idx) => idx + 1);
 
@@ -501,12 +563,14 @@ export function ConditionEditor({
           },
         ]
       : []),
-    ...subjects.map((s) => ({
-      value: `SUBJECT_AVERAGE:${s.code}`,
-      label: s.nameAr,
-      category: 'AVERAGE' as const,
-      unit: 'نقطة',
-    })),
+    ...(allowedKinds.has('SUBJECT_AVERAGE')
+      ? subjects.map((s) => ({
+          value: `SUBJECT_AVERAGE:${s.code}`,
+          label: s.nameAr,
+          category: 'AVERAGE' as const,
+          unit: 'نقطة',
+        }))
+      : []),
     ...(allowProgress
       ? [
           ...(!subjectOnly
@@ -569,13 +633,44 @@ export function ConditionEditor({
           },
         ]
       : []),
-    ...(isStreamFit && allowedKinds.has('WISH_SATISFIED_RATE') && !subjectOnly
+    ...((isStreamFit || isProgressive) && allowedKinds.has('WISH_SATISFIED_RATE') && !subjectOnly
       ? wishRanks.map((r) => ({
           value: `WISH_SATISFIED_RATE:${r}`,
           label: `نسبة استيفاء الرغبة ${r} (%)`,
           category: 'WISH' as const,
           unit: '%',
         }))
+      : []),
+    ...(isProgressive
+      ? [
+          ...(allowedKinds.has('PROPOSAL_CHANGED')
+            ? [{ value: 'PROPOSAL_CHANGED', label: 'تغيّر الاقتراح', category: 'WISH' as const, unit: '' }]
+            : []),
+          ...(allowedKinds.has('WISH_PROFILE_DELTA')
+            ? [{ value: 'WISH_PROFILE_DELTA', label: 'تطور ملمح الرغبة', category: 'WISH' as const, unit: 'نقطة' }]
+            : []),
+          ...(allowedKinds.has('WISH_UNSATISFIED_POINTS')
+            ? [{ value: 'WISH_UNSATISFIED_POINTS', label: 'محطات عدم تحقق الرغبة', category: 'WISH' as const, unit: 'محطة' }]
+            : []),
+          ...(allowedKinds.has('STATUS_DOWNGRADE')
+            ? [{ value: 'STATUS_DOWNGRADE', label: 'الانتقال إلى إعادة أو مغادرة متوقعة', category: 'WISH' as const, unit: '' }]
+            : []),
+          ...(allowedKinds.has('WAITING')
+            ? [{ value: 'WAITING', label: 'في الانتظار', category: 'WISH' as const, unit: '' }]
+            : []),
+          ...(allowedKinds.has('UNTAPPED_PROFILE_GAP')
+            ? [{ value: 'UNTAPPED_PROFILE_GAP', label: 'فارق القدرة غير المستغلة', category: 'WISH' as const, unit: 'نقطة' }]
+            : []),
+          ...(allowedKinds.has('PERSISTENT_MISSING')
+            ? [{ value: 'PERSISTENT_MISSING', label: 'نقص مستمر في البيانات أو الرغبات', category: 'WISH' as const, unit: '' }]
+            : []),
+          ...(allowedKinds.has('WISH_CHANGES')
+            ? [{ value: 'WISH_CHANGES', label: 'عدد تغييرات الرغبات', category: 'WISH' as const, unit: 'تغيير' }]
+            : []),
+          ...(allowedKinds.has('PROPOSAL_CHANGE_RATE')
+            ? [{ value: 'PROPOSAL_CHANGE_RATE', label: 'نسبة تغيّر الاقتراح', category: 'WISH' as const, unit: '%' }]
+            : []),
+        ]
       : []),
   ];
 
@@ -636,8 +731,48 @@ export function ConditionEditor({
                 }
               />
 
-              <select
-                aria-label="نوع المقارنة"
+              {(c.metric.kind === 'WISH_PROFILE_DELTA' ||
+                c.metric.kind === 'WISH_UNSATISFIED_POINTS') && (
+                <select
+                  aria-label="رقم الرغبة"
+                  value={c.metric.wish}
+                  onChange={(e) =>
+                    set(i, {
+                      ...c,
+                      metric: {
+                        kind: c.metric.kind as 'WISH_PROFILE_DELTA' | 'WISH_UNSATISFIED_POINTS',
+                        wish: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className={`${INPUT_CLASS} w-28`}
+                >
+                  {wishRanks.map((r) => (
+                    <option key={r} value={r}>
+                      {`الرغبة ${r}`}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {BOOLEAN_PROGRESSIVE_METRICS.has(c.metric.kind) ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    set(i, {
+                      ...c,
+                      min: { value: 1, inclusive: true },
+                      max: undefined,
+                    })
+                  }
+                  className="h-9 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700"
+                >
+                  نعم
+                </button>
+              ) : (
+                <>
+                  <select
+                    aria-label="نوع المقارنة"
                 value={mode}
                 onChange={(e) => {
                   const nextMode = e.target.value as CompareMode;
@@ -731,12 +866,14 @@ export function ConditionEditor({
                         });
                       }
                     }}
-                    className="h-7 w-16 bg-transparent text-center text-xs font-bold text-slate-900 tabular-nums focus:outline-none"
+                    className="h-7 w-16 bg-transparent text-center text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-400/30"
                   />
                   <span className="text-[11px] font-medium text-slate-400 shrink-0">
                     {unitLabel}
                   </span>
                 </div>
+              )}
+                </>
               )}
 
               <button
@@ -755,7 +892,7 @@ export function ConditionEditor({
             </div>
 
             {/* Range Bounds Row (only for "between" mode) */}
-            {mode === 'between' && (
+            {!BOOLEAN_PROGRESSIVE_METRICS.has(c.metric.kind) && mode === 'between' && (
               <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
                 <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/50 px-2.5 py-1.5 flex-1 min-w-[210px]">
                   <span className="text-[11px] font-medium text-slate-500 shrink-0">

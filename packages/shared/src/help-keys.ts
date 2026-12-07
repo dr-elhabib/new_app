@@ -37,6 +37,7 @@ export const HELP_SCREENS: Record<string, string> = {
   '/orientation/desires': 'orientation.desires',
   '/orientation/desires/entry': 'orientation.desires.entry',
   '/orientation/pre': 'orientation.pre',
+  '/orientation/progressive': 'orientation.progressive',
   '/admin': 'admin.home',
   '/admin/members': 'admin.members',
   '/admin/school-years': 'admin.school-years',

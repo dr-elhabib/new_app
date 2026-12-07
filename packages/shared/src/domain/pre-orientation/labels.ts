@@ -23,8 +23,8 @@ export const PLACEMENT_OUTCOME_AR: Record<PlacementOutcome, string> = {
 };
 
 export const ORIENTATION_STATION_AR: Record<OrientationStation, string> = {
-  T1: 'ف1 — الفصل الأول',
-  T1T2: 'ف2 — الفصلان الأول والثاني',
+  T1: 'الفصل الأول',
+  T1T2: 'الفصل الثاني',
 };
 
 export const ORIENTATION_OPTION_TYPE_AR: Record<OrientationOptionType, string> = {

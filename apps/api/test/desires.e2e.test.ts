@@ -1,4 +1,4 @@
-import type { ClassDesiresResponse, ClassRow } from '@oriachad/shared';
+import type { ClassDesiresResponse, ClassRow, DesireChangeView } from '@oriachad/shared';
 import ExcelJS from 'exceljs';
 import type { Agent } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -106,5 +106,78 @@ describe('student desires', () => {
     expect(sheet.getRow(1).getCell(2).value).toBe('تاريخ الميلاد');
     expect(sheet.getRow(2).getCell(1).value).toBe(g.students[0]!.studentNameAr);
     expect(String(sheet.getRow(2).getCell(2).value)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("GET history/:studentId returns the student's changes in order and 404 for another adviser", async () => {
+    const a = await adviser();
+    const g = await grid(a);
+    const studentId = g.students[0]!.studentId;
+
+    await save(a, g.classId, [{ studentId, wishes: [{ rank: 1, optionId: optionST }] }]);
+    await a
+      .put(`/api/orientation/desires/class/${g.classId}`)
+      .set('x-oriachad', '1')
+      .send({ source: 'ENTRY', items: [{ studentId, wishes: [], reasonAr: 'تغيير بعد مقابلة' }] });
+
+    const histRes = await a.get(`/api/orientation/desires/history/${studentId}`).set('x-oriachad', '1');
+    expect(histRes.status).toBe(200);
+    const hist = histRes.body as DesireChangeView[];
+    expect(hist).toHaveLength(2);
+    expect(hist[0]).toMatchObject({ studentId, source: 'GRID', before: [], after: [{ rank: 1, optionId: optionST }] });
+    expect(hist[1]).toMatchObject({ studentId, source: 'ENTRY', before: [{ rank: 1, optionId: optionST }], after: [], reasonAr: 'تغيير بعد مقابلة' });
+
+    const b = await adviser();
+    const forbiddenHist = await b.get(`/api/orientation/desires/history/${studentId}`).set('x-oriachad', '1');
+    expect(forbiddenHist.status).toBe(404);
+  });
+
+  it('import commit records IMPORT changes', async () => {
+    const a = await adviser();
+    const g = await grid(a);
+    const st = g.students[0]!;
+
+    const [voc] = await t.db
+      .insert(orientationOptions)
+      .values({ levelCode: '4AM', sourceStreamCode: null, type: 'VOCATIONAL_TRAINING', nameAr: 'التكوين المهني' })
+      .returning();
+
+    const wb = new ExcelJS.Workbook();
+    const sheet = wb.addWorksheet('الرغبات');
+    sheet.addRow(['اللقب والاسم', 'تاريخ الميلاد', 'الرغبة 1']);
+    const stuRes = await a.get(`/api/students/${st.studentId}`).set('x-oriachad', '1');
+    const birthDate = (stuRes.body as { birthDate: string }).birthDate;
+    sheet.addRow([st.studentNameAr, birthDate, 'التكوين المهني']);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+
+    const uploadRes = await a
+      .post('/api/files?kind=SPREADSHEET')
+      .set('x-oriachad', '1')
+      .attach('file', buf, 'desires.xlsx');
+    expect(uploadRes.status).toBe(201);
+    const fileId = (uploadRes.body as { id: number }).id;
+
+    const checkRes = await a
+      .post('/api/imports/DESIRES/check')
+      .set('x-oriachad', '1')
+      .send({ fileId, options: { classId: g.classId } });
+    expect(checkRes.status, JSON.stringify(checkRes.body)).toBe(200);
+
+    const commitRes = await a
+      .post('/api/imports/DESIRES/commit')
+      .set('x-oriachad', '1')
+      .send({ fileId, options: { classId: g.classId } });
+    expect(commitRes.status).toBe(200);
+
+    const histRes = await a.get(`/api/orientation/desires/history/${st.studentId}`).set('x-oriachad', '1');
+    expect(histRes.status).toBe(200);
+    const hist = histRes.body as DesireChangeView[];
+    expect(hist).toHaveLength(1);
+    expect(hist[0]).toMatchObject({
+      studentId: st.studentId,
+      source: 'IMPORT',
+      before: [],
+      after: [{ rank: 1, optionId: voc!.id }],
+      reasonAr: null,
+    });
   });
 });

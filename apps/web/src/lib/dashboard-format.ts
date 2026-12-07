@@ -63,3 +63,8 @@ export function deltaToneClass(value: number | null | undefined): string {
   if (value === null || value === undefined || value === 0) return 'text-slate-500';
   return value > 0 ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold';
 }
+
+/** Extract YYYY-MM-DD from an ISO timestamp or date string. */
+export function formatIsoDate(isoDatetime: string): string {
+  return isoDatetime.slice(0, 10);
+}

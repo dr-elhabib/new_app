@@ -61,10 +61,39 @@ function formatConditionAr(
     case 'WISH_SATISFIED_RATE':
       label = `نسبة استيفاء الرغبة ${c.metric.wish}`;
       break;
+    case 'PROPOSAL_CHANGED':
+      label = 'تغيّر الاقتراح';
+      break;
+    case 'WISH_PROFILE_DELTA':
+      label = `تطور ملمح الرغبة ${c.metric.wish}`;
+      break;
+    case 'WISH_UNSATISFIED_POINTS':
+      label = `محطات عدم تحقق الرغبة ${c.metric.wish}`;
+      break;
+    case 'STATUS_DOWNGRADE':
+      label = 'الانتقال إلى إعادة أو مغادرة متوقعة';
+      break;
+    case 'WAITING':
+      label = 'في الانتظار';
+      break;
+    case 'UNTAPPED_PROFILE_GAP':
+      label = 'فارق القدرة غير المستغلة';
+      break;
+    case 'PERSISTENT_MISSING':
+      label = 'نقص مستمر في البيانات أو الرغبات';
+      break;
+    case 'WISH_CHANGES':
+      label = 'عدد تغييرات الرغبات';
+      break;
+    case 'PROPOSAL_CHANGE_RATE':
+      label = 'نسبة تغيّر الاقتراح';
+      break;
   }
 
   const unit =
-    c.metric.kind === 'PASS_RATE' || c.metric.kind === 'WISH_SATISFIED_RATE'
+    c.metric.kind === 'PASS_RATE' ||
+    c.metric.kind === 'WISH_SATISFIED_RATE' ||
+    c.metric.kind === 'PROPOSAL_CHANGE_RATE'
       ? '%'
       : c.metric.kind === 'WISH_PROFILE_RANK' || c.metric.kind === 'GRANTED_WISH'
         ? 'رتبة'

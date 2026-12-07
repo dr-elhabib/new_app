@@ -128,7 +128,7 @@ describe('Analysis rules (admin, 2.26)', () => {
     expect(rules.length).toBeGreaterThanOrEqual(6);
     expect(rules.every((r) => r.diagnosisId > 0)).toBe(true);
     expect(new Set(rules.map((r) => r.analysis))).toEqual(
-      new Set(['PAST_SCHOOLING', 'TERM_ANALYSIS', 'STREAM_FIT']),
+      new Set(['PAST_SCHOOLING', 'TERM_ANALYSIS', 'STREAM_FIT', 'PROGRESSIVE_ORIENTATION']),
     );
     const admin = await as('ADMIN');
     const views = (await admin.get('/api/admin/analysis-rules?analysis=PAST_SCHOOLING')).body;
@@ -187,6 +187,26 @@ describe('Analysis rules (admin, 2.26)', () => {
         termRule({ conditions: [{ metric: { kind: 'PASS_RATE' }, max: { value: 50, inclusive: false } }] }),
       );
       expect(res.status).toBe(400);
+    });
+  });
+
+  describe('PROGRESSIVE_ORIENTATION rules and seed', () => {
+    it('seeds 16 PROGRESSIVE_ORIENTATION rules (8 MIDDLE 4AM + 8 SECONDARY 1AS) and rejects SUBJECT target', async () => {
+      const { seedAnalysisRules } = await import('../src/db/seeds/analysis-rules');
+      await seedAnalysisRules(t.db);
+      const admin = await as('ADMIN');
+      const list = await admin.get('/api/admin/analysis-rules?analysis=PROGRESSIVE_ORIENTATION');
+      expect(list.status).toBe(200);
+      expect(list.body).toHaveLength(16);
+
+      const badTarget = await admin.post('/api/admin/analysis-rules').send(
+        ruleBody({
+          analysis: 'PROGRESSIVE_ORIENTATION',
+          target: 'SUBJECT',
+          conditions: [{ metric: { kind: 'GENERAL_AVERAGE' }, max: { value: 10, inclusive: false } }],
+        }),
+      );
+      expect(badTarget.status).toBe(400);
     });
   });
 });

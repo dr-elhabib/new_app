@@ -56,6 +56,22 @@ export const ANALYSIS_RULE_META: Record<string, AnalysisRuleMeta> = {
     ],
     groupMetrics: ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE', 'WISH_SATISFIED_RATE'],
   },
+  [AnalysisCode.PROGRESSIVE_ORIENTATION]: {
+    allowedTargets: STREAM_FIT_ALLOWED_TARGETS,
+    supportsLevels: true,
+    studentMetrics: [
+      'GENERAL_AVERAGE',
+      'PROPOSAL_CHANGED',
+      'WISH_PROFILE_DELTA',
+      'WISH_UNSATISFIED_POINTS',
+      'STATUS_DOWNGRADE',
+      'WAITING',
+      'UNTAPPED_PROFILE_GAP',
+      'PERSISTENT_MISSING',
+      'WISH_CHANGES',
+    ],
+    groupMetrics: ['GENERAL_AVERAGE', 'PROPOSAL_CHANGE_RATE', 'WISH_SATISFIED_RATE'],
+  },
 };
 
 export function allowedMetricsForRule(analysis: string, target: RuleTarget): readonly MetricKind[] {

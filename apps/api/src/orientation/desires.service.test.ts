@@ -8,6 +8,7 @@ import { closeDb, createDb, type Database } from '../db/client';
 import {
   adviserSpecialties,
   classes,
+  desireChanges,
   desires,
   enrollments,
   orientationOptions,
@@ -267,7 +268,7 @@ describe('DesiresService & DesiresImportDef', () => {
       code: ErrorCode.NOT_FOUND,
     });
     await expect(
-      service.saveClassDesires(scopeB(), class4AmId, { items: [] }),
+      service.saveClassDesires(scopeB(), class4AmId, { source: 'GRID', items: [] }),
     ).rejects.toMatchObject({
       code: ErrorCode.NOT_FOUND,
     });
@@ -278,7 +279,7 @@ describe('DesiresService & DesiresImportDef', () => {
       code: ErrorCode.VALIDATION,
     });
     await expect(
-      service.saveClassDesires(scopeA(), class3AmId, { items: [] }),
+      service.saveClassDesires(scopeA(), class3AmId, { source: 'GRID', items: [] }),
     ).rejects.toMatchObject({
       code: ErrorCode.VALIDATION,
     });
@@ -286,6 +287,7 @@ describe('DesiresService & DesiresImportDef', () => {
 
   it('saves valid desires in one transaction and reports completeness', async () => {
     const saved = await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'GRID',
       items: [
         {
           studentId: student4Am1Id,
@@ -309,6 +311,7 @@ describe('DesiresService & DesiresImportDef', () => {
     // Duplicate option
     await expect(
       service.saveClassDesires(scopeA(), class4AmId, {
+        source: 'GRID',
         items: [
           {
             studentId: student4Am1Id,
@@ -324,6 +327,7 @@ describe('DesiresService & DesiresImportDef', () => {
     // Non-contiguous ranks [1, 3]
     await expect(
       service.saveClassDesires(scopeA(), class4AmId, {
+        source: 'GRID',
         items: [
           {
             studentId: student4Am1Id,
@@ -339,6 +343,7 @@ describe('DesiresService & DesiresImportDef', () => {
     // Disallowed option (1AS option in a 4AM class)
     await expect(
       service.saveClassDesires(scopeA(), class4AmId, {
+        source: 'GRID',
         items: [
           {
             studentId: student4Am1Id,
@@ -351,6 +356,7 @@ describe('DesiresService & DesiresImportDef', () => {
     // Disallowed unoffered specialty option (not enabled yet)
     await expect(
       service.saveClassDesires(scopeA(), class1AsStId, {
+        source: 'GRID',
         items: [
           {
             studentId: student1As1Id,
@@ -380,6 +386,7 @@ describe('DesiresService & DesiresImportDef', () => {
 
     // Save a desire referencing the unoffered option
     await service.saveClassDesires(scopeA(), class1AsStId, {
+      source: 'GRID',
       items: [
         {
           studentId: student1As1Id,
@@ -395,6 +402,7 @@ describe('DesiresService & DesiresImportDef', () => {
 
     // Clear the desire, then toggling off succeeds
     await service.saveClassDesires(scopeA(), class1AsStId, {
+      source: 'GRID',
       items: [{ studentId: student1As1Id, wishes: [] }],
     });
     await service.toggleUnofferedOption(scopeA(), { optionId: opt1AsTmElecId, enabled: false });
@@ -461,5 +469,83 @@ describe('DesiresService & DesiresImportDef', () => {
     expect(commitRes.committed).toBe(1);
     const stored = await db.select().from(desires).where(eq(desires.studentId, student4Am1Id));
     expect(stored).toHaveLength(2);
+  });
+
+  it('records one change per student whose ordered wishes changed', async () => {
+    await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'GRID',
+      items: [
+        { studentId: student4Am1Id, wishes: [{ rank: 1, optionId: opt4AmStId }, { rank: 2, optionId: opt4AmLId }] },
+        { studentId: student4Am2Id, wishes: [{ rank: 1, optionId: opt4AmLId }] },
+      ],
+    });
+
+    await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'GRID',
+      items: [
+        { studentId: student4Am1Id, wishes: [{ rank: 1, optionId: opt4AmLId }, { rank: 2, optionId: opt4AmStId }] },
+        { studentId: student4Am2Id, wishes: [{ rank: 1, optionId: opt4AmLId }] },
+      ],
+    });
+
+    const rows = await db.select().from(desireChanges).orderBy(desireChanges.id);
+    const secondWave = rows.filter((r) => r.before.length > 0);
+    expect(secondWave).toHaveLength(1);
+    expect(secondWave[0]).toMatchObject({
+      studentId: student4Am1Id,
+      source: 'GRID',
+      before: [
+        { rank: 1, optionId: opt4AmStId },
+        { rank: 2, optionId: opt4AmLId },
+      ],
+      after: [
+        { rank: 1, optionId: opt4AmLId },
+        { rank: 2, optionId: opt4AmStId },
+      ],
+      reasonAr: null,
+    });
+  });
+
+  it('writes nothing when wishes are unchanged', async () => {
+    await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'GRID',
+      items: [{ studentId: student4Am1Id, wishes: [{ rank: 1, optionId: opt4AmStId }] }],
+    });
+    const beforeCount = (await db.select().from(desireChanges)).length;
+
+    await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'GRID',
+      items: [{ studentId: student4Am1Id, wishes: [{ rank: 1, optionId: opt4AmStId }] }],
+    });
+    const afterCount = (await db.select().from(desireChanges)).length;
+    expect(afterCount).toBe(beforeCount);
+  });
+
+  it('first entry is recorded with before = []', async () => {
+    await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'GRID',
+      items: [{ studentId: student4Am1Id, wishes: [{ rank: 1, optionId: opt4AmStId }] }],
+    });
+    const rows = await db.select().from(desireChanges);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.before).toEqual([]);
+    expect(rows[0]!.after).toEqual([{ rank: 1, optionId: opt4AmStId }]);
+  });
+
+  it('ENTRY save keeps the reason', async () => {
+    await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'GRID',
+      items: [{ studentId: student4Am1Id, wishes: [{ rank: 1, optionId: opt4AmStId }] }],
+    });
+    await service.saveClassDesires(scopeA(), class4AmId, {
+      source: 'ENTRY',
+      items: [{ studentId: student4Am1Id, wishes: [{ rank: 1, optionId: opt4AmLId }], reasonAr: 'بعد مقابلة' }],
+    });
+    const rows = await db.select().from(desireChanges).orderBy(desireChanges.id);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      source: 'ENTRY',
+      reasonAr: 'بعد مقابلة',
+    });
   });
 });

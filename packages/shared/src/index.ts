@@ -49,7 +49,10 @@ export * from './domain/term-analysis/report';
 export * from './domain/term-analysis/yoy';
 export * from './schemas/term-analysis';
 export * from './schemas/pre-orientation';
+export * from './schemas/progressive-orientation';
 export * from './domain/pre-orientation/types';
+export { type ReadinessItem } from './domain/pre-orientation/readiness';
+export * from './domain/progressive-orientation';
 export {
   ageReferenceDateForSchoolYear,
   calculatePreOrientation,
@@ -74,6 +77,7 @@ export * from './domain/analysis-cards/grades-part';
 export * from './domain/analysis-cards/past-schooling-part';
 export * from './domain/analysis-cards/term-results-part';
 export * from './domain/analysis-cards/orientation-part';
+export * from './domain/analysis-cards/progressive-orientation-part';
 export * from './domain/analysis-cards/calculate';
 export * from './domain/week-fill';
 export * from './calendar/ics';

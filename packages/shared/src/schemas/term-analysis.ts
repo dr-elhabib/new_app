@@ -83,4 +83,6 @@ export interface TermAnalysisResponse {
   history: TermSnapshotSummary[];
   /** Diff between the latest saved copy and the immediately preceding saved copy. */
   diffWithPrevious: TermSnapshotDiff | null;
+  /** Existing interviews/follow-ups keyed by `${studentId}:${diagnosisId}`. */
+  handledLinks?: Record<string, { interviewId?: number; followUpId?: number }>;
 }

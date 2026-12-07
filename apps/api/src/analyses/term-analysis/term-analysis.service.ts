@@ -94,6 +94,12 @@ export class TermAnalysisService {
     if (scope.readOnly) {
       // Past years are history only: the saved copy, never a recalculation (spec §4.7).
       const pastResult = snapshot?.payload.result ?? null;
+      const pastPairs = pastResult
+        ? pastResult.findings
+            .filter((f) => f.target.kind === 'STUDENT')
+            .map((f) => ({ studentId: Number(f.target.id), diagnosisId: f.diagnosis.id }))
+        : [];
+      const handledLinks = await this.repo.findHandledActionLinks(exec, scope, pastPairs);
       return {
         response: {
           term,
@@ -104,6 +110,7 @@ export class TermAnalysisService {
           yearOverYear: yoyFor(pastResult),
           history,
           diffWithPrevious,
+          handledLinks,
         },
         resolved: snapshot?.payload.resolved ?? [],
       };
@@ -120,6 +127,12 @@ export class TermAnalysisService {
         ? null
         : result
       : (snapshot?.payload.result ?? null);
+    const pairs = finalResult
+      ? finalResult.findings
+          .filter((f) => f.target.kind === 'STUDENT')
+          .map((f) => ({ studentId: Number(f.target.id), diagnosisId: f.diagnosis.id }))
+      : [];
+    const handledLinks = await this.repo.findHandledActionLinks(exec, scope, pairs);
     return {
       response: {
         term,
@@ -130,6 +143,7 @@ export class TermAnalysisService {
         yearOverYear: yoyFor(finalResult),
         history,
         diffWithPrevious,
+        handledLinks,
       },
       resolved,
     };

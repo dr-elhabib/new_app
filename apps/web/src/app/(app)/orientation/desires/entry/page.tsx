@@ -7,6 +7,7 @@ import { ClipboardCheck, Download, LayoutGrid, PieChart, Save, Search, Upload } 
 import {
   type ClassDesiresResponse,
   type ClassRow,
+  type DesireChangeView,
   formatClassCodeAr,
   SchoolType,
   validateDesireWishes,
@@ -49,6 +50,10 @@ function DesiresPageContent() {
 
   const [data, setData] = useState<ClassDesiresResponse | null>(null);
   const [draftWishes, setDraftWishes] = useState<Record<number, number[]>>({});
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [openHistoryId, setOpenHistoryId] = useState<number | null>(null);
+  const [historyByStudent, setHistoryByStudent] = useState<Record<number, DesireChangeView[]>>({});
+  const [loadingHistoryId, setLoadingHistoryId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -148,9 +153,11 @@ function DesiresPageContent() {
     const allowedIds = new Set(data.allowedOptions.map((o) => o.id));
     const items = data.students.map((st) => {
       const selected = (draftWishes[st.studentId] ?? []).filter((id) => id > 0);
+      const rawReason = reasons[st.studentId]?.trim() ?? '';
       return {
         studentId: st.studentId,
         wishes: selected.map((optionId, idx) => ({ rank: idx + 1, optionId })),
+        ...(rawReason.length > 0 ? { reasonAr: rawReason } : {}),
       };
     });
 
@@ -165,9 +172,14 @@ function DesiresPageContent() {
     setSaving(true);
     setMsg(null);
     try {
-      const updated = await desiresService.saveClassDesires(selectedClassId, { items });
+      const updated = await desiresService.saveClassDesires(selectedClassId, {
+        source: 'ENTRY',
+        items,
+      });
       setData(updated);
       setDraftWishes(buildDraftMap(updated));
+      setReasons({});
+      setHistoryByStudent({});
       setMsg({ type: 'ok', text: 'تم حفظ رغبات القسم بنجاح.' });
     } catch (err: unknown) {
       setMsg({
@@ -211,6 +223,30 @@ function DesiresPageContent() {
       });
     }
   };
+
+  const handleToggleHistory = useCallback(
+    async (studentId: number) => {
+      if (openHistoryId === studentId) {
+        setOpenHistoryId(null);
+        return;
+      }
+      setOpenHistoryId(studentId);
+      if (historyByStudent[studentId]) return;
+      setLoadingHistoryId(studentId);
+      try {
+        const list = await desiresService.getDesireHistory(studentId);
+        setHistoryByStudent((prev) => ({ ...prev, [studentId]: list }));
+      } catch (err: unknown) {
+        setMsg({
+          type: 'err',
+          text: err instanceof Error ? err.message : 'تعذر تحميل سجل التغييرات.',
+        });
+      } finally {
+        setLoadingHistoryId(null);
+      }
+    },
+    [historyByStudent, openHistoryId],
+  );
 
   const savedWishes = useMemo(() => (data ? buildDraftMap(data) : {}), [data]);
 
@@ -525,6 +561,15 @@ function DesiresPageContent() {
             allowedOptions={data.allowedOptions}
             draftWishes={draftWishes}
             onWishChange={handleWishChange}
+            savedWishes={savedWishes}
+            reasons={reasons}
+            onReasonChange={(studentId, reason) =>
+              setReasons((prev) => ({ ...prev, [studentId]: reason }))
+            }
+            historyByStudent={historyByStudent}
+            loadingHistoryId={loadingHistoryId}
+            openHistoryId={openHistoryId}
+            onToggleHistory={(studentId) => void handleToggleHistory(studentId)}
           />
         ) : null}
       </ListPage.Card>

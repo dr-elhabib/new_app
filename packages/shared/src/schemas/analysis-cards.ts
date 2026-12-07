@@ -1,5 +1,9 @@
 import type { Finding } from '../domain/findings';
 import type { PlacementOutcome, PreOrientationResult } from '../domain/pre-orientation/types';
+import type {
+  HandledState,
+  ProgressiveOrientationResult,
+} from '../domain/progressive-orientation/types';
 import type { TermAnalysisResult, TermKey } from '../domain/term-analysis/types';
 import type { OrientationStation, PreOrientationStudentStatus } from './pre-orientation';
 
@@ -207,6 +211,42 @@ export type OrientationPartData =
   | { kind: 'STUDENT'; stations: OrientationStudentStation[] }
   | { kind: 'GROUP'; stations: OrientationGroupStation[] };
 
+// ---- Part data: PROGRESSIVE ----
+
+export interface ProgressiveStudentFindingItem {
+  diagnosisTitleAr: string;
+  whyAr: string;
+  handled: HandledState;
+}
+
+export interface ProgressiveStudentStation {
+  station: OrientationStation;
+  finalizedAt: string;
+  previousProposedOptionNameAr: string | null;
+  proposedOptionNameAr: string | null;
+  previousPlacedOptionNameAr: string | null;
+  placedOptionNameAr: string | null;
+  wish1ProfileDelta: number | null;
+  wishChanges: number;
+  findings: ProgressiveStudentFindingItem[];
+}
+
+export interface ProgressiveGroupStation {
+  station: OrientationStation;
+  finalizedAt: string;
+  compared: number;
+  proposalChanged: number;
+  handledCount: number;
+  notHandledCount: number;
+  byDiagnosis: Array<{ diagnosisTitleAr: string; count: number }>;
+  diagnoses?: CardDiagnosisItem[];
+}
+
+/** PROGRESSIVE card part: the latest finalized progressive orientation, per station. */
+export type ProgressivePartData =
+  | { kind: 'STUDENT'; stations: ProgressiveStudentStation[] }
+  | { kind: 'GROUP'; stations: ProgressiveGroupStation[] };
+
 // ---- Compute input and producer contract ----
 
 export interface CardComputeInput {
@@ -229,6 +269,17 @@ export interface CardComputeInput {
   findings: Finding[];
   /** The latest finalized pre-orientation of the year, by station (absent = never finalized). */
   orientation?: Partial<Record<OrientationStation, PreOrientationResult>>;
+  /** The latest finalized progressive orientation of the year, by station (absent = never finalized). */
+  progressive?: Partial<
+    Record<
+      OrientationStation,
+      {
+        result: ProgressiveOrientationResult;
+        handled: Record<string, HandledState>;
+        finalizedAt: string;
+      }
+    >
+  >;
   /** The saved term analyses of the year, by term (absent = not saved). */
   termResults?: Partial<Record<TermKey, TermAnalysisResult>>;
   interviews?: Array<{

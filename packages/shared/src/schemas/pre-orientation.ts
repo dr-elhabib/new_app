@@ -116,10 +116,24 @@ export const desireItemInputSchema = z.object({
 });
 export type DesireItemInput = z.infer<typeof desireItemInputSchema>;
 
+export const desireChangeSourceSchema = z.enum(['GRID', 'ENTRY', 'IMPORT']);
+export type DesireChangeSource = z.infer<typeof desireChangeSourceSchema>;
+
+export interface DesireChangeView {
+  id: number;
+  studentId: number;
+  changedAt: string;
+  source: DesireChangeSource;
+  before: DesireItemInput[];
+  after: DesireItemInput[];
+  reasonAr: string | null;
+}
+
 export const studentDesiresUpsertSchema = z
   .object({
     studentId: z.number().int().positive(),
     wishes: z.array(desireItemInputSchema).max(10),
+    reasonAr: z.string().trim().max(500).nullable().optional(),
   })
   .superRefine((v, ctx) => {
     const ranks = new Set<number>();
@@ -158,6 +172,7 @@ export type DesiresClassQuery = z.infer<typeof desiresClassQuerySchema>;
 
 export const classDesiresUpsertSchema = z
   .object({
+    source: z.enum(['GRID', 'ENTRY']).default('GRID'),
     items: z.array(studentDesiresUpsertSchema).max(200),
   })
   .superRefine((v, ctx) => {
@@ -171,6 +186,7 @@ export const classDesiresUpsertSchema = z
     });
   });
 export type ClassDesiresUpsertInput = z.infer<typeof classDesiresUpsertSchema>;
+export type ClassDesiresUpsertRequest = z.input<typeof classDesiresUpsertSchema>;
 
 export const unofferedOptionToggleSchema = z.object({
   optionId: z.number().int().positive(),
@@ -379,4 +395,6 @@ export interface PreOrientationWorkspaceResponse {
   overrides: OrientationOverrideView[];
   rules: Array<{ id: number; target: RuleTarget; textAr: string; diagnosisId: number; proposeGroup: boolean }>;
   diffFromF1: import('../domain/pre-orientation/diff').PreOrientationStationDiff | null;
+  /** Existing interviews/follow-ups keyed by `${studentId}:${diagnosisId}`. */
+  handledLinks?: Record<string, { interviewId?: number; followUpId?: number }>;
 }

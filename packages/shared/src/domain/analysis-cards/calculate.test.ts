@@ -73,6 +73,7 @@ describe('calculateAnalysisCards', () => {
       'PAST_SCHOOLING',
       'TERM_RESULTS',
       'ORIENTATION',
+      'PROGRESSIVE',
     ]);
   });
 

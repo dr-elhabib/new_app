@@ -158,4 +158,19 @@ describe('RuleFormDialog — term analysis', () => {
     await user.click(screen.getByRole('checkbox', { name: 'علوم تجريبية' }));
     expect(await subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
   });
+
+  it('lists التوجيه التدريجي among analyses', () => {
+    render(
+      <RuleFormDialog
+        open
+        onClose={vi.fn()}
+        diagnosisId={12}
+        diagnosis={null}
+        rule={null}
+        subjects={[]}
+        onSuccess={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('option', { name: 'التوجيه التدريجي' })).toBeInTheDocument();
+  });
 });

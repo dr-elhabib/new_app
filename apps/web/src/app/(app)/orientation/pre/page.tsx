@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -12,8 +12,11 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  formatClassCodeAr,
+  formatLevelAr,
   ORIENTATION_STATION_AR,
   type OrientationStation,
+  type PreOrientationResult,
   readinessBlocks,
   type StudentOrientationRow,
 } from '@oriachad/shared';
@@ -39,6 +42,8 @@ function PreOrientationContent() {
   const po = usePreOrientation(station);
   const [overrideFor, setOverrideFor] = useState<StudentOrientationRow | null>(null);
   const [confirmFinalize, setConfirmFinalize] = useState(false);
+  const [levelFilter, setLevelFilter] = useState<string>('ALL');
+  const [classFilter, setClassFilter] = useState<'ALL' | number>('ALL');
 
   const data = po.data;
   const draft = data?.draft ?? null;
@@ -46,6 +51,80 @@ function PreOrientationContent() {
   const isFinal = draft?.status === 'FINAL';
   // A past year answers without readiness: its history is shown, never recomputed or changed.
   const readOnly = data !== null && data.readiness.length === 0;
+
+  const levelsInDraft = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of draft?.result.students ?? []) {
+      counts.set(s.levelCode, (counts.get(s.levelCode) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([levelCode, count]) => ({ levelCode, count }));
+  }, [draft?.result.students]);
+
+  const studentsByLevel = useMemo(() => {
+    const all = draft?.result.students ?? [];
+    if (levelFilter === 'ALL') return all;
+    return all.filter((s) => s.levelCode === levelFilter);
+  }, [draft?.result.students, levelFilter]);
+
+  const classesInDraft = useMemo(() => {
+    const map = new Map<number, { code: string; count: number }>();
+    for (const s of studentsByLevel) {
+      const prev = map.get(s.classId);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        map.set(s.classId, { code: formatClassCodeAr(s.classCode), count: 1 });
+      }
+    }
+    return [...map.entries()].map(([id, info]) => ({ id, code: info.code, count: info.count }));
+  }, [studentsByLevel]);
+
+  const filteredResult = useMemo<PreOrientationResult | null>(() => {
+    const raw = draft?.result ?? null;
+    if (!raw) return null;
+    if (levelFilter === 'ALL' && classFilter === 'ALL') return raw;
+    const students =
+      classFilter === 'ALL'
+        ? studentsByLevel
+        : studentsByLevel.filter((s) => s.classId === classFilter);
+    const studentIds = new Set(students.map((s) => s.studentId));
+    const statusCounts: PreOrientationResult['statusCounts'] = {
+      total: students.length,
+      placed: students.filter((s) => s.placementOutcome === 'PLACED').length,
+      waiting: students.filter((s) => s.placementOutcome === 'WAITING').length,
+      CANDIDATE: students.filter((s) => s.status === 'CANDIDATE').length,
+      NO_WISHES: students.filter((s) => s.status === 'NO_WISHES').length,
+      INCOMPLETE: students.filter((s) => s.status === 'INCOMPLETE').length,
+      EXPECTED_REPEAT: students.filter((s) => s.status === 'EXPECTED_REPEAT').length,
+      EXPECTED_LEAVE: students.filter((s) => s.status === 'EXPECTED_LEAVE').length,
+      NO_STREAM_WISH: students.filter((s) => s.status === 'NO_STREAM_WISH').length,
+    };
+    const byDiagnosis = raw.byDiagnosis
+      .map((g) => ({
+        ...g,
+        students: g.students.filter((s) => studentIds.has(s.studentId)),
+      }))
+      .filter((g) => g.students.length > 0 || g.others.length > 0);
+    return {
+      ...raw,
+      students,
+      statusCounts,
+      streams:
+        levelFilter === 'ALL'
+          ? raw.streams
+          : raw.streams.filter((st) => st.levelCode === levelFilter),
+      findings: raw.findings.filter(
+        (f) => f.target.kind !== 'STUDENT' || studentIds.has(Number(f.target.id)),
+      ),
+      byDiagnosis,
+    };
+  }, [classFilter, draft?.result, levelFilter, studentsByLevel]);
+
+  const handleStationChange = (next: OrientationStation) => {
+    setLevelFilter('ALL');
+    setClassFilter('ALL');
+    setStation(next);
+  };
 
   return (
     <ListPage>
@@ -55,7 +134,7 @@ function PreOrientationContent() {
         subtitle="اقتراح الشعبة لكل تلميذ ثم توزيعه على المقاعد، في محطتي ف1 وف2"
         actions={
           <>
-            {draft?.lastFinalizedAt && (
+            {isFinal && (
               <Button
                 asChild
                 variant="outline"
@@ -72,7 +151,7 @@ function PreOrientationContent() {
                   rel="noopener noreferrer"
                 >
                   <FileText className="size-3.5" aria-hidden="true" />
-                  <span>المحضر</span>
+                  <span>طباعة التقرير الرسمي</span>
                 </Link>
               </Button>
             )}
@@ -96,7 +175,7 @@ function PreOrientationContent() {
                   className="h-9 gap-1.5 rounded-xl bg-[#1E293B] text-xs text-white hover:bg-[#0F172A]"
                 >
                   <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  <span>اعتماد</span>
+                  <span>اعتماد النتيجة</span>
                 </Button>
               )
             )}
@@ -106,16 +185,16 @@ function PreOrientationContent() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
-          <div role="tablist" aria-label="المحطة" className="inline-flex rounded-xl bg-slate-100 p-1">
+          <div role="tablist" aria-label="المحطة" className="flex items-center rounded-xl border border-slate-200/60 bg-slate-100 p-1">
             {STATIONS.map((s) => (
               <button
                 key={s}
                 type="button"
                 role="tab"
                 aria-selected={station === s}
-                onClick={() => setStation(s)}
+                onClick={() => handleStationChange(s)}
                 className={cn(
-                  'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   station === s ? 'bg-[#1E293B] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900',
                 )}
               >
@@ -123,29 +202,58 @@ function PreOrientationContent() {
               </button>
             ))}
           </div>
-
-          {draft && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span
-                className={cn(
-                  'inline-flex items-center rounded-lg border px-2.5 py-1 font-semibold',
-                  isFinal
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : 'border-slate-200 bg-slate-50 text-slate-700',
-                )}
+          {levelsInDraft.length > 1 && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-slate-500">المستوى:</span>
+              <select
+                aria-label="تصفية حسب المستوى"
+                value={levelFilter}
+                onChange={(e) => {
+                  setLevelFilter(e.target.value);
+                  setClassFilter('ALL');
+                }}
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
               >
-                {isFinal ? 'نسخة معتمدة' : 'مسودة عمل'}
-              </span>
-              {draft.generatedAt && (
-                <span className="text-[11px] text-slate-500">
-                  آخر توليد: {formatDateTimeAr(draft.generatedAt)}
-                </span>
-              )}
+                <option value="ALL">كل المستويات ({draft?.result.students.length ?? 0} تلميذ)</option>
+                {levelsInDraft.map((l) => (
+                  <option key={l.levelCode} value={l.levelCode}>
+                    {formatLevelAr(l.levelCode)} ({l.count} تلميذ)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {classesInDraft.length > 1 && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-slate-500">القسم:</span>
+              <select
+                aria-label="تصفية حسب القسم"
+                value={classFilter}
+                onChange={(e) =>
+                  setClassFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
+                }
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
+              >
+                <option value="ALL">كل الأقسام ({studentsByLevel.length} تلميذ)</option>
+                {classesInDraft.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} ({c.count} تلميذ)
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
+          {(levelFilter !== 'ALL' || classFilter !== 'ALL') && (
+            <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+              نطاق العرض:{' '}
+              {classFilter !== 'ALL'
+                ? (classesInDraft.find((c) => c.id === classFilter)?.code ?? '')
+                : formatLevelAr(levelFilter)}
+            </span>
+          )}
           {!isFinal && (
             <Button
               type="button"
@@ -162,7 +270,7 @@ function PreOrientationContent() {
               ) : (
                 <Play className="size-3.5" aria-hidden="true" />
               )}
-              <span>{draft ? 'إعادة التوليد' : 'توليد'}</span>
+              <span>{po.busy ? 'جاري التحليل…' : draft ? 'إعادة التحليل' : 'تنفيذ التحليل'}</span>
             </Button>
           )}
         </div>
@@ -214,11 +322,12 @@ function PreOrientationContent() {
               />
             )}
 
-            {draft ? (
+            {filteredResult ? (
               <PreOrientationResults
-                result={draft.result}
+                result={filteredResult}
                 overrides={data.overrides}
                 diff={data.diffFromF1}
+                handledLinks={data.handledLinks}
                 canEdit={!isFinal && !readOnly && !po.busy}
                 onOverride={setOverrideFor}
                 onDeleteOverride={po.deleteOverride}

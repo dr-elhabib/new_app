@@ -1,6 +1,7 @@
 import type {
   ClassDesiresResponse,
-  ClassDesiresUpsertInput,
+  ClassDesiresUpsertRequest,
+  DesireChangeView,
   UnofferedOptionToggleInput,
 } from '@oriachad/shared';
 import { apiFetch, apiFetchBlob } from '@/lib/api';
@@ -20,12 +21,17 @@ export const desiresService = {
 
   saveClassDesires: (
     classId: number,
-    input: ClassDesiresUpsertInput,
+    input: ClassDesiresUpsertRequest,
   ): Promise<ClassDesiresResponse> =>
     apiFetch<ClassDesiresResponse>(`/orientation/desires/class/${classId}`, {
       method: 'PUT',
       body: JSON.stringify(input),
     }),
+
+  getDesireHistory: async (studentId: number): Promise<DesireChangeView[]> => {
+    const res = await apiFetch<DesireChangeView[]>(`/orientation/desires/history/${studentId}`);
+    return Array.isArray(res) ? res : [];
+  },
 
   toggleUnofferedOption: (
     input: UnofferedOptionToggleInput,

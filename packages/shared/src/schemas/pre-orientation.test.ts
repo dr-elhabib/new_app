@@ -72,4 +72,20 @@ describe('classDesiresUpsertSchema', () => {
     expect(res.error?.issues[0]?.message).toBe('DUPLICATE_STUDENT');
     expect(classDesiresUpsertSchema.safeParse({ items: [{ studentId: 7, wishes }, { studentId: 8, wishes }] }).success).toBe(true);
   });
+
+  it('defaults source to GRID and validates reasonAr length', () => {
+    expect(classDesiresUpsertSchema.parse({ items: [] }).source).toBe('GRID');
+    expect(
+      classDesiresUpsertSchema.parse({
+        source: 'ENTRY',
+        items: [{ studentId: 7, wishes, reasonAr: 'بعد مقابلة' }],
+      }).items[0]?.reasonAr,
+    ).toBe('بعد مقابلة');
+    expect(
+      classDesiresUpsertSchema.safeParse({
+        source: 'ENTRY',
+        items: [{ studentId: 7, wishes, reasonAr: 'أ'.repeat(501) }],
+      }).success,
+    ).toBe(false);
+  });
 });

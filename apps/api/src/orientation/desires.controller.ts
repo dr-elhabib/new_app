@@ -3,6 +3,7 @@ import {
   type ClassDesiresResponse,
   classDesiresUpsertSchema,
   type ClassDesiresUpsertInput,
+  type DesireChangeView,
   desiresClassQuerySchema,
   type DesiresClassQuery,
   unofferedOptionToggleSchema,
@@ -43,6 +44,15 @@ export class DesiresController {
     @Body(new ZodValidationPipe(unofferedOptionToggleSchema)) body: UnofferedOptionToggleInput,
   ): Promise<{ optionId: number; enabled: boolean }> {
     return this.desiresService.toggleUnofferedOption(scope, body);
+  }
+
+  @Get('history/:studentId')
+  @AllowPreviousYear()
+  getStudentHistory(
+    @Scope() scope: OwnerScope,
+    @Param('studentId', ParseIntPipe) studentId: number,
+  ): Promise<DesireChangeView[]> {
+    return this.desiresService.getStudentDesireHistory(scope, studentId);
   }
 
   @Get('template/:classId')

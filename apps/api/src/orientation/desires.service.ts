@@ -3,6 +3,7 @@ import {
   AppError,
   type ClassDesiresResponse,
   type ClassDesiresUpsertInput,
+  type DesireChangeView,
   ErrorCode,
   ORIENTATION_LEVELS,
   type OrientationOptionView,
@@ -97,6 +98,17 @@ export class DesiresService {
     return this.buildClassDesiresResponse(this.uow.db, scope, classId);
   }
 
+  async getStudentDesireHistory(
+    scope: OwnerScope,
+    studentId: number,
+  ): Promise<DesireChangeView[]> {
+    const owned = await this.repo.isStudentOwned(this.uow.db, scope, studentId);
+    if (!owned) {
+      throw new AppError(ErrorCode.NOT_FOUND, { field: 'studentId' });
+    }
+    return this.repo.listDesireChanges(this.uow.db, scope, { studentId });
+  }
+
   async saveClassDesires(
     scope: OwnerScope,
     classId: number,
@@ -109,6 +121,7 @@ export class DesiresService {
 
       const targetStudentIds: number[] = [];
       const rowsToInsert: Array<{ studentId: number; rank: number; optionId: number }> = [];
+      const reasonsByStudentId = new Map<number, string | null>();
 
       for (const item of input.items) {
         if (!enrolledIds.has(item.studentId)) {
@@ -122,6 +135,9 @@ export class DesiresService {
           });
         }
         targetStudentIds.push(item.studentId);
+        if (item.reasonAr !== undefined) {
+          reasonsByStudentId.set(item.studentId, item.reasonAr ?? null);
+        }
         for (const wish of item.wishes) {
           rowsToInsert.push({
             studentId: item.studentId,
@@ -131,7 +147,10 @@ export class DesiresService {
         }
       }
 
-      await this.repo.replaceStudentDesires(tx, scope, targetStudentIds, rowsToInsert);
+      await this.repo.replaceStudentDesires(tx, scope, targetStudentIds, rowsToInsert, {
+        source: input.source,
+        reasonsByStudentId,
+      });
       return this.buildClassDesiresResponse(tx, scope, classId);
     });
   }

@@ -16,6 +16,7 @@ const STUDIO_SOURCE_PREFIXES = [
   '/follow-ups',
   '/groups',
   '/orientation/pre',
+  '/orientation/progressive',
   '/statistics/',
   '/tasks/',
 ] as const;

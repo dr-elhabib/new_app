@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { loadEnv } from '../config/env';
 import { closeDb, createDb } from './client';
 import { DEFAULT_SUBJECTS, establishments, holidays, schoolYears, subjects, subscriptions, terms, users } from './schema/index';
+import { seedAnalysisReferenceCards } from './seeds/analysis-reference-cards';
 import { seedAnalysisRules } from './seeds/analysis-rules';
 import { seedCardLookups } from './seeds/card-lookups';
 import { seedDiagnosisResources } from './seeds/diagnosis-resources';
@@ -92,6 +93,7 @@ async function main() {
   await seedDiagnoses(db);
   await seedDiagnosisResources(db);
   await seedDemoReferenceCard(db);
+  await seedAnalysisReferenceCards(db);
   await seedAnalysisRules(db);
   await seedHelp(db);
   await seedAnnouncements(db);

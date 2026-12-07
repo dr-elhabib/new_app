@@ -30,6 +30,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { studioUrl } from '@/lib/studio-url';
 import { cn } from '@/lib/utils';
 import { TermReadinessBanner } from '../term-analysis/components/TermReadinessBanner';
+import { PastSchoolingDistributionCard } from './components/PastSchoolingDistributionCard';
 import { analysesService } from '@/services/analyses.service';
 
 const OK_AR: Record<ReadinessItem['code'], string> = {
@@ -81,6 +82,7 @@ export default function PastSchoolingPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<TabKey>('STUDENT');
   const [computing, setComputing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [running, setRunning] = useState(false);
   const [pendingGroupRuleId, setPendingGroupRuleId] = useState<number | null>(null);
   const [pendingInterview, setPendingInterview] = useState<{
@@ -94,6 +96,7 @@ export default function PastSchoolingPage() {
     try {
       const res = await analysesService.computeCards();
       const timeStr = res.computedAt ? new Date(res.computedAt).toLocaleTimeString('ar-DZ') : '';
+      setSaved(true);
       setMsg({
         type: 'ok',
         text: `تم حفظ نتائج بطاقات التحليل بنجاح ${timeStr ? `(${timeStr})` : ''}.`,
@@ -127,12 +130,13 @@ export default function PastSchoolingPage() {
   }, [load]);
 
   const handleExecuteAnalysis = () => {
+    setSaved(false);
     load(true);
   };
 
   const isReady = useMemo(() => Boolean(data && !readinessBlocks(data.readiness)), [data]);
   const result = data?.result ?? null;
-  const computedAtLabel = data?.computedAt ? new Date(data.computedAt).toLocaleString('ar-DZ') : null;
+  const isSaved = saved || Boolean(data?.computedAt);
   const ruleText = useMemo(() => new Map((data?.rules ?? []).map((r) => [r.id, r.textAr])), [data]);
 
   const byTarget = useMemo(() => {
@@ -195,20 +199,22 @@ export default function PastSchoolingPage() {
         actions={
           result ? (
             <>
-              <Link
-                href={studioUrl(
-                  'past-schooling-report',
-                  '/analyses/past-schooling/report',
-                  'تقرير تحليل نتائج الماضي الدراسي',
-                  '/analyses/past-schooling',
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
-              >
-                <Printer className="size-3.5" aria-hidden="true" />
-                <span>طباعة التقرير التحليلي</span>
-              </Link>
+              {isSaved && (
+                <Link
+                  href={studioUrl(
+                    'past-schooling-report',
+                    '/analyses/past-schooling/report',
+                    'تقرير تحليل نتائج الماضي الدراسي',
+                    '/analyses/past-schooling',
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                >
+                  <Printer className="size-3.5" aria-hidden="true" />
+                  <span>طباعة التقرير الرسمي</span>
+                </Link>
+              )}
               <Button
                 type="button"
                 onClick={handleComputeCards}
@@ -216,7 +222,7 @@ export default function PastSchoolingPage() {
                 className="h-9 gap-2 rounded-xl bg-[#1E293B] text-white hover:bg-[#0F172A] text-xs"
               >
                 <Save className="size-4" aria-hidden="true" />
-                <span>{computing ? 'جاري الحفظ…' : 'حفظ النتائج'}</span>
+                <span>{computing ? 'جاري الحفظ…' : 'حفظ النتيجة'}</span>
               </Button>
             </>
           ) : null
@@ -239,10 +245,7 @@ export default function PastSchoolingPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {computedAtLabel && (
-            <span className="text-[11px] text-slate-500">آخر تنفيذ: {computedAtLabel}</span>
-          )}
+        <div className="flex items-center gap-2">
           <Button
             type="button"
             onClick={handleExecuteAnalysis}
@@ -260,11 +263,9 @@ export default function PastSchoolingPage() {
             )}
             <span>
               {running
-                ? result
-                  ? 'جاري التحديث…'
-                  : 'جاري تنفيذ التحليل…'
+                ? 'جاري التحليل…'
                 : result
-                  ? 'إعادة تنفيذ التحليل'
+                  ? 'إعادة التحليل'
                   : 'تنفيذ التحليل'}
             </span>
           </Button>
@@ -289,7 +290,7 @@ export default function PastSchoolingPage() {
               className="mt-1 h-9 gap-2 rounded-xl text-xs"
             >
               <Play className="size-3.5" aria-hidden="true" />
-              <span>{running ? 'جاري تنفيذ التحليل…' : 'تنفيذ التحليل الآن'}</span>
+              <span>{running ? 'جاري التحليل…' : 'بدء التحليل'}</span>
             </Button>
           </div>
         </ListPage.Card>
@@ -333,6 +334,8 @@ export default function PastSchoolingPage() {
               icon={<Stethoscope className="size-4" aria-hidden="true" />}
             />
           </ListPageKpiRow>
+
+          <PastSchoolingDistributionCard result={result} matchedStudents={matchedStudents} />
 
           <ListPage.Card>
             <div role="tablist" aria-label="نتائج الماضي الدراسي" className="flex flex-wrap gap-1 border-b border-slate-100 px-3 pt-2">

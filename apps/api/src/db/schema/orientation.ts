@@ -10,7 +10,12 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
-import type { PreOrientationInput, PreOrientationResult } from '@oriachad/shared';
+import type {
+  DesireChangeSource,
+  DesireItemInput,
+  PreOrientationInput,
+  PreOrientationResult,
+} from '@oriachad/shared';
 import { schoolYears, users } from './core';
 import { specialties, streams } from './curriculum';
 import { students } from './students';
@@ -110,6 +115,36 @@ export const desires = pgTable(
       t.optionId,
     ),
     index('desires_adviser_year_idx').on(t.adviserId, t.schoolYearId),
+  ],
+);
+
+/** Append-only log of changes to a student's ranked orientation wishes. */
+export const desireChanges = pgTable(
+  'desire_changes',
+  {
+    id: serial('id').primaryKey(),
+    adviserId: integer('adviser_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolYearId: integer('school_year_id')
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: 'cascade' }),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+    source: varchar('source', { length: 10 }).$type<DesireChangeSource>().notNull(),
+    before: jsonb('before').$type<DesireItemInput[]>().notNull(),
+    after: jsonb('after').$type<DesireItemInput[]>().notNull(),
+    reasonAr: text('reason_ar'),
+  },
+  (t) => [
+    index('desire_changes_lookup_idx').on(
+      t.adviserId,
+      t.schoolYearId,
+      t.studentId,
+      t.changedAt,
+    ),
   ],
 );
 
@@ -216,6 +251,7 @@ export const orientationDraftHistory = pgTable(
       .notNull()
       .references(() => orientationDrafts.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
+    generatedAt: timestamp('generated_at', { withTimezone: true }).notNull().defaultNow(),
     finalizedAt: timestamp('finalized_at', { withTimezone: true }).notNull(),
     inputs: jsonb('inputs').$type<PreOrientationInput>().notNull(),
     result: jsonb('result').$type<PreOrientationResult>().notNull(),

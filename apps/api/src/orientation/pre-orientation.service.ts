@@ -87,6 +87,12 @@ export class PreOrientationService {
     const live = scope.readOnly ? null : await this.inputs.load(exec, scope, station);
     const overrides = draft ? await this.repo.listOverrides(exec, draft.id) : [];
     const current = draft ? currentDraftResult(draft, overrides) : null;
+    const pairs = current
+      ? current.result.findings
+          .filter((f) => f.target.kind === 'STUDENT')
+          .map((f) => ({ studentId: Number(f.target.id), diagnosisId: f.diagnosis.id }))
+      : [];
+    const handledLinks = await this.repo.findHandledActionLinks(exec, scope, pairs);
 
     return {
       station,
@@ -111,6 +117,7 @@ export class PreOrientationService {
       overrides: overrides.map(toOverrideView),
       rules: live?.rules ?? [],
       diffFromF1: f1Latest && current ? diffPreOrientationStations(f1Latest.result, current.result) : null,
+      handledLinks,
     };
   }
 

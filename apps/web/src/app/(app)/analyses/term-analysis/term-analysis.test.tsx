@@ -266,12 +266,14 @@ describe('TermAnalysisPage', () => {
     await waitFor(() => expect(posted('/analyses/term-analysis/groups')).toEqual({ term: 'T1', ruleId: 11 }));
 
     await user.click(screen.getByRole('button', { name: 'برمجة مقابلة لـ أحمد بن زهرة' }));
+    await user.click(await screen.findByRole('button', { name: 'تأكيد البرمجة' }));
     await waitFor(() =>
       expect(posted('/analyses/term-analysis/interviews')).toMatchObject({ term: 'T1', ruleId: 11, studentId: 7 }),
     );
     expect(posted('/analyses/term-analysis/interviews').clientSubmissionId).toMatch(/^[0-9a-f-]{36}$/);
 
     await user.click(screen.getByRole('button', { name: 'فتح بطاقة متابعة لـ أحمد بن زهرة' }));
+    await user.click(await screen.findByRole('button', { name: 'تأكيد الفتح' }));
     await waitFor(() =>
       expect(posted('/analyses/term-analysis/follow-ups')).toEqual({ term: 'T1', ruleId: 11, studentId: 7 }),
     );

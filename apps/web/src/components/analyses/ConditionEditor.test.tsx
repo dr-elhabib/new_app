@@ -236,4 +236,38 @@ describe('ConditionEditor', () => {
     expect(next[0]!.metric).toEqual({ kind: 'GRANTED_WISH' });
     expect(next[0]!.max).toEqual({ value: 10, inclusive: true });
   });
+
+  it('PROGRESSIVE_ORIENTATION STUDENT offers the 9 student metrics, wish rank picker, and boolean toggle', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ConditionEditor
+        analysis="PROGRESSIVE_ORIENTATION"
+        target="STUDENT"
+        conditions={[{ metric: { kind: 'PROPOSAL_CHANGED' }, min: { value: 1, inclusive: true } }]}
+        subjects={SUBJECTS}
+        onChange={onChange}
+      />,
+    );
+
+    // Boolean metric renders a toggle («نعم»)
+    expect(screen.getByRole('button', { name: 'نعم' })).toBeInTheDocument();
+
+    const listbox = await openPicker(user);
+    expect(optionLabels(listbox)).toEqual([
+      'المعدل العام',
+      'تغيّر الاقتراح',
+      'تطور ملمح الرغبة',
+      'محطات عدم تحقق الرغبة',
+      'الانتقال إلى إعادة أو مغادرة متوقعة',
+      'في الانتظار',
+      'فارق القدرة غير المستغلة',
+      'نقص مستمر في البيانات أو الرغبات',
+      'عدد تغييرات الرغبات',
+    ]);
+
+    await user.click(within(listbox).getByRole('option', { name: /تطور ملمح الرغبة/ }));
+    const next = onChange.mock.calls.at(-1)![0] as Condition[];
+    expect(next[0]!.metric).toEqual({ kind: 'WISH_PROFILE_DELTA', wish: 1 });
+  });
 });

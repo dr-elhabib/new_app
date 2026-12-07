@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { helpService } from '@/services/help.service';
+import { HelpAnalysisVisual } from './HelpAnalysisVisual';
 import { HelpSupportMedia } from './HelpSupportMedia';
 import { Markdown } from './Markdown';
 
@@ -71,7 +72,7 @@ export function HelpButton({
 
       <DialogContent
         side="start"
-        className="w-full max-w-md p-0 flex flex-col h-full rounded-none border-e border-border shadow-2xl bg-card"
+        className="w-full max-w-xl p-0 flex flex-col h-full rounded-none border-e border-border shadow-2xl bg-card"
       >
         <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/20 px-6 py-4 shrink-0 pe-12">
           <div className="flex items-center gap-2">
@@ -83,6 +84,7 @@ export function HelpButton({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 text-xs leading-relaxed space-y-4">
+          <HelpAnalysisVisual screenKey={screenKey} />
           {article ? (
             <>
               {article.supportUrl && (

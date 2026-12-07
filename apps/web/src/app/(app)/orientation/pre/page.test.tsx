@@ -122,24 +122,24 @@ describe('pre-orientation workspace page', () => {
     vi.clearAllMocks();
   });
 
-  it('shows readiness on open and disables «توليد» while a check blocks (no auto-run)', async () => {
+  it('shows readiness on open and disables «تنفيذ التحليل» while a check blocks (no auto-run)', async () => {
     service.getWorkspace.mockResolvedValue(
       workspace({ readiness: [{ code: 'MISSING_PROFILES', level: 'BLOCKING', count: 1, messageAr: 'x', detailAr: ['جذع مشترك آداب'] }] }),
     );
     render(<PreOrientationPage />);
     expect(await screen.findByText(/شعب دون ملمح مضبوط/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'توليد' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'تنفيذ التحليل' })).toBeDisabled();
     expect(service.getWorkspace).toHaveBeenCalledWith('T1');
     expect(service.generate).not.toHaveBeenCalled();
   });
 
-  it('generates on «توليد» and shows the proposals, the distribution and the diagnoses', async () => {
+  it('generates on «تنفيذ التحليل» and shows the proposals, the distribution and the diagnoses', async () => {
     const user = userEvent.setup();
     service.getWorkspace.mockResolvedValue(workspace());
     service.generate.mockResolvedValue(workspace({}, true));
     render(<PreOrientationPage />);
 
-    await user.click(await screen.findByRole('button', { name: 'توليد' }));
+    await user.click(await screen.findByRole('button', { name: 'تنفيذ التحليل' }));
     expect(service.generate).toHaveBeenCalledWith({ station: 'T1', force: false, version: undefined });
 
     const proposals = await screen.findByRole('table', { name: 'اقتراح كل تلميذ' });
@@ -164,7 +164,7 @@ describe('pre-orientation workspace page', () => {
     render(<PreOrientationPage />);
     expect(await screen.findByText(/تغيّرت البيانات/)).toBeInTheDocument();
     expect(screen.getByText(/أُعيد فتح المسودة/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'إعادة التوليد' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'إعادة التحليل' })).toBeEnabled();
   });
 
   it('saves an override with its required reason and recomputes the result', async () => {
@@ -236,6 +236,7 @@ describe('pre-orientation workspace page', () => {
     expect(await screen.findByText('تم إنشاء الفوج «تعثر دراسي».')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'برمجة مقابلة' }));
+    await user.click(await screen.findByRole('button', { name: 'تأكيد البرمجة' }));
     await waitFor(() =>
       expect(service.planInterview).toHaveBeenCalledWith(expect.objectContaining({ station: 'T1', ruleId: 9, studentId: 102 })),
     );

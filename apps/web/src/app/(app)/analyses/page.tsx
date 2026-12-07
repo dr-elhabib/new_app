@@ -24,6 +24,12 @@ const ANALYSES = [
     available: true,
   },
   {
+    href: '/orientation/progressive',
+    titleAr: 'التوجيه التدريجي',
+    descriptionAr: 'متابعة تطور مسار التلاميذ بين المحطتين، تاريخ الرغبات، وقائمة التدخل.',
+    available: true,
+  },
+  {
     href: '/soon',
     titleAr: 'التنظيم التربوي',
     descriptionAr: 'عدد الأقسام المطلوبة وتقدير الخريطة التربوية للسنة القادمة.',

@@ -102,3 +102,22 @@ describe('analysisRuleInputSchema — STREAM_FIT rules', () => {
     ).toBe(true);
   });
 });
+
+describe('PROGRESSIVE_ORIENTATION analysis rules', () => {
+  it('rejects WISH_PROFILE_DELTA under STREAM_FIT and accepts it under PROGRESSIVE_ORIENTATION', () => {
+    expect(
+      messages(streamFitRule('STREAM_FIT', 'STUDENT', { kind: 'WISH_PROFILE_DELTA' as never, wish: 1 }, -1)),
+    ).toContain('METRIC_NOT_ALLOWED');
+    expect(
+      analysisRuleInputSchema.safeParse(
+        streamFitRule('PROGRESSIVE_ORIENTATION', 'STUDENT', { kind: 'WISH_PROFILE_DELTA' as never, wish: 1 }, -1),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('rejects SUBJECT target under PROGRESSIVE_ORIENTATION', () => {
+    expect(
+      messages(streamFitRule('PROGRESSIVE_ORIENTATION', 'SUBJECT', { kind: 'GENERAL_AVERAGE' }, 10)),
+    ).toContain('TARGET_NOT_ALLOWED');
+  });
+});

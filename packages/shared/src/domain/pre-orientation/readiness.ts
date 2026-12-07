@@ -10,14 +10,16 @@ export type PreOrientationReadinessCode =
   | 'UNOFFERED_WISHES'
   | 'NO_RULES';
 
-export interface PreOrientationReadinessItem {
-  code: PreOrientationReadinessCode;
+export interface ReadinessItem<C extends string = string> {
+  code: C;
   level: 'BLOCKING' | 'WARNING' | 'OK';
   count?: number;
   messageAr: string;
   detailAr?: string[];
   fixHref?: string;
 }
+
+export type PreOrientationReadinessItem = ReadinessItem<PreOrientationReadinessCode>;
 
 export interface PreOrientationReadinessInput {
   totalStudents: number;

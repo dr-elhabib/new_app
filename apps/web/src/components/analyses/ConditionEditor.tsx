@@ -62,7 +62,7 @@ const BOOLEAN_PROGRESSIVE_METRICS = new Set<MetricKind>([
 
 const WISH_RANK_PROGRESSIVE_METRICS = new Set<MetricKind>([
   'WISH_PROFILE_DELTA',
-  'WISH_UNSATISFIED_POINTS',
+  'WISH_COMPATIBILITY',
 ]);
 
 /** Select value of a metric: `GENERAL_AVERAGE`, `SUBJECT_AVERAGE:MATH`, `PROGRESS`, `PASS_RATE:MATH`… */
@@ -87,7 +87,7 @@ function metricFrom(value: string): Metric {
     kind === 'WISH_PROFILE_RANK' ||
     kind === 'WISH_SATISFIED_RATE' ||
     kind === 'WISH_PROFILE_DELTA' ||
-    kind === 'WISH_UNSATISFIED_POINTS'
+    kind === 'WISH_COMPATIBILITY'
   ) {
     const wish = Number(param);
     return { kind, wish: Number.isInteger(wish) && wish >= 1 ? wish : 1 };
@@ -121,8 +121,8 @@ const unitLabelOf = (kind: Metric['kind']): string =>
     ? '%'
     : kind === 'WISH_PROFILE_RANK' || kind === 'GRANTED_WISH'
       ? 'رتبة'
-      : kind === 'WISH_UNSATISFIED_POINTS'
-        ? 'محطة'
+      : kind === 'WISH_COMPATIBILITY'
+        ? 'توافق'
         : kind === 'WISH_CHANGES'
           ? 'تغيير'
           : 'نقطة';
@@ -141,7 +141,7 @@ const DEFAULT_BOUNDS_BY_KIND: Record<
   GRANTED_WISH: { min: 0, max: 1, eq: 0 },
   PROPOSAL_CHANGED: { min: 1, max: 1, eq: 1 },
   WISH_PROFILE_DELTA: { min: -2, max: -1, eq: 0 },
-  WISH_UNSATISFIED_POINTS: { min: 2, max: 2, eq: 2 },
+  WISH_COMPATIBILITY: { min: 0, max: 1, eq: 1 },
   STATUS_DOWNGRADE: { min: 1, max: 1, eq: 1 },
   WAITING: { min: 1, max: 1, eq: 1 },
   UNTAPPED_PROFILE_GAP: { min: 2, max: 5, eq: 2 },
@@ -270,7 +270,7 @@ export function sanitizeConditionsForScope(
         nextMetric = { kind: 'GENERAL_AVERAGE' };
       } else if (
         maxWish &&
-        (c.metric.kind === 'WISH_PROFILE_DELTA' || c.metric.kind === 'WISH_UNSATISFIED_POINTS') &&
+        (c.metric.kind === 'WISH_PROFILE_DELTA' || c.metric.kind === 'WISH_COMPATIBILITY') &&
         c.metric.wish > maxWish
       ) {
         nextMetric = { kind: c.metric.kind, wish: maxWish };
@@ -625,6 +625,10 @@ export function ConditionEditor({
             category: 'WISH' as const,
             unit: 'رتبة',
           })),
+        ]
+      : []),
+    ...((isStreamFit || isProgressive) && allowedKinds.has('GRANTED_WISH') && !subjectOnly
+      ? [
           {
             value: 'GRANTED_WISH',
             label: 'الرغبة الممنوحة',
@@ -649,8 +653,8 @@ export function ConditionEditor({
           ...(allowedKinds.has('WISH_PROFILE_DELTA')
             ? [{ value: 'WISH_PROFILE_DELTA', label: 'تطور ملمح الرغبة', category: 'WISH' as const, unit: 'نقطة' }]
             : []),
-          ...(allowedKinds.has('WISH_UNSATISFIED_POINTS')
-            ? [{ value: 'WISH_UNSATISFIED_POINTS', label: 'محطات عدم تحقق الرغبة', category: 'WISH' as const, unit: 'محطة' }]
+          ...(allowedKinds.has('WISH_COMPATIBILITY')
+            ? [{ value: 'WISH_COMPATIBILITY', label: 'توافق الرغبة', category: 'WISH' as const, unit: 'توافق' }]
             : []),
           ...(allowedKinds.has('STATUS_DOWNGRADE')
             ? [{ value: 'STATUS_DOWNGRADE', label: 'الانتقال إلى إعادة أو مغادرة متوقعة', category: 'WISH' as const, unit: '' }]
@@ -732,7 +736,7 @@ export function ConditionEditor({
               />
 
               {(c.metric.kind === 'WISH_PROFILE_DELTA' ||
-                c.metric.kind === 'WISH_UNSATISFIED_POINTS') && (
+                c.metric.kind === 'WISH_COMPATIBILITY') && (
                 <select
                   aria-label="رقم الرغبة"
                   value={c.metric.wish}
@@ -740,7 +744,7 @@ export function ConditionEditor({
                     set(i, {
                       ...c,
                       metric: {
-                        kind: c.metric.kind as 'WISH_PROFILE_DELTA' | 'WISH_UNSATISFIED_POINTS',
+                        kind: c.metric.kind as 'WISH_PROFILE_DELTA' | 'WISH_COMPATIBILITY',
                         wish: Number(e.target.value),
                       },
                     })
@@ -755,7 +759,38 @@ export function ConditionEditor({
                 </select>
               )}
 
-              {BOOLEAN_PROGRESSIVE_METRICS.has(c.metric.kind) ? (
+              {c.metric.kind === 'WISH_COMPATIBILITY' ? (
+                <select
+                  aria-label="مستوى التوافق"
+                  value={
+                    c.min?.value === 2 && c.max?.value === 2
+                      ? 'FULL'
+                      : c.min?.value === 1 && c.max?.value === 1
+                        ? 'PARTIAL'
+                        : c.min?.value === 0 && c.max?.value === 0
+                          ? 'NONE'
+                          : 'NOT_FULL'
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'FULL') {
+                      set(i, { ...c, min: { value: 2, inclusive: true }, max: { value: 2, inclusive: true } });
+                    } else if (v === 'PARTIAL') {
+                      set(i, { ...c, min: { value: 1, inclusive: true }, max: { value: 1, inclusive: true } });
+                    } else if (v === 'NONE') {
+                      set(i, { ...c, min: { value: 0, inclusive: true }, max: { value: 0, inclusive: true } });
+                    } else {
+                      set(i, { ...c, min: undefined, max: { value: 1, inclusive: true } });
+                    }
+                  }}
+                  className={`${INPUT_CLASS} w-44`}
+                >
+                  <option value="FULL">توافق كلي</option>
+                  <option value="PARTIAL">توافق جزئي</option>
+                  <option value="NONE">لا يوجد توافق</option>
+                  <option value="NOT_FULL">غير كلي (جزئي أو لا يوجد)</option>
+                </select>
+              ) : BOOLEAN_PROGRESSIVE_METRICS.has(c.metric.kind) ? (
                 <button
                   type="button"
                   onClick={() =>

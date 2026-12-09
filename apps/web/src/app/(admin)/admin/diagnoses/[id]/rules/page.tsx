@@ -67,8 +67,8 @@ function formatConditionAr(
     case 'WISH_PROFILE_DELTA':
       label = `تطور ملمح الرغبة ${c.metric.wish}`;
       break;
-    case 'WISH_UNSATISFIED_POINTS':
-      label = `محطات عدم تحقق الرغبة ${c.metric.wish}`;
+    case 'WISH_COMPATIBILITY':
+      label = `توافق الرغبة ${c.metric.wish}`;
       break;
     case 'STATUS_DOWNGRADE':
       label = 'الانتقال إلى إعادة أو مغادرة متوقعة';

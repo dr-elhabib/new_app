@@ -72,6 +72,7 @@ export const streamProfileSubjects = pgTable(
       .notNull()
       .references(() => subjects.code),
     coefficient: integer('coefficient').notNull(),
+    threshold: numeric('threshold', { precision: 5, scale: 2 }),
   },
   (t) => [
     uniqueIndex('stream_profile_subjects_option_subject_uq').on(t.optionId, t.subjectCode),

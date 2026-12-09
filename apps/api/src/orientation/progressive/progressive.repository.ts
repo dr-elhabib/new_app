@@ -438,10 +438,17 @@ export class ProgressiveRepository {
       executor.select().from(streamProfiles),
       executor.select().from(streamProfileSubjects),
     ]);
-    const byOption = new Map<number, Array<{ subjectCode: string; coefficient: number }>>();
+    const byOption = new Map<
+      number,
+      Array<{ subjectCode: string; coefficient: number; threshold: number | null }>
+    >();
     for (const s of subjects) {
       const list = byOption.get(s.optionId) ?? [];
-      list.push({ subjectCode: s.subjectCode, coefficient: s.coefficient });
+      list.push({
+        subjectCode: s.subjectCode,
+        coefficient: s.coefficient,
+        threshold: s.threshold !== null ? Number(s.threshold) : null,
+      });
       byOption.set(s.optionId, list);
     }
     return profiles.map((p) => ({

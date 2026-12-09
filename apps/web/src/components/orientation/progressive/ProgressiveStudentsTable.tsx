@@ -6,10 +6,10 @@ import {
   type Finding,
   formatClassCodeAr,
   type OrientationStation,
-  PROGRESSIVE_PLACEMENT_OUTCOME_AR,
+  PROGRESSIVE_COMPATIBILITY_AR,
   PROGRESSIVE_STATUS_AR,
   type ProgressiveStudentRow,
-  type ProgressiveStudentStatus,
+  type ProgressiveWishCompatibility,
 } from '@oriachad/shared';
 import { formatAverageAr, formatDeltaAr } from '@/lib/dashboard-format';
 import { cn } from '@/lib/utils';
@@ -21,12 +21,10 @@ interface ProgressiveStudentsTableProps {
   onSelectStudent: (student: ProgressiveStudentRow) => void;
 }
 
-const STATUS_BADGE: Record<ProgressiveStudentStatus, string> = {
-  CANDIDATE: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  NO_WISHES: 'border-amber-200 bg-amber-50 text-amber-800',
-  INCOMPLETE: 'border-amber-200 bg-amber-50 text-amber-800',
-  EXPECTED_REPEAT: 'border-rose-200 bg-rose-50 text-rose-700',
-  EXPECTED_LEAVE: 'border-slate-200 bg-slate-100 text-slate-700',
+const COMPATIBILITY_BADGE: Record<ProgressiveWishCompatibility, string> = {
+  FULL: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  PARTIAL: 'border-amber-200 bg-amber-50 text-amber-800',
+  NONE: 'border-rose-200 bg-rose-50 text-rose-700',
 };
 
 /** Searchable, filterable table of all students with all ranked wishes and profile thresholds. */
@@ -212,12 +210,14 @@ export function ProgressiveStudentsTable({
                       ) : (
                         <div className="flex flex-col gap-1">
                           {s.current.wishes.map((w) => {
-                            const pillTone =
-                              w.satisfied === true
+                            const pillTone = w.compatibility
+                              ? COMPATIBILITY_BADGE[w.compatibility]
+                              : w.satisfied === true
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                 : w.satisfied === false
                                   ? 'border-rose-200 bg-rose-50 text-rose-700'
                                   : 'border-slate-200 bg-slate-50 text-slate-600';
+                            const belowSubjects = w.belowThresholdSubjects ?? [];
                             return (
                               <div
                                 key={w.rank}
@@ -238,6 +238,21 @@ export function ProgressiveStudentsTable({
                                   >
                                     {formatAverageAr(w.profileAverage)}
                                     {w.threshold !== null && ` / ${formatAverageAr(w.threshold)}`}
+                                  </span>
+                                )}
+                                {w.compatibility && (
+                                  <span
+                                    title={
+                                      belowSubjects.length > 0
+                                        ? `مواد دون العتبة: ${belowSubjects.map((b) => `${b.subjectNameAr} (${b.mark ?? '—'}/${b.threshold})`).join('، ')}`
+                                        : undefined
+                                    }
+                                    className={cn(
+                                      'rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
+                                      COMPATIBILITY_BADGE[w.compatibility],
+                                    )}
+                                  >
+                                    {PROGRESSIVE_COMPATIBILITY_AR[w.compatibility]}
                                   </span>
                                 )}
                               </div>
@@ -269,19 +284,16 @@ export function ProgressiveStudentsTable({
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
-                      <div className="flex flex-col gap-1">
-                        <span
-                          className={cn(
-                            'inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-semibold',
-                            STATUS_BADGE[s.current.status],
-                          )}
-                        >
-                          {PROGRESSIVE_STATUS_AR[s.current.status]}
-                        </span>
-                        <span className="text-[10px] text-slate-500">
-                          {PROGRESSIVE_PLACEMENT_OUTCOME_AR[s.current.placementOutcome]}
-                        </span>
-                      </div>
+                      <span
+                        className={cn(
+                          'inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-semibold',
+                          s.current.placementOutcome === 'PLACED'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : 'border-rose-200 bg-rose-50 text-rose-700',
+                        )}
+                      >
+                        {s.current.placementOutcome === 'PLACED' ? 'موجَّه' : 'غير موجَّه'}
+                      </span>
                     </td>
 
                     <td className="px-3 py-2.5 align-top text-center tabular-nums">

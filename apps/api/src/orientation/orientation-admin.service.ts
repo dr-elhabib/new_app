@@ -116,6 +116,7 @@ export class OrientationAdminService {
         subjects: input.subjects.map((s) => ({
           subjectCode: s.subjectCode,
           coefficient: s.coefficient,
+          threshold: s.threshold ?? null,
         })),
         updatedAt: new Date(),
       });
@@ -171,6 +172,7 @@ export class OrientationAdminService {
         subjects: sourceProfile.subjects.map((s) => ({
           subjectCode: s.subjectCode,
           coefficient: s.coefficient,
+          threshold: s.threshold,
         })),
         updatedAt: new Date(),
       });

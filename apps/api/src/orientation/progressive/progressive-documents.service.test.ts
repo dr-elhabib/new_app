@@ -49,7 +49,7 @@ function makeHistory(station: 'T1' | 'T1T2'): ProgressiveHistoryRow {
         metrics: {
           proposalChanged: station === 'T1T2' ? 0 : null,
           wishProfileDeltas: {},
-          wishUnsatisfiedPoints: {},
+          wishCompatibility: {},
           statusDowngrade: station === 'T1T2' ? 0 : null,
           waiting: 0,
           untappedProfileGap: null,
@@ -95,7 +95,7 @@ function makeHistory(station: 'T1' | 'T1T2'): ProgressiveHistoryRow {
         metrics: {
           proposalChanged: station === 'T1T2' ? 1 : null,
           wishProfileDeltas: {},
-          wishUnsatisfiedPoints: {},
+          wishCompatibility: {},
           statusDowngrade: station === 'T1T2' ? 0 : null,
           waiting: 0,
           untappedProfileGap: null,

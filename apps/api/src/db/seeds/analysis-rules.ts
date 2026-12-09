@@ -27,7 +27,7 @@ const DIAGNOSES = {
   lowFirstWishSatisfaction: { categoryAr: 'التوجيه المدرسي', titleAr: 'انخفاض نسبة تلبية الرغبة الأولى' },
   progressiveProposalChanged: { categoryAr: 'التوجيه المدرسي', titleAr: 'تغيّر مقترح التوجيه بين المحطتين' },
   progressiveWish1Dropping: { categoryAr: 'التوجيه المدرسي', titleAr: 'تراجع ملمح الرغبة الأولى بين المحطتين' },
-  progressiveWish1Unsatisfied: { categoryAr: 'التوجيه المدرسي', titleAr: 'عدم تحقق عتبة الرغبة الأولى في المحطتين' },
+  progressiveWish1Unsatisfied: { categoryAr: 'التوجيه المدرسي', titleAr: 'عدم توافق الرغبة الأولى' },
   progressiveStatusDowngrade: { categoryAr: 'التوجيه المدرسي', titleAr: 'الانتقال إلى إعادة أو مغادرة متوقعة' },
   progressiveWaiting: { categoryAr: 'التوجيه المدرسي', titleAr: 'تلميذ في قائمة الانتظار عند التوزيع' },
   progressiveUntappedGap: { categoryAr: 'التوجيه المدرسي', titleAr: 'قدرة غير مستغلة في شعبة أخرى' },
@@ -117,7 +117,7 @@ const DEFAULT_RULES: SeedRuleDef[] = [
     diagnosis: 'progressiveWish1Unsatisfied',
     target: 'STUDENT',
     combine: 'AND',
-    conditions: [{ metric: { kind: 'WISH_UNSATISFIED_POINTS', wish: 1 }, min: { value: 2, inclusive: true } }],
+    conditions: [{ metric: { kind: 'WISH_COMPATIBILITY', wish: 1 }, max: { value: 1, inclusive: true } }],
     proposeGroup: true,
   },
   {

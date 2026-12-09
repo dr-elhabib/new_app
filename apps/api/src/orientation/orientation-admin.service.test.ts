@@ -102,22 +102,22 @@ describe('OrientationAdminService', () => {
     expect(first.optionId).toBe(seOptionId);
     expect(first.defaultThreshold).toBe(12.5);
     expect(first.subjects).toEqual([
-      { subjectCode: 'SVT', subjectNameAr: 'علوم الطبيعة والحياة', coefficient: 5 },
-      { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4 },
+      { subjectCode: 'SVT', subjectNameAr: 'علوم الطبيعة والحياة', coefficient: 5, threshold: null },
+      { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4, threshold: null },
     ]);
 
     const firstUpdatedAt = new Date(first.updatedAt).getTime();
     await new Promise((r) => setTimeout(r, 15));
 
-    // Replace subjects and update threshold
+    // Replace subjects and update threshold (including subject threshold)
     const second = await service.upsertProfile(seOptionId, {
       defaultThreshold: 13.0,
-      subjects: [{ subjectCode: 'PHY', coefficient: 4 }],
+      subjects: [{ subjectCode: 'PHY', coefficient: 4, threshold: 10.5 }],
     });
 
     expect(second.defaultThreshold).toBe(13.0);
     expect(second.subjects).toEqual([
-      { subjectCode: 'PHY', subjectNameAr: 'العلوم الفيزيائية والتكنولوجيا', coefficient: 4 },
+      { subjectCode: 'PHY', subjectNameAr: 'العلوم الفيزيائية والتكنولوجيا', coefficient: 4, threshold: 10.5 },
     ]);
     expect(new Date(second.updatedAt).getTime()).toBeGreaterThan(firstUpdatedAt);
 
@@ -181,7 +181,7 @@ describe('OrientationAdminService', () => {
     await service.upsertProfile(tmCivOptionId, {
       defaultThreshold: 11.5,
       subjects: [
-        { subjectCode: 'TECH', coefficient: 4 },
+        { subjectCode: 'TECH', coefficient: 4, threshold: 10 },
         { subjectCode: 'MATH', coefficient: 4 },
         { subjectCode: 'PHY', coefficient: 4 },
       ],
@@ -191,9 +191,9 @@ describe('OrientationAdminService', () => {
     expect(copied.optionId).toBe(tmElecOptionId);
     expect(copied.defaultThreshold).toBe(11.5);
     expect(copied.subjects).toEqual([
-      { subjectCode: 'TECH', subjectNameAr: 'التكنولوجيا', coefficient: 4 },
-      { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4 },
-      { subjectCode: 'PHY', subjectNameAr: 'العلوم الفيزيائية والتكنولوجيا', coefficient: 4 },
+      { subjectCode: 'TECH', subjectNameAr: 'التكنولوجيا', coefficient: 4, threshold: 10 },
+      { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4, threshold: null },
+      { subjectCode: 'PHY', subjectNameAr: 'العلوم الفيزيائية والتكنولوجيا', coefficient: 4, threshold: null },
     ]);
 
     // If target already has its own threshold, copying preserves it while replacing subjects/coefficients

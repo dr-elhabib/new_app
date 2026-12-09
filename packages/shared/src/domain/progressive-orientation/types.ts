@@ -14,6 +14,7 @@ export type ProgressivePlacementOutcome =
   | 'NOT_CANDIDATE'
   | 'UNCONFIGURED';
 export type HandledState = 'NOT_HANDLED' | 'SCHEDULED' | 'HANDLED';
+export type ProgressiveWishCompatibility = 'FULL' | 'PARTIAL' | 'NONE';
 
 export interface ProgressiveWishChangeItem {
   rank: number;
@@ -42,6 +43,7 @@ export interface ProgressiveOption {
 export interface ProgressiveProfileSubject {
   subjectCode: string;
   coefficient: number;
+  threshold?: number | null;
 }
 
 export interface ProgressiveProfile {
@@ -55,6 +57,13 @@ export interface ProgressiveCurriculumItem {
   coefficient: number;
 }
 
+export interface ProgressiveBelowThresholdSubject {
+  subjectCode: string;
+  subjectNameAr: string;
+  mark: number | null;
+  threshold: number;
+}
+
 export interface ProgressiveWishEvaluation {
   rank: number;
   optionId: number;
@@ -63,6 +72,8 @@ export interface ProgressiveWishEvaluation {
   profileAverage: number | null;
   threshold: number | null;
   satisfied: boolean | null;
+  compatibility: ProgressiveWishCompatibility | null;
+  belowThresholdSubjects: ProgressiveBelowThresholdSubject[];
   missingSubjects: string[];
 }
 
@@ -135,7 +146,7 @@ export interface ProgressiveOrientationInput {
 export interface ProgressiveMetricSet {
   proposalChanged: number | null;
   wishProfileDeltas: Record<number, number | null>;
-  wishUnsatisfiedPoints: Record<number, number | null>;
+  wishCompatibility: Record<number, number | null>;
   statusDowngrade: number | null;
   waiting: number | null;
   untappedProfileGap: number | null;

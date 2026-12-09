@@ -1,4 +1,5 @@
 import type {
+  ProgressiveBelowThresholdSubject,
   ProgressiveCurriculumItem,
   ProgressiveEvaluatedStudent,
   ProgressiveOption,
@@ -9,6 +10,7 @@ import type {
   ProgressiveStationInput,
   ProgressiveStudentInput,
   ProgressiveStudentStatus,
+  ProgressiveWishCompatibility,
   ProgressiveWishEvaluation,
 } from './types';
 
@@ -142,6 +144,49 @@ function classifyStatus(params: {
   return 'CANDIDATE';
 }
 
+function evaluateWishCompatibility(params: {
+  optionType: ProgressiveWishEvaluation['optionType'];
+  profileAverage: number | null;
+  threshold: number | null;
+  profile: ProgressiveProfile | undefined;
+  marks: Record<string, number | null>;
+  subjectNamesAr: Record<string, string>;
+}): {
+  compatibility: ProgressiveWishCompatibility | null;
+  satisfied: boolean | null;
+  belowThresholdSubjects: ProgressiveBelowThresholdSubject[];
+} {
+  const { optionType, profileAverage, threshold, profile, marks, subjectNamesAr } = params;
+  if (optionType !== 'STREAM') {
+    return { compatibility: null, satisfied: true, belowThresholdSubjects: [] };
+  }
+  if (profileAverage === null || threshold === null) {
+    return { compatibility: null, satisfied: null, belowThresholdSubjects: [] };
+  }
+
+  const belowThresholdSubjects: ProgressiveBelowThresholdSubject[] = [];
+  for (const subj of profile?.subjects ?? []) {
+    if (subj.threshold === null || subj.threshold === undefined) continue;
+    const mark = marks[subj.subjectCode] ?? null;
+    if (mark !== null && mark < subj.threshold) {
+      belowThresholdSubjects.push({
+        subjectCode: subj.subjectCode,
+        subjectNameAr: subjectNamesAr[subj.subjectCode] ?? subj.subjectCode,
+        mark,
+        threshold: subj.threshold,
+      });
+    }
+  }
+
+  if (profileAverage < threshold) {
+    return { compatibility: 'NONE', satisfied: false, belowThresholdSubjects };
+  }
+  if (belowThresholdSubjects.length > 0) {
+    return { compatibility: 'PARTIAL', satisfied: true, belowThresholdSubjects };
+  }
+  return { compatibility: 'FULL', satisfied: true, belowThresholdSubjects: [] };
+}
+
 function evaluateStudent(params: {
   student: ProgressiveStudentInput;
   station: ProgressiveStation;
@@ -204,12 +249,14 @@ function evaluateStudent(params: {
     const optionType = opt?.type ?? 'STREAM';
     const profileAverage = optionType === 'STREAM' ? (profileAverages[w.optionId] ?? null) : null;
     const threshold = optionType === 'STREAM' ? (profile?.defaultThreshold ?? null) : null;
-    const satisfied =
-      optionType !== 'STREAM'
-        ? true
-        : profileAverage !== null && threshold !== null
-          ? profileAverage >= threshold
-          : null;
+    const { compatibility, satisfied, belowThresholdSubjects } = evaluateWishCompatibility({
+      optionType,
+      profileAverage,
+      threshold,
+      profile,
+      marks,
+      subjectNamesAr,
+    });
     return {
       rank: w.rank,
       optionId: w.optionId,
@@ -218,6 +265,8 @@ function evaluateStudent(params: {
       profileAverage,
       threshold,
       satisfied,
+      compatibility,
+      belowThresholdSubjects,
       missingSubjects: missingByOption.get(w.optionId) ?? [],
     };
   });

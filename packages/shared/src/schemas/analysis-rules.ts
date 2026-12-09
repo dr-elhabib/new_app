@@ -61,9 +61,10 @@ export const ANALYSIS_RULE_META: Record<string, AnalysisRuleMeta> = {
     supportsLevels: true,
     studentMetrics: [
       'GENERAL_AVERAGE',
+      'GRANTED_WISH',
       'PROPOSAL_CHANGED',
       'WISH_PROFILE_DELTA',
-      'WISH_UNSATISFIED_POINTS',
+      'WISH_COMPATIBILITY',
       'STATUS_DOWNGRADE',
       'WAITING',
       'UNTAPPED_PROFILE_GAP',

@@ -77,6 +77,7 @@ export class OrientationAdminRepository {
           subjectCode: streamProfileSubjects.subjectCode,
           subjectNameAr: subjects.nameAr,
           coefficient: streamProfileSubjects.coefficient,
+          threshold: streamProfileSubjects.threshold,
         })
         .from(streamProfileSubjects)
         .innerJoin(subjects, eq(subjects.code, streamProfileSubjects.subjectCode))
@@ -90,6 +91,7 @@ export class OrientationAdminRepository {
         subjectCode: s.subjectCode,
         subjectNameAr: s.subjectNameAr,
         coefficient: Number(s.coefficient),
+        threshold: s.threshold !== null ? Number(s.threshold) : null,
       });
       subjectsByOption.set(s.optionId, list);
     }
@@ -149,6 +151,7 @@ export class OrientationAdminRepository {
         subjectCode: streamProfileSubjects.subjectCode,
         subjectNameAr: subjects.nameAr,
         coefficient: streamProfileSubjects.coefficient,
+        threshold: streamProfileSubjects.threshold,
       })
       .from(streamProfileSubjects)
       .innerJoin(subjects, eq(subjects.code, streamProfileSubjects.subjectCode))
@@ -163,6 +166,7 @@ export class OrientationAdminRepository {
         subjectCode: s.subjectCode,
         subjectNameAr: s.subjectNameAr,
         coefficient: Number(s.coefficient),
+        threshold: s.threshold !== null ? Number(s.threshold) : null,
       })),
     );
   }
@@ -214,6 +218,8 @@ export class OrientationAdminRepository {
           optionId: data.optionId,
           subjectCode: s.subjectCode,
           coefficient: s.coefficient,
+          threshold:
+            s.threshold !== null && s.threshold !== undefined ? s.threshold.toFixed(2) : null,
         })),
       );
     }

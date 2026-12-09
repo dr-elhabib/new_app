@@ -26,8 +26,8 @@ export type Metric =
   | { kind: 'PROPOSAL_CHANGED' }
   /** Profile average delta (current - previous) of wish N, in points. Progressive only. */
   | { kind: 'WISH_PROFILE_DELTA'; wish: number }
-  /** Number of points (0..2) where wish N missed its threshold. Progressive only. */
-  | { kind: 'WISH_UNSATISFIED_POINTS'; wish: number }
+  /** Compatibility level of wish N (0 = NONE, 1 = PARTIAL, 2 = FULL). Progressive only. */
+  | { kind: 'WISH_COMPATIBILITY'; wish: number }
   /** 1 if candidate at previous station downgraded to repeat/leave, else 0. Progressive only. */
   | { kind: 'STATUS_DOWNGRADE' }
   /** 1 if placement outcome is WAITING, else 0. Progressive only. */
@@ -58,7 +58,7 @@ export const STREAM_FIT_ONLY_METRICS: ReadonlySet<MetricKind> = new Set([
 export const PROGRESSIVE_ONLY_METRICS: ReadonlySet<MetricKind> = new Set([
   'PROPOSAL_CHANGED',
   'WISH_PROFILE_DELTA',
-  'WISH_UNSATISFIED_POINTS',
+  'WISH_COMPATIBILITY',
   'STATUS_DOWNGRADE',
   'WAITING',
   'UNTAPPED_PROFILE_GAP',
@@ -79,7 +79,7 @@ export const METRIC_BOUND_RANGE: Record<MetricKind, { min: number; max: number }
   WISH_SATISFIED_RATE: { min: 0, max: 100 },
   PROPOSAL_CHANGED: { min: 0, max: 1 },
   WISH_PROFILE_DELTA: { min: -20, max: 20 },
-  WISH_UNSATISFIED_POINTS: { min: 0, max: 2 },
+  WISH_COMPATIBILITY: { min: 0, max: 2 },
   STATUS_DOWNGRADE: { min: 0, max: 1 },
   WAITING: { min: 0, max: 1 },
   UNTAPPED_PROFILE_GAP: { min: -20, max: 20 },
@@ -121,7 +121,7 @@ export interface MetricValues {
   /** Progressive orientation metrics. */
   proposalChanged?: number | null;
   wishProfileDeltas?: Record<number, number | null>;
-  wishUnsatisfiedPoints?: Record<number, number | null>;
+  wishCompatibility?: Record<number, number | null>;
   statusDowngrade?: number | null;
   waiting?: number | null;
   untappedProfileGap?: number | null;
@@ -151,7 +151,7 @@ export const conditionSchema = z
       z.object({ kind: z.literal('WISH_SATISFIED_RATE'), wish: wishRank }),
       z.object({ kind: z.literal('PROPOSAL_CHANGED') }),
       z.object({ kind: z.literal('WISH_PROFILE_DELTA'), wish: wishRank }),
-      z.object({ kind: z.literal('WISH_UNSATISFIED_POINTS'), wish: wishRank }),
+      z.object({ kind: z.literal('WISH_COMPATIBILITY'), wish: wishRank }),
       z.object({ kind: z.literal('STATUS_DOWNGRADE') }),
       z.object({ kind: z.literal('WAITING') }),
       z.object({ kind: z.literal('UNTAPPED_PROFILE_GAP') }),
@@ -213,8 +213,8 @@ function valueOf(metric: Metric, values: MetricValues): number | null {
     case 'WISH_PROFILE_DELTA':
       v = values.wishProfileDeltas?.[metric.wish];
       break;
-    case 'WISH_UNSATISFIED_POINTS':
-      v = values.wishUnsatisfiedPoints?.[metric.wish];
+    case 'WISH_COMPATIBILITY':
+      v = values.wishCompatibility?.[metric.wish];
       break;
     case 'STATUS_DOWNGRADE':
       v = values.statusDowngrade;
@@ -305,8 +305,8 @@ export function metricNameAr(
       return 'تغيّر الاقتراح';
     case 'WISH_PROFILE_DELTA':
       return `تطور ملمح الرغبة ${metric.wish}`;
-    case 'WISH_UNSATISFIED_POINTS':
-      return `محطات عدم تحقق الرغبة ${metric.wish}`;
+    case 'WISH_COMPATIBILITY':
+      return `توافق الرغبة ${metric.wish}`;
     case 'STATUS_DOWNGRADE':
       return 'الانتقال إلى إعادة أو مغادرة متوقعة';
     case 'WAITING':
@@ -346,11 +346,16 @@ export function formatMetricValue(metric: Metric, value: number): string {
   ) {
     return `${num(value)}%`;
   }
+  if (metric.kind === 'WISH_COMPATIBILITY') {
+    if (value === 2) return 'توافق كلي';
+    if (value === 1) return 'توافق جزئي';
+    if (value === 0) return 'لا يوجد توافق';
+    return num(value);
+  }
   if (
     metric.kind === 'WISH_PROFILE_RANK' ||
     metric.kind === 'GRANTED_WISH' ||
     metric.kind === 'PROPOSAL_CHANGED' ||
-    metric.kind === 'WISH_UNSATISFIED_POINTS' ||
     metric.kind === 'STATUS_DOWNGRADE' ||
     metric.kind === 'WAITING' ||
     metric.kind === 'PERSISTENT_MISSING' ||

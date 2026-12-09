@@ -3,6 +3,7 @@ import type {
   ProgressivePlacementOutcome,
   ProgressiveStation,
   ProgressiveStudentStatus,
+  ProgressiveWishCompatibility,
 } from './types';
 
 export const HANDLED_STATE_LABELS: Record<HandledState, string> = {
@@ -29,4 +30,10 @@ export const PROGRESSIVE_PLACEMENT_OUTCOME_AR: Record<ProgressivePlacementOutcom
   WAITING: 'قائمة الانتظار',
   NOT_CANDIDATE: 'غير معني بالتوجيه',
   UNCONFIGURED: 'غير مضبوط',
+};
+
+export const PROGRESSIVE_COMPATIBILITY_AR: Record<ProgressiveWishCompatibility, string> = {
+  FULL: 'توافق كلي',
+  PARTIAL: 'توافق جزئي',
+  NONE: 'لا يوجد توافق',
 };

@@ -68,7 +68,7 @@ function makeResult(station: 'T1' | 'T1T2'): ProgressiveOrientationResult {
         metrics: {
           proposalChanged: station === 'T1T2' ? 1 : null,
           wishProfileDeltas: station === 'T1T2' ? { 1: -1.5 } : {},
-          wishUnsatisfiedPoints: { 1: 1 },
+          wishCompatibility: { 1: 1 },
           statusDowngrade: station === 'T1T2' ? 0 : null,
           waiting: 0,
           untappedProfileGap: null,

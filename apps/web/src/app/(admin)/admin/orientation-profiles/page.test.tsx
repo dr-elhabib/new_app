@@ -1,5 +1,6 @@
 import type { AdminOrientationOptionView, SpecialtyView, StreamProfileView, StreamRow, SubjectRow } from '@oriachad/shared';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchStreams, fetchSubjects } from '@/lib/curriculum-data';
 import { orientationAdminService } from '@/services/orientation-admin.service';
@@ -78,8 +79,8 @@ const MOCK_OPTIONS: AdminOrientationOptionView[] = [
       optionId: 2,
       defaultThreshold: 12,
       subjects: [
-        { subjectCode: 'TECH', subjectNameAr: 'التكنولوجيا', coefficient: 4 },
-        { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4 },
+        { subjectCode: 'TECH', subjectNameAr: 'التكنولوجيا', coefficient: 4, threshold: null },
+        { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4, threshold: null },
       ],
       updatedAt: '2026-12-04T10:00:00.000Z',
     },
@@ -129,7 +130,7 @@ describe('AdminOrientationProfilesPage', () => {
     vi.mocked(orientationAdminService.createOption).mockResolvedValue(MOCK_OPTIONS[2]!);
     render(<AdminOrientationProfilesPage />);
 
-    expect(await screen.findByText('لا توجد خيارات توجيه بعد.')).toBeInTheDocument();
+    expect(await screen.findByText(/لا توجد خيارات توجيه بعد/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'إضافة خيار' }));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(fetchStreams).toHaveBeenCalled());
@@ -163,7 +164,7 @@ describe('AdminOrientationProfilesPage', () => {
         orderIndex: 0,
       }),
     );
-    expect(await screen.findByRole('heading', { name: 'هندسة كهربائية — تابعة لشعبة الهندسة' })).toBeInTheDocument();
+    expect(await screen.findByText('هندسة كهربائية — تابعة لشعبة الهندسة')).toBeInTheDocument();
   });
 
   it('lists vocational options and deletes one after confirmation', async () => {
@@ -171,61 +172,67 @@ describe('AdminOrientationProfilesPage', () => {
     vi.mocked(orientationAdminService.deleteOption).mockResolvedValue(undefined);
     render(<AdminOrientationProfilesPage />);
 
-    const section = await screen.findByRole('region', { name: /الخيارات المهنية/ });
-    fireEvent.click(within(section).getByRole('button', { name: 'حذف' }));
+    const user = userEvent.setup();
+    const vocCell = (await screen.findAllByText('التكوين المهني'))[0]!;
+    const vocRow = vocCell.closest('tr')!;
+    await user.click(within(vocRow).getByRole('button', { name: 'خيارات إضافية' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'حذف' }));
     const confirm = await screen.findByRole('alertdialog');
     fireEvent.click(within(confirm).getByRole('button', { name: 'حذف' }));
     await waitFor(() => expect(orientationAdminService.deleteOption).toHaveBeenCalledWith(4));
-    await waitFor(() => expect(screen.queryByRole('region', { name: /الخيارات المهنية/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryAllByText('التكوين المهني')).toHaveLength(0));
   });
 
-  it('groups STREAM options by (levelCode, sourceStreamCode) and hides vocational editors', async () => {
+  it('displays ListPage KPIs, filters by quick filter, and shows profile subjects', async () => {
     vi.mocked(orientationAdminService.listOptions).mockResolvedValue(MOCK_OPTIONS);
 
     render(<AdminOrientationProfilesPage />);
 
-    expect(
-      await screen.findByRole('heading', { name: 'السنة الرابعة متوسط (4AM)' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: /الأولى ثانوي — جذع مشترك علوم وتكنولوجيا/ }),
-    ).toBeInTheDocument();
+    expect((await screen.findAllByText('جذع مشترك علوم وتكنولوجيا')).length).toBeGreaterThan(0);
     expect(screen.getByText('هندسة مدنية — تابعة لشعبة الهندسة')).toBeInTheDocument();
-    expect(screen.getByText('خيارات مهنية بدون ملمح: 1')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'التكوين المهني' })).not.toBeInTheDocument();
+    expect(screen.getByText('دون ملمح')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'التكوين والتعليم المهني' }));
+    expect(screen.getAllByText('التكوين المهني').length).toBeGreaterThan(0);
+    expect(screen.queryByText('جذع مشترك علوم وتكنولوجيا')).not.toBeInTheDocument();
   });
 
-  it('edits threshold and subjects inline and calls upsertProfile', async () => {
+  it('opens unified edit dialog, edits threshold and subjects, and calls updateOption + upsertProfile', async () => {
     vi.mocked(orientationAdminService.listOptions).mockResolvedValue([MOCK_OPTIONS[0]!]);
+    vi.mocked(orientationAdminService.updateOption).mockResolvedValue(MOCK_OPTIONS[0]!);
     const savedProfile: StreamProfileView = {
       optionId: 1,
       defaultThreshold: 11.5,
-      subjects: [{ subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4 }],
+      subjects: [{ subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4, threshold: 10 }],
       updatedAt: '2026-12-04T12:00:00.000Z',
     };
     vi.mocked(orientationAdminService.upsertProfile).mockResolvedValue(savedProfile);
 
     render(<AdminOrientationProfilesPage />);
 
-    const thresholdInput = await screen.findByLabelText('عتبة القبول الافتراضية (/20)');
+    fireEvent.click(await screen.findByRole('button', { name: 'تعديل' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(fetchStreams).toHaveBeenCalled());
+
+    const thresholdInput = within(dialog).getByLabelText('عتبة القبول الافتراضية (/20)');
     fireEvent.change(thresholdInput, { target: { value: '11.5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'إضافة مادة' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إضافة مادة' }));
 
-    const coefInput = screen.getByLabelText('معامل المادة 1');
-    fireEvent.change(coefInput, { target: { value: '4' } });
+    fireEvent.change(within(dialog).getByLabelText('معامل المادة 1'), { target: { value: '4' } });
+    fireEvent.change(within(dialog).getByLabelText('عتبة المادة 1'), { target: { value: '10' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'حفظ الملمح' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }));
 
     await waitFor(() =>
       expect(orientationAdminService.upsertProfile).toHaveBeenCalledWith(1, {
         defaultThreshold: 11.5,
-        subjects: [{ subjectCode: 'MATH', coefficient: 4 }],
+        subjects: [{ subjectCode: 'MATH', coefficient: 4, threshold: 10 }],
       }),
     );
-    expect(await screen.findByText('تم حفظ الملمح بنجاح.')).toBeInTheDocument();
+    expect(await screen.findByText('تم حفظ خيار التوجيه بنجاح.')).toBeInTheDocument();
   });
 
-  it('copies profile from a sibling specialty', async () => {
+  it('copies profile from a sibling specialty inside the unified edit dialog', async () => {
     vi.mocked(orientationAdminService.listOptions).mockResolvedValue([
       MOCK_OPTIONS[1]!,
       MOCK_OPTIONS[2]!,
@@ -234,8 +241,8 @@ describe('AdminOrientationProfilesPage', () => {
       optionId: 3,
       defaultThreshold: 12,
       subjects: [
-        { subjectCode: 'TECH', subjectNameAr: 'التكنولوجيا', coefficient: 4 },
-        { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4 },
+        { subjectCode: 'TECH', subjectNameAr: 'التكنولوجيا', coefficient: 4, threshold: null },
+        { subjectCode: 'MATH', subjectNameAr: 'الرياضيات', coefficient: 4, threshold: null },
       ],
       updatedAt: '2026-12-04T12:05:00.000Z',
     };
@@ -243,11 +250,15 @@ describe('AdminOrientationProfilesPage', () => {
 
     render(<AdminOrientationProfilesPage />);
 
-    const copySelect = await screen.findByLabelText(
-      'نسخ من تخصص شقيق لـ هندسة كهربائية — تابعة لشعبة الهندسة',
+    const elecRow = (await screen.findByText('هندسة كهربائية — تابعة لشعبة الهندسة')).closest('tr')!;
+    fireEvent.click(within(elecRow).getByRole('button', { name: 'تعديل' }));
+    const dialog = await screen.findByRole('dialog');
+
+    const copySelect = within(dialog).getByLabelText(
+      'نسخ الملمح إلى هندسة كهربائية — تابعة لشعبة الهندسة من',
     );
     fireEvent.change(copySelect, { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'نسخ من تخصص شقيق' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'نسخ' }));
 
     await waitFor(() => expect(orientationAdminService.copyFrom).toHaveBeenCalledWith(3, 2));
     expect(await screen.findByText('تم حفظ الملمح بنجاح.')).toBeInTheDocument();

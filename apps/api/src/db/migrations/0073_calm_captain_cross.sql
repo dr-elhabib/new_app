@@ -1,0 +1,1 @@
+ALTER TABLE "stream_profile_subjects" ADD COLUMN "threshold" numeric(5, 2);

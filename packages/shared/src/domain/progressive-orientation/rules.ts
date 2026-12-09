@@ -12,12 +12,19 @@ function mean(xs: number[]): number | null {
 }
 
 function studentMetricValues(row: ProgressiveStudentRow): MetricValues {
+  const placedWish =
+    row.current.placedOptionId !== null
+      ? row.current.wishes.find((w) => w.optionId === row.current.placedOptionId)
+      : undefined;
+  const grantedWish = placedWish ? placedWish.rank : 0;
+
   return {
     general: row.current.generalAverage,
     subjects: {},
+    grantedWish,
     proposalChanged: row.metrics.proposalChanged,
     wishProfileDeltas: row.metrics.wishProfileDeltas,
-    wishUnsatisfiedPoints: row.metrics.wishUnsatisfiedPoints,
+    wishCompatibility: row.metrics.wishCompatibility,
     statusDowngrade: row.metrics.statusDowngrade,
     waiting: row.metrics.waiting,
     untappedProfileGap: row.metrics.untappedProfileGap,

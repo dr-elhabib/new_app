@@ -138,7 +138,7 @@ function makeRule(
 const DEFAULT_RULES: ResolvedRule[] = [
   makeRule(1, 101, 'تغيّر الاقتراح', [{ metric: { kind: 'PROPOSAL_CHANGED' }, min: { value: 1, inclusive: true } }]),
   makeRule(2, 102, 'تراجع ملمح الرغبة 1', [{ metric: { kind: 'WISH_PROFILE_DELTA', wish: 1 }, max: { value: -1, inclusive: true } }], true),
-  makeRule(3, 103, 'عدم تحقق الرغبة 1 في المحطتين', [{ metric: { kind: 'WISH_UNSATISFIED_POINTS', wish: 1 }, min: { value: 2, inclusive: true } }], true),
+  makeRule(3, 103, 'عدم توافق الرغبة 1', [{ metric: { kind: 'WISH_COMPATIBILITY', wish: 1 }, max: { value: 1, inclusive: true } }], true),
   makeRule(4, 104, 'الانتقال إلى إعادة أو مغادرة', [{ metric: { kind: 'STATUS_DOWNGRADE' }, min: { value: 1, inclusive: true } }]),
   makeRule(5, 105, 'تلميذ في الانتظار', [{ metric: { kind: 'WAITING' }, min: { value: 1, inclusive: true } }]),
   makeRule(6, 106, 'قدرة غير مستغلة', [{ metric: { kind: 'UNTAPPED_PROFILE_GAP' }, min: { value: 2, inclusive: true } }]),
@@ -250,7 +250,7 @@ describe('calculateProgressiveOrientation', () => {
 
     const row = res.students[0]!;
     expect(row.metrics.wishProfileDeltas[1]).toBeNull();
-    expect(row.metrics.wishUnsatisfiedPoints[1]).toBeNull();
+    expect(row.metrics.wishCompatibility[1]).toBeNull();
     expect(res.findings.filter((f) => f.ruleId === 2 || f.ruleId === 3)).toHaveLength(0);
   });
 
@@ -470,5 +470,77 @@ describe('calculateProgressiveOrientation', () => {
       subjectNamesAr: SUBJECT_NAMES_AR,
     });
     expect(res.students[0]!.metrics.wishProfileDeltas[1]).toBeNull();
+  });
+
+  it('computes FULL, PARTIAL (still proposed), and NONE compatibility with subject thresholds', () => {
+    const profilesWithSubjectThreshold: ProgressiveProfile[] = [
+      {
+        optionId: 1,
+        defaultThreshold: 12,
+        subjects: [
+          { subjectCode: 'MATH', coefficient: 4, threshold: 10 },
+          { subjectCode: 'PHYS', coefficient: 3, threshold: 10 },
+        ],
+      },
+    ];
+    const sFull = makeStudent({
+      id: 1,
+      nameAr: 'كامل',
+      marks: { T1: { MATH: 13, PHYS: 11, ARAB: 12, FREN: 12 } },
+      wishes: [{ rank: 1, optionId: 1 }],
+    });
+    const sPartial = makeStudent({
+      id: 2,
+      nameAr: 'جزئي',
+      marks: { T1: { MATH: 16, PHYS: 9, ARAB: 12, FREN: 12 } },
+      wishes: [{ rank: 1, optionId: 1 }],
+    });
+    const sNone = makeStudent({
+      id: 3,
+      nameAr: 'غير متوافق',
+      marks: { T1: { MATH: 10, PHYS: 11, ARAB: 12, FREN: 12 } },
+      wishes: [{ rank: 1, optionId: 1 }],
+    });
+    const pt = evaluateProgressiveStation({
+      station: 'T1',
+      schoolYearStartYear: 2026,
+      generatedAt: '2026-12-10T10:00:00Z',
+      subjectNamesAr: SUBJECT_NAMES_AR,
+      curriculum: CURRICULUM,
+      options: OPTIONS,
+      profiles: profilesWithSubjectThreshold,
+      students: [sFull, sPartial, sNone],
+    });
+    const res = calculateProgressiveOrientation({
+      station: 'T1',
+      current: pt,
+      previous: null,
+      desireChanges: [],
+      rules: DEFAULT_RULES,
+      subjectNamesAr: SUBJECT_NAMES_AR,
+    });
+
+    const fullRow = res.students.find((r) => r.studentId === 1)!;
+    expect(fullRow.current.wishes[0]!.compatibility).toBe('FULL');
+    expect(fullRow.current.wishes[0]!.belowThresholdSubjects).toEqual([]);
+    expect(fullRow.current.proposedOptionId).toBe(1);
+    expect(fullRow.metrics.wishCompatibility[1]).toBe(2);
+
+    const partialRow = res.students.find((r) => r.studentId === 2)!;
+    expect(partialRow.current.wishes[0]!.compatibility).toBe('PARTIAL');
+    expect(partialRow.current.wishes[0]!.belowThresholdSubjects).toEqual([
+      { subjectCode: 'PHYS', subjectNameAr: 'الفيزياء', mark: 9, threshold: 10 },
+    ]);
+    expect(partialRow.current.proposedOptionId).toBe(1);
+    expect(partialRow.metrics.wishCompatibility[1]).toBe(1);
+
+    const noneRow = res.students.find((r) => r.studentId === 3)!;
+    expect(noneRow.current.wishes[0]!.compatibility).toBe('NONE');
+    expect(noneRow.current.proposedOptionId).toBeNull();
+    expect(noneRow.metrics.wishCompatibility[1]).toBe(0);
+
+    // Rule 3 matches PARTIAL (<= 1) and NONE (<= 1), not FULL (2)
+    const rule3Findings = res.findings.filter((f) => f.ruleId === 3).map((f) => Number(f.target.id));
+    expect(rule3Findings).toEqual([2, 3]);
   });
 });

@@ -75,6 +75,7 @@ export type OrientationOptionUpsertRequest = z.input<typeof orientationOptionUps
 export const streamProfileSubjectInputSchema = z.object({
   subjectCode: z.string().min(1).max(10),
   coefficient: z.number().int().min(1).max(20),
+  threshold: z.number().min(0).max(20).nullable().optional(),
 });
 export type StreamProfileSubjectInput = z.infer<typeof streamProfileSubjectInputSchema>;
 
@@ -98,7 +99,12 @@ export type StreamProfileUpsertInput = z.infer<typeof streamProfileUpsertSchema>
 export interface StreamProfileView {
   optionId: number;
   defaultThreshold: number;
-  subjects: Array<{ subjectCode: string; subjectNameAr?: string; coefficient: number }>;
+  subjects: Array<{
+    subjectCode: string;
+    subjectNameAr?: string;
+    coefficient: number;
+    threshold: number | null;
+  }>;
   updatedAt: string;
 }
 

@@ -43,12 +43,12 @@ export function computeStudentMetrics(params: {
     : null;
 
   const wishProfileDeltas: Record<number, number | null> = {};
-  const wishUnsatisfiedPoints: Record<number, number | null> = {};
+  const wishCompatibility: Record<number, number | null> = {};
 
   for (const w of current.wishes) {
     if (w.optionType !== 'STREAM') {
       if (hasPrev) wishProfileDeltas[w.rank] = null;
-      wishUnsatisfiedPoints[w.rank] = null;
+      wishCompatibility[w.rank] = null;
       continue;
     }
 
@@ -58,13 +58,14 @@ export function computeStudentMetrics(params: {
       wishProfileDeltas[w.rank] = isNum(curProf) && isNum(prevProf) ? curProf - prevProf : null;
     }
 
-    const prevWish = previous?.wishes.find((pw) => pw.optionId === w.optionId);
-    if (w.satisfied === null || (prevWish && prevWish.satisfied === null)) {
-      wishUnsatisfiedPoints[w.rank] = null;
+    if (w.compatibility === 'FULL') {
+      wishCompatibility[w.rank] = 2;
+    } else if (w.compatibility === 'PARTIAL') {
+      wishCompatibility[w.rank] = 1;
+    } else if (w.compatibility === 'NONE') {
+      wishCompatibility[w.rank] = 0;
     } else {
-      let count = w.satisfied === false ? 1 : 0;
-      if (prevWish && prevWish.satisfied === false) count += 1;
-      wishUnsatisfiedPoints[w.rank] = count;
+      wishCompatibility[w.rank] = null;
     }
   }
 
@@ -109,7 +110,7 @@ export function computeStudentMetrics(params: {
   return {
     proposalChanged,
     wishProfileDeltas,
-    wishUnsatisfiedPoints,
+    wishCompatibility,
     statusDowngrade,
     waiting,
     untappedProfileGap,

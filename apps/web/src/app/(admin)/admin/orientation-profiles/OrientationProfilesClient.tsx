@@ -7,26 +7,34 @@ import {
   type StreamProfileView,
   type SubjectRow,
 } from '@oriachad/shared';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { ControlPanel } from '@/components/odoo/ControlPanel';
-import { OdooEmptyState } from '@/components/odoo/inputs';
+import {
+  CheckCircle2,
+  Compass,
+  Layers,
+  Pencil,
+  Plus,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
+import {
+  ListPage,
+  type ListPageAlertMessage,
+  type ListPageColumn,
+  type QuickFilterOption,
+} from '@/components/list-page';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { fetchSubjects } from '@/lib/curriculum-data';
+import { formatAverageAr } from '@/lib/dashboard-format';
 import { orientationAdminService } from '@/services/orientation-admin.service';
 import { OrientationOptionFormDialog } from './OrientationOptionFormDialog';
-import { OrientationOptionProfileCard } from './OrientationOptionProfileCard';
 
-interface OptionGroup {
-  key: string;
-  labelAr: string;
-  items: AdminOrientationOptionView[];
-}
+type ScopeFilter = 'ALL' | '4AM' | '1AS:ST' | '1AS:L' | 'CONFIGURED' | 'UNCONFIGURED' | 'VOCATIONAL';
 
 const GROUP_LABELS: Readonly<Record<string, string>> = {
   '4AM:': 'السنة الرابعة متوسط (4AM)',
-  '1AS:ST': 'الأولى ثانوي — جذع مشترك علوم وتكنولوجيا (1AS - ST)',
-  '1AS:L': 'الأولى ثانوي — جذع مشترك آداب (1AS - L)',
+  '1AS:ST': 'الأولى ثانوي — علوم وتكنولوجيا',
+  '1AS:L': 'الأولى ثانوي — آداب',
 };
 
 function groupLabelFor(levelCode: string, sourceStreamCode: string | null): string {
@@ -34,13 +42,22 @@ function groupLabelFor(levelCode: string, sourceStreamCode: string | null): stri
   return GROUP_LABELS[key] ?? (sourceStreamCode ? `${levelCode} — ${sourceStreamCode}` : levelCode);
 }
 
+const QUICK_FILTERS: QuickFilterOption[] = [
+  { id: 'ALL', label: 'الكل' },
+  { id: '4AM', label: 'الرابعة متوسط' },
+  { id: '1AS:ST', label: '1 ثا علوم وتكنولوجيا' },
+  { id: '1AS:L', label: '1 ثا آداب' },
+  { id: 'VOCATIONAL', label: 'التكوين والتعليم المهني' },
+];
+
 export function OrientationProfilesClient() {
   const [options, setOptions] = useState<AdminOrientationOptionView[]>([]);
   const [subjects, setSubjects] = useState<SubjectRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [alertMsg, setAlertMsg] = useState<ListPageAlertMessage | null>(null);
   const [search, setSearch] = useState('');
-  /** The option the dialog edits; `null` with the dialog open adds a new one. */
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('ALL');
+
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<AdminOrientationOptionView | null>(null);
   const [deleting, setDeleting] = useState<AdminOrientationOptionView | null>(null);
@@ -48,14 +65,17 @@ export function OrientationProfilesClient() {
 
   const loadAll = useCallback(() => {
     setLoading(true);
-    setError(null);
+    setAlertMsg(null);
     Promise.all([orientationAdminService.listOptions(), fetchSubjects()])
       .then(([opts, subjs]) => {
         setOptions(opts);
         setSubjects(subjs);
       })
       .catch((err: unknown) =>
-        setError(err instanceof Error && err.message ? err.message : 'فشل تحميل خيارات التوجيه.'),
+        setAlertMsg({
+          type: 'err',
+          text: err instanceof Error && err.message ? err.message : 'فشل تحميل خيارات التوجيه.',
+        }),
       )
       .finally(() => setLoading(false));
   }, []);
@@ -68,6 +88,7 @@ export function OrientationProfilesClient() {
     setOptions((prev) =>
       prev.map((item) => (item.id === optionId ? { ...item, profile } : item)),
     );
+    setAlertMsg({ type: 'ok', text: 'تم حفظ الملمح بنجاح.' });
   }, []);
 
   const openForm = useCallback((option: AdminOrientationOptionView | null) => {
@@ -80,6 +101,7 @@ export function OrientationProfilesClient() {
       const exists = prev.some((o) => o.id === saved.id);
       return exists ? prev.map((o) => (o.id === saved.id ? saved : o)) : [...prev, saved];
     });
+    setAlertMsg({ type: 'ok', text: 'تم حفظ خيار التوجيه بنجاح.' });
   }, []);
 
   const confirmDelete = useCallback(async () => {
@@ -88,194 +110,287 @@ export function OrientationProfilesClient() {
     try {
       await orientationAdminService.deleteOption(deleting.id);
       setOptions((prev) => prev.filter((o) => o.id !== deleting.id));
+      setAlertMsg({ type: 'ok', text: `تم حذف «${deleting.nameAr}».` });
       setDeleting(null);
     } catch (err: unknown) {
-      setError(err instanceof Error && err.message ? err.message : 'تعذر حذف الخيار.');
+      setAlertMsg({
+        type: 'err',
+        text: err instanceof Error && err.message ? err.message : 'تعذر حذف الخيار.',
+      });
       setDeleting(null);
     } finally {
       setDeleteBusy(false);
     }
   }, [deleting]);
 
-  const vocationalOptions = useMemo(() => options.filter((o) => o.type !== 'STREAM'), [options]);
+  const stats = useMemo(() => {
+    const streams = options.filter((o) => o.type === 'STREAM');
+    const configured = streams.filter((o) => o.profile !== null).length;
+    const vocational = options.length - streams.length;
+    return {
+      total: options.length,
+      streams: streams.length,
+      configured,
+      vocational,
+    };
+  }, [options]);
 
-  const streamOptions = useMemo(
-    () => options.filter((o) => o.type === 'STREAM'),
-    [options],
-  );
-
-  const vocationalCount = useMemo(
-    () => options.filter((o) => o.type !== 'STREAM').length,
-    [options],
-  );
-
-  const filteredStreamOptions = useMemo(() => {
+  const filteredOptions = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return streamOptions;
-    return streamOptions.filter(
-      (o) =>
+    return options.filter((o) => {
+      if (scopeFilter === '4AM' && o.levelCode !== '4AM') return false;
+      if (scopeFilter === '1AS:ST' && !(o.levelCode === '1AS' && o.sourceStreamCode === 'ST')) return false;
+      if (scopeFilter === '1AS:L' && !(o.levelCode === '1AS' && o.sourceStreamCode === 'L')) return false;
+      if (scopeFilter === 'CONFIGURED' && !(o.type === 'STREAM' && o.profile !== null)) return false;
+      if (scopeFilter === 'UNCONFIGURED' && !(o.type === 'STREAM' && o.profile === null)) return false;
+      if (scopeFilter === 'VOCATIONAL' && o.type === 'STREAM') return false;
+      if (!q) return true;
+      return (
         o.nameAr.toLowerCase().includes(q) ||
         o.levelCode.toLowerCase().includes(q) ||
         (o.sourceStreamCode?.toLowerCase().includes(q) ?? false) ||
         (o.targetStreamNameAr?.toLowerCase().includes(q) ?? false) ||
-        (o.targetSpecialtyNameAr?.toLowerCase().includes(q) ?? false),
-    );
-  }, [streamOptions, search]);
+        (o.targetSpecialtyNameAr?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [options, scopeFilter, search]);
 
-  const groups = useMemo<OptionGroup[]>(() => {
-    const map = new Map<string, OptionGroup>();
-    for (const item of filteredStreamOptions) {
-      const key = `${item.levelCode}:${item.sourceStreamCode ?? ''}`;
-      const existing = map.get(key);
-      if (existing) {
-        existing.items.push(item);
-      } else {
-        map.set(key, {
-          key,
-          labelAr: groupLabelFor(item.levelCode, item.sourceStreamCode),
-          items: [item],
-        });
-      }
+  const siblingOptionsForEditing = useMemo(() => {
+    if (
+      !editing ||
+      editing.targetSpecialtyId === null ||
+      editing.targetStreamId === null
+    ) {
+      return [];
     }
-    return [...map.values()];
-  }, [filteredStreamOptions]);
+    return options.filter(
+      (other) =>
+        other.type === 'STREAM' &&
+        other.id !== editing.id &&
+        other.targetSpecialtyId !== null &&
+        other.targetStreamId === editing.targetStreamId &&
+        other.profile !== null,
+    );
+  }, [options, editing]);
 
-  const configuredCount = useMemo(
-    () => streamOptions.filter((o) => o.profile !== null).length,
-    [streamOptions],
-  );
-
-  return (
-    <div className="space-y-6">
-      <ControlPanel
-        breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'ملمح شعب التوجيه' }]}
-        title="ملمح شعب التوجيه"
-        subtitle="ضبط عتبات القبول الافتراضية والمواد المميزة ومعاملاتها لكل خيار توجيه"
-        searchPlaceholder="بحث باسم الشعبة أو التخصص أو المستوى…"
-        searchQuery={search}
-        onSearchChange={setSearch}
-        primaryAction={{ label: 'إضافة خيار', onClick: () => openForm(null), icon: <Plus className="size-4" aria-hidden="true" /> }}
-      />
-
-      {!loading && streamOptions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span className="rounded-full border border-border bg-card px-3 py-1 font-medium text-foreground">
-            الشعب المضبوطة: {configuredCount} / {streamOptions.length}
-          </span>
-          {vocationalCount > 0 && (
-            <span className="rounded-full border border-border bg-muted/40 px-3 py-1">
-              خيارات مهنية بدون ملمح: {vocationalCount}
+  const columns: ListPageColumn<AdminOrientationOptionView>[] = [
+    {
+      key: 'nameAr',
+      label: 'خيار التوجيه',
+      render: (item) => (
+        <div className="flex flex-col gap-0.5">
+          <span className="font-semibold text-slate-900">{item.nameAr}</span>
+          {(item.targetStreamNameAr || item.targetSpecialtyNameAr) && (
+            <span className="text-[11px] text-slate-500">
+              {[item.targetStreamNameAr, item.targetSpecialtyNameAr].filter(Boolean).join(' · ')}
             </span>
           )}
         </div>
-      )}
+      ),
+    },
+    {
+      key: 'level',
+      label: 'المستوى والمسار',
+      render: (item) => (
+        <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+          {groupLabelFor(item.levelCode, item.sourceStreamCode)}
+        </span>
+      ),
+    },
+    {
+      key: 'type',
+      label: 'النوع',
+      render: (item) => (
+        <span className="text-xs font-medium text-slate-600">
+          {ORIENTATION_OPTION_TYPE_AR[item.type]}
+        </span>
+      ),
+    },
+    {
+      key: 'defaultThreshold',
+      label: 'العتبة العامة',
+      render: (item) =>
+        item.type === 'STREAM' && item.profile ? (
+          <span className="font-bold text-slate-900 tabular-nums">
+            {formatAverageAr(item.profile.defaultThreshold)} / 20
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        ),
+    },
+    {
+      key: 'subjects',
+      label: 'المواد المميزة وعتباتها',
+      render: (item) => {
+        if (item.type !== 'STREAM' || !item.profile || item.profile.subjects.length === 0) {
+          return <span className="text-xs text-slate-400">—</span>;
+        }
+        return (
+          <div className="flex flex-wrap gap-1">
+            {item.profile.subjects.map((s) => (
+              <span
+                key={s.subjectCode}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700 tabular-nums"
+              >
+                <span className="font-medium">{s.subjectNameAr ?? s.subjectCode}</span>
+                <span className="text-slate-400">×{s.coefficient}</span>
+                {s.threshold !== null && s.threshold !== undefined && (
+                  <span className="rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">
+                    ≥{formatAverageAr(s.threshold)}
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'status',
+      label: 'الحالة',
+      render: (item) => {
+        if (item.type !== 'STREAM') {
+          return (
+            <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+              دون ملمح
+            </span>
+          );
+        }
+        return item.profile ? (
+          <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+            مضبوط
+          </span>
+        ) : (
+          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+            غير مضبوط
+          </span>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      label: 'إجراءات',
+      render: (item) => (
+        <ListPage.RowActions
+          primary={{
+            label: 'تعديل',
+            icon: <Pencil className="size-3.5" aria-hidden="true" />,
+            onClick: () => openForm(item),
+          }}
+          menuItems={[
+            {
+              label: 'حذف',
+              icon: <Trash2 className="size-3.5" aria-hidden="true" />,
+              variant: 'danger',
+              onClick: () => setDeleting(item),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
 
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center justify-between rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            aria-label="إخفاء"
-            className="font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            ×
-          </button>
-        </div>
-      )}
+  return (
+    <ListPage>
+      <ListPage.Header
+        breadcrumbs={[{ label: 'الإدارة', href: '/admin' }, { label: 'ملمح شعب التوجيه' }]}
+        title="ملمح شعب التوجيه"
+        subtitle="ضبط عتبات القبول الافتراضية والمواد المميزة وعتباتها ومعاملاتها لكل خيار توجيه"
+        actions={
+          <Button type="button" onClick={() => openForm(null)} className="gap-1.5 rounded-xl">
+            <Plus className="size-4" aria-hidden="true" />
+            <span>إضافة خيار</span>
+          </Button>
+        }
+      />
 
-      {loading ? (
-        <div className="p-12 text-center text-sm text-muted-foreground">جاري التحميل…</div>
-      ) : groups.length === 0 ? (
-        <OdooEmptyState
-          title={options.length === 0 ? 'لا توجد خيارات توجيه بعد.' : 'لا توجد شعب مطابقة.'}
-          description={
+      <ListPage.Alert message={alertMsg} onDismiss={() => setAlertMsg(null)} />
+
+      <ListPage.KpiRow columns={4}>
+        <ListPage.KpiCard
+          label="إجمالي الخيارات"
+          value={stats.total}
+          loading={loading}
+          active={scopeFilter === 'ALL'}
+          onClick={() => setScopeFilter('ALL')}
+          icon={<Layers className="size-4" aria-hidden="true" />}
+        />
+        <ListPage.KpiCard
+          label="الشعب الأكاديمية"
+          value={stats.streams}
+          loading={loading}
+          icon={<Compass className="size-4" aria-hidden="true" />}
+        />
+        <ListPage.KpiCard
+          label="الشعب المضبوطة"
+          value={stats.configured}
+          loading={loading}
+          tone="emerald"
+          active={scopeFilter === 'CONFIGURED'}
+          onClick={() => setScopeFilter((prev) => (prev === 'CONFIGURED' ? 'ALL' : 'CONFIGURED'))}
+          icon={<CheckCircle2 className="size-4" aria-hidden="true" />}
+        />
+        <ListPage.KpiCard
+          label="خيارات مهنية"
+          value={stats.vocational}
+          loading={loading}
+          tone="amber"
+          active={scopeFilter === 'VOCATIONAL'}
+          onClick={() => setScopeFilter((prev) => (prev === 'VOCATIONAL' ? 'ALL' : 'VOCATIONAL'))}
+          icon={<Wrench className="size-4" aria-hidden="true" />}
+        />
+      </ListPage.KpiRow>
+
+      <ListPage.Card>
+        <ListPage.Toolbar
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="بحث باسم الشعبة أو التخصص أو المستوى…"
+          quickFilters={QUICK_FILTERS}
+          activeQuickFilter={
+            QUICK_FILTERS.some((f) => f.id === scopeFilter) ? scopeFilter : 'ALL'
+          }
+          onQuickFilterChange={(id) => setScopeFilter(id as ScopeFilter)}
+        />
+
+        <ListPage.Table<AdminOrientationOptionView>
+          columns={columns}
+          items={filteredOptions}
+          getRowKey={(item) => item.id}
+          loading={loading}
+          loadingMessage="جاري تحميل خيارات التوجيه…"
+          emptyMessage={
             options.length === 0
-              ? 'أضف ما يمكن أن يرغب فيه تلاميذ كل مستوى بزر «إضافة خيار»، ثم اضبط ملمح كل شعبة.'
-              : 'عدّل عبارة البحث.'
+              ? 'لا توجد خيارات توجيه بعد. أضف خياراً جديداً للبدء.'
+              : 'لا توجد خيارات مطابقة للبحث أو التصفية الحالية.'
           }
         />
-      ) : (
-        <div className="space-y-8">
-          {groups.map((group) => (
-            <section key={group.key} className="space-y-3 text-start">
-              <h2 className="border-b border-border pb-2 text-base font-bold text-foreground">
-                {group.labelAr}
-              </h2>
-              <div className="grid gap-4 lg:grid-cols-2">
-                {group.items.map((option) => {
-                  const siblingOptions =
-                    option.targetSpecialtyId !== null && option.targetStreamId !== null
-                      ? streamOptions.filter(
-                          (other) =>
-                            other.id !== option.id &&
-                            other.targetSpecialtyId !== null &&
-                            other.targetStreamId === option.targetStreamId &&
-                            other.profile !== null,
-                        )
-                      : [];
-                  return (
-                    <OrientationOptionProfileCard
-                      key={option.id}
-                      option={option}
-                      subjects={subjects}
-                      siblingOptions={siblingOptions}
-                      onProfileSaved={handleProfileSaved}
-                      onEdit={openForm}
-                      onDelete={setDeleting}
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+      </ListPage.Card>
 
-      {!loading && vocationalOptions.length > 0 && (
-        <section aria-labelledby="vocational-title" className="space-y-3 text-start">
-          <h2 id="vocational-title" className="border-b border-border pb-2 text-base font-bold text-foreground">
-            الخيارات المهنية (دون ملمح ولا مقاعد)
-          </h2>
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-            {vocationalOptions.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                <span>
-                  {o.nameAr}
-                  <span className="ms-2 text-xs text-muted-foreground">
-                    {groupLabelFor(o.levelCode, o.sourceStreamCode)} · {ORIENTATION_OPTION_TYPE_AR[o.type]}
-                  </span>
-                </span>
-                <span className="flex gap-1">
-                  <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => openForm(o)}>
-                    <Pencil className="size-3.5" aria-hidden="true" />
-                    <span>تعديل</span>
-                  </Button>
-                  <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-destructive" onClick={() => setDeleting(o)}>
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                    <span>حذف</span>
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <OrientationOptionFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        option={editing}
+        subjects={subjects}
+        siblingOptions={siblingOptionsForEditing}
+        onSaved={handleOptionSaved}
+        onProfileCopied={handleProfileSaved}
+      />
 
-      <OrientationOptionFormDialog open={formOpen} onOpenChange={setFormOpen} option={editing} onSaved={handleOptionSaved} />
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         title="حذف خيار التوجيه"
-        description={deleting ? `سيُحذف «${deleting.nameAr}» وملمحه. لا يمكن حذف خيار سجّل له تلاميذ رغبات.` : undefined}
+        description={
+          deleting
+            ? `سيُحذف «${deleting.nameAr}» وملمحه. لا يمكن حذف خيار سجّل له تلاميذ رغبات.`
+            : undefined
+        }
         confirmLabel="حذف"
         destructive
         busy={deleteBusy}
         onConfirm={confirmDelete}
       />
-    </div>
+    </ListPage>
   );
 }

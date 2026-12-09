@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import {
   type Finding,
   formatClassCodeAr,
+  PROGRESSIVE_COMPATIBILITY_AR,
   PROGRESSIVE_STATION_AR,
   type OrientationStation,
   PROGRESSIVE_PLACEMENT_OUTCOME_AR,
@@ -160,12 +161,14 @@ export function ProgressiveTrajectoryDrawer({
                   <th className="py-1.5 text-start">الحالي</th>
                   {station === 'T1T2' && <th className="py-1.5 text-start">التطور</th>}
                   <th className="py-1.5 text-start">العتبة</th>
+                  <th className="py-1.5 text-start">التوافق</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {student.current.wishes.map((w) => {
                   const prevProf = student.previous?.profileAverages[w.optionId] ?? null;
                   const delta = student.metrics.wishProfileDeltas[w.rank] ?? null;
+                  const belowSubjects = w.belowThresholdSubjects ?? [];
                   return (
                     <tr key={w.rank}>
                       <td className="py-1.5 font-medium">
@@ -181,6 +184,29 @@ export function ProgressiveTrajectoryDrawer({
                         </td>
                       )}
                       <td className="py-1.5 tabular-nums">{formatAverageAr(w.threshold)}</td>
+                      <td className="py-1.5">
+                        {w.compatibility ? (
+                          <div className="flex flex-col gap-0.5">
+                            <span
+                              className={cn(
+                                'inline-flex w-fit rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
+                                w.compatibility === 'FULL' && 'border-emerald-200 bg-emerald-50 text-emerald-700',
+                                w.compatibility === 'PARTIAL' && 'border-amber-200 bg-amber-50 text-amber-800',
+                                w.compatibility === 'NONE' && 'border-rose-200 bg-rose-50 text-rose-700',
+                              )}
+                            >
+                              {PROGRESSIVE_COMPATIBILITY_AR[w.compatibility]}
+                            </span>
+                            {belowSubjects.length > 0 && (
+                              <span className="text-[10px] text-amber-700">
+                                دون العتبة: {belowSubjects.map((b) => `${b.subjectNameAr} (${b.mark ?? '—'}/${b.threshold})`).join('، ')}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

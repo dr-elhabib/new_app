@@ -61,6 +61,8 @@ describe('isAllowedStudioSource', () => {
     '/statistics/general',
     '/statistics/students/mains',
     '/tasks/22',
+    '/analyses/educational-organization/minutes/data?station=T1',
+    '/analyses/educational-organization/group-request/data?station=T1',
   ])('accepts the source %s used by the studio links', (source) => {
     expect(isAllowedStudioSource(source)).toBe(true);
   });

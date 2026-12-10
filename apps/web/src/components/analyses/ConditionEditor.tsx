@@ -58,6 +58,24 @@ const BOOLEAN_PROGRESSIVE_METRICS = new Set<MetricKind>([
   'STATUS_DOWNGRADE',
   'WAITING',
   'PERSISTENT_MISSING',
+  'EXPECTED_REPEAT',
+  'EXPECTED_LEAVE',
+]);
+
+const ORG_METRICS = new Set<MetricKind>([
+  'PROMOTION_GAP',
+  'EXPECTED_REPEAT',
+  'EXPECTED_LEAVE',
+  'REPEAT_COUNT',
+  'AGE_MARGIN',
+  'PROMOTION_RATE',
+  'REPEAT_RATE',
+  'LEAVE_RATE',
+  'UNCLASSIFIED_RATE',
+  'GROUP_SHORTFALL',
+  'SEATLESS_STUDENTS',
+  'AVERAGE_GROUP_SIZE',
+  'HEADCOUNT_CHANGE',
 ]);
 
 const WISH_RANK_PROGRESSIVE_METRICS = new Set<MetricKind>([
@@ -100,24 +118,33 @@ function metricFrom(value: string): Metric {
     kind === 'UNTAPPED_PROFILE_GAP' ||
     kind === 'PERSISTENT_MISSING' ||
     kind === 'WISH_CHANGES' ||
-    kind === 'PROPOSAL_CHANGE_RATE'
+    kind === 'PROPOSAL_CHANGE_RATE' ||
+    ORG_METRICS.has(kind)
   ) {
-    return { kind };
+    return { kind } as Metric;
   }
   return { kind: 'GENERAL_AVERAGE' };
 }
 
-type MetricFilter = 'ALL' | 'AVERAGE' | 'PROGRESS' | 'PASS_RATE' | 'WISH';
+type MetricFilter = 'ALL' | 'AVERAGE' | 'PROGRESS' | 'PASS_RATE' | 'WISH' | 'ORGANIZATION';
 
 const CATEGORY_LABEL: Record<Exclude<MetricFilter, 'ALL'>, string> = {
   AVERAGE: 'المعدل / العلامة',
   PROGRESS: 'التطور',
   PASS_RATE: 'نسبة النجاح',
   WISH: 'الملمح والرغبات',
+  ORGANIZATION: 'التنظيم التربوي',
 };
 
 const unitLabelOf = (kind: Metric['kind']): string =>
-  kind === 'PASS_RATE' || kind === 'WISH_SATISFIED_RATE' || kind === 'PROPOSAL_CHANGE_RATE'
+  kind === 'PASS_RATE' ||
+  kind === 'WISH_SATISFIED_RATE' ||
+  kind === 'PROPOSAL_CHANGE_RATE' ||
+  kind === 'PROMOTION_RATE' ||
+  kind === 'REPEAT_RATE' ||
+  kind === 'LEAVE_RATE' ||
+  kind === 'UNCLASSIFIED_RATE' ||
+  kind === 'HEADCOUNT_CHANGE'
     ? '%'
     : kind === 'WISH_PROFILE_RANK' || kind === 'GRANTED_WISH'
       ? 'رتبة'
@@ -125,7 +152,17 @@ const unitLabelOf = (kind: Metric['kind']): string =>
         ? 'توافق'
         : kind === 'WISH_CHANGES'
           ? 'تغيير'
-          : 'نقطة';
+          : kind === 'GROUP_SHORTFALL'
+            ? 'فوج'
+            : kind === 'SEATLESS_STUDENTS' || kind === 'AVERAGE_GROUP_SIZE'
+              ? 'تلميذ'
+              : kind === 'AGE_MARGIN'
+                ? 'سنة'
+                : kind === 'REPEAT_COUNT'
+                  ? 'إعادة'
+                  : kind === 'EXPECTED_REPEAT' || kind === 'EXPECTED_LEAVE'
+                    ? ''
+                    : 'نقطة';
 
 const DEFAULT_BOUNDS_BY_KIND: Record<
   MetricKind,
@@ -276,7 +313,8 @@ export function sanitizeConditionsForScope(
       WISH_RANK_PROGRESSIVE_METRICS.has(c.metric.kind) ||
       c.metric.kind === 'UNTAPPED_PROFILE_GAP' ||
       c.metric.kind === 'WISH_CHANGES' ||
-      c.metric.kind === 'PROPOSAL_CHANGE_RATE'
+      c.metric.kind === 'PROPOSAL_CHANGE_RATE' ||
+      ORG_METRICS.has(c.metric.kind)
     ) {
       const allowed = new Set(allowedMetricsForRule(analysis, target ?? 'STUDENT'));
       if (!allowed.has(c.metric.kind)) {
@@ -562,6 +600,7 @@ export function ConditionEditor({
     allowedKinds.has('WISH_PROFILE') ||
     allowedKinds.has('WISH_SATISFIED_RATE') ||
     allowedKinds.has('WISH_PROFILE_DELTA');
+  const allowOrganization = [...ORG_METRICS].some((k) => allowedKinds.has(k));
   const maxWish = maxWishRankForRule(schoolType ?? 'ALL', levelCodes);
   const wishRanks = Array.from({ length: maxWish }, (_, idx) => idx + 1);
 
@@ -689,6 +728,49 @@ export function ConditionEditor({
             : []),
         ]
       : []),
+    ...(allowOrganization
+      ? [
+          ...(allowedKinds.has('PROMOTION_GAP')
+            ? [{ value: 'PROMOTION_GAP', label: 'الفارق عن معدل الانتقال', category: 'ORGANIZATION' as const, unit: 'نقطة' }]
+            : []),
+          ...(allowedKinds.has('EXPECTED_REPEAT')
+            ? [{ value: 'EXPECTED_REPEAT', label: 'إعادة متوقعة', category: 'ORGANIZATION' as const, unit: '' }]
+            : []),
+          ...(allowedKinds.has('EXPECTED_LEAVE')
+            ? [{ value: 'EXPECTED_LEAVE', label: 'مغادرة متوقعة', category: 'ORGANIZATION' as const, unit: '' }]
+            : []),
+          ...(allowedKinds.has('REPEAT_COUNT')
+            ? [{ value: 'REPEAT_COUNT', label: 'عدد الإعادات السابقة', category: 'ORGANIZATION' as const, unit: 'إعادة' }]
+            : []),
+          ...(allowedKinds.has('AGE_MARGIN')
+            ? [{ value: 'AGE_MARGIN', label: 'السنوات المتبقية قبل سن الإعادة', category: 'ORGANIZATION' as const, unit: 'سنة' }]
+            : []),
+          ...(allowedKinds.has('PROMOTION_RATE')
+            ? [{ value: 'PROMOTION_RATE', label: 'نسبة النجاح المتوقعة', category: 'ORGANIZATION' as const, unit: '%' }]
+            : []),
+          ...(allowedKinds.has('REPEAT_RATE')
+            ? [{ value: 'REPEAT_RATE', label: 'نسبة الإعادة المتوقعة', category: 'ORGANIZATION' as const, unit: '%' }]
+            : []),
+          ...(allowedKinds.has('LEAVE_RATE')
+            ? [{ value: 'LEAVE_RATE', label: 'نسبة المغادرة المتوقعة', category: 'ORGANIZATION' as const, unit: '%' }]
+            : []),
+          ...(allowedKinds.has('UNCLASSIFIED_RATE')
+            ? [{ value: 'UNCLASSIFIED_RATE', label: 'نسبة غير المصنّفين', category: 'ORGANIZATION' as const, unit: '%' }]
+            : []),
+          ...(allowedKinds.has('GROUP_SHORTFALL')
+            ? [{ value: 'GROUP_SHORTFALL', label: 'الأفواج الناقصة', category: 'ORGANIZATION' as const, unit: 'فوج' }]
+            : []),
+          ...(allowedKinds.has('SEATLESS_STUDENTS')
+            ? [{ value: 'SEATLESS_STUDENTS', label: 'التلاميذ دون مقعد', category: 'ORGANIZATION' as const, unit: 'تلميذ' }]
+            : []),
+          ...(allowedKinds.has('AVERAGE_GROUP_SIZE')
+            ? [{ value: 'AVERAGE_GROUP_SIZE', label: 'متوسط الفوج بعد الفتح', category: 'ORGANIZATION' as const, unit: 'تلميذ' }]
+            : []),
+          ...(allowedKinds.has('HEADCOUNT_CHANGE')
+            ? [{ value: 'HEADCOUNT_CHANGE', label: 'نسبة تغيّر التعداد', category: 'ORGANIZATION' as const, unit: '%' }]
+            : []),
+        ]
+      : []),
   ];
 
   const categories: Array<{ key: MetricFilter; label: string }> = [
@@ -697,6 +779,7 @@ export function ConditionEditor({
     ...(allowProgress ? [{ key: 'PROGRESS' as const, label: CATEGORY_LABEL.PROGRESS }] : []),
     ...(allowPassRate ? [{ key: 'PASS_RATE' as const, label: CATEGORY_LABEL.PASS_RATE }] : []),
     ...(allowWish ? [{ key: 'WISH' as const, label: CATEGORY_LABEL.WISH }] : []),
+    ...(allowOrganization ? [{ key: 'ORGANIZATION' as const, label: CATEGORY_LABEL.ORGANIZATION }] : []),
   ];
 
   const boundProps = (c: Condition) => {
@@ -705,7 +788,18 @@ export function ConditionEditor({
       c.metric.kind === 'PASS_RATE' ||
       c.metric.kind === 'WISH_PROFILE_RANK' ||
       c.metric.kind === 'GRANTED_WISH' ||
-      c.metric.kind === 'WISH_SATISFIED_RATE';
+      c.metric.kind === 'WISH_SATISFIED_RATE' ||
+      c.metric.kind === 'EXPECTED_REPEAT' ||
+      c.metric.kind === 'EXPECTED_LEAVE' ||
+      c.metric.kind === 'REPEAT_COUNT' ||
+      c.metric.kind === 'AGE_MARGIN' ||
+      c.metric.kind === 'PROMOTION_RATE' ||
+      c.metric.kind === 'REPEAT_RATE' ||
+      c.metric.kind === 'LEAVE_RATE' ||
+      c.metric.kind === 'UNCLASSIFIED_RATE' ||
+      c.metric.kind === 'GROUP_SHORTFALL' ||
+      c.metric.kind === 'SEATLESS_STUDENTS' ||
+      c.metric.kind === 'HEADCOUNT_CHANGE';
     return { min: range.min, max: range.max, step: integerStep ? 1 : 0.25 };
   };
 

@@ -112,8 +112,11 @@ export class OrganizationService {
 
     const readiness = organizationReadiness(counts);
     const blocked = readiness.some((r) => r.level === 'BLOCKING');
-    const result: OrganizationResult | null =
-      shouldRun && !blocked ? calculateOrganization(input) : null;
+    const result: OrganizationResult | null = blocked
+      ? null
+      : shouldRun
+        ? calculateOrganization(input)
+        : (snapshot?.payload.result ?? null);
 
     const stale = snapshot
       ? Boolean(

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, Save, Settings2 } from 'lucide-react';
 import {
   type OrganizationDefaults,
@@ -46,6 +46,16 @@ export function OrganizationSettingsCard({
   const [section, setSection] = useState<SectionKey>(initialSection);
   const [draft, setDraft] = useState<OrganizationSettingsBody>(settings.body);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
+
+  useEffect(() => {
+    if (defaultOpen) {
+      setOpen(true);
+    }
+  }, [defaultOpen]);
 
   const updateDraft = (next: OrganizationSettingsBody) => {
     setDraft(next);

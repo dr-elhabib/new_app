@@ -39,6 +39,7 @@ export const RULE_ANALYSES = [
   { value: 'TERM_ANALYSIS', label: 'تحليل نتائج الفصل' },
   { value: 'STREAM_FIT', label: 'التوجيه المسبق' },
   { value: 'PROGRESSIVE_ORIENTATION', label: 'التوجيه التدريجي' },
+  { value: 'EDUCATIONAL_ORGANIZATION', label: 'التنظيم التربوي' },
 ];
 
 interface RulePreset {
@@ -156,6 +157,59 @@ function presetsForRule(
         label: 'استيفاء الرغبة 1 منخفض (< 50%)',
         combine: 'AND',
         conditions: [{ metric: { kind: 'WISH_SATISFIED_RATE', wish: 1 }, max: { value: 50, inclusive: false } }],
+      },
+    ];
+  }
+  if (analysis === 'EDUCATIONAL_ORGANIZATION') {
+    if (isStudent) {
+      return [
+        {
+          label: 'إعادة متوقعة (= نعم)',
+          combine: 'AND',
+          conditions: [{ metric: { kind: 'EXPECTED_REPEAT' }, min: { value: 1, inclusive: true } }],
+        },
+        {
+          label: 'قريب من عتبة الانتقال (-0.5 إلى 0)',
+          combine: 'AND',
+          conditions: [
+            {
+              metric: { kind: 'PROMOTION_GAP' },
+              min: { value: -0.5, inclusive: true },
+              max: { value: 0, inclusive: false },
+            },
+          ],
+        },
+        {
+          label: 'مغادرة متوقعة (= نعم)',
+          combine: 'AND',
+          conditions: [{ metric: { kind: 'EXPECTED_LEAVE' }, min: { value: 1, inclusive: true } }],
+        },
+      ];
+    }
+    if (target === 'CLASS') {
+      return [
+        {
+          label: 'نسبة إعادة مرتفعة (≥ 20%)',
+          combine: 'AND',
+          conditions: [{ metric: { kind: 'REPEAT_RATE' }, min: { value: 20, inclusive: true } }],
+        },
+      ];
+    }
+    return [
+      {
+        label: 'عجز في الأفواج (≥ 1)',
+        combine: 'AND',
+        conditions: [{ metric: { kind: 'GROUP_SHORTFALL' }, min: { value: 1, inclusive: true } }],
+      },
+      {
+        label: 'تلاميذ دون مقعد (≥ 1)',
+        combine: 'AND',
+        conditions: [{ metric: { kind: 'SEATLESS_STUDENTS' }, min: { value: 1, inclusive: true } }],
+      },
+      {
+        label: 'نسبة إعادة مرتفعة (≥ 20%)',
+        combine: 'AND',
+        conditions: [{ metric: { kind: 'REPEAT_RATE' }, min: { value: 20, inclusive: true } }],
       },
     ];
   }

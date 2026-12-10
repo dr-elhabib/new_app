@@ -118,4 +118,84 @@ describe('OrganizationSettingsCard', () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
+
+  it('closed target row with non-zero flow stays editable so user can zero it out', () => {
+    const input = organizationFixtureSecondary();
+    const body = organizationSettingsBodySchema.parse({
+      general: {},
+      rows: {
+        '2AS|M|': {
+          open: false,
+          admissionAverage: 10,
+          maxAge: 18,
+          maxRepeats: 1,
+          expectedExamPassRate: null,
+          maxPerGroup: null,
+          approvedGroups: null,
+          expectedIncoming: null,
+          expectedOutgoing: null,
+        },
+      },
+      flows: {
+        '1AS|ST|': {
+          '2AS|SE|': 80,
+          '2AS|M|': 20,
+        },
+      },
+    });
+    const defaults = resolveDefaults({ ...input, settings: body });
+
+    render(
+      <OrganizationSettingsCard
+        settings={{ body, version: 1, updatedAt: null }}
+        rows={input.rows}
+        defaults={defaults}
+        schoolType="SECONDARY"
+        readOnly={false}
+        defaultOpen
+        initialSection="flows"
+        onSave={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('شعبة مغلقة — يجب تصفير النسبة')).toBeInTheDocument();
+    const closedFlowInput = screen.getByLabelText(/جذع مشترك علوم وتكنولوجيا -> رياضيات/);
+    expect(closedFlowInput).not.toBeDisabled();
+  });
+
+  it('updates active section when initialSection prop changes', () => {
+    const input = organizationFixtureSecondary();
+    const body = organizationSettingsBodySchema.parse({ general: {} });
+    const defaults = resolveDefaults({ ...input, settings: body });
+
+    const { rerender } = render(
+      <OrganizationSettingsCard
+        settings={{ body, version: 1, updatedAt: null }}
+        rows={input.rows}
+        defaults={defaults}
+        schoolType="SECONDARY"
+        readOnly={false}
+        defaultOpen
+        initialSection="rules"
+        onSave={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText('معدل الانتقال (/20)').length).toBeGreaterThan(0);
+
+    rerender(
+      <OrganizationSettingsCard
+        settings={{ body, version: 1, updatedAt: null }}
+        rows={input.rows}
+        defaults={defaults}
+        schoolType="SECONDARY"
+        readOnly={false}
+        defaultOpen
+        initialSection="flows"
+        onSave={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText(/المجموع/).length).toBeGreaterThan(0);
+  });
 });

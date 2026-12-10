@@ -210,4 +210,27 @@ describe('OrganizationService', () => {
     });
     expect(res.success).toBe(false);
   });
+
+  it('run=false returns saved snapshot result when one exists and readiness is not blocked', async () => {
+    const { input, repo, inputs, settingsSvc, uow, events } = makeMocks();
+    const { calculateOrganization } = await import('@oriachad/shared');
+    const savedResult = calculateOrganization(input);
+    repo.loadSnapshot.mockResolvedValue({
+      savedAt: new Date('2026-12-09T10:00:00Z'),
+      inputsVersion: new Date('2026-12-09T10:00:00Z'),
+      payload: { result: savedResult, resolved: input.rules, settings: input.settings },
+    });
+    const svc = new OrganizationService(
+      repo as never,
+      inputs as never,
+      settingsSvc as never,
+      uow as never,
+      events as never,
+    );
+
+    const { response } = await svc.compute(scope, 'T1', false);
+    expect(response.result).toEqual(savedResult);
+    expect(response.input).not.toBeNull();
+    expect(response.saved).toEqual({ savedAt: '2026-12-09T10:00:00.000Z', stale: false });
+  });
 });

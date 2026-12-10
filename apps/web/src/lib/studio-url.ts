@@ -8,6 +8,7 @@ const STUDIO_SOURCE_PREFIXES = [
   '/analyses/past-schooling',
   '/analyses/term-analysis',
   '/analyses/cards',
+  '/analyses/educational-organization',
   '/program/year',
   '/program/week/',
   '/cards',

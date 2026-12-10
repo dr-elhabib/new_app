@@ -342,6 +342,11 @@ function EducationalOrganizationContent() {
               تغيّرت المعطيات بعد آخر حفظ — احفظ النتيجة من جديد
             </p>
           )}
+          <AnalysisReadinessBanner
+            items={data.readiness}
+            problemAr={ORGANIZATION_READINESS_AR}
+            okAr={ORGANIZATION_READY_AR}
+          />
           <OrganizationSettingsCard
             settings={data.settings}
             rows={data.rows}
@@ -360,11 +365,6 @@ function EducationalOrganizationContent() {
             }
             onSave={saveSettings}
             onDraftChange={whatIf ? setWhatIfSettings : undefined}
-          />
-          <AnalysisReadinessBanner
-            items={data.readiness}
-            problemAr={ORGANIZATION_READINESS_AR}
-            okAr={ORGANIZATION_READY_AR}
           />
           {running ? (
             <div aria-busy="true" className="space-y-3">

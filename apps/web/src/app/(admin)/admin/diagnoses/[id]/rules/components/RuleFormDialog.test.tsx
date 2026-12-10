@@ -159,7 +159,8 @@ describe('RuleFormDialog — term analysis', () => {
     expect(await subjectLabels()).not.toContain('الاقتصاد والمانجمنت');
   });
 
-  it('lists التوجيه التدريجي among analyses', () => {
+  it('lists التوجيه التدريجي and التنظيم التربوي among analyses and supports organization metrics', async () => {
+    const user = userEvent.setup();
     render(
       <RuleFormDialog
         open
@@ -172,5 +173,26 @@ describe('RuleFormDialog — term analysis', () => {
       />,
     );
     expect(screen.getByRole('option', { name: 'التوجيه التدريجي' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'التنظيم التربوي' })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('التحليل'), 'EDUCATIONAL_ORGANIZATION');
+    await user.selectOptions(screen.getByLabelText('يُطبّق على'), 'LEVEL');
+    await user.click(screen.getByLabelText('المادة'));
+    await user.click(
+      within(screen.getByRole('listbox', { name: 'قائمة المؤشرات' })).getByRole('option', {
+        name: /الأفواج الناقصة/,
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: /حفظ|إنشاء/ }));
+
+    const isCreate = ([url, init]: unknown[]) =>
+      !String(url).includes('preview') && (init as { method?: string } | undefined)?.method === 'POST';
+    await waitFor(() => expect(mockApiFetch.mock.calls.some(isCreate)).toBe(true));
+    const create = mockApiFetch.mock.calls.find(isCreate)!;
+    expect(JSON.parse((create[1] as { body: string }).body)).toMatchObject({
+      analysis: 'EDUCATIONAL_ORGANIZATION',
+      target: 'LEVEL',
+      conditions: [{ metric: { kind: 'GROUP_SHORTFALL' } }],
+    });
   });
 });

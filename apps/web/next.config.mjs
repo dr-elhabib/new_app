@@ -1,6 +1,15 @@
+import { readFileSync } from 'node:fs';
+
+const rootPkg = JSON.parse(
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_APP_VERSION: rootPkg.version ?? '0.0.0',
+  },
   output: 'standalone',
   // Trace from the monorepo root so the standalone build includes workspace packages.
   outputFileTracingRoot: new URL('../../', import.meta.url).pathname,

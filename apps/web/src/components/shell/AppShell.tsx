@@ -6,8 +6,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CommandPalette } from '@/components/odoo/CommandPalette';
 import { Button } from '@/components/ui/button';
+import { installErrorLog } from '@/lib/helpdesk/error-log';
+import { setCaptureLevel } from '@/lib/helpdesk/request-log';
 import { getSelectedYearId, useSession } from '@/lib/session';
+import { helpdeskService } from '@/services/helpdesk.service';
 import { HelpButton } from '../help/HelpButton';
+import { SupportFloatingWidget } from '../helpdesk/SupportFloatingWidget';
 import { AboutDialog } from './AboutDialog';
 import { AnnouncementPopup } from '../announcements/AnnouncementPopup';
 import { HeaderQuickActions } from './HeaderQuickActions';
@@ -113,6 +117,15 @@ export function AppShellView({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    const uninstall = installErrorLog();
+    helpdeskService
+      .config()
+      .then((cfg) => setCaptureLevel(cfg.captureLevel))
+      .catch(() => {});
+    return uninstall;
+  }, []);
+
+  useEffect(() => {
     if (!session) return;
     if (session.user.status !== 'ACTIVE') {
       router.replace('/pending');
@@ -172,6 +185,7 @@ export function AppShellView({
         <>
           <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
           <AnnouncementPopup />
+          <SupportFloatingWidget session={session} />
         </>
       }
       header={

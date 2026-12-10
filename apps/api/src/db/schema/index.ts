@@ -26,3 +26,4 @@ export * from './dev-todos';
 export * from './orientation';
 export * from './progressive-orientation';
 export * from './educational-organization';
+export * from './helpdesk';

@@ -33,6 +33,7 @@ import { JournalModule } from './journal/journal.module';
 import { TypstModule } from './typst/typst.module';
 import { AnalysesModule } from './analyses/analyses.module';
 import { HelpModule } from './help/help.module';
+import { HelpdeskModule } from './helpdesk/helpdesk.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { StatisticsModule } from './statistics/statistics.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
@@ -65,6 +66,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     TypstModule,
     AnalysesModule,
     HelpModule,
+    HelpdeskModule,
     DashboardModule,
     CaseworkModule,
     HealthModule,

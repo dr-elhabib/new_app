@@ -55,6 +55,12 @@ export const HELP_SCREENS: Record<string, string> = {
   '/admin/audit-log': 'admin.audit-log',
   '/admin/dev-todos': 'admin.dev-todos',
   '/admin/dev-todos/[id]': 'admin.dev-todos.detail',
+  '/helpdesk': 'helpdesk.list',
+  '/helpdesk/[id]': 'helpdesk.detail',
+  '/admin/helpdesk/reports': 'admin.helpdesk.reports',
+  '/admin/helpdesk/reports/[id]': 'admin.helpdesk.report',
+  '/admin/helpdesk/chats': 'admin.helpdesk.chats',
+  '/admin/helpdesk/chats/[adviserId]': 'admin.helpdesk.chat',
 };
 
 /** Pages without help: the placeholder and the print-layout demo. Print sub-pages are skipped by path. */

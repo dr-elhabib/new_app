@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useSession } from '@/lib/session';
 import { HelpButton } from '../help/HelpButton';
 import { AboutDialog } from './AboutDialog';
+import { NotificationBell } from './NotificationBell';
 import { Brand, ShellFrame, ShellLoadingSkeleton, UserAccountMenu } from './ShellPrimitives';
 
 function AdminHeader({
@@ -37,6 +38,7 @@ function AdminHeader({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <NotificationBell />
         <HelpButton />
         <AboutDialog />
         <div className="h-5 w-px bg-border/60 mx-0.5" />

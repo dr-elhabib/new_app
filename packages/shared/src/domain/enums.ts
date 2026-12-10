@@ -133,6 +133,8 @@ export const FileKind = {
   IMAGE: 'IMAGE',
   SPREADSHEET: 'SPREADSHEET',
   ATTACHMENT: 'ATTACHMENT',
+  HELPDESK_SCREENSHOT: 'HELPDESK_SCREENSHOT',
+  HELPDESK_SNAPSHOT: 'HELPDESK_SNAPSHOT',
 } as const;
 export type FileKind = (typeof FileKind)[keyof typeof FileKind];
 
@@ -143,6 +145,7 @@ export const MIME = {
   XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   XLS: 'application/vnd.ms-excel',
   HTML_XLS: 'text/html',
+  JSON: 'application/json',
 } as const;
 
 export const ALLOWED_MIME_BY_KIND: Record<FileKind, readonly string[]> = {
@@ -150,6 +153,8 @@ export const ALLOWED_MIME_BY_KIND: Record<FileKind, readonly string[]> = {
   [FileKind.IMAGE]: [MIME.PNG, MIME.JPEG],
   [FileKind.SPREADSHEET]: [MIME.XLSX, MIME.XLS, MIME.HTML_XLS],
   [FileKind.ATTACHMENT]: [MIME.PDF, MIME.PNG, MIME.JPEG, MIME.XLSX, MIME.XLS, MIME.HTML_XLS],
+  [FileKind.HELPDESK_SCREENSHOT]: [MIME.PNG, MIME.JPEG],
+  [FileKind.HELPDESK_SNAPSHOT]: [MIME.JSON],
 };
 
 export const TimeType = {

@@ -79,3 +79,18 @@ export function subscriptionExpiringMail(to: string, endsOn: string): MailMessag
     ].join('\n'),
   };
 }
+
+export function helpdeskUnreadReplyAr(to: string, link: string): MailMessage {
+  return {
+    to,
+    subject: 'ردّ جديد من فريق الدعم',
+    text: [
+      'السلام عليكم،',
+      '',
+      'لديك ردّ جديد من فريق الدعم لم تتم قراءته بعد.',
+      `يمكنك الاطلاع عليه عبر الرابط: ${link}`,
+      '',
+      'Oriachad 2',
+    ].join('\n'),
+  };
+}

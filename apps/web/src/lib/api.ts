@@ -1,4 +1,5 @@
 import { type ApiErrorBody, ErrorCode, errorMessageAr } from '@oriachad/shared';
+import { recordRequest } from './helpdesk/request-log';
 import { getSelectedYearId } from './session';
 
 /** Error thrown by the API client, already carrying an Arabic message. */
@@ -60,16 +61,30 @@ async function toError(res: Response): Promise<ApiClientError> {
 }
 
 async function requestRaw(path: string, init?: RequestInit): Promise<Response> {
+  const startedAt = Date.now();
   const doFetch = () =>
     fetch(`/api${path}`, { ...init, headers: buildHeaders(init), credentials: 'include' });
 
-  let res = await doFetch();
+  let res: Response;
+  try {
+    res = await doFetch();
+  } catch (err) {
+    void recordRequest(path, init, null, startedAt);
+    throw err;
+  }
+
   if (res.status === 401 && !path.startsWith('/auth/login')) {
     const err = await toError(res.clone());
     if (err.code === ErrorCode.SESSION_EXPIRED || err.code === ErrorCode.UNAUTHENTICATED) {
       if (await refreshSession()) {
-        res = await doFetch();
+        try {
+          res = await doFetch();
+        } catch (retryErr) {
+          void recordRequest(path, init, null, startedAt);
+          throw retryErr;
+        }
       } else {
+        void recordRequest(path, init, res.clone(), startedAt);
         if (typeof window !== 'undefined') {
           if (window.location.pathname === '/') {
             void fetch('/api/auth/logout', {
@@ -87,6 +102,7 @@ async function requestRaw(path: string, init?: RequestInit): Promise<Response> {
     }
   }
 
+  void recordRequest(path, init, res.clone(), startedAt);
   if (!res.ok) throw await toError(res);
   return res;
 }

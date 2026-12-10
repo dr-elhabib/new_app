@@ -68,6 +68,9 @@ const GROUP_OF: Record<string, MenuGroup> = {
   'audit-log': 'dev-monitoring',
   settings: 'admin-settings',
   help: 'support',
+  helpdesk: 'support',
+  'helpdesk-reports': 'support',
+  'helpdesk-chats': 'support',
 };
 
 type Entry = [key: string, labelAr: string];
@@ -84,6 +87,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['term-analysis', 'تحليل النتائج'],
     ['guidance-pathway', 'مسار المتابعة'],
     ['documents', 'الوثائق'],
+    ['helpdesk', 'بلاغاتي'],
     ['help', 'المساعدة'],
   ],
   [SchoolType.MIDDLE]: [
@@ -103,6 +107,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['orientation', 'مركز التوجيه'],
     ['councils', 'المجالس'],
     ['documents', 'الوثائق'],
+    ['helpdesk', 'بلاغاتي'],
     ['help', 'المساعدة'],
   ],
   [SchoolType.SECONDARY]: [
@@ -123,6 +128,7 @@ const ADVISER_MENUS: Record<SchoolType, Entry[]> = {
     ['councils', 'المجالس'],
     ['university', 'التسجيلات الجامعية'],
     ['documents', 'الوثائق'],
+    ['helpdesk', 'بلاغاتي'],
     ['help', 'المساعدة'],
   ],
 };
@@ -142,6 +148,8 @@ const ADMIN_MENU: Entry[] = [
   ['dev-todos', 'تتبع التطوير'],
   ['audit-log', 'سجل التدقيق'],
   ['settings', 'الإعدادات'],
+  ['helpdesk-reports', 'البلاغات'],
+  ['helpdesk-chats', 'محادثات الدعم'],
   ['help', 'المساعدة'],
 ];
 
@@ -164,6 +172,7 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     desires: '/orientation/desires',
     'term-analysis': '/analyses/term-analysis',
     documents: '/documents',
+    helpdesk: '/helpdesk',
     help: '/help',
   },
   [UserRole.ADMIN]: {
@@ -179,6 +188,8 @@ const ROUTES: Record<UserRole, Record<string, string>> = {
     'audit-log': '/admin/audit-log',
     announcements: '/admin/announcements',
     'dev-todos': '/admin/dev-todos',
+    'helpdesk-reports': '/admin/helpdesk/reports',
+    'helpdesk-chats': '/admin/helpdesk/chats',
     help: '/admin/help',
   },
 };

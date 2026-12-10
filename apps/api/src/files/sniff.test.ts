@@ -49,4 +49,10 @@ describe('sniffMime', () => {
       ['أحمد', 'علي'],
     ]);
   });
+
+  it('accepts .json objects and rejects disguised json', () => {
+    expect(resolveMime(Buffer.from(' {"a":1}'), 's.json')).toBe('application/json');
+    expect(resolveMime(Buffer.from('{"a":1}'), 's.png')).toBeNull();
+    expect(resolveMime(Buffer.from('<html>'), 's.json')).toBeNull();
+  });
 });

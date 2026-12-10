@@ -13,6 +13,7 @@ describe('menuFor', () => {
       'تحليل النتائج',
       'مسار المتابعة',
       'الوثائق',
+      'بلاغاتي',
       'المساعدة',
     ]);
   });
@@ -70,13 +71,15 @@ describe('menuFor', () => {
       'orientation-profiles',
       'dev-todos',
       'audit-log',
+      'helpdesk-reports',
+      'helpdesk-chats',
       'help',
     ]);
     expect(
       menuFor('ADVISER', 'PRIMARY')
         .filter((i) => i.available)
         .map((i) => i.key),
-    ).toEqual(['home', 'students', 'classes', 'professors', 'grades', 'term-analysis', 'documents', 'help']);
+    ).toEqual(['home', 'students', 'classes', 'professors', 'grades', 'term-analysis', 'documents', 'helpdesk', 'help']);
     for (const menu of [menuFor('ADVISER', 'MIDDLE'), menuFor('ADVISER', 'SECONDARY')]) {
       expect(menu.filter((i) => i.available).map((i) => i.key)).toEqual([
         'home',
@@ -94,6 +97,7 @@ describe('menuFor', () => {
         'cards',
         'orientation',
         'documents',
+        'helpdesk',
         'help',
       ]);
     }

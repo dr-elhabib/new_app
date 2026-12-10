@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   NotificationKind,
+  notificationDetailAr,
   notificationListQuerySchema,
   notificationTargetHref,
   notificationTextAr,
@@ -38,6 +39,37 @@ describe('notifications shared contract', () => {
     expect(notificationTargetHref(NotificationKind.SUBSCRIPTION_EXPIRING)).toBe('/subscription');
     expect(notificationTargetHref(NotificationKind.RUN_SUCCEEDED)).toBe('/analyses');
     expect(notificationTargetHref(NotificationKind.RUN_FAILED)).toBe('/analyses');
+  });
+
+  it('helpdesk kinds have Arabic text and hrefs', () => {
+    expect(notificationTargetHref(NotificationKind.HELPDESK_REPORT_REPLY, { reportId: 5 })).toBe(
+      '/helpdesk/5',
+    );
+    expect(notificationTargetHref(NotificationKind.HELPDESK_CHAT_REPLY)).toBe(
+      '/help#support-chat',
+    );
+    expect(notificationTargetHref(NotificationKind.HELPDESK_REPORT_NEW, { reportId: 5 })).toBe(
+      '/admin/helpdesk/reports/5',
+    );
+    expect(
+      notificationTargetHref(NotificationKind.HELPDESK_REPORT_ADVISER_REPLY, { reportId: 5 }),
+    ).toBe('/admin/helpdesk/reports/5');
+    expect(
+      notificationTargetHref(NotificationKind.HELPDESK_CHAT_NEW_MESSAGE, { adviserId: 9 }),
+    ).toBe('/admin/helpdesk/chats/9');
+
+    expect(
+      notificationDetailAr(NotificationKind.HELPDESK_REPORT_NEW, {
+        reportId: 34,
+        subject: 'مشكلة الدخول',
+        adviserName: 'أمين',
+        establishmentName: 'ثانوية الأمل',
+      }),
+    ).toEqual({
+      title: 'بلاغ جديد عن مشكلة',
+      preview: '#34 — مشكلة الدخول',
+      meta: 'ثانوية الأمل · أمين',
+    });
   });
 
   it('validates notificationListQuerySchema defaults and bounds', () => {

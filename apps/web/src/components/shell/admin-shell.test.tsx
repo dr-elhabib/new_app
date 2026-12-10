@@ -51,7 +51,7 @@ describe('AdminShell', () => {
     replaceMock.mockReset();
   });
 
-  it('renders admin header without adviser tools (quick actions, year selector, search, or notifications)', () => {
+  it('renders admin header with notification bell and without adviser-only tools (quick actions, year selector, search)', () => {
     sessionState.session = adminSession;
     render(<AdminShell>محتوى الإدارة</AdminShell>);
 
@@ -59,7 +59,7 @@ describe('AdminShell', () => {
     expect(screen.getByRole('link', { name: /أوريٌاشاد/ })).toHaveAttribute('href', '/admin');
     expect(screen.queryByRole('toolbar', { name: 'شريط الوصول السريع' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('البحث العام (Ctrl+K)')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /الإشعارات/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /الإشعارات/ })).toBeInTheDocument();
   });
 
   it('omits establishment link from admin user menu and keeps profile & help links', async () => {

@@ -38,6 +38,7 @@ const envSchema = z
     MAIL_TRANSPORT: z.enum(['console', 'smtp', 'memory']).default('console'),
 
     JOBS_ENABLED: boolFromString.default(true),
+    HELPDESK_CAPTURE_LEVEL: z.enum(['FULL', 'TECHNICAL']).default('FULL'),
 
     SEED_ADMIN_EMAIL: z.string().email().optional(),
     SEED_ADMIN_PASSWORD: z.string().min(8).optional(),

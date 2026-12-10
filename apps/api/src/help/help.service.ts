@@ -11,6 +11,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AuditService } from '../common/audit.service';
+import { loadAppVersion } from '../common/app-version';
 import { UnitOfWork } from '../db/unit-of-work';
 import { HelpRepository, toHelpArticleView } from './help.repository';
 
@@ -28,15 +29,6 @@ function loadChangelog(): ChangelogEntry[] {
   }
 }
 
-function loadVersion(): string {
-  try {
-    const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as { version?: string };
-    return pkg.version ?? '0.0.0';
-  } catch {
-    return '0.0.0';
-  }
-}
-
 @Injectable()
 export class HelpService implements OnModuleInit {
   private changelog: ChangelogEntry[] = [];
@@ -50,7 +42,7 @@ export class HelpService implements OnModuleInit {
 
   onModuleInit(): void {
     this.changelog = loadChangelog();
-    this.version = loadVersion();
+    this.version = loadAppVersion();
   }
 
   about(): AboutInfo {

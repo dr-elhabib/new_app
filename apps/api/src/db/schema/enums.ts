@@ -10,3 +10,9 @@ export const accountStatusEnum = pgEnum('account_status', [
   'SUSPENDED',
 ]);
 export const termEnum = pgEnum('term', ['T1', 'T2', 'T3']);
+export const helpdeskReportStatusEnum = pgEnum('helpdesk_report_status', [
+  'OPEN',
+  'ANSWERED',
+  'SOLVED',
+]);
+export const captureLevelEnum = pgEnum('capture_level', ['FULL', 'TECHNICAL']);

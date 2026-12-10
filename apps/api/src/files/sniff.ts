@@ -6,6 +6,7 @@ export type SniffedType =
   | typeof MIME.JPEG
   | typeof MIME.XLS
   | typeof MIME.HTML_XLS
+  | typeof MIME.JSON
   | 'application/zip';
 
 const startsWith = (head: Buffer, bytes: number[]) =>
@@ -29,6 +30,9 @@ export function sniffMime(head: Buffer): SniffedType | null {
   if (text.startsWith('<') && (text.includes('<table') || text.includes('<html'))) {
     return MIME.HTML_XLS;
   }
+  if (text.startsWith('{')) {
+    return MIME.JSON;
+  }
 
   return null;
 }
@@ -48,6 +52,9 @@ export function resolveMime(head: Buffer, originalName: string): string | null {
     return lower.endsWith('.xls') || lower.endsWith('.html') || lower.endsWith('.htm')
       ? MIME.HTML_XLS
       : null;
+  }
+  if (sniffed === MIME.JSON) {
+    return lower.endsWith('.json') ? MIME.JSON : null;
   }
   return sniffed;
 }

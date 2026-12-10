@@ -67,5 +67,11 @@ export async function buildSnapshot(
     truncated: false,
   };
 
-  return capSnapshotSize(applyCaptureLevel(raw, level));
+  try {
+    return capSnapshotSize(applyCaptureLevel(raw, level));
+  } catch {
+    // A recorded body that can't be serialised (cycle, BigInt) must not block the report:
+    // send the context without the request/error logs instead.
+    return applyCaptureLevel({ ...raw, requests: [], errors: [], truncated: true }, level);
+  }
 }

@@ -196,7 +196,7 @@ export function ChatPanel({
 
         <form
           onSubmit={handleSend}
-          className="flex items-center gap-2 rounded-full border border-input bg-background px-3 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          className="flex items-center gap-2 rounded-full border border-input bg-background px-3 py-1.5 focus-within:border-primary"
         >
           <input
             type="text"
@@ -205,7 +205,7 @@ export function ChatPanel({
             maxLength={2000}
             placeholder="اكتب رسالتك هنا…"
             aria-label="اكتب رسالتك هنا"
-            className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="flex-1 rounded-full bg-transparent px-1 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           />
           <button
             type="submit"

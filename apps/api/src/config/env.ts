@@ -39,6 +39,8 @@ const envSchema = z
 
     JOBS_ENABLED: boolFromString.default(true),
     HELPDESK_CAPTURE_LEVEL: z.enum(['FULL', 'TECHNICAL']).default('FULL'),
+    /** Public address of the web app, for links in emails. Defaults to the first CORS origin. */
+    WEB_APP_URL: z.string().url().optional(),
 
     SEED_ADMIN_EMAIL: z.string().email().optional(),
     SEED_ADMIN_PASSWORD: z.string().min(8).optional(),

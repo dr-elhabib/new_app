@@ -18,6 +18,7 @@ export function ReportProblemButton({
 }) {
   const router = useRouter();
   const [capturing, setCapturing] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [captured, setCaptured] = useState<{
     snapshot: HelpdeskSnapshot;
     screenshot: Blob | null;
@@ -42,8 +43,11 @@ export function ReportProblemButton({
   const handleClick = async () => {
     if (capturing) return;
     setCapturing(true);
+    setFailed(false);
     try {
       setCaptured(await captureNow());
+    } catch {
+      setFailed(true);
     } finally {
       setCapturing(false);
     }
@@ -78,6 +82,12 @@ export function ReportProblemButton({
         )}
       </button>
 
+      {failed && (
+        <span role="alert" className="text-[11px] text-destructive">
+          تعذّر تجهيز البلاغ، حاول مرة أخرى.
+        </span>
+      )}
+
       {captured && (
         <ReportDialog
           open
@@ -85,7 +95,8 @@ export function ReportProblemButton({
           snapshot={captured.snapshot}
           screenshot={captured.screenshot}
           onRecapture={async () => {
-            const fresh = await captureScreenshot();
+            // The dialog is open: leave it out so the image shows the page, not the dialog.
+            const fresh = await captureScreenshot({ excludeOpenDialogs: true });
             setCaptured((prev) => (prev ? { ...prev, screenshot: fresh } : prev));
           }}
           onSuccess={(report) => {

@@ -74,4 +74,15 @@ describe('ReportProblemButton', () => {
     resolveCapture(null);
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
   });
+
+  it('tells the adviser when the report could not be prepared', async () => {
+    vi.spyOn(snapshotMod, 'buildSnapshot').mockRejectedValueOnce(new Error('boom'));
+
+    const user = userEvent.setup();
+    render(<ReportProblemButton session={session} />);
+    await user.click(screen.getByRole('button', { name: 'الإبلاغ عن مشكلة' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('تعذّر تجهيز البلاغ');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

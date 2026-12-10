@@ -81,6 +81,8 @@ describe('helpdesk jobs (e2e)', () => {
 
     expect(await jobs.runEmailOnce(twoHoursLater)).toBe(1);
     expect(sendSpy).toHaveBeenCalledTimes(1);
+    // The link must be absolute so it can be opened from a mail client.
+    expect(sendSpy.mock.calls[0]?.[0].text).toContain(`http://localhost:3000/helpdesk/${reportId}`);
     // Second run: siblings already marked emailedAt
     expect(await jobs.runEmailOnce(twoHoursLater)).toBe(0);
 

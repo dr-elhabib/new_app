@@ -114,8 +114,10 @@ notification bell. A live connection would be new infrastructure for a small gai
 
 **Thread rules**
 - Adviser and admins reply; each reply may carry up to 3 images (PNG/JPEG) **(call)**.
-- Status: new → `OPEN`; an admin reply → `ANSWERED`; an adviser reply → `OPEN`; an admin (or the adviser) marks
-  `SOLVED` **(call: adviser can close their own)**; an adviser reply on a `SOLVED` thread reopens it to `OPEN`.
+- **Only admins change the status (user, 2026-12-10).** New → `OPEN`; an admin reply → `ANSWERED`; an admin marks
+  `SOLVED` or reopens to `OPEN`. An adviser's reply never changes the status (or the archive flag); the admin sees it
+  through the unread marker and the `HELPDESK_REPORT_ADVISER_REPLY` notification, and reopens if needed. The adviser
+  has no "solve" action.
 - Admin action **"Make dev-todo"**: creates a dev-todo (existing admin board) whose description carries the
   subject/description and a **link back to the report**; the report stores `devTodoId`. Once linked, the button
   becomes a link to the dev-todo. **No files are copied or attached to the dev-todo (call)**: the screenshot and
@@ -275,7 +277,7 @@ adviser, or admin).
   90 days)** by a daily job that sets `archived_at`. Archived reports keep their thread, screenshot and JSON; they
   leave the default lists and appear under an **Archived** filter (admin inbox) and an **Archived** tab (adviser's
   My reports). An admin can archive a solved report earlier or unarchive it. An adviser reply on an archived report
-  unarchives and reopens it (`OPEN`).
+  leaves it archived; only an admin unarchives or reopens it **(user: admins alone change status)**.
 - Chat messages: kept **(call)**.
 
 ---

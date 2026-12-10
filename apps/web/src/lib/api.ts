@@ -84,7 +84,7 @@ async function requestRaw(path: string, init?: RequestInit): Promise<Response> {
           throw retryErr;
         }
       } else {
-        void recordRequest(path, init, res.clone(), startedAt);
+        void recordRequest(path, init, res, startedAt);
         if (typeof window !== 'undefined') {
           if (window.location.pathname === '/') {
             void fetch('/api/auth/logout', {
@@ -102,7 +102,7 @@ async function requestRaw(path: string, init?: RequestInit): Promise<Response> {
     }
   }
 
-  void recordRequest(path, init, res.clone(), startedAt);
+  void recordRequest(path, init, res, startedAt);
   if (!res.ok) throw await toError(res);
   return res;
 }

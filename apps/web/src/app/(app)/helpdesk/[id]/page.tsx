@@ -66,6 +66,15 @@ export default function HelpdeskReportDetailPage({
     };
   }, [id]);
 
+  /** Reloads the whole report: the status is changed by admins and must not go stale. */
+  const refreshReport = useCallback(async () => {
+    try {
+      setReport(await helpdeskService.getReport(id));
+    } catch {
+      /* ignore transient refresh error; the next poll retries */
+    }
+  }, [id]);
+
   const poll = useCallback(async () => {
     if (!report) return;
     const lastId = report.messages.at(-1)?.id ?? 0;
@@ -80,12 +89,16 @@ export default function HelpdeskReportDetailPage({
           ? { ...prev, messages: [...prev.messages, ...unique] }
           : prev;
       });
+      // A support reply usually comes with a status change (answered / solved).
+      if (newer.some((m) => m.author === 'SUPPORT')) await refreshReport();
     } catch {
       /* ignore transient poll error */
     }
-  }, [id, report]);
+  }, [id, report, refreshReport]);
 
   usePolling(poll, 5000, Boolean(report));
+  // An admin can solve or reopen without writing: pick that up too.
+  usePolling(refreshReport, 30000, Boolean(report));
 
   const handleSend = async (body: string, images: File[]) => {
     const created = await helpdeskService.postMessage(id, body, images);
@@ -93,14 +106,8 @@ export default function HelpdeskReportDetailPage({
     setReport((prev) => {
       if (!prev) return prev;
       if (prev.messages.some((m) => m.id === created.id)) return prev;
-      return {
-        ...prev,
-        status:
-          prev.status === HelpdeskReportStatus.SOLVED
-            ? HelpdeskReportStatus.SOLVED
-            : HelpdeskReportStatus.OPEN,
-        messages: [...prev.messages, created],
-      };
+      // Only admins change the status; an adviser's message leaves it as it is.
+      return { ...prev, messages: [...prev.messages, created] };
     });
   };
 

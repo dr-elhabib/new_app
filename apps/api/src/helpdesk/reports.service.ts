@@ -66,10 +66,10 @@ export class HelpdeskReportsService {
     const processedSnapshot = capSnapshotSize(applyCaptureLevel(parsed.data, level));
     const facts = extractReportFacts(processedSnapshot);
 
+    // The screenshot is a bonus: an oversized or unreadable image drops only the image,
+    // never the report (the snapshot and description are what the admin needs most).
+    const screenshotFile = screenshot ? await this.saveScreenshotOrSkip(principal, screenshot) : null;
     const snapshotFile = await this.helpdeskFiles.saveSnapshot(principal, processedSnapshot);
-    const screenshotFile = screenshot
-      ? await this.helpdeskFiles.saveScreenshot(principal, screenshot)
-      : null;
 
     const now = new Date();
     const appVersion = loadAppVersion();
@@ -106,6 +106,23 @@ export class HelpdeskReportsService {
     );
 
     return toReportDetail(created, [], false);
+  }
+
+  private async saveScreenshotOrSkip(
+    principal: AuthPrincipal,
+    screenshot: FileUploadInput,
+  ): Promise<StoredFile | null> {
+    try {
+      return await this.helpdeskFiles.saveScreenshot(principal, screenshot);
+    } catch (err) {
+      if (
+        err instanceof AppError &&
+        (err.code === ErrorCode.UPLOAD_TOO_LARGE || err.code === ErrorCode.UPLOAD_TYPE_NOT_ALLOWED)
+      ) {
+        return null;
+      }
+      throw err;
+    }
   }
 
   async listOwn(
@@ -175,8 +192,8 @@ export class HelpdeskReportsService {
         fileIds,
         now,
       );
+      // Only admins change the status: an adviser's message leaves it (and the archive) as is.
       await this.repo.updateReportAfterMessage(tx, id, {
-        status: nextReportStatus(found.report.status, 'ADVISER_MESSAGE'),
         lastMessageAt: now,
         adviserLastReadAt: now,
       });
@@ -272,8 +289,10 @@ export class HelpdeskReportsService {
         fileIds,
         now,
       );
+      // Read the status under a row lock so a concurrent solve/reopen is not overwritten.
+      const current = (await this.repo.lockStatus(tx, id)) ?? found.report.status;
       await this.repo.updateReportAfterMessage(tx, id, {
-        status: nextReportStatus(found.report.status, 'SUPPORT_MESSAGE'),
+        status: nextReportStatus(current, 'SUPPORT_MESSAGE'),
         lastMessageAt: now,
         adminLastReadAt: now,
       });
@@ -341,7 +360,12 @@ export class HelpdeskReportsService {
       initialStatus: 'reported',
     });
 
-    await this.repo.setDevTodoId(this.db, id, todo.id, new Date());
+    // Two clicks may both pass the check above: only one link wins, the loser's todo is removed.
+    const claimed = await this.repo.claimDevTodoId(this.db, id, todo.id, new Date());
+    if (!claimed) {
+      await this.devTodos.remove(todo.id);
+      throw new AppError(ErrorCode.CONFLICT);
+    }
     return this.getForAdmin(admin, id);
   }
 

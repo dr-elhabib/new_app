@@ -48,15 +48,16 @@ function makeReportRow(overrides: Partial<ReportWithAdviser['report']> = {}): Re
 }
 
 describe('HelpdeskReportsService', () => {
-  it('createDevTodo builds title and link from the report', async () => {
+  it('createDevTodo builds title and link; a lost race removes its todo and throws CONFLICT', async () => {
     const repo = {
       findReportWithAdviserByIdForAdmin: vi.fn().mockResolvedValue(makeReportRow()),
-      setDevTodoId: vi.fn().mockResolvedValue(undefined),
+      claimDevTodoId: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
       markAdminRead: vi.fn().mockResolvedValue(undefined),
       listMessages: vi.fn().mockResolvedValue([]),
     } as unknown as HelpdeskReportsRepository;
     const devTodos = {
       create: vi.fn().mockResolvedValue({ id: 99 }),
+      remove: vi.fn().mockResolvedValue(undefined),
     } as unknown as DevTodosAdminService;
 
     const service = new HelpdeskReportsService(
@@ -77,7 +78,14 @@ describe('HelpdeskReportsService', () => {
       priority: 'medium',
       initialStatus: 'reported',
     });
-    expect(repo.setDevTodoId).toHaveBeenCalledWith(expect.anything(), 7, 99, expect.any(Date));
+    expect(repo.claimDevTodoId).toHaveBeenCalledWith(expect.anything(), 7, 99, expect.any(Date));
+    expect(devTodos.remove).not.toHaveBeenCalled();
+
+    // A concurrent request already linked a todo: ours is removed and the call conflicts.
+    await expect(service.createDevTodo(admin, 7)).rejects.toMatchObject({
+      code: ErrorCode.CONFLICT,
+    });
+    expect(devTodos.remove).toHaveBeenCalledWith(99);
   });
 
   it('createDevTodo throws CONFLICT when devTodoId is already set', async () => {

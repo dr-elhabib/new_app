@@ -9,6 +9,7 @@ import {
   helpdeskReports,
   users,
 } from '../db/schema/index';
+import { loadEnv } from '../config/env';
 import { JobsService } from '../jobs/jobs.service';
 import { MailService } from '../mail/mail.service';
 import { helpdeskUnreadReplyAr } from '../mail/templates.ar';
@@ -18,6 +19,13 @@ const EMAIL_QUEUE = 'helpdesk.unread-email';
 const ARCHIVE_QUEUE = 'helpdesk.archive';
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Absolute link into the web app: a bare path can't be opened from a mail client. */
+function webLink(path: string): string {
+  const env = loadEnv();
+  const base = env.WEB_APP_URL ?? env.CORS_ORIGINS[0] ?? 'http://localhost:3000';
+  return new URL(path, base).toString();
+}
 
 @Injectable()
 export class HelpdeskJobs implements OnModuleInit {
@@ -96,7 +104,7 @@ export class HelpdeskJobs implements OnModuleInit {
     let sent = 0;
     for (const [reportId, group] of byReport) {
       if (!recentlyEmailedReports.has(reportId)) {
-        await this.mail.send(helpdeskUnreadReplyAr(group.email, `/helpdesk/${reportId}`));
+        await this.mail.send(helpdeskUnreadReplyAr(group.email, webLink(`/helpdesk/${reportId}`)));
         sent++;
       }
       await this.db
@@ -154,7 +162,7 @@ export class HelpdeskJobs implements OnModuleInit {
     let sent = 0;
     for (const [chatId, group] of byChat) {
       if (!recentlyEmailedChats.has(chatId)) {
-        await this.mail.send(helpdeskUnreadReplyAr(group.email, '/help#support-chat'));
+        await this.mail.send(helpdeskUnreadReplyAr(group.email, webLink('/help#support-chat')));
         sent++;
       }
       await this.db

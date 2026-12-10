@@ -20,6 +20,7 @@ import {
   helpdeskReports,
   users,
 } from '../db/schema/index';
+import { escapeLike } from '../common/escape-like';
 
 export type HelpdeskReportRow = typeof helpdeskReports.$inferSelect;
 export type HelpdeskMessageRow = typeof helpdeskReportMessages.$inferSelect;
@@ -268,7 +269,7 @@ export class HelpdeskReportsRepository {
       conditions.push(eq(helpdeskReports.appVersion, query.appVersion));
     }
     if (query.q && query.q.trim().length > 0) {
-      conditions.push(ilike(helpdeskReports.subject, `%${query.q.trim()}%`));
+      conditions.push(ilike(helpdeskReports.subject, `%${escapeLike(query.q.trim())}%`));
     }
 
     const whereClause = and(...conditions);
@@ -452,7 +453,8 @@ export class HelpdeskReportsRepository {
     executor: Executor,
     reportId: number,
     patch: {
-      status: HelpdeskReportStatus;
+      /** Omitted for adviser messages: only admins change the status. */
+      status?: HelpdeskReportStatus;
       lastMessageAt: Date;
       archivedAt?: null;
       adviserLastReadAt?: Date;
@@ -462,7 +464,7 @@ export class HelpdeskReportsRepository {
     await executor
       .update(helpdeskReports)
       .set({
-        status: patch.status,
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
         lastMessageAt: patch.lastMessageAt,
         ...(patch.archivedAt !== undefined ? { archivedAt: patch.archivedAt } : {}),
         ...(patch.adviserLastReadAt !== undefined
@@ -474,6 +476,16 @@ export class HelpdeskReportsRepository {
         updatedAt: patch.lastMessageAt,
       })
       .where(eq(helpdeskReports.id, reportId));
+  }
+
+  /** Current status, row-locked until the surrounding transaction ends (no lost updates). */
+  async lockStatus(executor: Executor, reportId: number): Promise<HelpdeskReportStatus | null> {
+    const [row] = await executor
+      .select({ status: helpdeskReports.status })
+      .from(helpdeskReports)
+      .where(eq(helpdeskReports.id, reportId))
+      .for('update');
+    return row?.status ?? null;
   }
 
   async markAdviserRead(executor: Executor, reportId: number, now: Date): Promise<void> {
@@ -539,16 +551,19 @@ export class HelpdeskReportsRepository {
     return row ?? null;
   }
 
-  async setDevTodoId(
+  /** Links the dev-todo only if none is linked yet; false when another request won. */
+  async claimDevTodoId(
     executor: Executor,
     reportId: number,
     devTodoId: number,
     now: Date,
-  ): Promise<void> {
-    await executor
+  ): Promise<boolean> {
+    const rows = await executor
       .update(helpdeskReports)
       .set({ devTodoId, updatedAt: now })
-      .where(eq(helpdeskReports.id, reportId));
+      .where(and(eq(helpdeskReports.id, reportId), isNull(helpdeskReports.devTodoId)))
+      .returning();
+    return rows.length > 0;
   }
 
   async listAllowedFileIds(executor: Executor, report: HelpdeskReportRow): Promise<number[]> {

@@ -7,7 +7,7 @@ import {
   UserRole,
 } from '@oriachad/shared';
 import { eq } from 'drizzle-orm';
-import { auditLog, devTodoStatuses } from '../src/db/schema/index';
+import { auditLog, devTodoStatuses, devTodos } from '../src/db/schema/index';
 import { createTestApp, type TestApp } from './support/app';
 import { createUser, loginAgent } from './support/users';
 
@@ -258,5 +258,44 @@ describe('helpdesk admin (e2e)', () => {
     expect((reopened.body as HelpdeskReportDetailView).status).toBe('OPEN');
     expect((reopened.body as HelpdeskReportDetailView).archived).toBe(false);
     expect((reopened.body as HelpdeskReportDetailView).solvedAt).toBeNull();
+  });
+
+  it('two concurrent "make dev-todo" calls create exactly one linked dev-todo', async () => {
+    await ctx.db.insert(devTodoStatuses).values({
+      key: 'reported',
+      labelAr: 'مُبلّغ عنه',
+      color: 'slate',
+      position: 0,
+      isInitial: true,
+      isTerminal: false,
+    });
+    const admin = await createUser(ctx.db, { role: UserRole.ADMIN, schoolType: null });
+    const adviser = await createUser(ctx.db);
+    const advAgent = await loginAgent(ctx, adviser.user.email, adviser.password);
+    const admAgent = await loginAgent(ctx, admin.user.email, admin.password);
+
+    const created = await advAgent
+      .post('/api/helpdesk/reports')
+      .set('x-oriachad', '1')
+      .field('subject', 'نقرتان')
+      .field('description', 'وصف')
+      .attach(
+        'snapshot',
+        Buffer.from(JSON.stringify(makeSnapshot('/', null)), 'utf8'),
+        'snapshot.json',
+      )
+      .expect(201);
+    const id = (created.body as HelpdeskReportDetailView).id;
+
+    const [a, b] = await Promise.all([
+      admAgent.post(`/api/admin/helpdesk/reports/${id}/dev-todo`).set('x-oriachad', '1'),
+      admAgent.post(`/api/admin/helpdesk/reports/${id}/dev-todo`).set('x-oriachad', '1'),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+
+    const todos = await ctx.db.select().from(devTodos);
+    expect(todos).toHaveLength(1);
+    const detail = await admAgent.get(`/api/admin/helpdesk/reports/${id}`).expect(200);
+    expect((detail.body as HelpdeskReportDetailView).devTodoId).toBe(todos[0]?.id);
   });
 });

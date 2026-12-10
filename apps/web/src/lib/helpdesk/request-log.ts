@@ -39,6 +39,11 @@ function parseRequestBody(init: RequestInit | undefined): unknown {
   }
 }
 
+/**
+ * Records one API call. Pass the live response: it is cloned here, synchronously and only
+ * for JSON bodies, before the first await — so the caller can still read the original and
+ * file downloads are never duplicated in memory.
+ */
 export async function recordRequest(
   path: string,
   init: RequestInit | undefined,

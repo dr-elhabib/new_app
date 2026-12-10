@@ -3,11 +3,14 @@ import { HelpdeskReportStatus } from '../../schemas/helpdesk';
 import { nextReportStatus } from './status';
 
 describe('nextReportStatus', () => {
-  it('transitions across all status events as specified', () => {
+  it('only support actions change the status; adviser messages never do', () => {
     expect(nextReportStatus(HelpdeskReportStatus.OPEN, 'SUPPORT_MESSAGE')).toBe(
       HelpdeskReportStatus.ANSWERED,
     );
     expect(nextReportStatus(HelpdeskReportStatus.ANSWERED, 'ADVISER_MESSAGE')).toBe(
+      HelpdeskReportStatus.ANSWERED,
+    );
+    expect(nextReportStatus(HelpdeskReportStatus.OPEN, 'ADVISER_MESSAGE')).toBe(
       HelpdeskReportStatus.OPEN,
     );
     expect(nextReportStatus(HelpdeskReportStatus.SOLVED, 'ADVISER_MESSAGE')).toBe(

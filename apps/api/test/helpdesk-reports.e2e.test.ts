@@ -107,6 +107,23 @@ describe('helpdesk reports (e2e)', () => {
     expect((res.body as HelpdeskReportDetailView).screenshotFileId).toBeNull();
   });
 
+  it('keeps the report when the screenshot is unusable (drops only the image)', async () => {
+    const adviser = await createUser(ctx.db);
+    const agent = await loginAgent(ctx, adviser.user.email, adviser.password);
+
+    const res = await agent
+      .post('/api/helpdesk/reports')
+      .set('x-oriachad', '1')
+      .field('subject', 'صورة تالفة')
+      .field('description', 'وصف')
+      .attach('snapshot', Buffer.from(JSON.stringify(makeSnapshot()), 'utf8'), 'snapshot.json')
+      .attach('screenshot', Buffer.from('not an image'), 'screenshot.jpg')
+      .expect(201);
+
+    expect((res.body as HelpdeskReportDetailView).screenshotFileId).toBeNull();
+    expect((res.body as HelpdeskReportDetailView).snapshotFileId).toEqual(expect.any(Number));
+  });
+
   it('rejects an invalid snapshot with VALIDATION and rejects a PNG uploaded as snapshot', async () => {
     const adviser = await createUser(ctx.db);
     const agent = await loginAgent(ctx, adviser.user.email, adviser.password);
@@ -188,7 +205,7 @@ describe('helpdesk reports (e2e)', () => {
     }
   });
 
-  it('adviser reply moves ANSWERED to OPEN; adviser cannot solve', async () => {
+  it('adviser reply keeps ANSWERED (only admins change status); adviser cannot solve', async () => {
     const adviser = await createUser(ctx.db);
     const agent = await loginAgent(ctx, adviser.user.email, adviser.password);
 
@@ -213,7 +230,7 @@ describe('helpdesk reports (e2e)', () => {
       .expect(201);
 
     const afterReply = await agent.get(`/api/helpdesk/reports/${id}`).expect(200);
-    expect((afterReply.body as HelpdeskReportDetailView).status).toBe('OPEN');
+    expect((afterReply.body as HelpdeskReportDetailView).status).toBe('ANSWERED');
 
     await agent.post(`/api/helpdesk/reports/${id}/solve`).set('x-oriachad', '1').expect(404);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CaptureLevel } from '@oriachad/shared';
 import { OfflineCasework } from '../offline-casework';
+import * as log from './request-log';
 import { buildSnapshot } from './snapshot';
 
 describe('buildSnapshot', () => {
@@ -19,5 +20,25 @@ describe('buildSnapshot', () => {
     expect(snap.context.helpScreenKey).toBe('grades.grid');
     expect(snap.offline.pendingCasework).toBe(2);
     expect(snap.app.version).toBe('0.4.0');
+  });
+
+  it('still builds a snapshot when a recorded body cannot be serialised', async () => {
+    vi.spyOn(OfflineCasework, 'countAllUnsent').mockResolvedValueOnce(0);
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    vi.spyOn(log, 'getRequestLog').mockReturnValueOnce([
+      { at: '2026-12-10T10:00:00.000Z', method: 'GET', path: '/students', status: 200,
+        durationMs: 5, errorCode: null, requestId: null, responseBody: cyclic },
+    ]);
+
+    const snap = await buildSnapshot(
+      { id: 1, role: 'ADVISER', establishmentId: null, schoolType: null },
+      CaptureLevel.FULL,
+      null,
+    );
+
+    expect(snap.requests).toEqual([]);
+    expect(snap.truncated).toBe(true);
+    expect(snap.context.route).toBeTruthy();
   });
 });

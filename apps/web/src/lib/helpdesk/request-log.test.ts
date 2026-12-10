@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CaptureLevel } from '@oriachad/shared';
 import {
   clearRequestLog,
@@ -77,5 +77,19 @@ describe('request-log', () => {
     await expect(recordRequest('/students', undefined, broken, 1000)).resolves.toBeUndefined();
     expect(getRequestLog()).toHaveLength(1);
     expect(getRequestLog()[0]!.status).toBe(500);
+  });
+
+  it('never clones a non-JSON response (downloads) and leaves JSON bodies readable', async () => {
+    const pdf = new Response(new Blob(['%PDF-']), { headers: { 'content-type': 'application/pdf' } });
+    const cloneSpy = vi.spyOn(pdf, 'clone');
+    await recordRequest('/reports/1.pdf', undefined, pdf, Date.now());
+    expect(cloneSpy).not.toHaveBeenCalled();
+    expect(pdf.bodyUsed).toBe(false);
+
+    const json = new Response(JSON.stringify({ ok: true }), {
+      headers: { 'content-type': 'application/json' },
+    });
+    await recordRequest('/students', undefined, json, Date.now());
+    await expect(json.json()).resolves.toEqual({ ok: true });
   });
 });

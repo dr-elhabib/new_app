@@ -28,6 +28,7 @@ import {
   files,
   users,
 } from '../db/schema/index';
+import { escapeLike } from '../common/escape-like';
 
 const DEFAULT_DEV_TODO_STATUSES: Array<{
   key: string;
@@ -150,10 +151,6 @@ export function toDetailView(
     comments,
     attachments,
   };
-}
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 function buildNonStatusConditions(filters: DevTodoCountFilters): SQL[] {

@@ -33,10 +33,23 @@ const DIAGNOSES = {
   progressiveUntappedGap: { categoryAr: 'التوجيه المدرسي', titleAr: 'قدرة غير مستغلة في شعبة أخرى' },
   progressivePersistentMissing: { categoryAr: 'التوجيه المدرسي', titleAr: 'نقص مستمر في الرغبات أو البيانات بين المحطتين' },
   progressiveWishChanges: { categoryAr: 'التوجيه المدرسي', titleAr: 'تغيير الرغبات المسجلة بين المحطتين' },
+  orgPromotionThreshold: { categoryAr: 'التحصيل الدراسي', titleAr: 'على عتبة الانتقال' },
+  orgLeaveRisk: { categoryAr: 'التنظيم التربوي', titleAr: 'خطر التسرب' },
+  orgSecondRepeat: { categoryAr: 'التنظيم التربوي', titleAr: 'إعادة متكررة متوقعة' },
+  orgLastRepeat: { categoryAr: 'التنظيم التربوي', titleAr: 'آخر فرصة للإعادة' },
+  orgClassRepeatRate: { categoryAr: 'التنظيم التربوي', titleAr: 'نسبة إعادة مرتفعة في القسم' },
+  orgGroupShortfall: { categoryAr: 'التنظيم التربوي', titleAr: 'عجز في الأفواج' },
+  orgOvercrowding: { categoryAr: 'التنظيم التربوي', titleAr: 'اكتظاظ متوقع' },
+  orgMissingGrades: { categoryAr: 'التنظيم التربوي', titleAr: 'نقص في النقاط' },
 } as const;
 
 interface SeedRuleDef {
-  analysis: 'PAST_SCHOOLING' | 'TERM_ANALYSIS' | 'STREAM_FIT' | 'PROGRESSIVE_ORIENTATION';
+  analysis:
+    | 'PAST_SCHOOLING'
+    | 'TERM_ANALYSIS'
+    | 'STREAM_FIT'
+    | 'PROGRESSIVE_ORIENTATION'
+    | 'EDUCATIONAL_ORGANIZATION';
   diagnosis: keyof typeof DIAGNOSES;
   target: RuleTarget;
   combine: 'AND' | 'OR';
@@ -44,7 +57,7 @@ interface SeedRuleDef {
   proposeGroup: boolean;
 }
 
-const DEFAULT_RULES: SeedRuleDef[] = [
+export const DEFAULT_RULES: SeedRuleDef[] = [
   { analysis: 'PAST_SCHOOLING', diagnosis: 'belowCore', target: 'STUDENT', combine: 'OR', conditions: CORE.map((s) => below(s, 10)), proposeGroup: true },
   { analysis: 'PAST_SCHOOLING', diagnosis: 'fragileCore', target: 'STUDENT', combine: 'OR', conditions: CORE.map((s) => band(s, 10, 12)), proposeGroup: true },
   {
@@ -160,6 +173,125 @@ const DEFAULT_RULES: SeedRuleDef[] = [
     conditions: [{ metric: { kind: 'WISH_CHANGES' }, min: { value: 1, inclusive: true } }],
     proposeGroup: false,
   },
+  // EDUCATIONAL_ORGANIZATION (spec §6.7)
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgPromotionThreshold',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [
+      {
+        metric: { kind: 'PROMOTION_GAP' },
+        min: { value: -1, inclusive: true },
+        max: { value: 0, inclusive: false },
+      },
+    ],
+    proposeGroup: true,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgLeaveRisk',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [
+      {
+        metric: { kind: 'EXPECTED_LEAVE' },
+        min: { value: 1, inclusive: true },
+        max: { value: 1, inclusive: true },
+      },
+    ],
+    proposeGroup: true,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgSecondRepeat',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [
+      {
+        metric: { kind: 'EXPECTED_REPEAT' },
+        min: { value: 1, inclusive: true },
+        max: { value: 1, inclusive: true },
+      },
+      { metric: { kind: 'REPEAT_COUNT' }, min: { value: 1, inclusive: true } },
+    ],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgLastRepeat',
+    target: 'STUDENT',
+    combine: 'AND',
+    conditions: [
+      {
+        metric: { kind: 'EXPECTED_REPEAT' },
+        min: { value: 1, inclusive: true },
+        max: { value: 1, inclusive: true },
+      },
+      {
+        metric: { kind: 'AGE_MARGIN' },
+        min: { value: 0, inclusive: true },
+        max: { value: 0, inclusive: true },
+      },
+    ],
+    proposeGroup: true,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgClassRepeatRate',
+    target: 'CLASS',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'REPEAT_RATE' }, min: { value: 30, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgGroupShortfall',
+    target: 'LEVEL',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'GROUP_SHORTFALL' }, min: { value: 1, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgGroupShortfall',
+    target: 'STREAM',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'GROUP_SHORTFALL' }, min: { value: 1, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgOvercrowding',
+    target: 'LEVEL',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'AVERAGE_GROUP_SIZE' }, min: { value: 40, inclusive: false } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgOvercrowding',
+    target: 'STREAM',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'AVERAGE_GROUP_SIZE' }, min: { value: 40, inclusive: false } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgMissingGrades',
+    target: 'LEVEL',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'UNCLASSIFIED_RATE' }, min: { value: 10, inclusive: true } }],
+    proposeGroup: false,
+  },
+  {
+    analysis: 'EDUCATIONAL_ORGANIZATION',
+    diagnosis: 'orgMissingGrades',
+    target: 'STREAM',
+    combine: 'AND',
+    conditions: [{ metric: { kind: 'UNCLASSIFIED_RATE' }, min: { value: 10, inclusive: true } }],
+    proposeGroup: false,
+  },
 ];
 
 /**
@@ -173,6 +305,7 @@ export async function seedAnalysisRules(db: Database): Promise<void> {
     'TERM_ANALYSIS',
     'STREAM_FIT',
     'PROGRESSIVE_ORIENTATION',
+    'EDUCATIONAL_ORGANIZATION',
   ] as const) {
     const existing = await db
       .select({ id: analysisRules.id })

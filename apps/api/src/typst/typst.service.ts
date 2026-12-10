@@ -25,6 +25,8 @@ export const DOCUMENT_TEMPLATES: readonly string[] = [
   'interview-detail',
   'interviews-report',
   'journal-daily',
+  'organization-group-request',
+  'organization-minutes',
   'past-schooling-report',
   'pre-orientation-minutes',
   'progressive-orientation-card',

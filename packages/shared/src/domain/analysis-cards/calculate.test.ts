@@ -74,6 +74,7 @@ describe('calculateAnalysisCards', () => {
       'TERM_RESULTS',
       'ORIENTATION',
       'PROGRESSIVE',
+      'EDUCATIONAL_ORGANIZATION',
     ]);
   });
 

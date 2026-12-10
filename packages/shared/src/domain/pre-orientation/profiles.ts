@@ -4,21 +4,6 @@ import type { PreOrientationProfile, PreOrientationStudent } from './types';
 
 const isNum = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** Age reference date: 31 December of the school year's first calendar year. */
-export function ageReferenceDateForSchoolYear(startYear: number): string {
-  return `${startYear}-12-31`;
-}
-
-/** Pure age calculation in completed years at `referenceDate` (`YYYY-MM-DD`). */
-export function computeAgeAtReferenceDate(birthDate: string, referenceDate: string): number {
-  const [bY, bM, bD] = birthDate.split('-').map((p) => parseInt(p, 10));
-  const [rY, rM, rD] = referenceDate.split('-').map((p) => parseInt(p, 10));
-  if (!bY || !bM || !bD || !rY || !rM || !rD) return 0;
-  let age = rY - bY;
-  if (rM < bM || (rM === bM && rD < bD)) age -= 1;
-  return Math.max(0, age);
-}
-
 /** Subject marks for the given station: T1 mark, or mean of T1 and T2 (null if either is missing). */
 export function stationSubjectMarks(
   student: PreOrientationStudent,

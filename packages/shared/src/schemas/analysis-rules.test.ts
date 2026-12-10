@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Metric } from '../domain/conditions';
-import { analysisRuleInputSchema, STREAM_FIT_ALLOWED_TARGETS } from './analysis-rules';
+import {
+  allowedMetricsForRule,
+  analysisRuleInputSchema,
+  STREAM_FIT_ALLOWED_TARGETS,
+} from './analysis-rules';
 
 const rule = (analysis: string, target: string, kind: 'PROGRESS' | 'PASS_RATE') => ({
   analysis,
@@ -119,5 +123,41 @@ describe('PROGRESSIVE_ORIENTATION analysis rules', () => {
     expect(
       messages(streamFitRule('PROGRESSIVE_ORIENTATION', 'SUBJECT', { kind: 'GENERAL_AVERAGE' }, 10)),
     ).toContain('TARGET_NOT_ALLOWED');
+  });
+});
+
+describe('EDUCATIONAL_ORGANIZATION analysis rules', () => {
+  it('rejects WISH_PROFILE on STUDENT and GROUP_SHORTFALL on CLASS', () => {
+    expect(
+      messages(streamFitRule('EDUCATIONAL_ORGANIZATION', 'STUDENT', { kind: 'WISH_PROFILE', wish: 1 }, 10)),
+    ).toContain('METRIC_NOT_ALLOWED');
+    expect(
+      messages(streamFitRule('EDUCATIONAL_ORGANIZATION', 'CLASS', { kind: 'GROUP_SHORTFALL' as never }, 2)),
+    ).toContain('METRIC_NOT_ALLOWED');
+  });
+
+  it('rejects target SUBJECT', () => {
+    expect(
+      messages(streamFitRule('EDUCATIONAL_ORGANIZATION', 'SUBJECT', { kind: 'GENERAL_AVERAGE' }, 10)),
+    ).toContain('TARGET_NOT_ALLOWED');
+  });
+
+  it('accepts GROUP_SHORTFALL on LEVEL and leaves TERM_ANALYSIS unchanged', () => {
+    expect(
+      analysisRuleInputSchema.safeParse({
+        analysis: 'EDUCATIONAL_ORGANIZATION',
+        schoolType: 'MIDDLE',
+        target: 'LEVEL',
+        combine: 'AND',
+        conditions: [{ metric: { kind: 'GROUP_SHORTFALL' as never }, min: { value: 1, inclusive: true } }],
+        diagnosisId: 1,
+      }).success,
+    ).toBe(true);
+    expect(allowedMetricsForRule('TERM_ANALYSIS', 'CLASS')).toEqual([
+      'GENERAL_AVERAGE',
+      'SUBJECT_AVERAGE',
+      'PROGRESS',
+      'PASS_RATE',
+    ]);
   });
 });

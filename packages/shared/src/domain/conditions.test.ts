@@ -266,3 +266,24 @@ describe('PROGRESSIVE_ORIENTATION metrics', () => {
     );
   });
 });
+
+describe('EDUCATIONAL_ORGANIZATION metrics', () => {
+  it('conditionSchema accepts PROMOTION_GAP [-1, 0) and rejects GROUP_SHORTFALL max 51', () => {
+    expect(
+      conditionSchema.safeParse({
+        metric: { kind: 'PROMOTION_GAP' as never },
+        min: { value: -1, inclusive: true },
+        max: { value: 0, inclusive: false },
+      }).success,
+    ).toBe(true);
+
+    const bad = conditionSchema.safeParse({
+      metric: { kind: 'GROUP_SHORTFALL' as never },
+      max: { value: 51, inclusive: true },
+    });
+    expect(bad.success).toBe(false);
+    if (!bad.success) {
+      expect(bad.error.issues[0]?.message).toBe('BOUND_OUT_OF_RANGE');
+    }
+  });
+});

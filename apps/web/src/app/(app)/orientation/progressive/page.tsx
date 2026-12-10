@@ -22,7 +22,7 @@ import {
   type ProgressiveStudentRow,
   readinessBlocks,
 } from '@oriachad/shared';
-import { TermReadinessBanner } from '@/app/(app)/analyses/term-analysis/components/TermReadinessBanner';
+import { AnalysisReadinessBanner } from '@/components/analyses/AnalysisReadinessBanner';
 import { ListPage } from '@/components/list-page';
 import { ProgressiveDistributionCard } from '@/components/orientation/progressive/ProgressiveDistributionCard';
 import { ProgressiveMovementPanel } from '@/components/orientation/progressive/ProgressiveMovementPanel';
@@ -384,7 +384,7 @@ function ProgressiveOrientationContent() {
           )}
 
           {data.readiness.length > 0 && (
-            <TermReadinessBanner
+            <AnalysisReadinessBanner
               items={data.readiness}
               problemAr={PROGRESSIVE_READINESS_AR}
               okAr={PROGRESSIVE_READY_AR}

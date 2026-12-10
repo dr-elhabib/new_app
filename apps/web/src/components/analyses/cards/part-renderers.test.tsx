@@ -106,4 +106,48 @@ describe('part-renderers', () => {
     render(<>{renderParts([{ key: 'TERM_RESULTS', titleAr: 'نتائج الفصول', order: 3, data: { rows: [] } }])}</>);
     expect(screen.getByText('لا توجد نتائج فصلية محفوظة.')).toBeInTheDocument();
   });
+
+  it('renders EDUCATIONAL_ORGANIZATION student and level parts, and handles malformed data safely', () => {
+    render(
+      <>
+        {renderParts([
+          {
+            key: 'EDUCATIONAL_ORGANIZATION',
+            titleAr: 'التنظيم التربوي',
+            order: 6,
+            data: {
+              kind: 'STUDENT',
+              stations: [
+                {
+                  station: 'T1',
+                  status: 'REPEAT',
+                  statusAr: 'إعادة متوقعة',
+                  statusOverridden: false,
+                  average: 8.75,
+                  whyAr: 'معدل ف1 = 8.75 < 10 → إعادة متوقعة',
+                  diagnoses: [],
+                },
+              ],
+            },
+          },
+        ])}
+      </>,
+    );
+    expect(screen.getByText('إعادة متوقعة')).toBeInTheDocument();
+    expect(screen.getByText('معدل ف1 = 8.75 < 10 → إعادة متوقعة')).toBeInTheDocument();
+
+    render(
+      <>
+        {renderParts([
+          {
+            key: 'EDUCATIONAL_ORGANIZATION',
+            titleAr: 'التنظيم التربوي',
+            order: 6,
+            data: { bad: true },
+          },
+        ])}
+      </>,
+    );
+    expect(screen.getByText('لا توجد بيانات للتنظيم التربوي.')).toBeInTheDocument();
+  });
 });

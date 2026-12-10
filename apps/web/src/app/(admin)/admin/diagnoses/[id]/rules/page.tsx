@@ -9,6 +9,7 @@ import {
   type Condition,
   type DiagnosisView,
   formatLevelAr,
+  metricNameAr,
   RULE_TARGET_AR,
   type RuleSubjectOption,
 } from '@oriachad/shared';
@@ -87,6 +88,9 @@ function formatConditionAr(
       break;
     case 'PROPOSAL_CHANGE_RATE':
       label = 'نسبة تغيّر الاقتراح';
+      break;
+    default:
+      label = metricNameAr(c.metric, {});
       break;
   }
 

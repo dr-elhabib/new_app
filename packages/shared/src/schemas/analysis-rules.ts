@@ -29,7 +29,24 @@ export interface AnalysisRuleMeta {
   supportsLevels: boolean;
   studentMetrics: readonly MetricKind[];
   groupMetrics: readonly MetricKind[];
+  targetMetrics?: Partial<Record<RuleTarget, readonly MetricKind[]>>;
 }
+
+const ORG_CLASS_METRICS: readonly MetricKind[] = [
+  'GENERAL_AVERAGE',
+  'PROMOTION_RATE',
+  'REPEAT_RATE',
+  'LEAVE_RATE',
+  'UNCLASSIFIED_RATE',
+];
+
+const ORG_LEVEL_STREAM_METRICS: readonly MetricKind[] = [
+  ...ORG_CLASS_METRICS,
+  'GROUP_SHORTFALL',
+  'SEATLESS_STUDENTS',
+  'AVERAGE_GROUP_SIZE',
+  'HEADCOUNT_CHANGE',
+];
 
 export const ANALYSIS_RULE_META: Record<string, AnalysisRuleMeta> = {
   [AnalysisCode.PAST_SCHOOLING]: {
@@ -73,11 +90,31 @@ export const ANALYSIS_RULE_META: Record<string, AnalysisRuleMeta> = {
     ],
     groupMetrics: ['GENERAL_AVERAGE', 'PROPOSAL_CHANGE_RATE', 'WISH_SATISFIED_RATE'],
   },
+  [AnalysisCode.EDUCATIONAL_ORGANIZATION]: {
+    allowedTargets: STREAM_FIT_ALLOWED_TARGETS,
+    supportsLevels: true,
+    studentMetrics: [
+      'GENERAL_AVERAGE',
+      'SUBJECT_AVERAGE',
+      'PROMOTION_GAP',
+      'EXPECTED_REPEAT',
+      'EXPECTED_LEAVE',
+      'REPEAT_COUNT',
+      'AGE_MARGIN',
+    ],
+    groupMetrics: ORG_LEVEL_STREAM_METRICS,
+    targetMetrics: {
+      CLASS: ORG_CLASS_METRICS,
+      LEVEL: ORG_LEVEL_STREAM_METRICS,
+      STREAM: ORG_LEVEL_STREAM_METRICS,
+    },
+  },
 };
 
 export function allowedMetricsForRule(analysis: string, target: RuleTarget): readonly MetricKind[] {
   const meta = ANALYSIS_RULE_META[analysis];
   if (!meta) return ['GENERAL_AVERAGE', 'SUBJECT_AVERAGE'];
+  if (meta.targetMetrics?.[target]) return meta.targetMetrics[target]!;
   return target === 'STUDENT' ? meta.studentMetrics : meta.groupMetrics;
 }
 

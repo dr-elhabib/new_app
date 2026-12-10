@@ -148,6 +148,19 @@ const DEFAULT_BOUNDS_BY_KIND: Record<
   PERSISTENT_MISSING: { min: 1, max: 1, eq: 1 },
   WISH_CHANGES: { min: 1, max: 3, eq: 1 },
   PROPOSAL_CHANGE_RATE: { min: 25, max: 50, eq: 25 },
+  PROMOTION_GAP: { min: -1, max: 0, eq: 0 },
+  EXPECTED_REPEAT: { min: 1, max: 1, eq: 1 },
+  EXPECTED_LEAVE: { min: 1, max: 1, eq: 1 },
+  REPEAT_COUNT: { min: 1, max: 3, eq: 1 },
+  AGE_MARGIN: { min: 0, max: 1, eq: 0 },
+  PROMOTION_RATE: { min: 50, max: 80, eq: 50 },
+  REPEAT_RATE: { min: 20, max: 40, eq: 30 },
+  LEAVE_RATE: { min: 5, max: 20, eq: 10 },
+  UNCLASSIFIED_RATE: { min: 5, max: 20, eq: 10 },
+  GROUP_SHORTFALL: { min: 1, max: 5, eq: 1 },
+  SEATLESS_STUDENTS: { min: 1, max: 40, eq: 10 },
+  AVERAGE_GROUP_SIZE: { min: 35, max: 45, eq: 40 },
+  HEADCOUNT_CHANGE: { min: -20, max: 20, eq: 10 },
 };
 
 function clampBound(

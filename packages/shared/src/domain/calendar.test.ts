@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addSchoolDays,
+  ageReferenceDateForSchoolYear,
+  computeAgeAtReferenceDate,
   isHoliday,
   schoolWeekOf,
   weekDates,
@@ -49,5 +51,16 @@ describe('school calendar helpers', () => {
     // Adding 5 school days without holidays from Sunday 2026-09-06:
     // Sun 6 (0) -> Mon 7 (1), Tue 8 (2), Wed 9 (3), Thu 10 (4), Sun 13 (5)
     expect(addSchoolDays('2026-09-06', 5, [])).toBe('2026-09-13');
+  });
+
+  it('computes age at YYYY-12-31 reference date', () => {
+    const refDate = ageReferenceDateForSchoolYear(2025);
+    expect(refDate).toBe('2025-12-31');
+    expect(computeAgeAtReferenceDate('2009-12-31', refDate)).toBe(16);
+    expect(computeAgeAtReferenceDate('2009-01-01', refDate)).toBe(16);
+    expect(computeAgeAtReferenceDate('2008-12-31', refDate)).toBe(17);
+
+    expect(ageReferenceDateForSchoolYear(2026)).toBe('2026-12-31');
+    expect(computeAgeAtReferenceDate('2010-12-31', '2026-12-31')).toBe(16);
   });
 });

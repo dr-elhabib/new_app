@@ -48,15 +48,15 @@ export * from './domain/term-analysis/readiness';
 export * from './domain/term-analysis/report';
 export * from './domain/term-analysis/yoy';
 export * from './schemas/term-analysis';
+export * from './schemas/educational-organization';
+export * from './domain/educational-organization';
 export * from './schemas/pre-orientation';
 export * from './schemas/progressive-orientation';
 export * from './domain/pre-orientation/types';
 export { type ReadinessItem } from './domain/pre-orientation/readiness';
 export * from './domain/progressive-orientation';
 export {
-  ageReferenceDateForSchoolYear,
   calculatePreOrientation,
-  computeAgeAtReferenceDate,
   computePreOrientationReadiness,
   diffPreOrientationStations,
   PRE_ORIENTATION_READINESS_AR,
@@ -77,6 +77,7 @@ export * from './domain/analysis-cards/grades-part';
 export * from './domain/analysis-cards/past-schooling-part';
 export * from './domain/analysis-cards/term-results-part';
 export * from './domain/analysis-cards/orientation-part';
+export * from './domain/analysis-cards/organization-part';
 export * from './domain/analysis-cards/progressive-orientation-part';
 export * from './domain/analysis-cards/calculate';
 export * from './domain/week-fill';

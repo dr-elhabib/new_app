@@ -30,10 +30,10 @@ const ANALYSES = [
     available: true,
   },
   {
-    href: '/soon',
+    href: '/analyses/educational-organization',
     titleAr: 'التنظيم التربوي',
     descriptionAr: 'عدد الأقسام المطلوبة وتقدير الخريطة التربوية للسنة القادمة.',
-    available: false,
+    available: true,
   },
 ];
 

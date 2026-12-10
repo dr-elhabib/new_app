@@ -2,11 +2,19 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, ChevronDown, ChevronUp, ShieldAlert, ShieldCheck, Wrench } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ShieldAlert,
+  ShieldCheck,
+  Wrench,
+} from 'lucide-react';
 import type { ReadinessListItem } from '@/components/analyses/ReadinessList';
 import { cn } from '@/lib/utils';
 
-export function TermReadinessBanner<C extends string>({
+export function AnalysisReadinessBanner<C extends string>({
   items,
   problemAr,
   okAr,
@@ -50,7 +58,10 @@ export function TermReadinessBanner<C extends string>({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
-            className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-xl border', tone.iconWrap)}
+            className={cn(
+              'inline-flex size-8 shrink-0 items-center justify-center rounded-xl border',
+              tone.iconWrap,
+            )}
           >
             {issues.length > 0 ? (
               <ShieldAlert className="size-4" aria-hidden="true" />
@@ -135,7 +146,9 @@ export function TermReadinessBanner<C extends string>({
                     key={item.code}
                     className={cn(
                       'rounded-xl border bg-white/90 px-3 py-2 text-xs',
-                      item.level === 'BLOCKING' ? 'border-rose-200 text-rose-800' : 'border-amber-200/80 text-slate-800',
+                      item.level === 'BLOCKING'
+                        ? 'border-rose-200 text-rose-800'
+                        : 'border-amber-200/80 text-slate-800',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">

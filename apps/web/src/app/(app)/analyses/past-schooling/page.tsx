@@ -29,7 +29,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { studioUrl } from '@/lib/studio-url';
 import { cn } from '@/lib/utils';
-import { TermReadinessBanner } from '../term-analysis/components/TermReadinessBanner';
+import { AnalysisReadinessBanner } from '@/components/analyses/AnalysisReadinessBanner';
 import { PastSchoolingDistributionCard } from './components/PastSchoolingDistributionCard';
 import { analysesService } from '@/services/analyses.service';
 
@@ -274,7 +274,7 @@ export default function PastSchoolingPage() {
 
       <ListPage.Alert message={msg} onDismiss={() => setMsg(null)} />
 
-      {data && <TermReadinessBanner items={data.readiness} problemAr={READINESS_AR} okAr={OK_AR} />}
+      {data && <AnalysisReadinessBanner items={data.readiness} problemAr={READINESS_AR} okAr={OK_AR} />}
 
       {!result && isReady && (
         <ListPage.Card className="p-8 text-center">

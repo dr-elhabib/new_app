@@ -1,3 +1,8 @@
+import type {
+  OrganizationResult,
+  OrganizationStation,
+  PromotionStatus,
+} from '../domain/educational-organization/types';
 import type { Finding } from '../domain/findings';
 import type { PlacementOutcome, PreOrientationResult } from '../domain/pre-orientation/types';
 import type {
@@ -247,6 +252,69 @@ export type ProgressivePartData =
   | { kind: 'STUDENT'; stations: ProgressiveStudentStation[] }
   | { kind: 'GROUP'; stations: ProgressiveGroupStation[] };
 
+// ---- Part data: EDUCATIONAL_ORGANIZATION ----
+
+export interface OrganizationStudentStation {
+  station: OrganizationStation;
+  status: PromotionStatus;
+  statusAr: string;
+  statusOverridden: boolean;
+  average: number | null;
+  whyAr: string;
+  diagnoses: CardDiagnosisItem[];
+}
+
+export interface OrganizationClassStation {
+  station: OrganizationStation;
+  registered: number;
+  pass: number;
+  repeat: number;
+  leave: number;
+  unknown: number;
+  passRate: number | null;
+  repeatRate: number | null;
+  leaveRate: number | null;
+  passersAverage: number | null;
+  diagnoses: CardDiagnosisItem[];
+}
+
+export interface OrganizationLevelStation {
+  station: OrganizationStation;
+  headcount: number;
+  groupsNeeded: number;
+  approvedGroups: number;
+  averagePerGroup: number | null;
+  difference: number;
+  proposedNew: number;
+  keptNew: number;
+  diagnoses: CardDiagnosisItem[];
+}
+
+export interface OrganizationStreamStation extends OrganizationLevelStation {
+  flowsIn: number;
+  flowsOut: number;
+}
+
+export interface OrganizationEstablishmentStation {
+  station: OrganizationStation;
+  registered: number;
+  headcount: number;
+  groupsNeeded: number;
+  approvedGroups: number;
+  proposedNew: number;
+  keptNew: number;
+  rooms: number | null;
+  roomShortfall: number;
+  warningsCount: number;
+}
+
+export type OrganizationPartData =
+  | { kind: 'STUDENT'; stations: OrganizationStudentStation[] }
+  | { kind: 'CLASS'; stations: OrganizationClassStation[] }
+  | { kind: 'LEVEL'; stations: OrganizationLevelStation[] }
+  | { kind: 'STREAM'; stations: OrganizationStreamStation[] }
+  | { kind: 'ESTABLISHMENT'; stations: OrganizationEstablishmentStation[] };
+
 // ---- Compute input and producer contract ----
 
 export interface CardComputeInput {
@@ -282,6 +350,8 @@ export interface CardComputeInput {
   >;
   /** The saved term analyses of the year, by term (absent = not saved). */
   termResults?: Partial<Record<TermKey, TermAnalysisResult>>;
+  /** The saved educational organization snapshots of the year, by station. */
+  organization?: Partial<Record<OrganizationStation, OrganizationResult>>;
   interviews?: Array<{
     id: number;
     status: 'SCHEDULED' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';

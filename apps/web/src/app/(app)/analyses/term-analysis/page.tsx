@@ -14,21 +14,22 @@ import {
   type TermKey,
   type TermReadinessCode,
 } from '@oriachad/shared';
+import { AnalysisReadinessBanner } from '@/components/analyses/AnalysisReadinessBanner';
+import { AnalysisTabs } from '@/components/analyses/AnalysisTabs';
+import { DiagnosesPanel } from '@/components/analyses/DiagnosesPanel';
+import { SegmentedSwitch } from '@/components/analyses/SegmentedSwitch';
+import { SnapshotHistoryModalButton } from '@/components/analyses/SnapshotHistoryModalButton';
 import { ListPage } from '@/components/list-page';
 import { Button } from '@/components/ui/button';
 import { studioUrl } from '@/lib/studio-url';
 import { useUrlParam } from '@/lib/use-url-param';
 import { cn } from '@/lib/utils';
-import { DiagnosesPanel } from './components/DiagnosesPanel';
 import { DistributionOverviewCard } from './components/DistributionOverviewCard';
 import { ProgressLists } from './components/ProgressLists';
-import { SnapshotHistoryModalButton } from './components/SnapshotHistoryCard';
 import { StatsTable } from './components/StatsTable';
 import { StudentsTable } from './components/StudentsTable';
 import { SubjectsTable } from './components/SubjectsTable';
 import { SummaryTiles } from './components/SummaryTiles';
-import { TermReadinessBanner } from './components/TermReadinessBanner';
-import { TERM_OPTIONS, TermSwitch } from './components/TermSwitch';
 import { YearOverYearCard } from './components/YearOverYearCard';
 import { useTermAnalysis } from './use-term-analysis';
 
@@ -45,6 +46,17 @@ const READY_AR: Record<TermReadinessCode, string> = {
   AVERAGE_MISMATCH: 'المعدلات الرسمية توافق المعدلات المحسوبة',
   PAST_YEAR_HISTORY_ONLY: TERM_READINESS_AR.PAST_YEAR_HISTORY_ONLY,
 };
+
+const TERM_OPTIONS: ReadonlyArray<{ key: TermKey; label: string }> = (
+  ['T1', 'T2', 'T3', 'ANNUAL'] as const
+).map((key) => ({ key, label: TERM_KEY_AR[key] }));
+
+const fmtStat = (v: number | null) => (v === null ? '—' : v.toFixed(2));
+const pctStat = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)}%`);
+const fmtDelta = (v: number | null) => (v === null ? '—' : v > 0 ? `+${v.toFixed(2)}` : v.toFixed(2));
+const fmtIntDelta = (v: number) => (v > 0 ? `+${v}` : String(v));
+const fmtDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('ar-DZ', { dateStyle: 'medium', timeStyle: 'short' });
 
 type TabKey = 'classes' | 'subjects' | 'students' | 'diagnoses' | 'progress';
 type GroupSubTab = 'classes' | 'streams' | 'levels';
@@ -230,7 +242,35 @@ function TermAnalysisContent() {
         actions={
           <>
             {data && data.history.length > 0 && (
-              <SnapshotHistoryModalButton history={data.history} diff={data.diffWithPrevious} />
+              <SnapshotHistoryModalButton
+                history={data.history}
+                subtitle="اللقطات التاريخية المحفوظة لتحليل نتائج الفصل"
+                headers={['تاريخ الحفظ', 'التعداد', 'المعدل', 'نسبة النجاح', 'التشخيصات']}
+                diffNode={
+                  data.diffWithPrevious && (
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs text-slate-700">
+                      <span className="font-medium text-slate-500">الفرق عن النسخة السابقة:</span>
+                      <span className="font-semibold">المعدل {fmtDelta(data.diffWithPrevious.averageDelta)}</span>
+                      <span className="font-semibold">
+                        النجاح {data.diffWithPrevious.passRateDelta === null ? '—' : `${fmtDelta(data.diffWithPrevious.passRateDelta)}%`}
+                      </span>
+                      <span className="font-semibold">التعداد {fmtIntDelta(data.diffWithPrevious.headcountDelta)}</span>
+                      <span>
+                        التشخيصات: +{data.diffWithPrevious.addedFindings} / -{data.diffWithPrevious.removedFindings}
+                      </span>
+                    </div>
+                  )
+                }
+                renderRow={(item) => (
+                  <>
+                    <td className="py-2 pe-3 font-medium text-slate-800">{fmtDateTime(item.savedAt)}</td>
+                    <td className="py-2 pe-3 tabular-nums">{item.headcount}</td>
+                    <td className="py-2 pe-3 font-semibold tabular-nums">{fmtStat(item.average)}</td>
+                    <td className="py-2 pe-3 font-semibold text-emerald-700 tabular-nums">{pctStat(item.passRate)}</td>
+                    <td className="py-2 tabular-nums">{item.findingsCount}</td>
+                  </>
+                )}
+              />
             )}
             <Button variant="outline" onClick={exportExcel} disabled={!result || busy} className="h-9 gap-1.5 rounded-xl text-xs">
               <FileSpreadsheet className="size-3.5" aria-hidden="true" />
@@ -266,7 +306,7 @@ function TermAnalysisContent() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
-          <TermSwitch value={term} onChange={handleTermChange} />
+          <SegmentedSwitch value={term} options={TERM_OPTIONS} onChange={handleTermChange} ariaLabel="اختيار الفصل" />
           {rawResult && rawResult.levels.length > 1 && (
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-slate-500">المستوى:</span>
@@ -333,7 +373,7 @@ function TermAnalysisContent() {
               تغيّرت النقاط بعد آخر حفظ — احفظ النتيجة من جديد
             </p>
           )}
-          <TermReadinessBanner items={data.readiness} problemAr={TERM_READINESS_AR} okAr={READY_AR} />
+          <AnalysisReadinessBanner items={data.readiness} problemAr={TERM_READINESS_AR} okAr={READY_AR} />
           {running ? (
             <div aria-busy="true" className="space-y-3">
               <span className="sr-only">جاري تنفيذ التحليل…</span>
@@ -346,56 +386,29 @@ function TermAnalysisContent() {
               <SummaryTiles result={result} levelFilter={levelFilter} />
               <DistributionOverviewCard result={result} levelFilter={levelFilter} />
               {data.yearOverYear && <YearOverYearCard yoy={data.yearOverYear} levelFilter={levelFilter} />}
-              <ListPage.Card>
-                <div role="tablist" aria-label="تفاصيل التحليل" className="flex flex-wrap gap-1 border-b border-slate-100 px-3 pt-2">
-                  {tabs.map((t) => (
-                    <button
-                      key={t.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === t.key}
-                      onClick={() => setTab(t.key)}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors',
-                        tab === t.key
-                          ? 'border-[#1E293B] text-slate-900'
-                          : 'border-transparent text-slate-500 hover:text-slate-800',
-                      )}
-                    >
-                      {t.icon}
-                      <span>{t.label}</span>
-                      {t.count !== undefined && (
-                        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 tabular-nums">
-                          {t.count}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-                <div role="tabpanel" className="p-4">
-                  {tab === 'classes' && <GroupsTab result={result} onSelectClass={handleSelectClass} />}
-                  {tab === 'subjects' && <SubjectsTable subjects={result.subjects} />}
-                  {tab === 'students' && (
-                    <StudentsTable
-                      result={result}
-                      classFilter={classFilter}
-                      onClearClassFilter={() => setClassFilter(null)}
-                    />
-                  )}
-                  {tab === 'diagnoses' && (
-                    <DiagnosesPanel
-                      result={result}
-                      canAct={Boolean(data.saved) && !historyOnly}
-                      busy={busy}
-                      handledLinks={data.handledLinks}
-                      onAcceptGroup={acceptGroup}
-                      onPlanInterview={planInterview}
-                      onCreateFollowUp={createFollowUp}
-                    />
-                  )}
-                  {tab === 'progress' && result.progress && <ProgressLists progress={result.progress} />}
-                </div>
-              </ListPage.Card>
+              <AnalysisTabs tabs={tabs} value={tab} onChange={setTab} ariaLabel="تفاصيل التحليل">
+                {tab === 'classes' && <GroupsTab result={result} onSelectClass={handleSelectClass} />}
+                {tab === 'subjects' && <SubjectsTable subjects={result.subjects} />}
+                {tab === 'students' && (
+                  <StudentsTable
+                    result={result}
+                    classFilter={classFilter}
+                    onClearClassFilter={() => setClassFilter(null)}
+                  />
+                )}
+                {tab === 'diagnoses' && (
+                  <DiagnosesPanel
+                    result={result}
+                    canAct={Boolean(data.saved) && !historyOnly}
+                    busy={busy}
+                    handledLinks={data.handledLinks}
+                    onAcceptGroup={acceptGroup}
+                    onPlanInterview={planInterview}
+                    onCreateFollowUp={createFollowUp}
+                  />
+                )}
+                {tab === 'progress' && result.progress && <ProgressLists progress={result.progress} />}
+              </AnalysisTabs>
             </>
           ) : !blocked ? (
             <ListPage.Card className="p-8 text-center">

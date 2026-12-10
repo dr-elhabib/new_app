@@ -10,6 +10,7 @@ import type {
 import { caseworkSummaryPart } from './casework-summary-part';
 import { gradesPart } from './grades-part';
 import { orientationPart } from './orientation-part';
+import { organizationPart } from './organization-part';
 import { pastSchoolingPart } from './past-schooling-part';
 import { progressiveOrientationPart } from './progressive-orientation-part';
 import { termResultsPart } from './term-results-part';
@@ -21,6 +22,7 @@ export const CARD_PART_PRODUCERS: CardPartProducer[] = [
   termResultsPart,
   orientationPart,
   progressiveOrientationPart,
+  organizationPart,
 ];
 
 const ESTABLISHMENT_LABEL = 'المؤسسة';

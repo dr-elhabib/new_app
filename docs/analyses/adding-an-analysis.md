@@ -26,6 +26,7 @@
 | `PAST_SCHOOLING` | `2` | المتابعة والتشخيص | `STUDENT`, `CLASS`, `LEVEL`, `STREAM`, `ESTABLISHMENT` | `past-schooling-part.ts` | `renderPastSchoolingPart` |
 | `TERM_RESULTS` | `3` | نتائج الفصول | جميع النطاقات الستة | `term-results-part.ts` | `renderTermResultsPart` |
 | `ORIENTATION` | `4` | التوجيه المسبق | `STUDENT`, `CLASS`, `LEVEL`, `STREAM`, `ESTABLISHMENT` | `orientation-part.ts` | `renderOrientationPart` (`orientation-part-renderer.tsx`) |
+| `EDUCATIONAL_ORGANIZATION` | `6` | التنظيم التربوي | `STUDENT`, `CLASS`, `LEVEL`, `STREAM`, `ESTABLISHMENT` | `organization-part.ts` | `renderOrganizationPart` |
 
 ---
 

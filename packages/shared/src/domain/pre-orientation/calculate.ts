@@ -1,10 +1,9 @@
 import type { OrientationOverridePhase } from '../../schemas/pre-orientation';
+import { ageReferenceDateForSchoolYear, computeAgeAtReferenceDate } from '../calendar';
 import { groupFindingsByDiagnosis } from '../findings';
 import { classifyStudentStage0, levelStreamKey } from './classify';
 import { distributeStage2, type StudentStage1State } from './distribute';
 import {
-  ageReferenceDateForSchoolYear,
-  computeAgeAtReferenceDate,
   stationGeneralAverage,
   stationSubjectMarks,
 } from './profiles';
@@ -18,7 +17,6 @@ import type {
   StudentOrientationRow,
 } from './types';
 
-export { ageReferenceDateForSchoolYear, computeAgeAtReferenceDate } from './profiles';
 export { diffPreOrientationStations, type PreOrientationStationDiff, type StudentStationChange } from './diff';
 export {
   computePreOrientationReadiness,

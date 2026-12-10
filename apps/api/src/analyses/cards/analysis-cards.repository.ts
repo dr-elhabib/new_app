@@ -14,6 +14,7 @@ import {
   interviewAttendance,
   interviews,
   levels,
+  organizationSnapshots,
   orientationDraftHistory,
   progressiveOrientationHistory,
   streams,
@@ -265,5 +266,22 @@ export class AnalysisCardsRepository {
         ),
       );
     return Object.fromEntries(rows.map((r) => [r.term, r.payload.result]));
+  }
+
+  /** The saved educational organization snapshots of the adviser's year, by station. */
+  async listOrganizationResults(
+    executor: Executor,
+    scope: OwnerScope,
+  ): Promise<NonNullable<CardComputeInput['organization']>> {
+    const rows = await executor
+      .select({ station: organizationSnapshots.station, payload: organizationSnapshots.payload })
+      .from(organizationSnapshots)
+      .where(
+        and(
+          eq(organizationSnapshots.adviserId, scope.adviserId),
+          eq(organizationSnapshots.schoolYearId, scope.yearId),
+        ),
+      );
+    return Object.fromEntries(rows.map((r) => [r.station, r.payload.result]));
   }
 }

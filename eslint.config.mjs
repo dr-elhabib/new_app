@@ -103,4 +103,33 @@ export default tseslint.config(
       ],
     },
   },
+
+  // educational-organization: completely independent of every other analysis (spec core decision).
+  {
+    files: [
+      'packages/shared/src/domain/educational-organization/**',
+      'apps/api/src/analyses/educational-organization/**',
+      'apps/web/src/app/(app)/analyses/educational-organization/**',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/pre-orientation/**',
+                '**/progressive-orientation/**',
+                '**/term-analysis/**',
+                '**/past-schooling/**',
+                '**/orientation/**',
+                '@/app/(app)/orientation/**',
+              ],
+              message: 'Educational organization is independent of every other analysis (spec core decision).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

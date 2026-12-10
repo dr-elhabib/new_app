@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedRule } from '../findings';
 import {
-  ageReferenceDateForSchoolYear,
   calculatePreOrientation,
-  computeAgeAtReferenceDate,
   computePreOrientationReadiness,
   diffPreOrientationStations,
 } from './calculate';
@@ -443,14 +441,6 @@ describe('pre-orientation pure domain engine', () => {
     expect(res.findings[0]!.whyAr).toContain('معدل ملمح الرغبة 1');
     expect(res.proposedGroups).toHaveLength(1);
     expect(res.proposedGroups[0]!.studentIds).toEqual([1]);
-  });
-
-  it('10. age is computed at YYYY-12-31 reference date, not today', () => {
-    const refDate = ageReferenceDateForSchoolYear(2025);
-    expect(refDate).toBe('2025-12-31');
-    expect(computeAgeAtReferenceDate('2009-12-31', refDate)).toBe(16);
-    expect(computeAgeAtReferenceDate('2009-01-01', refDate)).toBe(16);
-    expect(computeAgeAtReferenceDate('2008-12-31', refDate)).toBe(17);
   });
 
   it('11. students without wishes appear as NO_WISHES', () => {

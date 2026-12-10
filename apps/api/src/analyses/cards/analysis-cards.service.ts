@@ -184,7 +184,7 @@ export class AnalysisCardsService {
     const studentIds = studentRows.map((s) => s.id);
     const yearIds = previousYearId ? [scope.yearId, previousYearId] : [scope.yearId];
 
-    const [gradeRows, [subjectRows, allLevels, allStreams], past, casework, termResults, orientation, progressive] = await Promise.all([
+    const [gradeRows, [subjectRows, allLevels, allStreams], past, casework, termResults, orientation, progressive, organization] = await Promise.all([
       this.repo.listGradesForYears(this.repo.executor, scope.adviserId, studentIds, yearIds),
       this.repo.listReferenceMetadata(this.repo.executor),
       this.pastSchooling.storedOnly(scope),
@@ -192,6 +192,7 @@ export class AnalysisCardsService {
       this.repo.listTermResults(this.repo.executor, scope),
       this.repo.listOrientationResults(this.repo.executor, scope),
       this.repo.listProgressiveResults(this.repo.executor, scope),
+      this.repo.listOrganizationResults(this.repo.executor, scope),
     ]);
 
     const marks = new Map<number, Record<Term, Record<string, number | null>>>();
@@ -257,6 +258,7 @@ export class AnalysisCardsService {
       termResults,
       orientation,
       progressive,
+      organization,
       interviews,
       followUps,
     };

@@ -19,6 +19,7 @@ import { CardDiagnosesBlock } from './CardDiagnosesBlock';
 import { CardPartsWorkspace, type RenderedCardPart } from './CardPartsWorkspace';
 import { GradeBandTable } from './GradeBandTable';
 import { renderOrientationPart } from './orientation-part-renderer';
+import { renderOrganizationPart } from './organization-part-renderer';
 import { renderProgressivePart } from './progressive-part-renderer';
 import { StatTile } from './StatTile';
 
@@ -581,6 +582,7 @@ export const CARD_PART_RENDERERS: Record<string, (data: unknown) => React.ReactN
   TERM_RESULTS: renderTermResultsPart,
   ORIENTATION: renderOrientationPart,
   PROGRESSIVE: renderProgressivePart,
+  EDUCATIONAL_ORGANIZATION: renderOrganizationPart,
 };
 
 /** Display title per part key, overriding the stored one (the grades card reflects last year's results). */

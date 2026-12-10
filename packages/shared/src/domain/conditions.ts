@@ -39,7 +39,22 @@ export type Metric =
   /** Number of wish changes in the station window. Progressive only. */
   | { kind: 'WISH_CHANGES' }
   /** Share of compared students whose proposal changed, in %. Progressive groups only. */
-  | { kind: 'PROPOSAL_CHANGE_RATE' };
+  | { kind: 'PROPOSAL_CHANGE_RATE' }
+  /** Organization student metrics. */
+  | { kind: 'PROMOTION_GAP' }
+  | { kind: 'EXPECTED_REPEAT' }
+  | { kind: 'EXPECTED_LEAVE' }
+  | { kind: 'REPEAT_COUNT' }
+  | { kind: 'AGE_MARGIN' }
+  /** Organization group metrics. */
+  | { kind: 'PROMOTION_RATE' }
+  | { kind: 'REPEAT_RATE' }
+  | { kind: 'LEAVE_RATE' }
+  | { kind: 'UNCLASSIFIED_RATE' }
+  | { kind: 'GROUP_SHORTFALL' }
+  | { kind: 'SEATLESS_STUDENTS' }
+  | { kind: 'AVERAGE_GROUP_SIZE' }
+  | { kind: 'HEADCOUNT_CHANGE' };
 
 export type MetricKind = Metric['kind'];
 
@@ -67,6 +82,23 @@ export const PROGRESSIVE_ONLY_METRICS: ReadonlySet<MetricKind> = new Set([
   'PROPOSAL_CHANGE_RATE',
 ]);
 
+/** Metrics only the educational-organization analysis can evaluate. */
+export const ORGANIZATION_ONLY_METRICS: ReadonlySet<MetricKind> = new Set([
+  'PROMOTION_GAP',
+  'EXPECTED_REPEAT',
+  'EXPECTED_LEAVE',
+  'REPEAT_COUNT',
+  'AGE_MARGIN',
+  'PROMOTION_RATE',
+  'REPEAT_RATE',
+  'LEAVE_RATE',
+  'UNCLASSIFIED_RATE',
+  'GROUP_SHORTFALL',
+  'SEATLESS_STUDENTS',
+  'AVERAGE_GROUP_SIZE',
+  'HEADCOUNT_CHANGE',
+]);
+
 /** The range a bound may take, by metric: averages and marks /20, progress ±20 points, rates %, ranks 1..10 / 0..10. */
 export const METRIC_BOUND_RANGE: Record<MetricKind, { min: number; max: number }> = {
   SUBJECT_AVERAGE: { min: 0, max: 20 },
@@ -86,6 +118,19 @@ export const METRIC_BOUND_RANGE: Record<MetricKind, { min: number; max: number }
   PERSISTENT_MISSING: { min: 0, max: 1 },
   WISH_CHANGES: { min: 0, max: 10 },
   PROPOSAL_CHANGE_RATE: { min: 0, max: 100 },
+  PROMOTION_GAP: { min: -20, max: 20 },
+  EXPECTED_REPEAT: { min: 0, max: 1 },
+  EXPECTED_LEAVE: { min: 0, max: 1 },
+  REPEAT_COUNT: { min: 0, max: 5 },
+  AGE_MARGIN: { min: -10, max: 10 },
+  PROMOTION_RATE: { min: 0, max: 100 },
+  REPEAT_RATE: { min: 0, max: 100 },
+  LEAVE_RATE: { min: 0, max: 100 },
+  UNCLASSIFIED_RATE: { min: 0, max: 100 },
+  GROUP_SHORTFALL: { min: 0, max: 50 },
+  SEATLESS_STUDENTS: { min: 0, max: 500 },
+  AVERAGE_GROUP_SIZE: { min: 0, max: 60 },
+  HEADCOUNT_CHANGE: { min: -100, max: 100 },
 };
 export interface Bound {
   value: number;
@@ -128,6 +173,25 @@ export interface MetricValues {
   persistentMissing?: number | null;
   wishChanges?: number | null;
   proposalChangeRate?: number | null;
+  /** Educational organization metrics. */
+  organization?: Partial<
+    Record<
+      | 'PROMOTION_GAP'
+      | 'EXPECTED_REPEAT'
+      | 'EXPECTED_LEAVE'
+      | 'REPEAT_COUNT'
+      | 'AGE_MARGIN'
+      | 'PROMOTION_RATE'
+      | 'REPEAT_RATE'
+      | 'LEAVE_RATE'
+      | 'UNCLASSIFIED_RATE'
+      | 'GROUP_SHORTFALL'
+      | 'SEATLESS_STUDENTS'
+      | 'AVERAGE_GROUP_SIZE'
+      | 'HEADCOUNT_CHANGE',
+      number | null
+    >
+  >;
 }
 export interface ValueInBand {
   metric: Metric;
@@ -158,6 +222,19 @@ export const conditionSchema = z
       z.object({ kind: z.literal('PERSISTENT_MISSING') }),
       z.object({ kind: z.literal('WISH_CHANGES') }),
       z.object({ kind: z.literal('PROPOSAL_CHANGE_RATE') }),
+      z.object({ kind: z.literal('PROMOTION_GAP') }),
+      z.object({ kind: z.literal('EXPECTED_REPEAT') }),
+      z.object({ kind: z.literal('EXPECTED_LEAVE') }),
+      z.object({ kind: z.literal('REPEAT_COUNT') }),
+      z.object({ kind: z.literal('AGE_MARGIN') }),
+      z.object({ kind: z.literal('PROMOTION_RATE') }),
+      z.object({ kind: z.literal('REPEAT_RATE') }),
+      z.object({ kind: z.literal('LEAVE_RATE') }),
+      z.object({ kind: z.literal('UNCLASSIFIED_RATE') }),
+      z.object({ kind: z.literal('GROUP_SHORTFALL') }),
+      z.object({ kind: z.literal('SEATLESS_STUDENTS') }),
+      z.object({ kind: z.literal('AVERAGE_GROUP_SIZE') }),
+      z.object({ kind: z.literal('HEADCOUNT_CHANGE') }),
     ]),
     min: boundSchema.optional(),
     max: boundSchema.optional(),
@@ -233,6 +310,21 @@ function valueOf(metric: Metric, values: MetricValues): number | null {
       break;
     case 'PROPOSAL_CHANGE_RATE':
       v = values.proposalChangeRate;
+      break;
+    case 'PROMOTION_GAP':
+    case 'EXPECTED_REPEAT':
+    case 'EXPECTED_LEAVE':
+    case 'REPEAT_COUNT':
+    case 'AGE_MARGIN':
+    case 'PROMOTION_RATE':
+    case 'REPEAT_RATE':
+    case 'LEAVE_RATE':
+    case 'UNCLASSIFIED_RATE':
+    case 'GROUP_SHORTFALL':
+    case 'SEATLESS_STUDENTS':
+    case 'AVERAGE_GROUP_SIZE':
+    case 'HEADCOUNT_CHANGE':
+      v = values.organization?.[metric.kind];
       break;
   }
   return v === undefined || v === null || Number.isNaN(v) ? null : v;
@@ -319,6 +411,32 @@ export function metricNameAr(
       return 'عدد تغييرات الرغبات';
     case 'PROPOSAL_CHANGE_RATE':
       return 'نسبة تغيّر الاقتراح';
+    case 'PROMOTION_GAP':
+      return 'الفارق عن معدل الانتقال';
+    case 'EXPECTED_REPEAT':
+      return 'إعادة متوقعة';
+    case 'EXPECTED_LEAVE':
+      return 'مغادرة متوقعة';
+    case 'REPEAT_COUNT':
+      return 'عدد الإعادات السابقة';
+    case 'AGE_MARGIN':
+      return 'السنوات المتبقية قبل سن الإعادة';
+    case 'PROMOTION_RATE':
+      return 'نسبة النجاح المتوقعة';
+    case 'REPEAT_RATE':
+      return 'نسبة الإعادة المتوقعة';
+    case 'LEAVE_RATE':
+      return 'نسبة المغادرة المتوقعة';
+    case 'UNCLASSIFIED_RATE':
+      return 'نسبة غير المصنّفين';
+    case 'GROUP_SHORTFALL':
+      return 'الأفواج الناقصة';
+    case 'SEATLESS_STUDENTS':
+      return 'التلاميذ دون مقعد';
+    case 'AVERAGE_GROUP_SIZE':
+      return 'متوسط الفوج بعد الفتح';
+    case 'HEADCOUNT_CHANGE':
+      return 'نسبة تغيّر التعداد';
   }
 }
 
@@ -326,7 +444,12 @@ const num = (n: number) => String(Number(n.toFixed(2)));
 const unit = (metric: Metric) =>
   metric.kind === 'PASS_RATE' ||
   metric.kind === 'WISH_SATISFIED_RATE' ||
-  metric.kind === 'PROPOSAL_CHANGE_RATE'
+  metric.kind === 'PROPOSAL_CHANGE_RATE' ||
+  metric.kind === 'PROMOTION_RATE' ||
+  metric.kind === 'REPEAT_RATE' ||
+  metric.kind === 'LEAVE_RATE' ||
+  metric.kind === 'UNCLASSIFIED_RATE' ||
+  metric.kind === 'HEADCOUNT_CHANGE'
     ? '%'
     : '';
 
@@ -335,14 +458,20 @@ export function formatMetricValue(metric: Metric, value: number): string {
   if (
     metric.kind === 'PROGRESS' ||
     metric.kind === 'WISH_PROFILE_DELTA' ||
-    metric.kind === 'UNTAPPED_PROFILE_GAP'
+    metric.kind === 'UNTAPPED_PROFILE_GAP' ||
+    metric.kind === 'PROMOTION_GAP'
   ) {
     return `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
   }
   if (
     metric.kind === 'PASS_RATE' ||
     metric.kind === 'WISH_SATISFIED_RATE' ||
-    metric.kind === 'PROPOSAL_CHANGE_RATE'
+    metric.kind === 'PROPOSAL_CHANGE_RATE' ||
+    metric.kind === 'PROMOTION_RATE' ||
+    metric.kind === 'REPEAT_RATE' ||
+    metric.kind === 'LEAVE_RATE' ||
+    metric.kind === 'UNCLASSIFIED_RATE' ||
+    metric.kind === 'HEADCOUNT_CHANGE'
   ) {
     return `${num(value)}%`;
   }
@@ -359,7 +488,14 @@ export function formatMetricValue(metric: Metric, value: number): string {
     metric.kind === 'STATUS_DOWNGRADE' ||
     metric.kind === 'WAITING' ||
     metric.kind === 'PERSISTENT_MISSING' ||
-    metric.kind === 'WISH_CHANGES'
+    metric.kind === 'WISH_CHANGES' ||
+    metric.kind === 'EXPECTED_REPEAT' ||
+    metric.kind === 'EXPECTED_LEAVE' ||
+    metric.kind === 'REPEAT_COUNT' ||
+    metric.kind === 'AGE_MARGIN' ||
+    metric.kind === 'GROUP_SHORTFALL' ||
+    metric.kind === 'SEATLESS_STUDENTS' ||
+    metric.kind === 'AVERAGE_GROUP_SIZE'
   ) {
     return num(value);
   }

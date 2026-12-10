@@ -519,6 +519,13 @@
       "when": 1796842977386,
       "tag": "0073_calm_captain_cross",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796853558551,
+      "tag": "0074_mixed_franklin_richards",
+      "breakpoints": true
     }
   ]
 }

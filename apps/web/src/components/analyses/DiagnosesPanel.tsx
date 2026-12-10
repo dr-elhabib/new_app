@@ -3,11 +3,21 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { SlidersHorizontal, Stethoscope } from 'lucide-react';
-import type { HandledActionLink, TermAnalysisResult } from '@oriachad/shared';
+import type {
+  DiagnosisGroup,
+  Finding,
+  HandledActionLink,
+  ProposedGroup,
+} from '@oriachad/shared';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
+export type DiagnosesResultSlice = Pick<
+  { findings: Finding[]; byDiagnosis: DiagnosisGroup[]; proposedGroups: ProposedGroup[] },
+  'findings' | 'byDiagnosis' | 'proposedGroups'
+>;
+
 interface DiagnosesPanelProps {
-  result: TermAnalysisResult;
+  result: DiagnosesResultSlice;
   /** Actions work on the saved copy: disabled until the result is saved. */
   canAct: boolean;
   busy: boolean;
@@ -18,9 +28,14 @@ interface DiagnosesPanelProps {
 }
 
 /** The student rule that put this student under this diagnosis (first one if several did). */
-export function ruleIdFor(result: TermAnalysisResult, diagnosisId: number, studentId: number): number | null {
+export function ruleIdFor(
+  result: DiagnosesResultSlice,
+  diagnosisId: number,
+  studentId: number,
+): number | null {
   const f = result.findings.find(
-    (x) => x.target.kind === 'STUDENT' && x.target.id === studentId && x.diagnosis.id === diagnosisId,
+    (x) =>
+      x.target.kind === 'STUDENT' && x.target.id === studentId && x.diagnosis.id === diagnosisId,
   );
   return f?.ruleId ?? null;
 }
@@ -102,9 +117,7 @@ export function DiagnosesPanel({
       )}
       {result.byDiagnosis.map((group) => (
         <section key={group.diagnosis.id} className="space-y-1.5">
-          <h3 className="text-sm font-semibold text-slate-800">
-            {group.diagnosis.titleAr}
-          </h3>
+          <h3 className="text-sm font-semibold text-slate-800">{group.diagnosis.titleAr}</h3>
           <ul className="divide-y divide-slate-100 text-xs">
             {group.students.map((s) => {
               const ruleId = ruleIdFor(result, group.diagnosis.id, s.studentId);
@@ -191,7 +204,9 @@ export function DiagnosesPanel({
       <ConfirmDialog
         open={pendingAction !== null}
         onOpenChange={(open) => !open && setPendingAction(null)}
-        title={pendingAction?.kind === 'interview' ? 'تأكيد برمجة مقابلة' : 'تأكيد فتح بطاقة متابعة'}
+        title={
+          pendingAction?.kind === 'interview' ? 'تأكيد برمجة مقابلة' : 'تأكيد فتح بطاقة متابعة'
+        }
         description={
           pendingAction
             ? pendingAction.kind === 'interview'

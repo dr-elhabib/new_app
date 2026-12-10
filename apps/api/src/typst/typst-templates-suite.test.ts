@@ -449,6 +449,45 @@ describe('generic document Typst templates', () => {
         },
       }),
     },
+    {
+      template: 'organization-minutes',
+      input: studioInput({
+        minutes: {
+          meta: {
+            wilayaAr: 'الجزائر',
+            establishmentNameAr: 'متوسطة الأمل',
+            nextSchoolYearLabel: '2027/2028',
+            station: 'T1',
+            savedAt: '2026-12-09T20:00:00Z',
+            adviserNameAr: 'أحمد',
+          },
+          stationLabelAr: 'الفصل الأول',
+          rows: [],
+          diagnosesByLevel: [],
+          overrides: [],
+        },
+      }),
+    },
+    {
+      template: 'organization-group-request',
+      input: studioInput({
+        request: {
+          meta: {
+            wilayaAr: 'الجزائر',
+            establishmentNameAr: 'متوسطة الأمل',
+            nextSchoolYearLabel: '2027/2028',
+            station: 'T1',
+            savedAt: '2026-12-09T20:00:00Z',
+            adviserNameAr: 'أحمد',
+          },
+          subject: 'طلب فتح أفواج تربوية إضافية',
+          openingParagraphAr: 'فقرة تمهيدية',
+          rows: [],
+          totals: { rooms: 10, neededRooms: 11, roomShortfall: 1 },
+          noteAr: '',
+        },
+      }),
+    },
   ];
 
   it('compiles past-schooling-report.typ for SECONDARY school with streams', async () => {

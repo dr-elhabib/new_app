@@ -19,6 +19,7 @@ import {
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
 import { UnitOfWork } from '../db/unit-of-work';
+import { TypstService } from '../typst/typst.service';
 import { ReviewCardsRepository } from './review-cards.repository';
 
 function addDaysIso(isoDate: string, days: number): string {
@@ -36,6 +37,7 @@ export class ReviewCardsService {
   constructor(
     private readonly repo: ReviewCardsRepository,
     private readonly uow: UnitOfWork,
+    private readonly typst: TypstService,
   ) {}
 
   private async resolveAvailabilitySlots(
@@ -541,5 +543,38 @@ export class ReviewCardsService {
         evaluatedCount > 0 ? Math.round((deltaSum / evaluatedCount) * 100) / 100 : null,
       students: studentRows,
     };
+  }
+
+  async renderCardPdf(scope: OwnerScope, cardId: number): Promise<Buffer> {
+    const card = await this.getCard(scope, cardId);
+    const { bytes } = await this.typst.pdf(scope, {
+      template: 'review-card',
+      data: { cards: [card] },
+      edits: {
+        overrides: {},
+        hidden: [],
+      },
+    });
+    return bytes;
+  }
+
+  async renderBatchPdf(scope: OwnerScope, batchId: number): Promise<Buffer> {
+    const cardIds = await this.repo.listCardIdsByBatch(scope, batchId);
+    if (cardIds.length === 0) {
+      throw new NotFoundException('الدفعة غير موجودة أو لا تحتوي على بطاقات');
+    }
+    const cards: ReviewCardView[] = [];
+    for (const id of cardIds) {
+      cards.push(await this.getCard(scope, id));
+    }
+    const { bytes } = await this.typst.pdf(scope, {
+      template: 'review-card',
+      data: { cards },
+      edits: {
+        overrides: {},
+        hidden: [],
+      },
+    });
+    return bytes;
   }
 }

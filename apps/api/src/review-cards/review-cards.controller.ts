@@ -11,7 +11,9 @@ import {
   Post,
   Put,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   type AvailabilityPresetView,
   type BatchGenerationResultView,
@@ -132,6 +134,30 @@ export class ReviewCardsController {
       classId: classId ? Number(classId) : undefined,
       batchId: batchId ? Number(batchId) : undefined,
     });
+  }
+
+  @Get('batches/:batchId/pdf')
+  async downloadBatchPdf(
+    @Scope() scope: OwnerScope,
+    @Param('batchId', ParseIntPipe) batchId: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const pdf = await this.service.renderBatchPdf(scope, batchId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="review-cards-batch-${batchId}.pdf"`);
+    res.send(pdf);
+  }
+
+  @Get(':id/pdf')
+  async downloadCardPdf(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const pdf = await this.service.renderCardPdf(scope, id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="review-card-${id}.pdf"`);
+    res.send(pdf);
   }
 
   @Get(':id')

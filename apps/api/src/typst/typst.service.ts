@@ -33,6 +33,7 @@ export const DOCUMENT_TEMPLATES: readonly string[] = [
   'progressive-orientation-minutes',
   'program-week',
   'program-year',
+  'review-card',
   'stats-general',
   'stats-professors-list',
   'stats-professors-mains',

@@ -533,6 +533,13 @@
       "when": 1796904018841,
       "tag": "0075_sad_shinko_yamashiro",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797021789254,
+      "tag": "0076_chunky_richard_fisk",
+      "breakpoints": true
     }
   ]
 }

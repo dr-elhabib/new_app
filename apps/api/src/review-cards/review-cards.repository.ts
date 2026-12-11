@@ -184,7 +184,7 @@ export class ReviewCardsRepository {
           eq(reviewAvailabilityPresets.adviserId, scope.adviserId),
         ),
       )
-      .returning({ id: reviewAvailabilityPresets.id });
+      .returning();
     return deleted.length > 0;
   }
 
@@ -328,7 +328,7 @@ export class ReviewCardsRepository {
     return this.db
       .select({
         studentId: termAverages.studentId,
-        average: termAverages.average,
+        average: termAverages.value,
       })
       .from(termAverages)
       .where(
@@ -382,7 +382,7 @@ export class ReviewCardsRepository {
         targetTerm: data.targetTerm,
         totalStudents: data.totalStudents,
       })
-      .returning({ id: reviewCardBatches.id });
+      .returning();
     if (!row) throw new Error('Failed to create review card batch');
     return row.id;
   }
@@ -463,7 +463,7 @@ export class ReviewCardsRepository {
           availabilitySlots: data.availabilitySlots,
           status: 'DRAFT',
         })
-        .returning({ id: reviewCards.id });
+        .returning();
       if (!inserted) throw new Error('Failed to insert review card');
       cardId = inserted.id;
     }
@@ -651,7 +651,7 @@ export class ReviewCardsRepository {
       .update(reviewCards)
       .set({ status, updatedAt: new Date() })
       .where(and(eq(reviewCards.id, cardId), ownedBy(reviewCards, scope)))
-      .returning({ id: reviewCards.id });
+      .returning();
     return updated.length > 0;
   }
 

@@ -3,31 +3,50 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
 import {
   type AvailabilityPresetView,
+  type BatchGenerationResultView,
   type CreateAvailabilityPresetInput,
   createAvailabilityPresetSchema,
+  type GenerateBatchReviewCardsInput,
+  generateBatchReviewCardsSchema,
+  type GenerateReviewCardInput,
+  generateReviewCardSchema,
+  type ReviewCardImpactView,
   type ReviewCardReadinessView,
   type ReviewCardSettings,
+  type ReviewCardSummaryView,
+  type ReviewCardView,
   Term,
   type UpdateReviewCardSettingsInput,
   updateReviewCardSettingsSchema,
+  type UpdateReviewCardSlotsInput,
+  updateReviewCardSlotsSchema,
+  type UpdateReviewCardStatusInput,
+  updateReviewCardStatusSchema,
 } from '@oriachad/shared';
 import { AdviserScoped, Scope } from '../access/decorators';
 import type { OwnerScope } from '../access/scope';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { ReviewCardsService } from './review-cards.service';
 import { ReviewCardsSettingsService } from './review-cards-settings.service';
 
 @AdviserScoped()
 @Controller('review-cards')
 export class ReviewCardsController {
-  constructor(private readonly settingsService: ReviewCardsSettingsService) {}
+  constructor(
+    private readonly settingsService: ReviewCardsSettingsService,
+    private readonly service: ReviewCardsService,
+  ) {}
 
   @Get('settings')
   getSettings(@Scope() scope: OwnerScope): Promise<ReviewCardSettings> {
@@ -72,5 +91,73 @@ export class ReviewCardsController {
     @Query('referenceTerm') referenceTerm?: Term,
   ): Promise<ReviewCardReadinessView> {
     return this.settingsService.checkReadiness(scope, targetTerm, referenceTerm);
+  }
+
+  @Get('impact')
+  getImpact(
+    @Scope() scope: OwnerScope,
+    @Query('targetTerm') targetTerm: Term = Term.T2,
+  ): Promise<ReviewCardImpactView> {
+    return this.service.getImpact(scope, targetTerm);
+  }
+
+  @Post('generate')
+  @HttpCode(HttpStatus.CREATED)
+  generateSingle(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(generateReviewCardSchema)) body: GenerateReviewCardInput,
+  ): Promise<ReviewCardView> {
+    return this.service.generateSingle(scope, body);
+  }
+
+  @Post('generate-batch')
+  @HttpCode(HttpStatus.CREATED)
+  generateBatch(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(generateBatchReviewCardsSchema))
+    body: GenerateBatchReviewCardsInput,
+  ): Promise<BatchGenerationResultView> {
+    return this.service.generateBatch(scope, body);
+  }
+
+  @Get()
+  listCards(
+    @Scope() scope: OwnerScope,
+    @Query('targetTerm') targetTerm?: Term,
+    @Query('classId') classId?: string,
+    @Query('batchId') batchId?: string,
+  ): Promise<ReviewCardSummaryView[]> {
+    return this.service.listCards(scope, {
+      targetTerm,
+      classId: classId ? Number(classId) : undefined,
+      batchId: batchId ? Number(batchId) : undefined,
+    });
+  }
+
+  @Get(':id')
+  getCard(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ReviewCardView> {
+    return this.service.getCard(scope, id);
+  }
+
+  @Put(':id/slots')
+  updateSlots(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateReviewCardSlotsSchema)) body: UpdateReviewCardSlotsInput,
+  ): Promise<ReviewCardView> {
+    return this.service.updateSlots(scope, id, body);
+  }
+
+  @Patch(':id/status')
+  updateStatus(
+    @Scope() scope: OwnerScope,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateReviewCardStatusSchema))
+    body: UpdateReviewCardStatusInput,
+  ): Promise<ReviewCardView> {
+    return this.service.updateStatus(scope, id, body.status);
   }
 }

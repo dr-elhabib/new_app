@@ -23,6 +23,7 @@ import { ProgressiveOrientationModule } from './orientation/progressive/progress
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { ProfileModule } from './profile/profile.module';
 import { ProfessorsModule } from './professors/professors.module';
+import { ReviewCardsModule } from './review-cards/review-cards.module';
 import { SchoolYearsModule } from './school-years/school-years.module';
 import { StudentsModule } from './students/students.module';
 import { SubjectsModule } from './subjects/subjects.module';
@@ -80,6 +81,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     SchoolYearsModule,
     StatisticsModule,
     TelemetryModule,
+    ReviewCardsModule,
   ],
 
 

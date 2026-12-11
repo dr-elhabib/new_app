@@ -276,6 +276,14 @@ function TermAnalysisContent() {
               <FileSpreadsheet className="size-3.5" aria-hidden="true" />
               <span>تصدير Excel</span>
             </Button>
+            {result && (
+              <Link
+                href="/orientation/review-cards"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                <span>بطاقات المراجعة</span>
+              </Link>
+            )}
             {data?.saved && (
               <Link
                 href={studioUrl(

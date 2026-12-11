@@ -508,6 +508,13 @@ export default function StudentDetailPage({
                 label: 'التوجيه والإرشاد',
                 href: `/casework/cards?studentId=${studentId}`,
               },
+              {
+                id: 'review-cards',
+                icon: Calendar,
+                value: 'بطاقة المراجعة',
+                label: 'المراجعة الأسبوعية',
+                href: `/orientation/review-cards?studentId=${studentId}`,
+              },
             ]}
             tabs={[
               {

@@ -1,14 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
+  AppError,
   type AvailabilityPresetView,
   countEffectiveStudyDays,
   type CreateAvailabilityPresetInput,
+  ErrorCode,
   type ReviewCardReadinessView,
   type ReviewCardSettings,
   Term,
+  todayInAlgiers,
   type UpdateReviewCardSettingsInput,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
+import { UnitOfWork } from '../db/unit-of-work';
 import { ReviewCardsRepository } from './review-cards.repository';
 
 function defaultReferenceTerm(targetTerm: Term): Term {
@@ -24,7 +28,10 @@ function addDaysIso(isoDate: string, days: number): string {
 
 @Injectable()
 export class ReviewCardsSettingsService {
-  constructor(private readonly repo: ReviewCardsRepository) {}
+  constructor(
+    private readonly repo: ReviewCardsRepository,
+    private readonly uow: UnitOfWork,
+  ) {}
 
   getSettings(scope: OwnerScope): Promise<ReviewCardSettings> {
     return this.repo.findOrCreateSettings(scope);
@@ -45,13 +52,13 @@ export class ReviewCardsSettingsService {
     scope: OwnerScope,
     input: CreateAvailabilityPresetInput,
   ): Promise<AvailabilityPresetView> {
-    return this.repo.createPreset(scope, input);
+    return this.uow.execute((tx) => this.repo.createPreset(scope, input, tx));
   }
 
   async deletePreset(scope: OwnerScope, presetId: number): Promise<{ deleted: true }> {
     const ok = await this.repo.deletePreset(scope, presetId);
     if (!ok) {
-      throw new NotFoundException('قالب التوفر غير موجود');
+      throw new AppError(ErrorCode.NOT_FOUND);
     }
     return { deleted: true };
   }
@@ -78,7 +85,7 @@ export class ReviewCardsSettingsService {
     if (missingExamDate) {
       warnings.push('لم يتم تحديد تاريخ بداية الامتحانات لهذا الفصل في إعدادات السنة الدراسية');
     } else if (termData.examStartsOn) {
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = todayInAlgiers();
       const endDateIso = addDaysIso(termData.examStartsOn, -1);
       const counts = countEffectiveStudyDays(todayIso, endDateIso, termData.holidays);
       daysUntilExam = counts.totalDays;

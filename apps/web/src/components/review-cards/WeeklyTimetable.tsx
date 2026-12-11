@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  formatClassCodeAr,
   ReviewCardStatus,
   ReviewTaskType,
   type ReviewCardView,
+  timeToMinutes,
   type UpdateReviewCardSlotsInput,
 } from '@oriachad/shared';
 import { AlertTriangle, Printer, Save } from 'lucide-react';
@@ -40,12 +42,12 @@ export function WeeklyTimetable({
   card,
   onSaveSlots,
   onStatusChange,
-  pdfHref,
+  onPrintPdf,
 }: {
   card: ReviewCardView;
   onSaveSlots: (slots: UpdateReviewCardSlotsInput['slots']) => Promise<void>;
   onStatusChange?: (status: ReviewCardStatus) => Promise<void>;
-  pdfHref?: string;
+  onPrintPdf?: () => Promise<void>;
 }) {
   const [slots, setSlots] = useState<EditableSlot[]>(() =>
     card.slots.map((s) => ({ ...s, localId: String(s.id) })),
@@ -64,6 +66,18 @@ export function WeeklyTimetable({
   function moveSlotToDay(localId: string, newDay: number) {
     setSlots((prev) =>
       prev.map((s) => (s.localId === localId ? { ...s, dayOfWeek: newDay } : s)),
+    );
+    setDirty(true);
+  }
+
+  function changeSlotTime(localId: string, field: 'startTime' | 'endTime', value: string) {
+    setSlots((prev) =>
+      prev.map((s) => {
+        if (s.localId !== localId) return s;
+        const next = { ...s, [field]: value };
+        const diff = timeToMinutes(next.endTime) - timeToMinutes(next.startTime);
+        return { ...next, durationMinutes: diff > 0 ? diff : s.durationMinutes };
+      }),
     );
     setDirty(true);
   }
@@ -98,7 +112,8 @@ export function WeeklyTimetable({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
         <div>
           <h3 className="text-base font-semibold">
-            {card.studentNameAr} — <span className="text-muted-foreground">{card.classNameAr}</span>
+            {card.studentNameAr} —{' '}
+            <span className="text-muted-foreground">{formatClassCodeAr(card.classNameAr)}</span>
           </h3>
           <p className="text-xs text-muted-foreground">
             الفترة: {card.startDate} ← {card.endDate} ({card.effectiveStudyDays} يوماً فعلياً) ·{' '}
@@ -111,7 +126,7 @@ export function WeeklyTimetable({
             <select
               aria-label="حالة البطاقة"
               value={card.status}
-              onChange={(e) => onStatusChange(e.target.value as ReviewCardStatus)}
+              onChange={(e) => void onStatusChange(e.target.value as ReviewCardStatus)}
               className="rounded-md border bg-background px-2.5 py-1.5 text-xs"
             >
               <option value={ReviewCardStatus.DRAFT}>مسودة</option>
@@ -124,7 +139,7 @@ export function WeeklyTimetable({
             <button
               type="button"
               disabled={!dirty || saving}
-              onClick={handleSave}
+              onClick={() => void handleSave()}
               className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
             >
               <Save className="size-3.5" />
@@ -132,16 +147,15 @@ export function WeeklyTimetable({
             </button>
           )}
 
-          {pdfHref && (
-            <a
-              href={pdfHref}
-              target="_blank"
-              rel="noreferrer"
+          {onPrintPdf && (
+            <button
+              type="button"
+              onClick={() => void onPrintPdf()}
               className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
             >
               <Printer className="size-3.5" />
               طباعة PDF
-            </a>
+            </button>
           )}
         </div>
       </div>
@@ -215,11 +229,33 @@ export function WeeklyTimetable({
                           <span>{slot.subjectNameAr}</span>
                           <span>{slot.durationMinutes} د</span>
                         </div>
-                        <div className="mt-1 text-[11px] text-muted-foreground">
-                          {slot.startTime} – {slot.endTime}
-                        </div>
-                        {!readOnly && (
+                        {readOnly ? (
+                          <div className="mt-1 text-[11px] text-muted-foreground">
+                            {slot.startTime} – {slot.endTime}
+                          </div>
+                        ) : (
                           <div className="mt-2 flex flex-col gap-1">
+                            <div className="flex items-center gap-1 text-[11px]">
+                              <input
+                                type="time"
+                                aria-label={`بداية حصة ${slot.subjectNameAr}`}
+                                value={slot.startTime}
+                                onChange={(e) =>
+                                  changeSlotTime(slot.localId, 'startTime', e.target.value)
+                                }
+                                className="w-full rounded border bg-card px-1 py-0.5 text-[11px]"
+                              />
+                              <span>–</span>
+                              <input
+                                type="time"
+                                aria-label={`نهاية حصة ${slot.subjectNameAr}`}
+                                value={slot.endTime}
+                                onChange={(e) =>
+                                  changeSlotTime(slot.localId, 'endTime', e.target.value)
+                                }
+                                className="w-full rounded border bg-card px-1 py-0.5 text-[11px]"
+                              />
+                            </div>
                             <select
                               aria-label={`نقل حصة ${slot.subjectNameAr} إلى يوم`}
                               value={slot.dayOfWeek}

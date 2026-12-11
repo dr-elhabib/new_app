@@ -171,6 +171,27 @@ export const updateReviewCardStatusSchema = z.object({
 
 export type UpdateReviewCardStatusInput = z.infer<typeof updateReviewCardStatusSchema>;
 
+export const readinessQuerySchema = z.object({
+  targetTerm: termZodSchema.default(Term.T2),
+  referenceTerm: termZodSchema.optional(),
+});
+
+export type ReadinessQueryInput = z.infer<typeof readinessQuerySchema>;
+
+export const impactQuerySchema = z.object({
+  targetTerm: termZodSchema.default(Term.T2),
+});
+
+export type ImpactQueryInput = z.infer<typeof impactQuerySchema>;
+
+export const listReviewCardsQuerySchema = z.object({
+  targetTerm: termZodSchema.optional(),
+  classId: z.coerce.number().int().positive().optional(),
+  batchId: z.coerce.number().int().positive().optional(),
+});
+
+export type ListReviewCardsQueryInput = z.infer<typeof listReviewCardsQuerySchema>;
+
 export interface ReviewCardSubjectView {
   id: number;
   subjectCode: string;

@@ -31,9 +31,9 @@ export function ReadinessBanner({ readiness }: { readiness: ReviewCardReadinessV
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <span>تلاميذ لديهم علامات: {readiness.studentsWithGradesCount}</span>
           {readiness.missingExamDate && (
-            <Link href="/establishment/school-years" className="underline text-amber-800">
-              ضبط تاريخ الامتحان
-            </Link>
+            <span className="text-amber-800">
+              يرجى التنسيق مع الإدارة لضبط تاريخ بداية الامتحانات
+            </span>
           )}
           {readiness.studentsWithGradesCount === 0 && (
             <Link href="/data/grades" className="underline text-amber-800">

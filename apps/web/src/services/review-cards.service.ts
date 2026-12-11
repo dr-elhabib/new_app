@@ -14,7 +14,7 @@ import type {
   UpdateReviewCardSettingsInput,
   UpdateReviewCardSlotsInput,
 } from '@oriachad/shared';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiFetchBlob } from '@/lib/api';
 
 export const reviewCardsService = {
   getReadiness(targetTerm: Term, referenceTerm?: Term): Promise<ReviewCardReadinessView> {
@@ -100,11 +100,11 @@ export const reviewCardsService = {
     return apiFetch<ReviewCardImpactView>(`/review-cards/impact?targetTerm=${targetTerm}`);
   },
 
-  cardPdfUrl(id: number): string {
-    return `/api/review-cards/${id}/pdf`;
+  downloadCardPdf(id: number): Promise<Blob> {
+    return apiFetchBlob(`/review-cards/${id}/pdf`);
   },
 
-  batchPdfUrl(batchId: number): string {
-    return `/api/review-cards/batches/${batchId}/pdf`;
+  downloadBatchPdf(batchId: number): Promise<Blob> {
+    return apiFetchBlob(`/review-cards/batches/${batchId}/pdf`);
   },
 };

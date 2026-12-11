@@ -1,10 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   allocateSubjectMinutes,
+  AppError,
   type AvailabilitySlot,
   type BatchGenerationResultView,
   computeStudentImpact,
   countEffectiveStudyDays,
+  ErrorCode,
   type GenerateBatchReviewCardsInput,
   type GenerateReviewCardInput,
   type ReviewCardImpactView,
@@ -15,8 +17,10 @@ import {
   type StudentImpactRowView,
   Term,
   timeToMinutes,
+  todayInAlgiers,
   type UpdateReviewCardSlotsInput,
 } from '@oriachad/shared';
+import { assertClassesOwned, assertStudentsOwned } from '../access/owned-ids';
 import type { OwnerScope } from '../access/scope';
 import { UnitOfWork } from '../db/unit-of-work';
 import { TypstService } from '../typst/typst.service';
@@ -51,11 +55,11 @@ export class ReviewCardsService {
     if (presetId !== undefined) {
       const preset = await this.repo.findPresetById(scope, presetId);
       if (!preset) {
-        throw new NotFoundException('قالب التوفر غير موجود');
+        throw new AppError(ErrorCode.NOT_FOUND);
       }
       return preset.slots;
     }
-    throw new BadRequestException('يجب تحديد فترات الفراغ الأسبوعية');
+    throw new AppError(ErrorCode.VALIDATION);
   }
 
   async listCards(
@@ -64,7 +68,7 @@ export class ReviewCardsService {
   ): Promise<ReviewCardSummaryView[]> {
     const rows = await this.repo.listCards(scope, filter);
     const cardIds = rows.map((r) => r.id);
-    const subjectRows = await this.repo.listSubjectRowsByCardIds(cardIds);
+    const subjectRows = await this.repo.listSubjectRowsByCardIds(scope, cardIds);
     const insufficientMap = new Map<number, number>();
     for (const sr of subjectRows) {
       if (sr.insufficientTime) {
@@ -91,11 +95,9 @@ export class ReviewCardsService {
     }));
   }
 
-  async getCard(scope: OwnerScope, cardId: number): Promise<ReviewCardView> {
-    const data = await this.repo.findCardById(scope, cardId);
-    if (!data) {
-      throw new NotFoundException('بطاقة المراجعة غير موجودة');
-    }
+  private mapCardToView(
+    data: NonNullable<Awaited<ReturnType<ReviewCardsRepository['findCardById']>>>,
+  ): ReviewCardView {
     const { card, subjects, slots } = data;
     const insufficientSubjectsCount = subjects.filter((s) => s.insufficientTime).length;
 
@@ -141,10 +143,19 @@ export class ReviewCardsService {
     };
   }
 
+  async getCard(scope: OwnerScope, cardId: number): Promise<ReviewCardView> {
+    const data = await this.repo.findCardById(scope, cardId);
+    if (!data) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+    return this.mapCardToView(data);
+  }
+
   async generateSingle(
     scope: OwnerScope,
     dto: GenerateReviewCardInput,
   ): Promise<ReviewCardView> {
+    await assertStudentsOwned(this.uow.db, scope.adviserId, [dto.studentId]);
     const slots = await this.resolveAvailabilitySlots(
       scope,
       dto.presetId,
@@ -152,7 +163,7 @@ export class ReviewCardsService {
     );
     const totalWeeklyMinutes = sumSlotMinutes(slots);
     if (totalWeeklyMinutes <= 0) {
-      throw new BadRequestException('مجموع دقائق الفراغ يجب أن يكون أكبر من الصفر');
+      throw new AppError(ErrorCode.VALIDATION);
     }
 
     const [settings, termData, enrolledList] = await Promise.all([
@@ -163,28 +174,17 @@ export class ReviewCardsService {
 
     const student = enrolledList[0];
     if (!student) {
-      throw new NotFoundException('التلميذ غير موجود في السنة الدراسية الحالية');
+      throw new AppError(ErrorCode.NOT_FOUND);
     }
     if (!termData.examStartsOn) {
-      throw new BadRequestException('لم يتم تحديد تاريخ بداية الامتحانات لهذا الفصل');
+      throw new AppError(ErrorCode.REVIEW_CARD_MISSING_EXAM_DATE);
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = todayInAlgiers();
     const endDateIso = addDaysIso(termData.examStartsOn, -1);
     const studyDays = countEffectiveStudyDays(todayIso, endDateIso, termData.holidays);
     if (studyDays.totalDays < settings.minDaysBeforeExam) {
-      throw new BadRequestException(
-        `لا يمكن إنشاء بطاقة مراجعة لأن المدة المتبقية (${studyDays.totalDays} يوماً) أقل من ${settings.minDaysBeforeExam} يوماً`,
-      );
-    }
-
-    const existing = await this.repo.findExistingCardByStudentTerm(
-      scope,
-      dto.studentId,
-      dto.targetTerm,
-    );
-    if (existing && existing.status !== ReviewCardStatus.DRAFT) {
-      throw new BadRequestException('لا يمكن إعادة توليد بطاقة معتمدة أو مسلمة');
+      throw new AppError(ErrorCode.REVIEW_CARD_INSUFFICIENT_DAYS);
     }
 
     const [currRows, gradeRows] = await Promise.all([
@@ -208,7 +208,7 @@ export class ReviewCardsService {
     });
 
     if (!allocation.ok) {
-      throw new BadRequestException('لا توجد علامات مرجعية مؤهلة لحساب بطاقة المراجعة');
+      throw new AppError(ErrorCode.REVIEW_CARD_NO_ELIGIBLE_SUBJECTS);
     }
 
     const unitBySubject: Record<string, number> = {};
@@ -227,8 +227,18 @@ export class ReviewCardsService {
       unitMinutesBySubject: unitBySubject,
     });
 
-    const cardId = await this.uow.execute(async (tx) =>
-      this.repo.upsertDraftCard(
+    const cardId = await this.uow.execute(async (tx) => {
+      const existing = await this.repo.findExistingCardByStudentTerm(
+        scope,
+        dto.studentId,
+        dto.targetTerm,
+        tx,
+      );
+      if (existing && existing.status !== ReviewCardStatus.DRAFT) {
+        throw new AppError(ErrorCode.REVIEW_CARD_LOCKED);
+      }
+
+      return this.repo.upsertDraftCard(
         scope,
         {
           existingId: existing?.id,
@@ -245,8 +255,8 @@ export class ReviewCardsService {
           slots: scheduledSlots,
         },
         tx,
-      ),
-    );
+      );
+    });
 
     return this.getCard(scope, cardId);
   }
@@ -255,6 +265,13 @@ export class ReviewCardsService {
     scope: OwnerScope,
     dto: GenerateBatchReviewCardsInput,
   ): Promise<BatchGenerationResultView> {
+    if (dto.classId !== undefined) {
+      await assertClassesOwned(this.uow.db, scope.adviserId, [dto.classId]);
+    }
+    if (dto.studentIds && dto.studentIds.length > 0) {
+      await assertStudentsOwned(this.uow.db, scope.adviserId, dto.studentIds);
+    }
+
     const slots = await this.resolveAvailabilitySlots(
       scope,
       dto.presetId,
@@ -262,7 +279,7 @@ export class ReviewCardsService {
     );
     const totalWeeklyMinutes = sumSlotMinutes(slots);
     if (totalWeeklyMinutes <= 0) {
-      throw new BadRequestException('مجموع دقائق الفراغ يجب أن يكون أكبر من الصفر');
+      throw new AppError(ErrorCode.VALIDATION);
     }
 
     const [settings, termData, enrolledList] = await Promise.all([
@@ -275,16 +292,14 @@ export class ReviewCardsService {
     ]);
 
     if (!termData.examStartsOn) {
-      throw new BadRequestException('لم يتم تحديد تاريخ بداية الامتحانات لهذا الفصل');
+      throw new AppError(ErrorCode.REVIEW_CARD_MISSING_EXAM_DATE);
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = todayInAlgiers();
     const endDateIso = addDaysIso(termData.examStartsOn, -1);
     const studyDays = countEffectiveStudyDays(todayIso, endDateIso, termData.holidays);
     if (studyDays.totalDays < settings.minDaysBeforeExam) {
-      throw new BadRequestException(
-        `المدة المتبقية (${studyDays.totalDays} يوماً) أقل من الحد الأدنى (${settings.minDaysBeforeExam} يوماً)`,
-      );
+      throw new AppError(ErrorCode.REVIEW_CARD_INSUFFICIENT_DAYS);
     }
 
     const studentIds = enrolledList.map((s) => s.studentId);
@@ -296,7 +311,10 @@ export class ReviewCardsService {
       gradesByStudent.set(g.studentId, list);
     }
 
-    const currCache = new Map<string, Awaited<ReturnType<ReviewCardsRepository['listCurriculumForLevelStream']>>>();
+    const currCache = new Map<
+      string,
+      Awaited<ReturnType<ReviewCardsRepository['listCurriculumForLevelStream']>>
+    >();
     for (const student of enrolledList) {
       const key = `${student.levelId}:${student.streamId ?? 'null'}`;
       if (!currCache.has(key)) {
@@ -417,12 +435,12 @@ export class ReviewCardsService {
     cardId: number,
     dto: UpdateReviewCardSlotsInput,
   ): Promise<ReviewCardView> {
-    const existing = await this.repo.findCardById(scope, cardId);
-    if (!existing) {
-      throw new NotFoundException('بطاقة المراجعة غير موجودة');
-    }
-    if (existing.card.status === ReviewCardStatus.DELIVERED) {
-      throw new BadRequestException('لا يمكن تعديل حصص بطاقة مسلمة للتلميذ');
+    const requestedCodes = [...new Set(dto.slots.map((s) => s.subjectCode))];
+    const validCodes = await this.repo.findValidSubjectCodes(requestedCodes);
+    for (const code of requestedCodes) {
+      if (!validCodes.has(code)) {
+        throw new AppError(ErrorCode.VALIDATION, { field: 'slots' });
+      }
     }
 
     const formatted = dto.slots.map((s) => ({
@@ -448,13 +466,14 @@ export class ReviewCardsService {
   ): Promise<ReviewCardView> {
     const ok = await this.repo.updateCardStatus(scope, cardId, status);
     if (!ok) {
-      throw new NotFoundException('بطاقة المراجعة غير موجودة');
+      throw new AppError(ErrorCode.NOT_FOUND);
     }
     return this.getCard(scope, cardId);
   }
 
   async getImpact(scope: OwnerScope, targetTerm: Term): Promise<ReviewCardImpactView> {
-    const cards = await this.repo.listCards(scope, { targetTerm });
+    const allCards = await this.repo.listCards(scope, { targetTerm });
+    const cards = allCards.filter((c) => c.status !== ReviewCardStatus.DRAFT);
     if (cards.length === 0) {
       return {
         targetTerm,
@@ -468,16 +487,26 @@ export class ReviewCardsService {
 
     const cardIds = cards.map((c) => c.id);
     const studentIds = [...new Set(cards.map((c) => c.studentId))];
-    const refTerm = cards[0]?.referenceTerm as Term;
+    const distinctRefTerms = [...new Set(cards.map((c) => c.referenceTerm as Term))];
 
-    const [subjectRows, refAvgs, targetAvgs, targetGrades] = await Promise.all([
-      this.repo.listSubjectRowsByCardIds(cardIds),
-      this.repo.listTermAveragesForStudents(scope, studentIds, refTerm),
+    const [subjectRows, targetAvgs, targetGrades, ...refAvgGroups] = await Promise.all([
+      this.repo.listSubjectRowsByCardIds(scope, cardIds),
       this.repo.listTermAveragesForStudents(scope, studentIds, targetTerm),
       this.repo.listStudentGradesForTerm(scope, studentIds, targetTerm),
+      ...distinctRefTerms.map((rt) =>
+        this.repo
+          .listTermAveragesForStudents(scope, studentIds, rt)
+          .then((rows) => ({ term: rt, rows })),
+      ),
     ]);
 
-    const refAvgMap = new Map(refAvgs.map((a) => [a.studentId, Number(a.average)]));
+    const refAvgByTermStudent = new Map<string, number>();
+    for (const grp of refAvgGroups) {
+      for (const row of grp.rows) {
+        refAvgByTermStudent.set(`${grp.term}:${row.studentId}`, Number(row.average));
+      }
+    }
+
     const targetAvgMap = new Map(targetAvgs.map((a) => [a.studentId, Number(a.average)]));
     const targetGradeMap = new Map<string, number>();
     for (const g of targetGrades) {
@@ -500,7 +529,7 @@ export class ReviewCardsService {
     const studentRows: StudentImpactRowView[] = cards.map((c) => {
       const cardSubjects = subjectsByCard.get(c.id) ?? [];
       const res = computeStudentImpact({
-        referenceAverage: refAvgMap.get(c.studentId) ?? null,
+        referenceAverage: refAvgByTermStudent.get(`${c.referenceTerm}:${c.studentId}`) ?? null,
         targetAverage: targetAvgMap.get(c.studentId) ?? null,
         subjects: cardSubjects.map((s) => ({
           subjectCode: s.subjectCode,
@@ -561,12 +590,10 @@ export class ReviewCardsService {
   async renderBatchPdf(scope: OwnerScope, batchId: number): Promise<Buffer> {
     const cardIds = await this.repo.listCardIdsByBatch(scope, batchId);
     if (cardIds.length === 0) {
-      throw new NotFoundException('الدفعة غير موجودة أو لا تحتوي على بطاقات');
+      throw new AppError(ErrorCode.NOT_FOUND);
     }
-    const cards: ReviewCardView[] = [];
-    for (const id of cardIds) {
-      cards.push(await this.getCard(scope, id));
-    }
+    const loaded = await this.repo.findCardsByIds(scope, cardIds);
+    const cards = loaded.map((item) => this.mapCardToView(item));
     const { bytes } = await this.typst.pdf(scope, {
       template: 'review-card',
       data: { cards },

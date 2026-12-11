@@ -45,4 +45,50 @@ describe('BatchGenerateDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });
+
+  it('enables class batch submission when classes arrive after initial render', () => {
+    const { rerender } = render(
+      <BatchGenerateDialog
+        open
+        onClose={vi.fn()}
+        classes={[]}
+        referenceTerm={Term.T1}
+        targetTerm={Term.T2}
+        onGenerated={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'توليد البطاقات' })).toBeDisabled();
+
+    rerender(
+      <BatchGenerateDialog
+        open
+        onClose={vi.fn()}
+        classes={[
+          {
+            id: 5,
+            code: '4AM1',
+            level: '4AM',
+            stream: null,
+            levelId: 4,
+            levelNameAr: 'الرابعة متوسط',
+            streamId: null,
+            streamNameAr: null,
+            specialtyId: null,
+            specialtyNameAr: null,
+            pendingSpecialty: null,
+            headcount: 25,
+            repeaters: 0,
+            girls: 12,
+            boys: 13,
+          },
+        ]}
+        referenceTerm={Term.T1}
+        targetTerm={Term.T2}
+        onGenerated={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'توليد البطاقات' })).toBeEnabled();
+  });
 });

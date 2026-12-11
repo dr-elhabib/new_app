@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  AvailabilityPresetView,
-  AvailabilitySlot,
-  CreateAvailabilityPresetInput,
-  ReviewCardSettings,
-  ReviewCardStatus,
-  ReviewTaskType,
+import {
+  AppError,
+  type AvailabilityPresetView,
+  type AvailabilitySlot,
+  type CreateAvailabilityPresetInput,
+  ErrorCode,
+  type ReviewCardSettings,
+  type ReviewCardStatus,
+  type ReviewTaskType,
   Term,
   UpdateReviewCardSettingsInput,
 } from '@oriachad/shared';
@@ -148,15 +150,16 @@ export class ReviewCardsRepository {
   async createPreset(
     scope: OwnerScope,
     input: CreateAvailabilityPresetInput,
+    executor: Executor = this.db,
   ): Promise<AvailabilityPresetView> {
     if (input.isDefault) {
-      await this.db
+      await executor
         .update(reviewAvailabilityPresets)
         .set({ isDefault: false, updatedAt: new Date() })
         .where(eq(reviewAvailabilityPresets.adviserId, scope.adviserId));
     }
 
-    const [row] = await this.db
+    const [row] = await executor
       .insert(reviewAvailabilityPresets)
       .values({
         adviserId: scope.adviserId,
@@ -424,7 +427,7 @@ export class ReviewCardsRepository {
     let cardId: number;
 
     if (data.existingId !== undefined) {
-      await executor
+      const updated = await executor
         .update(reviewCards)
         .set({
           batchId: data.batchId,
@@ -437,7 +440,18 @@ export class ReviewCardsRepository {
           status: 'DRAFT',
           updatedAt: new Date(),
         })
-        .where(and(eq(reviewCards.id, data.existingId), ownedBy(reviewCards, scope)));
+        .where(
+          and(
+            eq(reviewCards.id, data.existingId),
+            ownedBy(reviewCards, scope),
+            eq(reviewCards.status, 'DRAFT'),
+          ),
+        )
+        .returning();
+
+      if (updated.length === 0) {
+        throw new AppError(ErrorCode.REVIEW_CARD_LOCKED);
+      }
 
       await executor
         .delete(reviewCardSubjects)
@@ -623,6 +637,19 @@ export class ReviewCardsRepository {
     }>,
     executor: Executor = this.db,
   ): Promise<void> {
+    const [existing] = await executor
+      .select({ id: reviewCards.id, status: reviewCards.status })
+      .from(reviewCards)
+      .where(and(eq(reviewCards.id, cardId), ownedBy(reviewCards, scope)))
+      .limit(1);
+
+    if (!existing) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+    if (existing.status === 'DELIVERED') {
+      throw new AppError(ErrorCode.REVIEW_CARD_LOCKED);
+    }
+
     await executor
       .delete(reviewCardSlots)
       .where(eq(reviewCardSlots.reviewCardId, cardId));
@@ -642,6 +669,89 @@ export class ReviewCardsRepository {
       .where(and(eq(reviewCards.id, cardId), ownedBy(reviewCards, scope)));
   }
 
+  async findValidSubjectCodes(codes: string[]): Promise<Set<string>> {
+    if (codes.length === 0) return new Set();
+    const rows = await this.db
+      .select({ code: subjects.code })
+      .from(subjects)
+      .where(inArray(subjects.code, codes));
+    return new Set(rows.map((r) => r.code));
+  }
+
+  async findCardsByIds(scope: OwnerScope, cardIds: number[]) {
+    if (cardIds.length === 0) return [];
+    const cards = await this.db
+      .select({
+        id: reviewCards.id,
+        studentId: reviewCards.studentId,
+        studentNameAr: students.fullName,
+        classId: classes.id,
+        classNameAr: classes.code,
+        batchId: reviewCards.batchId,
+        referenceTerm: reviewCards.referenceTerm,
+        targetTerm: reviewCards.targetTerm,
+        startDate: reviewCards.startDate,
+        endDate: reviewCards.endDate,
+        effectiveStudyDays: reviewCards.effectiveStudyDays,
+        totalWeeklyMinutes: reviewCards.totalWeeklyMinutes,
+        availabilitySlots: reviewCards.availabilitySlots,
+        status: reviewCards.status,
+        createdAt: reviewCards.createdAt,
+      })
+      .from(reviewCards)
+      .innerJoin(students, eq(students.id, reviewCards.studentId))
+      .innerJoin(
+        enrollments,
+        and(eq(enrollments.studentId, students.id), eq(enrollments.schoolYearId, scope.yearId)),
+      )
+      .innerJoin(classes, eq(classes.id, enrollments.classId))
+      .where(and(ownedBy(reviewCards, scope), inArray(reviewCards.id, cardIds)));
+
+    const foundIds = cards.map((c) => c.id);
+    if (foundIds.length === 0) return [];
+
+    const [subjectRows, slotRows] = await Promise.all([
+      this.db
+        .select({
+          reviewCardId: reviewCardSubjects.reviewCardId,
+          id: reviewCardSubjects.id,
+          subjectCode: reviewCardSubjects.subjectCode,
+          subjectNameAr: subjects.nameAr,
+          coefficient: reviewCardSubjects.coefficient,
+          referenceMark: reviewCardSubjects.referenceMark,
+          weaknessScore: reviewCardSubjects.weaknessScore,
+          weight: reviewCardSubjects.weight,
+          percentage: reviewCardSubjects.percentage,
+          allocatedMinutes: reviewCardSubjects.allocatedMinutes,
+          insufficientTime: reviewCardSubjects.insufficientTime,
+        })
+        .from(reviewCardSubjects)
+        .innerJoin(subjects, eq(subjects.code, reviewCardSubjects.subjectCode))
+        .where(inArray(reviewCardSubjects.reviewCardId, foundIds)),
+      this.db
+        .select({
+          reviewCardId: reviewCardSlots.reviewCardId,
+          id: reviewCardSlots.id,
+          dayOfWeek: reviewCardSlots.dayOfWeek,
+          startTime: reviewCardSlots.startTime,
+          endTime: reviewCardSlots.endTime,
+          subjectCode: reviewCardSlots.subjectCode,
+          subjectNameAr: subjects.nameAr,
+          durationMinutes: reviewCardSlots.durationMinutes,
+          taskType: reviewCardSlots.taskType,
+        })
+        .from(reviewCardSlots)
+        .innerJoin(subjects, eq(subjects.code, reviewCardSlots.subjectCode))
+        .where(inArray(reviewCardSlots.reviewCardId, foundIds)),
+    ]);
+
+    return cards.map((card) => ({
+      card,
+      subjects: subjectRows.filter((s) => s.reviewCardId === card.id),
+      slots: slotRows.filter((sl) => sl.reviewCardId === card.id),
+    }));
+  }
+
   async updateCardStatus(
     scope: OwnerScope,
     cardId: number,
@@ -655,7 +765,7 @@ export class ReviewCardsRepository {
     return updated.length > 0;
   }
 
-  async listSubjectRowsByCardIds(cardIds: number[]) {
+  async listSubjectRowsByCardIds(scope: OwnerScope, cardIds: number[]) {
     if (cardIds.length === 0) return [];
     return this.db
       .select({
@@ -667,8 +777,9 @@ export class ReviewCardsRepository {
         insufficientTime: reviewCardSubjects.insufficientTime,
       })
       .from(reviewCardSubjects)
+      .innerJoin(reviewCards, eq(reviewCards.id, reviewCardSubjects.reviewCardId))
       .innerJoin(subjects, eq(subjects.code, reviewCardSubjects.subjectCode))
-      .where(inArray(reviewCardSubjects.reviewCardId, cardIds));
+      .where(and(ownedBy(reviewCards, scope), inArray(reviewCardSubjects.reviewCardId, cardIds)));
   }
 
   async listCardIdsByBatch(scope: OwnerScope, batchId: number): Promise<number[]> {

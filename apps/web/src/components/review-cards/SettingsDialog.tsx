@@ -16,22 +16,38 @@ export function SettingsDialog({
   onSaved: (next: ReviewCardSettings) => void;
 }) {
   const [form, setForm] = useState<ReviewCardSettings | null>(settings);
+  const [excludedInput, setExcludedInput] = useState<string>('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setForm(settings);
-  }, [settings]);
+    if (open && settings) {
+      setForm(settings);
+      setExcludedInput(settings.excludedSubjectCodes.join(', '));
+      setError(null);
+    }
+  }, [open, settings]);
 
   if (!open || !form) return null;
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
+    setError(null);
     setSaving(true);
     try {
-      const updated = await reviewCardsService.updateSettings(form);
+      const codes = excludedInput
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean);
+      const updated = await reviewCardsService.updateSettings({
+        ...form,
+        excludedSubjectCodes: codes,
+      });
       onSaved(updated);
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ الإعدادات');
     } finally {
       setSaving(false);
     }
@@ -75,6 +91,20 @@ export function SettingsDialog({
           </label>
 
           <label className="space-y-1 text-xs">
+            <span>عتبة معامل الأساسية</span>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={form.primaryCoeffThreshold}
+              onChange={(e) =>
+                setForm({ ...form, primaryCoeffThreshold: Number(e.target.value) })
+              }
+              className="w-full rounded border bg-background px-2.5 py-1.5"
+            />
+          </label>
+
+          <label className="space-y-1 text-xs">
             <span>حصة المواد الثانوية 1 (دقيقة)</span>
             <input
               type="number"
@@ -83,6 +113,20 @@ export function SettingsDialog({
               value={form.secondary1MinMinutes}
               onChange={(e) =>
                 setForm({ ...form, secondary1MinMinutes: Number(e.target.value) })
+              }
+              className="w-full rounded border bg-background px-2.5 py-1.5"
+            />
+          </label>
+
+          <label className="space-y-1 text-xs">
+            <span>عتبة معامل الثانوية 1</span>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={form.secondary1CoeffThreshold}
+              onChange={(e) =>
+                setForm({ ...form, secondary1CoeffThreshold: Number(e.target.value) })
               }
               className="w-full rounded border bg-background px-2.5 py-1.5"
             />
@@ -121,19 +165,13 @@ export function SettingsDialog({
           <span>رموز المواد المستثناة (مفصولة بفاصلة)</span>
           <input
             type="text"
-            value={form.excludedSubjectCodes.join(', ')}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                excludedSubjectCodes: e.target.value
-                  .split(',')
-                  .map((s) => s.trim().toUpperCase())
-                  .filter(Boolean),
-              })
-            }
+            value={excludedInput}
+            onChange={(e) => setExcludedInput(e.target.value)}
             className="w-full rounded border bg-background px-2.5 py-1.5"
           />
         </label>
+
+        {error && <p className="text-xs text-destructive">{error}</p>}
 
         <div className="flex justify-end gap-2">
           <button

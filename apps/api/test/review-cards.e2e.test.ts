@@ -243,4 +243,60 @@ describe('Review cards generation, batch, slots & impact', () => {
     expect(impact.body.improvedCount).toBe(1);
     expect(impact.body.meanAverageDelta).toBe(1.75);
   });
+
+  it('rejects invalid queries, invalid subjectCode, cross-adviser mutations, and locked regeneration', async () => {
+    const badQuery = await agentA.get('/api/review-cards/readiness?targetTerm=INVALID');
+    expect(badQuery.status).toBe(400);
+
+    const badClassQuery = await agentA.get('/api/review-cards?classId=abc');
+    expect(badClassQuery.status).toBe(400);
+
+    const crossBatch = await agentB.post('/api/review-cards/generate-batch').send({
+      sourceType: 'CLASS',
+      classId,
+      referenceTerm: 'T1',
+      targetTerm: 'T2',
+      availabilitySlots: [{ dayOfWeek: 0, startTime: '17:00', endTime: '19:00' }],
+    });
+    expect(crossBatch.status).toBe(404);
+
+    const gen = await agentA.post('/api/review-cards/generate').send({
+      studentId: studentIds[0],
+      referenceTerm: 'T1',
+      targetTerm: 'T2',
+      availabilitySlots: [{ dayOfWeek: 0, startTime: '17:00', endTime: '19:00' }],
+    });
+    const cardId = gen.body.id as number;
+
+    const badSubj = await agentA.put(`/api/review-cards/${cardId}/slots`).send({
+      slots: [
+        { dayOfWeek: 0, startTime: '17:00', endTime: '18:00', subjectCode: 'NOPE', taskType: 'REVISION' },
+      ],
+    });
+    expect(badSubj.status).toBe(400);
+
+    expect(
+      (
+        await agentB.put(`/api/review-cards/${cardId}/slots`).send({
+          slots: [
+            { dayOfWeek: 0, startTime: '17:00', endTime: '18:00', subjectCode: 'MATH', taskType: 'REVISION' },
+          ],
+        })
+      ).status,
+    ).toBe(404);
+
+    expect(
+      (await agentB.patch(`/api/review-cards/${cardId}/status`).send({ status: 'FINALIZED' })).status,
+    ).toBe(404);
+
+    await agentA.patch(`/api/review-cards/${cardId}/status`).send({ status: 'FINALIZED' });
+    const locked = await agentA.post('/api/review-cards/generate').send({
+      studentId: studentIds[0],
+      referenceTerm: 'T1',
+      targetTerm: 'T2',
+      availabilitySlots: [{ dayOfWeek: 0, startTime: '17:00', endTime: '19:00' }],
+    });
+    expect(locked.status).toBe(409);
+    expect(locked.body.code).toBe('REVIEW_CARD_LOCKED');
+  });
 });

@@ -278,7 +278,18 @@ function TermAnalysisContent() {
             </Button>
             {result && (
               <Link
-                href="/orientation/review-cards"
+                href={(() => {
+                  const ids = [
+                    ...new Set(
+                      result.findings
+                        .filter((f) => f.target.kind === 'STUDENT' && typeof f.target.id === 'number')
+                        .map((f) => Number(f.target.id)),
+                    ),
+                  ].slice(0, 100);
+                  return ids.length > 0
+                    ? `/orientation/review-cards?studentIds=${ids.join(',')}`
+                    : '/orientation/review-cards';
+                })()}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
               >
                 <span>بطاقات المراجعة</span>

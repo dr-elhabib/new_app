@@ -47,6 +47,10 @@ export const errorMessagesAr: Record<ErrorCode, string> = {
   [ErrorCode.STEP_BLOCKED]: 'لا يمكن إنجاز هذه الخطوة بعد: أنجز الخطوات التي تعتمد عليها أولًا.',
   [ErrorCode.DIAGNOSIS_IN_USE]: 'هذا التشخيص مرتبط بشروط تحليل نشطة: أرشف الشروط أو غيّرها أولًا.',
   [ErrorCode.STEPS_PENDING]: 'لا يمكن إنهاء المهمة: بعض الخطوات لم تُنجز بعد.',
+  [ErrorCode.REVIEW_CARD_NO_ELIGIBLE_SUBJECTS]: 'لا توجد علامات مرجعية مؤهلة لحساب بطاقة المراجعة.',
+  [ErrorCode.REVIEW_CARD_MISSING_EXAM_DATE]: 'لم يتم تحديد تاريخ بداية الامتحانات لهذا الفصل.',
+  [ErrorCode.REVIEW_CARD_INSUFFICIENT_DAYS]: 'المدة المتبقية على الامتحان أقل من الحد الأدنى المسموح به.',
+  [ErrorCode.REVIEW_CARD_LOCKED]: 'لا يمكن تعديل أو إعادة توليد بطاقة مراجعة معتمدة أو مسلمة.',
   [ErrorCode.RENDER_FAILED]: 'تعذر تجهيز التقرير.',
 };
 

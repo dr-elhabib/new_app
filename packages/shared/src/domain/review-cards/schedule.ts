@@ -1,4 +1,5 @@
 import {
+  availabilitySlotsSchema,
   minutesToTime,
   ReviewTaskType,
   timeToMinutes,
@@ -53,7 +54,12 @@ interface WindowCursor {
 }
 
 export function scheduleWeeklySlots(input: ScheduleInput): ScheduledSlot[] {
-  const windows: WindowCursor[] = [...input.availabilitySlots]
+  const parsedSlots = availabilitySlotsSchema.safeParse(input.availabilitySlots);
+  if (!parsedSlots.success) {
+    throw new Error(parsedSlots.error.issues[0]?.message ?? 'Invalid availability slots');
+  }
+
+  const windows: WindowCursor[] = [...parsedSlots.data]
     .sort((a, b) => {
       if (a.dayOfWeek !== b.dayOfWeek) return a.dayOfWeek - b.dayOfWeek;
       return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);

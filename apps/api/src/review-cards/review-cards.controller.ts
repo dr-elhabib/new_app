@@ -23,12 +23,17 @@ import {
   generateBatchReviewCardsSchema,
   type GenerateReviewCardInput,
   generateReviewCardSchema,
+  type ImpactQueryInput,
+  impactQuerySchema,
+  type ListReviewCardsQueryInput,
+  listReviewCardsQuerySchema,
+  type ReadinessQueryInput,
+  readinessQuerySchema,
   type ReviewCardImpactView,
   type ReviewCardReadinessView,
   type ReviewCardSettings,
   type ReviewCardSummaryView,
   type ReviewCardView,
-  Term,
   type UpdateReviewCardSettingsInput,
   updateReviewCardSettingsSchema,
   type UpdateReviewCardSlotsInput,
@@ -89,18 +94,17 @@ export class ReviewCardsController {
   @Get('readiness')
   checkReadiness(
     @Scope() scope: OwnerScope,
-    @Query('targetTerm') targetTerm: Term = Term.T2,
-    @Query('referenceTerm') referenceTerm?: Term,
+    @Query(new ZodValidationPipe(readinessQuerySchema)) query: ReadinessQueryInput,
   ): Promise<ReviewCardReadinessView> {
-    return this.settingsService.checkReadiness(scope, targetTerm, referenceTerm);
+    return this.settingsService.checkReadiness(scope, query.targetTerm, query.referenceTerm);
   }
 
   @Get('impact')
   getImpact(
     @Scope() scope: OwnerScope,
-    @Query('targetTerm') targetTerm: Term = Term.T2,
+    @Query(new ZodValidationPipe(impactQuerySchema)) query: ImpactQueryInput,
   ): Promise<ReviewCardImpactView> {
-    return this.service.getImpact(scope, targetTerm);
+    return this.service.getImpact(scope, query.targetTerm);
   }
 
   @Post('generate')
@@ -125,15 +129,9 @@ export class ReviewCardsController {
   @Get()
   listCards(
     @Scope() scope: OwnerScope,
-    @Query('targetTerm') targetTerm?: Term,
-    @Query('classId') classId?: string,
-    @Query('batchId') batchId?: string,
+    @Query(new ZodValidationPipe(listReviewCardsQuerySchema)) query: ListReviewCardsQueryInput,
   ): Promise<ReviewCardSummaryView[]> {
-    return this.service.listCards(scope, {
-      targetTerm,
-      classId: classId ? Number(classId) : undefined,
-      batchId: batchId ? Number(batchId) : undefined,
-    });
+    return this.service.listCards(scope, query);
   }
 
   @Get('batches/:batchId/pdf')

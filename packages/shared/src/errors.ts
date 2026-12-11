@@ -54,6 +54,10 @@ export const ErrorCode = {
   STEP_BLOCKED: 'STEP_BLOCKED',
   STEPS_PENDING: 'STEPS_PENDING',
   DIAGNOSIS_IN_USE: 'DIAGNOSIS_IN_USE',
+  REVIEW_CARD_NO_ELIGIBLE_SUBJECTS: 'REVIEW_CARD_NO_ELIGIBLE_SUBJECTS',
+  REVIEW_CARD_MISSING_EXAM_DATE: 'REVIEW_CARD_MISSING_EXAM_DATE',
+  REVIEW_CARD_INSUFFICIENT_DAYS: 'REVIEW_CARD_INSUFFICIENT_DAYS',
+  REVIEW_CARD_LOCKED: 'REVIEW_CARD_LOCKED',
 
   // reports
   RENDER_FAILED: 'RENDER_FAILED',
@@ -123,6 +127,9 @@ function defaultStatusFor(code: ErrorCode): number {
     case ErrorCode.CODE_INVALID:
     case ErrorCode.CODE_EXPIRED:
     case ErrorCode.CODE_TOO_MANY_ATTEMPTS:
+    case ErrorCode.REVIEW_CARD_NO_ELIGIBLE_SUBJECTS:
+    case ErrorCode.REVIEW_CARD_MISSING_EXAM_DATE:
+    case ErrorCode.REVIEW_CARD_INSUFFICIENT_DAYS:
       return 400;
     case ErrorCode.UNAUTHENTICATED:
     case ErrorCode.INVALID_CREDENTIALS:
@@ -148,6 +155,7 @@ function defaultStatusFor(code: ErrorCode): number {
     case ErrorCode.STEP_BLOCKED:
     case ErrorCode.STEPS_PENDING:
     case ErrorCode.DIAGNOSIS_IN_USE:
+    case ErrorCode.REVIEW_CARD_LOCKED:
       return 409;
     case ErrorCode.CARD_NOT_REFERENCE:
       return 400;

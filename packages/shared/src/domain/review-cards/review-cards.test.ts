@@ -134,6 +134,17 @@ describe('review-cards domain engine', () => {
       { dayOfWeek: 1, startTime: '18:30', endTime: '20:00' },
     ]);
     expect(overlapping.success).toBe(false);
+
+    expect(() =>
+      scheduleWeeklySlots({
+        allocations: [{ subjectCode: 'MATH', coefficient: 7, weaknessScore: 0.5, allocatedMinutes: 60 }],
+        availabilitySlots: [
+          { dayOfWeek: 1, startTime: '17:00', endTime: '19:00' },
+          { dayOfWeek: 1, startTime: '18:30', endTime: '20:00' },
+        ],
+        unitMinutesBySubject: { MATH: 60 },
+      }),
+    ).toThrow();
   });
 
   it('test_effective_study_days_subtracts_holidays', () => {

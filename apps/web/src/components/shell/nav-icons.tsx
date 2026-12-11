@@ -42,6 +42,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   groups: UsersRound,
   cards: IdCard,
   orientation: Compass,
+  'review-cards': CalendarClock,
   desires: ListChecks,
   councils: Landmark,
   university: GraduationCap,

@@ -773,6 +773,7 @@ export class ReviewCardsRepository {
         subjectCode: reviewCardSubjects.subjectCode,
         subjectNameAr: subjects.nameAr,
         referenceMark: reviewCardSubjects.referenceMark,
+        weight: reviewCardSubjects.weight,
         allocatedMinutes: reviewCardSubjects.allocatedMinutes,
         insufficientTime: reviewCardSubjects.insufficientTime,
       })
@@ -780,6 +781,41 @@ export class ReviewCardsRepository {
       .innerJoin(reviewCards, eq(reviewCards.id, reviewCardSubjects.reviewCardId))
       .innerJoin(subjects, eq(subjects.code, reviewCardSubjects.subjectCode))
       .where(and(ownedBy(reviewCards, scope), inArray(reviewCardSubjects.reviewCardId, cardIds)));
+  }
+
+  async listSlotRowsByCardIds(scope: OwnerScope, cardIds: number[]) {
+    if (cardIds.length === 0) return [];
+    return this.db
+      .select({
+        reviewCardId: reviewCardSlots.reviewCardId,
+      })
+      .from(reviewCardSlots)
+      .innerJoin(reviewCards, eq(reviewCards.id, reviewCardSlots.reviewCardId))
+      .where(and(ownedBy(reviewCards, scope), inArray(reviewCardSlots.reviewCardId, cardIds)));
+  }
+
+  async approveAllDraftsForTerm(scope: OwnerScope, targetTerm: Term): Promise<number> {
+    const updated = await this.db
+      .update(reviewCards)
+      .set({ status: 'FINALIZED', updatedAt: new Date() })
+      .where(
+        and(
+          ownedBy(reviewCards, scope),
+          eq(reviewCards.targetTerm, targetTerm),
+          eq(reviewCards.status, 'DRAFT'),
+        ),
+      )
+      .returning();
+    return updated.length;
+  }
+
+  async listCardIdsByTerm(scope: OwnerScope, targetTerm: Term): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: reviewCards.id })
+      .from(reviewCards)
+      .where(and(ownedBy(reviewCards, scope), eq(reviewCards.targetTerm, targetTerm)))
+      .orderBy(reviewCards.id);
+    return rows.map((r) => r.id);
   }
 
   async listCardIdsByBatch(scope: OwnerScope, batchId: number): Promise<number[]> {

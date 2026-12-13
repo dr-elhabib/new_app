@@ -15,6 +15,8 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
+  type ApproveAllReviewCardsInput,
+  approveAllReviewCardsSchema,
   type AvailabilityPresetView,
   type BatchGenerationResultView,
   type CreateAvailabilityPresetInput,
@@ -27,6 +29,8 @@ import {
   impactQuerySchema,
   type ListReviewCardsQueryInput,
   listReviewCardsQuerySchema,
+  type PrintTermReviewCardsQueryInput,
+  printTermReviewCardsQuerySchema,
   type ReadinessQueryInput,
   readinessQuerySchema,
   type ReviewCardImpactView,
@@ -132,6 +136,31 @@ export class ReviewCardsController {
     @Query(new ZodValidationPipe(listReviewCardsQuerySchema)) query: ListReviewCardsQueryInput,
   ): Promise<ReviewCardSummaryView[]> {
     return this.service.listCards(scope, query);
+  }
+
+  @Post('approve-all')
+  @HttpCode(HttpStatus.OK)
+  approveAll(
+    @Scope() scope: OwnerScope,
+    @Body(new ZodValidationPipe(approveAllReviewCardsSchema)) body: ApproveAllReviewCardsInput,
+  ): Promise<{ updatedCount: number }> {
+    return this.service.approveAll(scope, body.targetTerm);
+  }
+
+  @Get('print-term/pdf')
+  async downloadTermPdf(
+    @Scope() scope: OwnerScope,
+    @Query(new ZodValidationPipe(printTermReviewCardsQuerySchema))
+    query: PrintTermReviewCardsQueryInput,
+    @Res() res: Response,
+  ): Promise<void> {
+    const pdf = await this.service.renderTermPdf(scope, query.targetTerm);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="review-cards-${query.targetTerm}.pdf"`,
+    );
+    res.send(pdf);
   }
 
   @Get('batches/:batchId/pdf')

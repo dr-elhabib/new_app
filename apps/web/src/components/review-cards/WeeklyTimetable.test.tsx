@@ -19,6 +19,9 @@ const sampleCard: ReviewCardView = {
   totalWeeklyMinutes: 150,
   status: ReviewCardStatus.DRAFT,
   insufficientSubjectsCount: 1,
+  slotsCount: 1,
+  topSubjectNameAr: 'الرياضيات',
+  topSubjectMark: 9,
   createdAt: '2026-02-01T10:00:00Z',
   availabilitySlots: [
     { dayOfWeek: 0, startTime: '17:00', endTime: '19:00' },
@@ -65,22 +68,29 @@ const sampleCard: ReviewCardView = {
 };
 
 describe('WeeklyTimetable', () => {
-  it('renders 7 RTL days, placed sessions, and insufficientTime warning badge', () => {
+  it('renders 7 RTL days, placed sessions, insufficientTime badge, and filters scheduled days', async () => {
+    const user = userEvent.setup();
     render(<WeeklyTimetable card={sampleCard} onSaveSlots={vi.fn()} />);
 
-    expect(screen.getAllByText('الأحد').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('السبت').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('الأحد')).toBeInTheDocument();
+    expect(screen.getByText('السبت')).toBeInTheDocument();
     expect(screen.getAllByText('الرياضيات').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('وقت غير كافٍ')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'الأيام المبرمجة فقط' }));
+    expect(screen.getByText('الأحد')).toBeInTheDocument();
+    expect(screen.queryByText('السبت')).not.toBeInTheDocument();
   });
 
-  it('calls onSaveSlots when a session is moved to another day', async () => {
+  it('opens slot editor modal on click, moves session to another day, and saves', async () => {
     const user = userEvent.setup();
     const onSaveSlots = vi.fn().mockResolvedValue(undefined);
     render(<WeeklyTimetable card={sampleCard} onSaveSlots={onSaveSlots} />);
 
-    const moveSelect = screen.getByLabelText('نقل حصة الرياضيات إلى يوم');
-    await user.selectOptions(moveSelect, '2');
+    await user.click(screen.getByText('17:00 - 18:30'));
+    const daySelect = screen.getByLabelText('يوم الحصة');
+    await user.selectOptions(daySelect, '2');
+    await user.click(screen.getByRole('button', { name: 'تطبيق' }));
     await user.click(screen.getByRole('button', { name: 'حفظ التعديلات' }));
 
     expect(onSaveSlots).toHaveBeenCalledTimes(1);

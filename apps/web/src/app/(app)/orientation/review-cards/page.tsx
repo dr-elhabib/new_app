@@ -2,7 +2,6 @@
 
 import {
   type AvailabilityPresetView,
-  type AvailabilitySlot,
   type ClassRow,
   formatClassCodeAr,
   type ReviewCardImpactView,
@@ -14,29 +13,31 @@ import {
   type StudentRow,
   Term,
 } from '@oriachad/shared';
-import { CalendarClock, Layers, Plus, Printer, Settings, TrendingUp } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarClock,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  Printer,
+  Settings,
+  Sparkles,
+  TrendingUp,
+  UserPlus,
+} from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { BatchGenerateDialog } from '@/components/review-cards/BatchGenerateDialog';
 import { ImpactTab } from '@/components/review-cards/ImpactTab';
-import { ReadinessBanner } from '@/components/review-cards/ReadinessBanner';
+import { ReviewCardsKpis } from '@/components/review-cards/ReviewCardsKpis';
+import { ReviewCardsListSection } from '@/components/review-cards/ReviewCardsListSection';
 import { SettingsDialog } from '@/components/review-cards/SettingsDialog';
+import { SingleGenerateDialog } from '@/components/review-cards/SingleGenerateDialog';
 import { WeeklyTimetable } from '@/components/review-cards/WeeklyTimetable';
 import { classesService } from '@/services/classes.service';
 import { reviewCardsService } from '@/services/review-cards.service';
 import { studentsService } from '@/services/students.service';
-
-const DEFAULT_SINGLE_SLOTS: AvailabilitySlot[] = [
-  { dayOfWeek: 0, startTime: '17:00', endTime: '19:00' },
-  { dayOfWeek: 2, startTime: '17:00', endTime: '19:00' },
-  { dayOfWeek: 5, startTime: '09:00', endTime: '12:00' },
-];
-
-const STATUS_AR: Record<ReviewCardStatus, string> = {
-  DRAFT: 'مسودة',
-  FINALIZED: 'معتمدة',
-  DELIVERED: 'مسلمة للتلميذ',
-};
 
 function openPdfBlob(blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -70,27 +71,29 @@ function ReviewCardsWorkspace() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [studentQuery, setStudentQuery] = useState('');
-  const [pickedStudentId, setPickedStudentId] = useState<string>(studentIdParam ?? '');
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+  const [cardSearch, setCardSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'FINALIZED'>('ALL');
 
+  const [singleOpen, setSingleOpen] = useState(Boolean(studentIdParam));
   const [batchOpen, setBatchOpen] = useState(
     Boolean(preselectedIds && preselectedIds.length > 0),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [lastBatchId, setLastBatchId] = useState<number | null>(null);
+  const [approvingAll, setApprovingAll] = useState(false);
+  const [printingTerm, setPrintingTerm] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [generating, setGenerating] = useState(false);
 
   const loadAll = useCallback(async () => {
     setError(null);
     try {
-      const [r, s, p, list, clsList, stuPage] = await Promise.all([
+      const [r, s, p, list, clsList, stuPage, imp] = await Promise.all([
         reviewCardsService.getReadiness(targetTerm, referenceTerm),
         reviewCardsService.getSettings(),
         reviewCardsService.listPresets(),
         reviewCardsService.listCards({ targetTerm }),
         classesService.list(),
         studentsService.list({ limit: 100, q: studentQuery.trim() || undefined }),
+        reviewCardsService.getImpact(targetTerm),
       ]);
       setReadiness(r);
       setSettings(s);
@@ -98,6 +101,7 @@ function ReviewCardsWorkspace() {
       setCards(list);
       setClasses(clsList);
       setStudents(stuPage.items);
+      setImpact(imp);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات بطاقات المراجعة');
     }
@@ -107,16 +111,25 @@ function ReviewCardsWorkspace() {
     void loadAll();
   }, [loadAll]);
 
-  useEffect(() => {
-    if (tab === 'impact') {
-      reviewCardsService
-        .getImpact(targetTerm)
-        .then(setImpact)
-        .catch((err) =>
-          setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات قياس الأثر'),
-        );
-    }
-  }, [tab, targetTerm]);
+  const filteredCards = useMemo(() => {
+    const q = cardSearch.trim().toLowerCase();
+    return cards.filter((c) => {
+      if (statusFilter === 'DRAFT' && c.status !== ReviewCardStatus.DRAFT) return false;
+      if (statusFilter === 'FINALIZED' && c.status === ReviewCardStatus.DRAFT) return false;
+      if (!q) return true;
+      const clsLabel = formatClassCodeAr(c.classNameAr).toLowerCase();
+      return (
+        c.studentNameAr.toLowerCase().includes(q) ||
+        c.classNameAr.toLowerCase().includes(q) ||
+        clsLabel.includes(q)
+      );
+    });
+  }, [cards, cardSearch, statusFilter]);
+
+  const draftCount = useMemo(
+    () => cards.filter((c) => c.status === ReviewCardStatus.DRAFT).length,
+    [cards],
+  );
 
   async function handleSelectCard(id: number) {
     setError(null);
@@ -128,47 +141,147 @@ function ReviewCardsWorkspace() {
     }
   }
 
-  async function handleGenerateSingle() {
-    if (!pickedStudentId) return;
+  async function handleApproveAll() {
     setError(null);
-    setGenerating(true);
+    setApprovingAll(true);
     try {
-      const created = await reviewCardsService.generateSingle({
-        studentId: Number(pickedStudentId),
-        referenceTerm,
-        targetTerm,
-        ...(selectedPresetId
-          ? { presetId: Number(selectedPresetId) }
-          : { availabilitySlots: DEFAULT_SINGLE_SLOTS }),
-      });
-      setSelectedCard(created);
+      await reviewCardsService.approveAll(targetTerm);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر توليد البطاقة');
+      setError(err instanceof Error ? err.message : 'تعذر اعتماد البطاقات');
     } finally {
-      setGenerating(false);
+      setApprovingAll(false);
     }
   }
 
-  async function handlePrintBatchPdf(batchId: number) {
+  async function handlePrintAllPdf() {
     setError(null);
+    setPrintingTerm(true);
     try {
-      const blob = await reviewCardsService.downloadBatchPdf(batchId);
+      const blob = await reviewCardsService.downloadTermPdf(targetTerm);
       openPdfBlob(blob);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تجهيز ملف PDF للدفعة');
+    } finally {
+      setPrintingTerm(false);
     }
   }
 
-  return (
-    <div className="space-y-6 p-4 md:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <CalendarClock className="size-6 text-primary" />
+  // Screen 2: Full-Width Student Detail View
+  if (selectedCard) {
+    const navList = filteredCards.length > 0 ? filteredCards : cards;
+    const currentIdx = navList.findIndex((c) => c.id === selectedCard.id);
+    const prevCard = currentIdx > 0 ? navList[currentIdx - 1] : undefined;
+    const nextCard =
+      currentIdx >= 0 && currentIdx < navList.length - 1 ? navList[currentIdx + 1] : undefined;
+
+    return (
+      <div className="w-full space-y-4 p-4 md:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold">بطاقات المراجعة</h1>
-            <p className="text-xs text-muted-foreground">
-              توزيع زمني ذكي وجدول مراجعة أسبوعي حسب الضعف والمعامل قبل الامتحانات
+            <div className="text-[11px] text-slate-500">
+              المتابعة والإرشاد / بطاقات المراجعة الجماعية /{' '}
+              <span className="font-semibold text-slate-800">{selectedCard.studentNameAr}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedCard(null)}
+              className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-slate-800 hover:text-primary"
+            >
+              <ArrowRight className="size-4" />
+              <span>العودة إلى قائمة البطاقات الجماعية</span>
+            </button>
+          </div>
+
+          {navList.length > 0 && currentIdx >= 0 && (
+            <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1 text-xs font-medium shadow-xs">
+              <button
+                type="button"
+                disabled={!prevCard}
+                onClick={() => prevCard && void handleSelectCard(prevCard.id)}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              >
+                <ChevronRight className="size-3.5" />
+                <span>السابق</span>
+              </button>
+              <span className="px-2 font-semibold tabular-nums text-slate-500">
+                {currentIdx + 1} / {navList.length}
+              </span>
+              <button
+                type="button"
+                disabled={!nextCard}
+                onClick={() => nextCard && void handleSelectCard(nextCard.id)}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              >
+                <span>التالي</span>
+                <ChevronLeft className="size-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+          >
+            {error}
+          </div>
+        )}
+
+        <WeeklyTimetable
+          card={selectedCard}
+          onPrintPdf={async () => {
+            try {
+              const blob = await reviewCardsService.downloadCardPdf(selectedCard.id);
+              openPdfBlob(blob);
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'تعذر طباعة البطاقة');
+            }
+          }}
+          onSaveSlots={async (slots) => {
+            setError(null);
+            try {
+              const updated = await reviewCardsService.updateSlots(selectedCard.id, {
+                slots,
+              });
+              setSelectedCard(updated);
+              await loadAll();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'تعذر حفظ تعديلات الجدول');
+              throw err;
+            }
+          }}
+          onStatusChange={async (status) => {
+            setError(null);
+            try {
+              const updated = await reviewCardsService.updateStatus(selectedCard.id, status);
+              setSelectedCard(updated);
+              await loadAll();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'تعذر تحديث حالة البطاقة');
+            }
+          }}
+        />
+      </div>
+    );
+  }
+
+  // Screen 1: Master List & KPI Dashboard View
+  return (
+    <div className="w-full space-y-4 p-4 md:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-white text-slate-700 shadow-xs">
+            <CalendarClock className="size-5" />
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">
+              المتابعة والإرشاد / <span className="font-medium text-slate-700">بطاقات المراجعة الجماعية</span>
+            </div>
+            <h1 className="text-xl font-bold text-slate-900">بطاقات المراجعة الجماعية</h1>
+            <p className="text-xs text-slate-500">
+              التوليد الجماعي، متابعة الاعتماد، وإدارة بطاقات التلاميذ قبل الامتحانات
             </p>
           </div>
         </div>
@@ -178,7 +291,7 @@ function ReviewCardsWorkspace() {
             aria-label="الفصل المستهدف"
             value={targetTerm}
             onChange={(e) => setTargetTerm(e.target.value as Term)}
-            className="rounded-md border bg-background px-3 py-1.5 text-xs"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs"
           >
             <option value={Term.T1}>امتحانات الفصل الأول</option>
             <option value={Term.T2}>امتحانات الفصل الثاني</option>
@@ -187,204 +300,142 @@ function ReviewCardsWorkspace() {
 
           <button
             type="button"
-            onClick={() => setBatchOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
-          >
-            <Layers className="size-3.5" />
-            توليد جماعي
-          </button>
-
-          {lastBatchId !== null && (
-            <button
-              type="button"
-              onClick={() => void handlePrintBatchPdf(lastBatchId)}
-              className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
-            >
-              <Printer className="size-3.5" />
-              طباعة الدفعة PDF
-            </button>
-          )}
-
-          <button
-            type="button"
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs hover:bg-muted"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
           >
             <Settings className="size-3.5" />
             الإعدادات
           </button>
+
+          <button
+            type="button"
+            disabled={cards.length === 0 || printingTerm}
+            onClick={() => void handlePrintAllPdf()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-45"
+          >
+            <Printer className="size-3.5" />
+            {printingTerm ? 'جارٍ التجهيز...' : 'طباعة الدفعة PDF'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setBatchOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#0F172A]"
+          >
+            <Sparkles className="size-3.5" />
+            توليد جماعي
+          </button>
         </div>
       </header>
 
-      <ReadinessBanner readiness={readiness} />
+      <ReviewCardsKpis
+        readiness={readiness}
+        cards={cards}
+        statusFilter={statusFilter}
+        onToggleApprovedFilter={() =>
+          setStatusFilter((prev) => (prev === 'FINALIZED' ? 'ALL' : 'FINALIZED'))
+        }
+      />
 
       {error && (
-        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+        >
           {error}
         </div>
       )}
 
-      <div className="flex items-center gap-2 border-b pb-2">
-        <button
-          type="button"
-          onClick={() => setTab('cards')}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-            tab === 'cards' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'
-          }`}
-        >
-          البطاقات والجدول الأسبوعي ({cards.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('impact')}
-          className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${
-            tab === 'impact' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'
-          }`}
-        >
-          <TrendingUp className="size-3.5" />
-          قياس الأثر
-        </button>
+      {/* Tabs + bulk actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setTab('cards')}
+            className={`inline-flex items-center gap-2 border-b-2 pb-1.5 text-xs font-bold transition ${
+              tab === 'cards'
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <LayoutGrid className="size-3.5" />
+            <span>قائمة البطاقات المولدة</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+              {cards.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('impact')}
+            className={`inline-flex items-center gap-2 border-b-2 pb-1.5 text-xs font-bold transition ${
+              tab === 'impact'
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <TrendingUp className="size-3.5" />
+            <span>قياس الأثر</span>
+            {impact && impact.meanAverageDelta !== null && (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                {impact.meanAverageDelta >= 0
+                  ? `+${impact.meanAverageDelta}`
+                  : impact.meanAverageDelta}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={draftCount === 0 || approvingAll}
+            onClick={() => void handleApproveAll()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100/70 disabled:opacity-45"
+          >
+            <CheckCheck className="size-3.5" />
+            {approvingAll ? 'جارٍ الاعتماد...' : 'اعتماد الكل'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSingleOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+          >
+            <UserPlus className="size-3.5" />
+            توليد لتلميذ محدد
+          </button>
+        </div>
       </div>
 
       {tab === 'impact' ? (
         <ImpactTab impact={impact} />
       ) : (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
-            <label className="min-w-[180px] space-y-1 text-xs">
-              <span className="font-medium">بحث عن تلميذ</span>
-              <input
-                type="search"
-                placeholder="اسم التلميذ..."
-                value={studentQuery}
-                onChange={(e) => setStudentQuery(e.target.value)}
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="min-w-[220px] flex-1 space-y-1 text-xs">
-              <span className="font-medium">توليد بطاقة لتلميذ محدد</span>
-              <select
-                value={pickedStudentId}
-                onChange={(e) => setPickedStudentId(e.target.value)}
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              >
-                <option value="">اختر تلميذاً...</option>
-                {students.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.fullName} ({st.classCode ? formatClassCodeAr(st.classCode) : ''})
-                  </option>
-                ))}
-              </select>
-            </label>
-            {presets.length > 0 && (
-              <label className="min-w-[180px] space-y-1 text-xs">
-                <span className="font-medium">قالب الفراغ</span>
-                <select
-                  value={selectedPresetId}
-                  onChange={(e) => setSelectedPresetId(e.target.value)}
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                >
-                  <option value="">الافتراضي</option>
-                  {presets.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nameAr}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button
-              type="button"
-              disabled={!pickedStudentId || generating}
-              onClick={() => void handleGenerateSingle()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50"
-            >
-              <Plus className="size-3.5" />
-              {generating ? 'جارٍ التوليد...' : 'توليد بطاقة'}
-            </button>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-            <div className="space-y-2 rounded-lg border bg-card p-3">
-              <h2 className="text-sm font-semibold">البطاقات المولدة</h2>
-              {cards.length === 0 ? (
-                <p className="py-6 text-center text-xs text-muted-foreground">
-                  لم يتم توليد أي بطاقة مراجعة لهذا الفصل بعد.
-                </p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {cards.map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        onClick={() => void handleSelectCard(c.id)}
-                        className={`w-full rounded-md border p-2.5 text-right text-xs transition ${
-                          selectedCard?.id === c.id
-                            ? 'border-primary bg-secondary/60'
-                            : 'bg-background hover:bg-muted/50'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between font-medium">
-                          <span>{c.studentNameAr}</span>
-                          <span>{c.totalWeeklyMinutes} د</span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-muted-foreground">
-                          {formatClassCodeAr(c.classNameAr)} · {STATUS_AR[c.status]}
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div>
-              {selectedCard ? (
-                <WeeklyTimetable
-                  card={selectedCard}
-                  onPrintPdf={async () => {
-                    try {
-                      const blob = await reviewCardsService.downloadCardPdf(selectedCard.id);
-                      openPdfBlob(blob);
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'تعذر طباعة البطاقة');
-                    }
-                  }}
-                  onSaveSlots={async (slots) => {
-                    setError(null);
-                    try {
-                      const updated = await reviewCardsService.updateSlots(selectedCard.id, {
-                        slots,
-                      });
-                      setSelectedCard(updated);
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'تعذر حفظ تعديلات الجدول');
-                      throw err;
-                    }
-                  }}
-                  onStatusChange={async (status) => {
-                    setError(null);
-                    try {
-                      const updated = await reviewCardsService.updateStatus(
-                        selectedCard.id,
-                        status,
-                      );
-                      setSelectedCard(updated);
-                      await loadAll();
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'تعذر تحديث حالة البطاقة');
-                    }
-                  }}
-                />
-              ) : (
-                <div className="flex min-h-[240px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                  اختر بطاقة من القائمة لعرض الجدول الأسبوعي وتعديله
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <ReviewCardsListSection
+          totalCount={cards.length}
+          filteredCards={filteredCards}
+          search={cardSearch}
+          onSearchChange={setCardSearch}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          onOpenCard={(id) => void handleSelectCard(id)}
+        />
       )}
+
+      <SingleGenerateDialog
+        open={singleOpen}
+        onClose={() => setSingleOpen(false)}
+        students={students}
+        presets={presets}
+        initialStudentId={studentIdParam ?? undefined}
+        referenceTerm={referenceTerm}
+        targetTerm={targetTerm}
+        onSearchChange={setStudentQuery}
+        onGenerated={async (created) => {
+          await loadAll();
+          setSelectedCard(created);
+        }}
+      />
 
       <BatchGenerateDialog
         open={batchOpen}
@@ -395,12 +446,8 @@ function ReviewCardsWorkspace() {
         referenceTerm={referenceTerm}
         targetTerm={targetTerm}
         onPresetSaved={loadAll}
-        onGenerated={async (res) => {
-          setLastBatchId(res.batchId);
+        onGenerated={async () => {
           await loadAll();
-          if (res.cardIds[0]) {
-            await handleSelectCard(res.cardIds[0]);
-          }
         }}
       />
 

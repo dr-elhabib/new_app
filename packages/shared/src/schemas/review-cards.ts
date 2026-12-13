@@ -192,6 +192,18 @@ export const listReviewCardsQuerySchema = z.object({
 
 export type ListReviewCardsQueryInput = z.infer<typeof listReviewCardsQuerySchema>;
 
+export const approveAllReviewCardsSchema = z.object({
+  targetTerm: termZodSchema,
+});
+
+export type ApproveAllReviewCardsInput = z.infer<typeof approveAllReviewCardsSchema>;
+
+export const printTermReviewCardsQuerySchema = z.object({
+  targetTerm: termZodSchema.default(Term.T2),
+});
+
+export type PrintTermReviewCardsQueryInput = z.infer<typeof printTermReviewCardsQuerySchema>;
+
 export interface ReviewCardSubjectView {
   id: number;
   subjectCode: string;
@@ -231,6 +243,9 @@ export interface ReviewCardSummaryView {
   totalWeeklyMinutes: number;
   status: ReviewCardStatus;
   insufficientSubjectsCount: number;
+  slotsCount: number;
+  topSubjectNameAr: string | null;
+  topSubjectMark: number | null;
   createdAt: string;
 }
 

@@ -68,31 +68,59 @@ export class ReviewCardsService {
   ): Promise<ReviewCardSummaryView[]> {
     const rows = await this.repo.listCards(scope, filter);
     const cardIds = rows.map((r) => r.id);
-    const subjectRows = await this.repo.listSubjectRowsByCardIds(scope, cardIds);
+    const [subjectRows, slotRows] = await Promise.all([
+      this.repo.listSubjectRowsByCardIds(scope, cardIds),
+      this.repo.listSlotRowsByCardIds(scope, cardIds),
+    ]);
+
     const insufficientMap = new Map<number, number>();
+    const topSubjectMap = new Map<
+      number,
+      { nameAr: string; mark: number | null; weight: number }
+    >();
     for (const sr of subjectRows) {
       if (sr.insufficientTime) {
         insufficientMap.set(sr.reviewCardId, (insufficientMap.get(sr.reviewCardId) ?? 0) + 1);
       }
+      const w = Number(sr.weight);
+      const prev = topSubjectMap.get(sr.reviewCardId);
+      if (!prev || w > prev.weight) {
+        topSubjectMap.set(sr.reviewCardId, {
+          nameAr: sr.subjectNameAr,
+          mark: sr.referenceMark !== null ? Number(sr.referenceMark) : null,
+          weight: w,
+        });
+      }
     }
 
-    return rows.map((r) => ({
-      id: r.id,
-      studentId: r.studentId,
-      studentNameAr: r.studentNameAr,
-      classId: r.classId,
-      classNameAr: r.classNameAr,
-      batchId: r.batchId,
-      referenceTerm: r.referenceTerm as Term,
-      targetTerm: r.targetTerm as Term,
-      startDate: r.startDate,
-      endDate: r.endDate,
-      effectiveStudyDays: r.effectiveStudyDays,
-      totalWeeklyMinutes: r.totalWeeklyMinutes,
-      status: r.status,
-      insufficientSubjectsCount: insufficientMap.get(r.id) ?? 0,
-      createdAt: r.createdAt.toISOString(),
-    }));
+    const slotsCountMap = new Map<number, number>();
+    for (const sl of slotRows) {
+      slotsCountMap.set(sl.reviewCardId, (slotsCountMap.get(sl.reviewCardId) ?? 0) + 1);
+    }
+
+    return rows.map((r) => {
+      const top = topSubjectMap.get(r.id);
+      return {
+        id: r.id,
+        studentId: r.studentId,
+        studentNameAr: r.studentNameAr,
+        classId: r.classId,
+        classNameAr: r.classNameAr,
+        batchId: r.batchId,
+        referenceTerm: r.referenceTerm as Term,
+        targetTerm: r.targetTerm as Term,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        effectiveStudyDays: r.effectiveStudyDays,
+        totalWeeklyMinutes: r.totalWeeklyMinutes,
+        status: r.status,
+        insufficientSubjectsCount: insufficientMap.get(r.id) ?? 0,
+        slotsCount: slotsCountMap.get(r.id) ?? 0,
+        topSubjectNameAr: top?.nameAr ?? null,
+        topSubjectMark: top?.mark ?? null,
+        createdAt: r.createdAt.toISOString(),
+      };
+    });
   }
 
   private mapCardToView(
@@ -100,6 +128,7 @@ export class ReviewCardsService {
   ): ReviewCardView {
     const { card, subjects, slots } = data;
     const insufficientSubjectsCount = subjects.filter((s) => s.insufficientTime).length;
+    const topSubj = [...subjects].sort((a, b) => Number(b.weight) - Number(a.weight))[0];
 
     return {
       id: card.id,
@@ -116,6 +145,10 @@ export class ReviewCardsService {
       totalWeeklyMinutes: card.totalWeeklyMinutes,
       status: card.status,
       insufficientSubjectsCount,
+      slotsCount: slots.length,
+      topSubjectNameAr: topSubj?.subjectNameAr ?? null,
+      topSubjectMark:
+        topSubj && topSubj.referenceMark !== null ? Number(topSubj.referenceMark) : null,
       createdAt: card.createdAt.toISOString(),
       availabilitySlots: card.availabilitySlots,
       subjects: subjects.map((s) => ({
@@ -579,6 +612,32 @@ export class ReviewCardsService {
     const { bytes } = await this.typst.pdf(scope, {
       template: 'review-card',
       data: { cards: [card] },
+      edits: {
+        overrides: {},
+        hidden: [],
+      },
+    });
+    return bytes;
+  }
+
+  async approveAll(
+    scope: OwnerScope,
+    targetTerm: Term,
+  ): Promise<{ updatedCount: number }> {
+    const updatedCount = await this.repo.approveAllDraftsForTerm(scope, targetTerm);
+    return { updatedCount };
+  }
+
+  async renderTermPdf(scope: OwnerScope, targetTerm: Term): Promise<Buffer> {
+    const cardIds = await this.repo.listCardIdsByTerm(scope, targetTerm);
+    if (cardIds.length === 0) {
+      throw new AppError(ErrorCode.NOT_FOUND);
+    }
+    const loaded = await this.repo.findCardsByIds(scope, cardIds);
+    const cards = loaded.map((item) => this.mapCardToView(item));
+    const { bytes } = await this.typst.pdf(scope, {
+      template: 'review-card',
+      data: { cards },
       edits: {
         overrides: {},
         hidden: [],

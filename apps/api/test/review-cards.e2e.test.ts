@@ -204,6 +204,20 @@ describe('Review cards generation, batch, slots & impact', () => {
     const card1After = await agentA.get(`/api/review-cards/${card1Id}`);
     expect(card1After.body.status).toBe('FINALIZED');
     expect(card1After.body.totalWeeklyMinutes).toBe(120);
+
+    // List summary includes slotsCount and topSubjectNameAr
+    const listRes = await agentA.get('/api/review-cards?targetTerm=T2');
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.length).toBe(2);
+    expect(listRes.body[0].slotsCount).toBeGreaterThan(0);
+    expect(listRes.body[0].topSubjectNameAr).toBeTruthy();
+
+    // Approve all transitions remaining DRAFT cards to FINALIZED
+    const approveRes = await agentA
+      .post('/api/review-cards/approve-all')
+      .send({ targetTerm: 'T2' });
+    expect(approveRes.status).toBe(200);
+    expect(approveRes.body.updatedCount).toBe(1);
   });
 
   it('computes impact when targetTerm grades and averages exist', async () => {

@@ -100,8 +100,19 @@ export const reviewCardsService = {
     return apiFetch<ReviewCardImpactView>(`/review-cards/impact?targetTerm=${targetTerm}`);
   },
 
+  approveAll(targetTerm: Term): Promise<{ updatedCount: number }> {
+    return apiFetch<{ updatedCount: number }>('/review-cards/approve-all', {
+      method: 'POST',
+      body: JSON.stringify({ targetTerm }),
+    });
+  },
+
   downloadCardPdf(id: number): Promise<Blob> {
     return apiFetchBlob(`/review-cards/${id}/pdf`);
+  },
+
+  downloadTermPdf(targetTerm: Term): Promise<Blob> {
+    return apiFetchBlob(`/review-cards/print-term/pdf?targetTerm=${targetTerm}`);
   },
 
   downloadBatchPdf(batchId: number): Promise<Blob> {

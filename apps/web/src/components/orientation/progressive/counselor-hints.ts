@@ -69,3 +69,33 @@ export function generalAverageDelta(student: ProgressiveStudentRow): number | nu
   if (cur === null || prev === null) return null;
   return Math.round((cur - prev) * 100) / 100;
 }
+
+/** Short Arabic reason why a student currently has no proposed option. */
+export function noProposalReasonAr(student: ProgressiveStudentRow): string | null {
+  if (student.current.proposedOptionId !== null) return null;
+  switch (student.current.status) {
+    case 'EXPECTED_REPEAT':
+      return 'المعدل العام دون عتبة الانتقال';
+    case 'EXPECTED_LEAVE':
+      return 'تجاوز السن أو عدد الإعادات';
+    case 'NO_WISHES':
+      return 'بدون رغبات مسجلة';
+    case 'INCOMPLETE':
+      return 'المعدل العام غير محسوب';
+    case 'CANDIDATE': {
+      const wishes = student.current.wishes;
+      if (wishes.some((w) => w.compatibility === 'PARTIAL')) {
+        return 'توافق جزئي فقط (مواد دون العتبة)';
+      }
+      if (wishes.some((w) => (w.missingSubjects?.length ?? 0) > 0)) {
+        return 'نقاط ناقصة في مواد الملمح';
+      }
+      if (wishes.some((w) => w.optionType === 'STREAM' && w.profileAverage === null)) {
+        return 'ملمح الشعبة غير مضبوط';
+      }
+      return 'لا يوجد توافق كلي في الرغبات';
+    }
+    default:
+      return null;
+  }
+}

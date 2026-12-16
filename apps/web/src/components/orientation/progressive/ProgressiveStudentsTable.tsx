@@ -13,6 +13,7 @@ import {
 } from '@oriachad/shared';
 import { formatAverageAr, formatDeltaAr } from '@/lib/dashboard-format';
 import { cn } from '@/lib/utils';
+import { noProposalReasonAr } from './counselor-hints';
 
 interface ProgressiveStudentsTableProps {
   station: OrientationStation;
@@ -242,31 +243,30 @@ export function ProgressiveStudentsTable({
                                   </span>
                                 )}
                                 {w.compatibility ? (
-                                  <span
-                                    title={
-                                      belowSubjects.length > 0
-                                        ? `مواد دون العتبة: ${belowSubjects.map((b) => `${b.subjectNameAr} (${b.mark ?? '—'}/${b.threshold})`).join('، ')}`
-                                        : undefined
-                                    }
-                                    className={cn(
-                                      'rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
-                                      COMPATIBILITY_BADGE[w.compatibility],
+                                  <>
+                                    <span
+                                      className={cn(
+                                        'rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
+                                        COMPATIBILITY_BADGE[w.compatibility],
+                                      )}
+                                    >
+                                      {PROGRESSIVE_COMPATIBILITY_AR[w.compatibility]}
+                                    </span>
+                                    {w.compatibility === 'PARTIAL' && belowSubjects.length > 0 && (
+                                      <span className="text-[10px] text-amber-700">
+                                        دون العتبة:{' '}
+                                        {belowSubjects
+                                          .map((b) => `${b.subjectNameAr} (${b.mark ?? '—'}/${b.threshold})`)
+                                          .join('، ')}
+                                      </span>
                                     )}
-                                  >
-                                    {PROGRESSIVE_COMPATIBILITY_AR[w.compatibility]}
-                                  </span>
+                                  </>
                                 ) : w.optionType === 'STREAM' && missingSubjects.length > 0 ? (
-                                  <span
-                                    title={`مواد ناقصة لحساب الملمح: ${missingSubjects.join('، ')}`}
-                                    className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
-                                  >
-                                    نقاط ناقصة ({missingSubjects.join('، ')})
+                                  <span className="rounded-md border border-amber-200 bg-amber-50/70 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                    نقاط ناقصة: {missingSubjects.join('، ')}
                                   </span>
-                                ) : w.optionType === 'STREAM' && w.profileAverage === null ? (
-                                  <span
-                                    title="لم يتم ضبط ملمح هذه الشعبة في إعدادات ملامح الشعب"
-                                    className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
-                                  >
+                                ) : w.optionType === 'STREAM' ? (
+                                  <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
                                     ملمح غير مضبوط
                                   </span>
                                 ) : null}
@@ -284,9 +284,16 @@ export function ProgressiveStudentsTable({
                             {s.current.proposedOptionNameAr}
                           </span>
                         ) : (
-                          <span className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                            بلا اقتراح
-                          </span>
+                          <>
+                            <span className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                              بلا اقتراح
+                            </span>
+                            {noProposalReasonAr(s) && (
+                              <span className="text-[10px] text-slate-500">
+                                {noProposalReasonAr(s)}
+                              </span>
+                            )}
+                          </>
                         )}
                         {station === 'T1T2' &&
                           s.previous &&

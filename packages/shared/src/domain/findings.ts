@@ -25,6 +25,8 @@ export interface ResolvedRule extends RuleLogic {
   diagnosis: DiagnosisSnapshot;
   /** Level codes the rule is limited to (D9); absent or empty = every level. */
   levelCodes?: string[];
+  /** Stream codes the rule is limited to (secondary); absent or empty = every stream. */
+  streamCodes?: string[];
 }
 
 export interface Finding {

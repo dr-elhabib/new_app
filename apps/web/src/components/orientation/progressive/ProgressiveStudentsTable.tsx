@@ -218,6 +218,7 @@ export function ProgressiveStudentsTable({
                                   ? 'border-rose-200 bg-rose-50 text-rose-700'
                                   : 'border-slate-200 bg-slate-50 text-slate-600';
                             const belowSubjects = w.belowThresholdSubjects ?? [];
+                            const missingSubjects = w.missingSubjects ?? [];
                             return (
                               <div
                                 key={w.rank}
@@ -240,7 +241,7 @@ export function ProgressiveStudentsTable({
                                     {w.threshold !== null && ` / ${formatAverageAr(w.threshold)}`}
                                   </span>
                                 )}
-                                {w.compatibility && (
+                                {w.compatibility ? (
                                   <span
                                     title={
                                       belowSubjects.length > 0
@@ -254,7 +255,21 @@ export function ProgressiveStudentsTable({
                                   >
                                     {PROGRESSIVE_COMPATIBILITY_AR[w.compatibility]}
                                   </span>
-                                )}
+                                ) : w.optionType === 'STREAM' && missingSubjects.length > 0 ? (
+                                  <span
+                                    title={`مواد ناقصة لحساب الملمح: ${missingSubjects.join('، ')}`}
+                                    className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                                  >
+                                    نقاط ناقصة ({missingSubjects.join('، ')})
+                                  </span>
+                                ) : w.optionType === 'STREAM' && w.profileAverage === null ? (
+                                  <span
+                                    title="لم يتم ضبط ملمح هذه الشعبة في إعدادات ملامح الشعب"
+                                    className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
+                                  >
+                                    ملمح غير مضبوط
+                                  </span>
+                                ) : null}
                               </div>
                             );
                           })}

@@ -9,6 +9,7 @@ import {
   type Condition,
   type DiagnosisView,
   formatLevelAr,
+  formatStreamAr,
   metricNameAr,
   RULE_TARGET_AR,
   type RuleSubjectOption,
@@ -308,10 +309,14 @@ export default function DiagnosisRulesPage() {
               const schoolLabel =
                 RULE_SCHOOL_TYPES.find((s) => s.value === r.schoolType)
                   ?.label ?? r.schoolType;
-              const scopeText =
+              const baseScope =
                 r.levelCodes.length > 0
                   ? `${schoolLabel}: ${r.levelCodes.map(formatLevelAr).join('، ')}`
                   : `${schoolLabel} (كل المستويات)`;
+              const scopeText =
+                (r.streamCodes?.length ?? 0) > 0
+                  ? `${baseScope} · ${r.streamCodes!.map(formatStreamAr).join('، ')}`
+                  : baseScope;
 
               const ruleDesc = formatRuleConditionsAr(r, subjectMap);
 

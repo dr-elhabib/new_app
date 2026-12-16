@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AnalysisCode,
   AppError,
   calculatePreOrientation,
   diffPreOrientationStations,
@@ -20,6 +21,7 @@ import {
   samePreOrientationInputs,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../access/scope';
+import { GroupsService } from '../casework/groups.service';
 import type { Executor } from '../db/client';
 import { UnitOfWork } from '../db/unit-of-work';
 import { type LiveStationInputs, PreOrientationInputsService } from './pre-orientation-inputs.service';
@@ -72,6 +74,7 @@ export class PreOrientationService {
     private readonly uow: UnitOfWork,
     private readonly repo: PreOrientationRepository,
     private readonly inputs: PreOrientationInputsService,
+    private readonly groups: GroupsService,
   ) {}
 
   /** Readiness, settings and the station's draft; never runs the engine on its own (no auto-run). */
@@ -92,7 +95,10 @@ export class PreOrientationService {
           .filter((f) => f.target.kind === 'STUDENT')
           .map((f) => ({ studentId: Number(f.target.id), diagnosisId: f.diagnosis.id }))
       : [];
-    const handledLinks = await this.repo.findHandledActionLinks(exec, scope, pairs);
+    const [handledLinks, createdGroups] = await Promise.all([
+      this.repo.findHandledActionLinks(exec, scope, pairs),
+      this.groups.findCreatedBySourceRef(scope, `${AnalysisCode.STREAM_FIT}:${scope.yearId}:${station}`),
+    ]);
 
     return {
       station,
@@ -118,6 +124,7 @@ export class PreOrientationService {
       rules: live?.rules ?? [],
       diffFromF1: f1Latest && current ? diffPreOrientationStations(f1Latest.result, current.result) : null,
       handledLinks,
+      createdGroups,
     };
   }
 

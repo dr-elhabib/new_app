@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  HandledActionLink,
-  StoredTermAverageSource,
-  TermAnalysisInput,
-  TermKey,
+import {
+  AnalysisCode,
+  type HandledActionLink,
+  type StoredTermAverageSource,
+  type TermAnalysisInput,
+  type TermKey,
 } from '@oriachad/shared';
 import { and, desc, eq, inArray, isNull, lt, max, type SQL } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
 import {
+  analysisRules,
   classes,
   curriculum,
   enrollments,
@@ -178,7 +180,7 @@ export class TermAnalysisRepository {
   async gradesVersion(executor: Executor, scope: OwnerScope, term: TermKey): Promise<Date | null> {
     const onTerm = (column: typeof grades.term | typeof termAverages.term): SQL | undefined =>
       term === 'ANNUAL' ? undefined : eq(column, term);
-    const [[g], [a]] = await Promise.all([
+    const [[g], [a], [r]] = await Promise.all([
       executor
         .select({ at: max(grades.updatedAt) })
         .from(grades)
@@ -193,8 +195,12 @@ export class TermAnalysisRepository {
             onTerm(termAverages.term),
           ),
         ),
+      executor
+        .select({ at: max(analysisRules.updatedAt) })
+        .from(analysisRules)
+        .where(eq(analysisRules.analysis, AnalysisCode.TERM_ANALYSIS)),
     ]);
-    const dates = [g?.at, a?.at].filter((d): d is Date => d instanceof Date);
+    const dates = [g?.at, a?.at, r?.at].filter((d): d is Date => d instanceof Date);
     return dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : null;
   }
 

@@ -173,6 +173,7 @@ export class RulesRepository {
       diagnosisCategoryAr: byId.get(r.diagnosisId)?.categoryAr ?? '',
       proposeGroup: r.proposeGroup,
       levelCodes: r.levelCodes,
+      streamCodes: r.streamCodes,
       textAr: formatRule(r, names, ruleLabelOptions(r.analysis)),
     }));
   }

@@ -163,6 +163,11 @@ export function useEducationalOrganization(station: OrganizationStation) {
     (ruleId: number) =>
       runAction(async () => {
         const group = await educationalOrganizationService.acceptGroup(station, ruleId);
+        setData((prev) =>
+          prev
+            ? { ...prev, createdGroups: { ...(prev.createdGroups ?? {}), [String(ruleId)]: group.id } }
+            : prev,
+        );
         return `تم إنشاء الفوج «${group.nameAr}».`;
       }, false),
     [runAction, station],

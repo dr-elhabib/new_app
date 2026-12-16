@@ -51,7 +51,7 @@ export function buildCounselorHints(student: ProgressiveStudentRow): CounselorHi
       tone: 'amber',
       labelAr: `الرغبة 1 (${firstWish.optionNameAr}) بتوافق جزئي — مواد دون العتبة: ${subs}`,
     });
-  } else if (firstWish && firstWish.satisfied === false && firstWish.profileAverage !== null && firstWish.threshold !== null) {
+  } else if (firstWish && firstWish.compatibility === 'NONE' && firstWish.profileAverage !== null && firstWish.threshold !== null) {
     const gap = (firstWish.threshold - firstWish.profileAverage).toFixed(2);
     hints.push({
       tone: 'amber',

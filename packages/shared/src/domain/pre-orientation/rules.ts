@@ -117,7 +117,12 @@ export function evaluatePreOrientationRules(params: {
 
   for (const rule of rules) {
     const levels = rule.levelCodes ?? [];
-    const scoped = levels.length > 0 ? rows.filter((r) => levels.includes(r.levelCode)) : rows;
+    const streams = rule.streamCodes ?? [];
+    const scoped = rows.filter(
+      (r) =>
+        (levels.length === 0 || levels.includes(r.levelCode)) &&
+        (streams.length === 0 || (r.sourceStreamCode !== null && streams.includes(r.sourceStreamCode))),
+    );
 
     switch (rule.target) {
       case 'STUDENT': {

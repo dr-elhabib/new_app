@@ -140,7 +140,16 @@ export class OrganizationService {
           .filter((f) => f.target.kind === 'STUDENT')
           .map((f) => ({ studentId: Number(f.target.id), diagnosisId: f.diagnosis.id }))
       : [];
-    const handledLinks = await this.repo.findHandledActionLinks(exec, scope, pairs);
+    const [handledLinks, createdGroups] = await Promise.all([
+      this.repo.findHandledActionLinks(exec, scope, pairs),
+      this.repo.findCreatedGroupsBySourceRef
+        ? this.repo.findCreatedGroupsBySourceRef(
+            exec,
+            scope,
+            `${AnalysisCode.EDUCATIONAL_ORGANIZATION}:${scope.yearId}:${station}`,
+          )
+        : Promise.resolve({}),
+    ]);
 
     const stationComparison =
       station === 'T1T2' && result && t1Snapshot
@@ -167,6 +176,7 @@ export class OrganizationService {
         defaults: resolveDefaults(input),
         input: result ? input : null,
         handledLinks,
+        createdGroups,
       },
       resolved,
     };

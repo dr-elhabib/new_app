@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import { guidanceGroupMembers, guidanceGroups } from '../db/schema/index';
@@ -97,5 +97,29 @@ export class GroupsRepository {
       .from(guidanceGroupMembers)
       .where(eq(guidanceGroupMembers.groupId, groupId));
     return rows.map((r) => r.studentId);
+  }
+
+  /** Active guidance groups created from an analysis sourceRef, keyed by `sourceRuleKey`. */
+  async findCreatedBySourceRef(
+    executor: Executor = this.db,
+    scope: OwnerScope,
+    sourceRef: string,
+  ): Promise<Record<string, number>> {
+    const rows = await executor
+      .select({ id: guidanceGroups.id, ruleKey: guidanceGroups.sourceRuleKey })
+      .from(guidanceGroups)
+      .where(
+        and(
+          ownedBy(guidanceGroups, scope),
+          eq(guidanceGroups.sourceRef, sourceRef),
+          isNotNull(guidanceGroups.sourceRuleKey),
+          isNull(guidanceGroups.archivedAt),
+        ),
+      );
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      if (r.ruleKey) out[r.ruleKey] = r.id;
+    }
+    return out;
   }
 }

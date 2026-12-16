@@ -224,4 +224,6 @@ export interface OrganizationResponse {
   defaults: OrganizationDefaults;
   input: OrganizationInput | null;
   handledLinks?: Record<string, { interviewId?: number; followUpId?: number }>;
+  /** Guidance groups already created from proposed groups, keyed by `ruleId`. */
+  createdGroups?: Record<string, number>;
 }

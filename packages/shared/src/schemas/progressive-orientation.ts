@@ -89,6 +89,8 @@ export interface ProgressiveWorkspaceResponse {
   notes: ProgressiveNoteView[];
   handled: Record<string, HandledState>;
   handledLinks?: Record<string, HandledActionLink>;
+  /** Guidance groups already created from proposed groups, keyed by `ruleId`. */
+  createdGroups?: Record<string, number>;
   rules: Array<{
     id: number;
     target: RuleTarget;

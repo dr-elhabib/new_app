@@ -170,7 +170,7 @@ export class GroupsService {
       })
       .onConflictDoNothing();
     const [group] = await tx
-      .select({ id: guidanceGroups.id })
+      .select({ id: guidanceGroups.id, archivedAt: guidanceGroups.archivedAt })
       .from(guidanceGroups)
       .where(
         and(
@@ -179,8 +179,19 @@ export class GroupsService {
           eq(guidanceGroups.sourceRuleKey, input.ruleKey),
         ),
       );
+    if (group?.archivedAt) {
+      await tx
+        .update(guidanceGroups)
+        .set({ archivedAt: null, nameAr: input.nameAr })
+        .where(and(ownedBy(guidanceGroups, scope), eq(guidanceGroups.id, group.id)));
+    }
     await this.groupsRepo.addMembers(tx, group!.id, input.studentIds);
     return group!.id;
+  }
+
+  /** Active guidance groups already created from `sourceRef`, keyed by `ruleId` string. */
+  findCreatedBySourceRef(scope: OwnerScope, sourceRef: string): Promise<Record<string, number>> {
+    return this.groupsRepo.findCreatedBySourceRef(this.db, scope, sourceRef);
   }
 
   async get(scope: OwnerScope, id: number): Promise<GroupView> {

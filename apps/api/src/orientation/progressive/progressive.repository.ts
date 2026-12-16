@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  AnalysisCode,
   ORIENTATION_LEVELS,
   type HandledState,
   type ProgressiveCurriculumItem,
@@ -18,6 +19,7 @@ import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
 import {
+  analysisRules,
   classes,
   curriculum,
   desireChanges,
@@ -484,7 +486,7 @@ export class ProgressiveRepository {
     scope: OwnerScope,
     station: ProgressiveStation,
   ): Promise<Date | null> {
-    const [g, a, d, dc, p] = await Promise.all([
+    const [g, a, d, dc, p, r] = await Promise.all([
       executor
         .select({ t: max(grades.updatedAt) })
         .from(grades)
@@ -519,8 +521,12 @@ export class ProgressiveRepository {
           ),
         ),
       executor.select({ t: max(streamProfiles.updatedAt) }).from(streamProfiles),
+      executor
+        .select({ t: max(analysisRules.updatedAt) })
+        .from(analysisRules)
+        .where(eq(analysisRules.analysis, AnalysisCode.PROGRESSIVE_ORIENTATION)),
     ]);
-    const dates = [g[0]?.t, a[0]?.t, d[0]?.t, dc[0]?.t, p[0]?.t].filter(
+    const dates = [g[0]?.t, a[0]?.t, d[0]?.t, dc[0]?.t, p[0]?.t, r[0]?.t].filter(
       (x): x is Date => x instanceof Date,
     );
     return dates.length > 0 ? new Date(Math.max(...dates.map((x) => x.getTime()))) : null;

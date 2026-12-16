@@ -182,7 +182,7 @@ function evaluateWishCompatibility(params: {
     return { compatibility: 'NONE', satisfied: false, belowThresholdSubjects };
   }
   if (belowThresholdSubjects.length > 0) {
-    return { compatibility: 'PARTIAL', satisfied: true, belowThresholdSubjects };
+    return { compatibility: 'PARTIAL', satisfied: false, belowThresholdSubjects };
   }
   return { compatibility: 'FULL', satisfied: true, belowThresholdSubjects: [] };
 }
@@ -291,6 +291,7 @@ function evaluateStudent(params: {
   return {
     status,
     generalAverage,
+    subjectMarks: marks,
     wishes,
     profileAverages,
     proposedOptionId,

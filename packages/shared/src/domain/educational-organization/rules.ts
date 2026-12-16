@@ -22,6 +22,14 @@ function levelAllowed(rule: ResolvedRule, levelCode: string): boolean {
   return !rule.levelCodes || rule.levelCodes.length === 0 || rule.levelCodes.includes(levelCode);
 }
 
+function streamAllowed(rule: ResolvedRule, streamCode: string | null): boolean {
+  return (
+    !rule.streamCodes ||
+    rule.streamCodes.length === 0 ||
+    (streamCode !== null && rule.streamCodes.includes(streamCode))
+  );
+}
+
 export function evaluateOrganizationRules(p: {
   rules: ResolvedRule[];
   students: OrganizationStudentLine[];
@@ -40,8 +48,8 @@ export function evaluateOrganizationRules(p: {
   for (const rule of studentRules) {
     const matchedIds: number[] = [];
     for (const s of p.students) {
-      const { levelCode } = parseRowKey(s.rowKey);
-      if (!levelAllowed(rule, levelCode)) continue;
+      const { levelCode, streamCode } = parseRowKey(s.rowKey);
+      if (!levelAllowed(rule, levelCode) || !streamAllowed(rule, streamCode)) continue;
 
       const admission = p.admissionByRow[s.rowKey] ?? 10;
       const maxAge = p.maxAgeByRow[s.rowKey] ?? null;
@@ -84,8 +92,8 @@ export function evaluateOrganizationRules(p: {
   const classRules = p.rules.filter((r) => r.target === 'CLASS');
   for (const rule of classRules) {
     for (const cls of p.classes) {
-      const { levelCode } = parseRowKey(cls.rowKey);
-      if (!levelAllowed(rule, levelCode)) continue;
+      const { levelCode, streamCode } = parseRowKey(cls.rowKey);
+      if (!levelAllowed(rule, levelCode) || !streamAllowed(rule, streamCode)) continue;
 
       const classStudents = p.students.filter((s) => s.classId === cls.classId);
       const reg = cls.counts.registered;
@@ -171,7 +179,7 @@ export function evaluateOrganizationRules(p: {
   for (const rule of streamRules) {
     for (const r of p.rows) {
       if (!r.row.streamCode) continue;
-      if (!levelAllowed(rule, r.row.levelCode)) continue;
+      if (!levelAllowed(rule, r.row.levelCode) || !streamAllowed(rule, r.row.streamCode)) continue;
 
       const reg = r.counts.registered;
       const rowStudents = p.students.filter((s) => s.rowKey === r.row.key);

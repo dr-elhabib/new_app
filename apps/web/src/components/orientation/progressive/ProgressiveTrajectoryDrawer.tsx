@@ -169,6 +169,7 @@ export function ProgressiveTrajectoryDrawer({
                   const prevProf = student.previous?.profileAverages[w.optionId] ?? null;
                   const delta = student.metrics.wishProfileDeltas[w.rank] ?? null;
                   const belowSubjects = w.belowThresholdSubjects ?? [];
+                  const missingSubjects = w.missingSubjects ?? [];
                   return (
                     <tr key={w.rank}>
                       <td className="py-1.5 font-medium">
@@ -203,6 +204,19 @@ export function ProgressiveTrajectoryDrawer({
                               </span>
                             )}
                           </div>
+                        ) : w.optionType === 'STREAM' && missingSubjects.length > 0 ? (
+                          <div className="flex flex-col gap-0.5">
+                            <span className="inline-flex w-fit rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                              نقاط ناقصة
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              {missingSubjects.join('، ')}
+                            </span>
+                          </div>
+                        ) : w.optionType === 'STREAM' && w.profileAverage === null ? (
+                          <span className="inline-flex w-fit rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                            ملمح غير مضبوط
+                          </span>
                         ) : (
                           <span className="text-slate-400">—</span>
                         )}

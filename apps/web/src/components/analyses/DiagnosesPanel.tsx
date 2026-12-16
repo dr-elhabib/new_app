@@ -22,6 +22,7 @@ interface DiagnosesPanelProps {
   canAct: boolean;
   busy: boolean;
   handledLinks?: Record<string, HandledActionLink>;
+  createdGroups?: Record<string, number>;
   onAcceptGroup: (ruleId: number) => void;
   onPlanInterview: (ruleId: number, studentId: number) => void;
   onCreateFollowUp: (ruleId: number, studentId: number) => void;
@@ -46,6 +47,7 @@ export function DiagnosesPanel({
   canAct,
   busy,
   handledLinks,
+  createdGroups,
   onAcceptGroup,
   onPlanInterview,
   onCreateFollowUp,
@@ -98,20 +100,32 @@ export function DiagnosesPanel({
         <section className="space-y-1.5">
           <h3 className="text-sm font-semibold text-slate-700">أفواج إرشادية مقترحة</h3>
           <ul className="space-y-1">
-            {result.proposedGroups.map((g) => (
-              <li key={g.ruleId} className="flex items-center justify-between gap-3 text-xs">
-                <span>{`${g.nameAr} (${g.studentIds.length} تلميذ)`}</span>
-                <button
-                  type="button"
-                  disabled={!canAct || busy}
-                  aria-label={`إنشاء فوج «${g.nameAr}»`}
-                  onClick={() => onAcceptGroup(g.ruleId)}
-                  className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
-                >
-                  إنشاء فوج
-                </button>
-              </li>
-            ))}
+            {result.proposedGroups.map((g) => {
+              const createdGroupId = createdGroups?.[String(g.ruleId)];
+              return (
+                <li key={g.ruleId} className="flex items-center justify-between gap-3 text-xs">
+                  <span>{`${g.nameAr} (${g.studentIds.length} تلميذ)`}</span>
+                  {createdGroupId ? (
+                    <Link
+                      href={`/casework/groups/${createdGroupId}`}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 hover:bg-emerald-100"
+                    >
+                      عرض المجموعة
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!canAct || busy}
+                      aria-label={`إنشاء فوج «${g.nameAr}»`}
+                      onClick={() => onAcceptGroup(g.ruleId)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      إنشاء فوج
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

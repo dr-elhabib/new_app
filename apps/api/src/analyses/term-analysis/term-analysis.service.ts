@@ -25,6 +25,7 @@ import {
 } from '@oriachad/shared';
 import type { OwnerScope } from '../../access/scope';
 import { DiagnosesService } from '../../casework/diagnoses.service';
+import { GroupsService } from '../../casework/groups.service';
 import { type RuleRow } from '../rules.repository';
 import { RulesService } from '../rules.service';
 import { TermAnalysisRepository } from './term-analysis.repository';
@@ -49,6 +50,7 @@ export class TermAnalysisService {
     private readonly repo: TermAnalysisRepository,
     private readonly rules: RulesService,
     private readonly diagnoses: DiagnosesService,
+    private readonly groups: GroupsService,
   ) {}
 
   async compute(scope: OwnerScope, term: TermKey, shouldRun = true): Promise<TermAnalysisComputed> {
@@ -132,7 +134,10 @@ export class TermAnalysisService {
           .filter((f) => f.target.kind === 'STUDENT')
           .map((f) => ({ studentId: Number(f.target.id), diagnosisId: f.diagnosis.id }))
       : [];
-    const handledLinks = await this.repo.findHandledActionLinks(exec, scope, pairs);
+    const [handledLinks, createdGroups] = await Promise.all([
+      this.repo.findHandledActionLinks(exec, scope, pairs),
+      this.groups.findCreatedBySourceRef(scope, `${ANALYSIS}:${scope.yearId}:${term}`),
+    ]);
     return {
       response: {
         term,
@@ -144,6 +149,7 @@ export class TermAnalysisService {
         history,
         diffWithPrevious,
         handledLinks,
+        createdGroups,
       },
       resolved,
     };
@@ -235,6 +241,7 @@ export class TermAnalysisService {
           proposeGroup: r.proposeGroup,
           diagnosis,
           levelCodes: r.levelCodes,
+          streamCodes: r.streamCodes ?? [],
         },
       ];
     });

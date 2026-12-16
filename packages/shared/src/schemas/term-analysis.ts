@@ -85,4 +85,6 @@ export interface TermAnalysisResponse {
   diffWithPrevious: TermSnapshotDiff | null;
   /** Existing interviews/follow-ups keyed by `${studentId}:${diagnosisId}`. */
   handledLinks?: Record<string, { interviewId?: number; followUpId?: number }>;
+  /** Guidance groups already created from proposed groups, keyed by `ruleId`. */
+  createdGroups?: Record<string, number>;
 }

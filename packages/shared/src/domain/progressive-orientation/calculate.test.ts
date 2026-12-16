@@ -472,7 +472,7 @@ describe('calculateProgressiveOrientation', () => {
     expect(res.students[0]!.metrics.wishProfileDeltas[1]).toBeNull();
   });
 
-  it('computes FULL, PARTIAL (still proposed), and NONE compatibility with subject thresholds', () => {
+  it('computes FULL, PARTIAL (not proposed), and NONE compatibility with subject thresholds', () => {
     const profilesWithSubjectThreshold: ProgressiveProfile[] = [
       {
         optionId: 1,
@@ -480,6 +480,14 @@ describe('calculateProgressiveOrientation', () => {
         subjects: [
           { subjectCode: 'MATH', coefficient: 4, threshold: 10 },
           { subjectCode: 'PHYS', coefficient: 3, threshold: 10 },
+        ],
+      },
+      {
+        optionId: 2,
+        defaultThreshold: 11,
+        subjects: [
+          { subjectCode: 'ARAB', coefficient: 4, threshold: 10 },
+          { subjectCode: 'FREN', coefficient: 2, threshold: 10 },
         ],
       },
     ];
@@ -501,6 +509,15 @@ describe('calculateProgressiveOrientation', () => {
       marks: { T1: { MATH: 10, PHYS: 11, ARAB: 12, FREN: 12 } },
       wishes: [{ rank: 1, optionId: 1 }],
     });
+    const sPartialThenFull = makeStudent({
+      id: 4,
+      nameAr: 'جزئي ثم كامل',
+      marks: { T1: { MATH: 16, PHYS: 9, ARAB: 12, FREN: 12 } },
+      wishes: [
+        { rank: 1, optionId: 1 },
+        { rank: 2, optionId: 2 },
+      ],
+    });
     const pt = evaluateProgressiveStation({
       station: 'T1',
       schoolYearStartYear: 2026,
@@ -509,7 +526,7 @@ describe('calculateProgressiveOrientation', () => {
       curriculum: CURRICULUM,
       options: OPTIONS,
       profiles: profilesWithSubjectThreshold,
-      students: [sFull, sPartial, sNone],
+      students: [sFull, sPartial, sNone, sPartialThenFull],
     });
     const res = calculateProgressiveOrientation({
       station: 'T1',
@@ -522,25 +539,91 @@ describe('calculateProgressiveOrientation', () => {
 
     const fullRow = res.students.find((r) => r.studentId === 1)!;
     expect(fullRow.current.wishes[0]!.compatibility).toBe('FULL');
+    expect(fullRow.current.wishes[0]!.satisfied).toBe(true);
     expect(fullRow.current.wishes[0]!.belowThresholdSubjects).toEqual([]);
     expect(fullRow.current.proposedOptionId).toBe(1);
+    expect(fullRow.current.placementOutcome).toBe('PLACED');
     expect(fullRow.metrics.wishCompatibility[1]).toBe(2);
 
     const partialRow = res.students.find((r) => r.studentId === 2)!;
     expect(partialRow.current.wishes[0]!.compatibility).toBe('PARTIAL');
+    expect(partialRow.current.wishes[0]!.satisfied).toBe(false);
     expect(partialRow.current.wishes[0]!.belowThresholdSubjects).toEqual([
       { subjectCode: 'PHYS', subjectNameAr: 'الفيزياء', mark: 9, threshold: 10 },
     ]);
-    expect(partialRow.current.proposedOptionId).toBe(1);
+    expect(partialRow.current.proposedOptionId).toBeNull();
+    expect(partialRow.current.placementOutcome).toBe('WAITING');
     expect(partialRow.metrics.wishCompatibility[1]).toBe(1);
 
     const noneRow = res.students.find((r) => r.studentId === 3)!;
     expect(noneRow.current.wishes[0]!.compatibility).toBe('NONE');
+    expect(noneRow.current.wishes[0]!.satisfied).toBe(false);
     expect(noneRow.current.proposedOptionId).toBeNull();
+    expect(noneRow.current.placementOutcome).toBe('WAITING');
     expect(noneRow.metrics.wishCompatibility[1]).toBe(0);
 
+    const partialThenFullRow = res.students.find((r) => r.studentId === 4)!;
+    expect(partialThenFullRow.current.wishes[0]!.compatibility).toBe('PARTIAL');
+    expect(partialThenFullRow.current.wishes[1]!.compatibility).toBe('FULL');
+    expect(partialThenFullRow.current.proposedOptionId).toBe(2);
+    expect(partialThenFullRow.current.placementOutcome).toBe('PLACED');
+
     // Rule 3 matches PARTIAL (<= 1) and NONE (<= 1), not FULL (2)
-    const rule3Findings = res.findings.filter((f) => f.ruleId === 3).map((f) => Number(f.target.id));
-    expect(rule3Findings).toEqual([2, 3]);
+    const rule3Findings = res.findings
+      .filter((f) => f.ruleId === 3)
+      .map((f) => Number(f.target.id))
+      .sort((a, b) => a - b);
+    expect(rule3Findings).toEqual([2, 3, 4]);
+  });
+
+  it('evaluates SUBJECT_AVERAGE (student & class) and WISH_PROFILE rules', () => {
+    const s1 = makeStudent({
+      id: 1,
+      nameAr: 'ضعيف رياضيات',
+      marks: { T1: { MATH: 8, PHYS: 12, ARAB: 14, FREN: 13 } },
+      wishes: [{ rank: 1, optionId: 1 }],
+    });
+    const s2 = makeStudent({
+      id: 2,
+      nameAr: 'ممتاز رياضيات',
+      marks: { T1: { MATH: 16, PHYS: 14, ARAB: 14, FREN: 13 } },
+      wishes: [{ rank: 1, optionId: 1 }],
+    });
+    const pt = evaluateProgressiveStation({
+      station: 'T1',
+      schoolYearStartYear: 2026,
+      generatedAt: '2026-12-10T10:00:00Z',
+      subjectNamesAr: SUBJECT_NAMES_AR,
+      curriculum: CURRICULUM,
+      options: OPTIONS,
+      profiles: PROFILES,
+      students: [s1, s2],
+    });
+    const rules: ResolvedRule[] = [
+      makeRule(201, 201, 'ضعف في الرياضيات', [
+        { metric: { kind: 'SUBJECT_AVERAGE', subject: 'MATH' }, max: { value: 10, inclusive: false } },
+      ]),
+      makeRule(202, 202, 'ملمح الرغبة 1 ضعيف', [
+        { metric: { kind: 'WISH_PROFILE', wish: 1 }, max: { value: 11, inclusive: false } },
+      ]),
+      {
+        ...makeRule(203, 203, 'معدل القسم في الرياضيات >= 12', [
+          { metric: { kind: 'SUBJECT_AVERAGE', subject: 'MATH' }, min: { value: 12, inclusive: true } },
+        ]),
+        target: 'CLASS',
+      },
+    ];
+    const res = calculateProgressiveOrientation({
+      station: 'T1',
+      current: pt,
+      previous: null,
+      desireChanges: [],
+      rules,
+      subjectNamesAr: SUBJECT_NAMES_AR,
+    });
+
+    expect(res.findings.filter((f) => f.ruleId === 201).map((f) => f.target.id)).toEqual([1]);
+    expect(res.findings.filter((f) => f.ruleId === 202).map((f) => f.target.id)).toEqual([1]);
+    expect(res.findings.filter((f) => f.ruleId === 203).map((f) => f.target.kind)).toEqual(['CLASS']);
   });
 });

@@ -25,6 +25,7 @@ interface ProgressiveWorkListProps {
   proposedGroups: ProposedGroup[];
   handled: Record<string, HandledState>;
   handledLinks?: Record<string, HandledActionLink>;
+  createdGroups?: Record<string, number>;
   busy: boolean;
   readOnly: boolean;
   onSelectStudent: (student: ProgressiveStudentRow) => void;
@@ -46,6 +47,7 @@ export function ProgressiveWorkList({
   proposedGroups,
   handled,
   handledLinks,
+  createdGroups,
   busy,
   readOnly,
   onSelectStudent,
@@ -205,19 +207,33 @@ export function ProgressiveWorkList({
       {proposedGroups.length > 0 && !readOnly && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
           <span className="text-xs font-semibold text-indigo-900">أفواج مقترحة:</span>
-          {proposedGroups.map((g) => (
-            <Button
-              key={g.ruleId}
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onAcceptGroup(g.ruleId)}
-              className="h-7 rounded-lg bg-white text-xs"
-            >
-              إنشاء فوج «{g.nameAr}» ({g.studentIds.length})
-            </Button>
-          ))}
+          {proposedGroups.map((g) => {
+            const createdGroupId = createdGroups?.[String(g.ruleId)];
+            if (createdGroupId) {
+              return (
+                <Link
+                  key={g.ruleId}
+                  href={`/casework/groups/${createdGroupId}`}
+                  className="inline-flex h-7 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                >
+                  عرض المجموعة «{g.nameAr}»
+                </Link>
+              );
+            }
+            return (
+              <Button
+                key={g.ruleId}
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => onAcceptGroup(g.ruleId)}
+                className="h-7 rounded-lg bg-white text-xs"
+              >
+                إنشاء فوج «{g.nameAr}» ({g.studentIds.length})
+              </Button>
+            );
+          })}
         </div>
       )}
 

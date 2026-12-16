@@ -167,6 +167,11 @@ export function usePreOrientation(station: OrientationStation) {
     (ruleId: number) =>
       run(async () => {
         const group = await preOrientationService.acceptGroup({ station, ruleId });
+        setData((prev) =>
+          prev
+            ? { ...prev, createdGroups: { ...(prev.createdGroups ?? {}), [String(ruleId)]: group.id } }
+            : prev,
+        );
         return { text: `تم إنشاء الفوج «${group.nameAr}».` };
       }),
     [run, station],

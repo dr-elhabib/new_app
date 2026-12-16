@@ -214,6 +214,7 @@ export class ProgressiveInputsService {
         diagnosis: diag,
         proposeGroup: r.proposeGroup,
         levelCodes: r.levelCodes ?? [],
+        streamCodes: r.streamCodes ?? [],
       });
     }
     return resolved;

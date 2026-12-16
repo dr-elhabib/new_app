@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  AnalysisCode,
   AppError,
   ErrorCode,
   type HandledActionLink,
@@ -12,12 +13,13 @@ import {
   type SchoolType,
   type StoredTermAverageSource,
 } from '@oriachad/shared';
-import { and, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, max, sql } from 'drizzle-orm';
 import type { OwnerScope } from '../../access/scope';
 import type { Database, Executor } from '../../db/client';
 import { DB } from '../../db/db.module';
 import {
   adviserSpecialties,
+  analysisRules,
   classes,
   curriculum,
   enrollments,
@@ -653,10 +655,38 @@ export class OrganizationRepository {
           eq(organizationOverrides.schoolYearId, scope.yearId),
         ),
       );
+    const [r] = await executor
+      .select({ v: max(analysisRules.updatedAt) })
+      .from(analysisRules)
+      .where(eq(analysisRules.analysis, AnalysisCode.EDUCATIONAL_ORGANIZATION));
 
-    const dates = [g?.v, e?.v, s?.v, o?.v].filter((d): d is Date => d instanceof Date);
+    const dates = [g?.v, e?.v, s?.v, o?.v, r?.v].filter((d): d is Date => d instanceof Date);
     if (dates.length === 0) return null;
     return new Date(Math.max(...dates.map((d) => d.getTime())));
+  }
+
+  async findCreatedGroupsBySourceRef(
+    executor: Executor,
+    scope: OwnerScope,
+    sourceRef: string,
+  ): Promise<Record<string, number>> {
+    const rows = await executor
+      .select({ id: guidanceGroups.id, ruleKey: guidanceGroups.sourceRuleKey })
+      .from(guidanceGroups)
+      .where(
+        and(
+          eq(guidanceGroups.adviserId, scope.adviserId),
+          eq(guidanceGroups.schoolYearId, scope.yearId),
+          eq(guidanceGroups.sourceRef, sourceRef),
+          isNotNull(guidanceGroups.sourceRuleKey),
+          isNull(guidanceGroups.archivedAt),
+        ),
+      );
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      if (r.ruleKey) out[r.ruleKey] = r.id;
+    }
+    return out;
   }
 
   async findEstablishmentMeta(executor: Executor, scope: OwnerScope) {

@@ -95,7 +95,12 @@ export function evaluateTermRules(
 
   for (const rule of rules) {
     const levels = rule.levelCodes ?? [];
-    const scoped = levels.length ? ctx.values.filter((v) => levels.includes(v.cls.levelCode)) : ctx.values;
+    const streams = rule.streamCodes ?? [];
+    const scoped = ctx.values.filter(
+      (v) =>
+        (levels.length === 0 || levels.includes(v.cls.levelCode)) &&
+        (streams.length === 0 || (v.cls.streamCode !== null && streams.includes(v.cls.streamCode))),
+    );
     const onGroups = (key: (v: StudentValues) => string | null, label: (members: StudentValues[], k: string) => string, id: (members: StudentValues[], k: string) => number | string) => {
       for (const [k, members] of groupBy(scoped, key)) {
         evaluate(rule, rule, groupMetrics(members, ctx.hasPrevious), { kind: rule.target, id: id(members, k), labelAr: label(members, k) });

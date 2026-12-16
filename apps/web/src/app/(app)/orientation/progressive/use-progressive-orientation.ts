@@ -133,8 +133,13 @@ export function useProgressiveOrientation(station: OrientationStation) {
   const acceptGroup = useCallback(
     (ruleId: number) =>
       run(async () => {
-        await progressiveOrientationService.acceptGroup({ station, ruleId });
-        return { text: 'تم إنشاء الفوج الإرشادي.' };
+        const group = await progressiveOrientationService.acceptGroup({ station, ruleId });
+        setData((prev) =>
+          prev
+            ? { ...prev, createdGroups: { ...(prev.createdGroups ?? {}), [String(ruleId)]: group.id } }
+            : prev,
+        );
+        return { text: `تم إنشاء الفوج الإرشادي «${group.nameAr}».` };
       }),
     [run, station],
   );

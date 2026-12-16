@@ -108,6 +108,7 @@ export interface ProgressiveStationInput {
 export interface ProgressivePointView {
   status: ProgressiveStudentStatus;
   generalAverage: number | null;
+  subjectMarks?: Record<string, number | null>;
   wishes: ProgressiveWishEvaluation[];
   profileAverages: Record<number, number | null>;
   proposedOptionId: number | null;

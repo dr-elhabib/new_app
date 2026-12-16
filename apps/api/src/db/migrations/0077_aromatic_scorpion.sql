@@ -1,0 +1,1 @@
+ALTER TABLE "analysis_rules" ADD COLUMN "stream_codes" jsonb DEFAULT '[]'::jsonb NOT NULL;

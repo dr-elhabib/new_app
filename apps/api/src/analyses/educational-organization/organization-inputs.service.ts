@@ -185,6 +185,7 @@ export class OrganizationInputsService {
       conditions: r.conditions,
       proposeGroup: r.proposeGroup,
       levelCodes: r.levelCodes ?? [],
+      streamCodes: r.streamCodes ?? [],
       diagnosis: snapshots.get(r.diagnosisId)!,
     }));
 

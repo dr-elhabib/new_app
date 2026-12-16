@@ -328,6 +328,7 @@ function PreOrientationContent() {
                 overrides={data.overrides}
                 diff={data.diffFromF1}
                 handledLinks={data.handledLinks}
+                createdGroups={data.createdGroups}
                 canEdit={!isFinal && !readOnly && !po.busy}
                 onOverride={setOverrideFor}
                 onDeleteOverride={po.deleteOverride}

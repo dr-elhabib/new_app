@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AnalysisCode,
   AppError,
   calculateProgressiveOrientation,
   ErrorCode,
@@ -8,6 +9,7 @@ import {
   type ProgressiveWorkspaceResponse,
 } from '@oriachad/shared';
 import type { OwnerScope } from '../../access/scope';
+import { GroupsService } from '../../casework/groups.service';
 import { UnitOfWork } from '../../db/unit-of-work';
 import { ProgressiveHandledService } from './progressive-handled.service';
 import { ProgressiveInputsService } from './progressive-inputs.service';
@@ -20,6 +22,7 @@ export class ProgressiveService {
     private readonly repo: ProgressiveRepository,
     private readonly inputs: ProgressiveInputsService,
     private readonly handled: ProgressiveHandledService,
+    private readonly groups: GroupsService,
   ) {}
 
   async getWorkspace(
@@ -48,13 +51,17 @@ export class ProgressiveService {
       .filter((f) => f.target.kind === 'STUDENT')
       .map((f) => ({ studentId: Number(f.target.id), diagnosisId: f.diagnosis.id }));
 
-    const [notes, handledMap, handledLinks] = await Promise.all([
+    const [notes, handledMap, handledLinks, createdGroups] = await Promise.all([
       this.repo.listNotes(exec, draft.id),
       this.handled.compute(exec, scope, {
         since: draft.generatedAt,
         pairs,
       }),
       this.handled.computeLinks(exec, scope, pairs),
+      this.groups.findCreatedBySourceRef(
+        scope,
+        `${AnalysisCode.PROGRESSIVE_ORIENTATION}:${scope.yearId}:${station}`,
+      ),
     ]);
 
     return {
@@ -74,6 +81,7 @@ export class ProgressiveService {
       notes,
       handled: handledMap,
       handledLinks,
+      createdGroups,
       rules: live.rules,
     };
   }

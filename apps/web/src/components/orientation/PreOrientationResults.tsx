@@ -479,10 +479,12 @@ export interface DiagnosisActions {
 function DiagnosesView({
   result,
   handledLinks,
+  createdGroups,
   actions,
 }: {
   result: PreOrientationResult;
   handledLinks?: Record<string, HandledActionLink>;
+  createdGroups?: Record<string, number>;
   actions?: DiagnosisActions;
 }) {
   const [pendingInterview, setPendingInterview] = useState<{
@@ -529,18 +531,36 @@ function DiagnosesView({
             الأفواج المقترحة
           </h3>
           <ul className="mt-2 space-y-1 text-xs">
-            {result.proposedGroups.map((g) => (
-              <li key={g.ruleId} className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  {g.nameAr} <span className="text-slate-500">({g.studentIds.length})</span>
-                </span>
-                {actions && (
-                  <Button type="button" size="sm" variant="outline" disabled={actions.busy} onClick={() => actions.onAcceptGroup(g.ruleId)}>
-                    إنشاء الفوج
-                  </Button>
-                )}
-              </li>
-            ))}
+            {result.proposedGroups.map((g) => {
+              const createdGroupId = createdGroups?.[String(g.ruleId)];
+              return (
+                <li key={g.ruleId} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {g.nameAr} <span className="text-slate-500">({g.studentIds.length})</span>
+                  </span>
+                  {createdGroupId ? (
+                    <Link
+                      href={`/casework/groups/${createdGroupId}`}
+                      className="inline-flex h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                    >
+                      عرض المجموعة
+                    </Link>
+                  ) : (
+                    actions && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={actions.busy}
+                        onClick={() => actions.onAcceptGroup(g.ruleId)}
+                      >
+                        إنشاء الفوج
+                      </Button>
+                    )
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -632,6 +652,7 @@ export function PreOrientationResults({
   overrides,
   diff,
   handledLinks,
+  createdGroups,
   canEdit,
   onOverride,
   onDeleteOverride,
@@ -641,6 +662,7 @@ export function PreOrientationResults({
   overrides: OrientationOverrideView[];
   diff: PreOrientationStationDiff | null;
   handledLinks?: Record<string, HandledActionLink>;
+  createdGroups?: Record<string, number>;
   canEdit: boolean;
   onOverride: (row: StudentOrientationRow) => void;
   onDeleteOverride: (overrideId: number) => void;
@@ -740,7 +762,14 @@ export function PreOrientationResults({
             />
           )}
           {active === 'distribution' && <DistributionView result={result} />}
-          {active === 'diagnoses' && <DiagnosesView result={result} handledLinks={handledLinks} actions={actions} />}
+          {active === 'diagnoses' && (
+            <DiagnosesView
+              result={result}
+              handledLinks={handledLinks}
+              createdGroups={createdGroups}
+              actions={actions}
+            />
+          )}
           {active === 'diff' && diff && <PreOrientationDiff diff={diff} />}
         </div>
       </ListPage.Card>

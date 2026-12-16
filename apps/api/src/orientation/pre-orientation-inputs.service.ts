@@ -172,6 +172,7 @@ export class PreOrientationInputsService {
           proposeGroup: r.proposeGroup,
           diagnosis,
           levelCodes: r.levelCodes,
+          streamCodes: r.streamCodes ?? [],
         },
       ];
     });

@@ -332,7 +332,7 @@ function ProgressiveOrientationContent() {
           {!readOnly && !isFinal && (
             <Button
               type="button"
-              onClick={() => prog.generate(false)}
+              onClick={() => prog.generate(Boolean(draft))}
               disabled={prog.loading || prog.busy || blocked}
               variant={draft ? 'outline' : 'default'}
               className={cn(
@@ -438,6 +438,7 @@ function ProgressiveOrientationContent() {
                       proposedGroups={draft.result.proposedGroups}
                       handled={data.handled}
                       handledLinks={data.handledLinks}
+                      createdGroups={data.createdGroups}
                       busy={prog.busy}
                       readOnly={readOnly}
                       onSelectStudent={setSelectedStudent}

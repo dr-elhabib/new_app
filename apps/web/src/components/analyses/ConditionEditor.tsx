@@ -293,7 +293,8 @@ export function sanitizeConditionsForScope(
       c.metric.kind === 'WISH_PROFILE_RANK' ||
       c.metric.kind === 'GRANTED_WISH'
     ) {
-      if (!isStreamFit || target !== 'STUDENT') {
+      const allowed = new Set(allowedMetricsForRule(analysis, target ?? 'STUDENT'));
+      if (!allowed.has(c.metric.kind)) {
         nextMetric = { kind: 'GENERAL_AVERAGE' };
       } else if (
         maxWish &&
@@ -663,21 +664,21 @@ export function ConditionEditor({
           })),
         ]
       : []),
-    ...(isStreamFit && allowedKinds.has('WISH_PROFILE')
-      ? [
-          ...wishRanks.map((r) => ({
-            value: `WISH_PROFILE:${r}`,
-            label: `معدل ملمح الرغبة ${r}`,
-            category: 'WISH' as const,
-            unit: 'نقطة',
-          })),
-          ...wishRanks.map((r) => ({
-            value: `WISH_PROFILE_RANK:${r}`,
-            label: `رتبة ملمح الرغبة ${r}`,
-            category: 'WISH' as const,
-            unit: 'رتبة',
-          })),
-        ]
+    ...((isStreamFit || isProgressive) && allowedKinds.has('WISH_PROFILE') && !subjectOnly
+      ? wishRanks.map((r) => ({
+          value: `WISH_PROFILE:${r}`,
+          label: `معدل ملمح الرغبة ${r}`,
+          category: 'WISH' as const,
+          unit: 'نقطة',
+        }))
+      : []),
+    ...(isStreamFit && allowedKinds.has('WISH_PROFILE_RANK') && !subjectOnly
+      ? wishRanks.map((r) => ({
+          value: `WISH_PROFILE_RANK:${r}`,
+          label: `رتبة ملمح الرغبة ${r}`,
+          category: 'WISH' as const,
+          unit: 'رتبة',
+        }))
       : []),
     ...((isStreamFit || isProgressive) && allowedKinds.has('GRANTED_WISH') && !subjectOnly
       ? [

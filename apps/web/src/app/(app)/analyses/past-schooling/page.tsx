@@ -152,7 +152,12 @@ export default function PastSchoolingPage() {
   const createGroup = async (ruleId: number) => {
     try {
       const g = await analysesService.groupFromRule({ ruleId });
-      router.push(`/casework/groups/${g.id}`);
+      setData((prev) =>
+        prev
+          ? { ...prev, createdGroups: { ...(prev.createdGroups ?? {}), [String(ruleId)]: g.id } }
+          : prev,
+      );
+      setMsg({ type: 'ok', text: `تم إنشاء الفوج «${g.nameAr}».` });
     } catch (e: unknown) {
       setMsg({ type: 'err', text: e instanceof Error ? e.message : 'تعذّر إنشاء الفوج.' });
     }
@@ -390,28 +395,40 @@ export default function PastSchoolingPage() {
                               {d.diagnosis.supports.map((s) => s.titleAr).join('، ')}
                             </div>
                           )}
-                          {proposals.map((g) => (
-                            <div
-                              key={g.ruleId}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
-                            >
-                              <div>
-                                <span className="font-semibold text-slate-800">
-                                  فوج مقترح ({g.studentIds.length} تلميذ):{' '}
-                                </span>
-                                <span className="font-mono text-slate-600" dir="rtl">
-                                  {ruleText.get(g.ruleId)}
-                                </span>
-                              </div>
-                              <Button
-                                type="button"
-                                onClick={() => setPendingGroupRuleId(g.ruleId)}
-                                className="h-7 rounded-lg bg-[#1E293B] px-3 text-xs text-white hover:bg-[#0F172A]"
+                          {proposals.map((g) => {
+                            const createdGroupId = data?.createdGroups?.[String(g.ruleId)];
+                            return (
+                              <div
+                                key={g.ruleId}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
                               >
-                                إنشاء الفوج
-                              </Button>
-                            </div>
-                          ))}
+                                <div>
+                                  <span className="font-semibold text-slate-800">
+                                    فوج مقترح ({g.studentIds.length} تلميذ):{' '}
+                                  </span>
+                                  <span className="font-mono text-slate-600" dir="rtl">
+                                    {ruleText.get(g.ruleId)}
+                                  </span>
+                                </div>
+                                {createdGroupId ? (
+                                  <Link
+                                    href={`/casework/groups/${createdGroupId}`}
+                                    className="inline-flex h-7 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                                  >
+                                    عرض المجموعة
+                                  </Link>
+                                ) : (
+                                  <Button
+                                    type="button"
+                                    onClick={() => setPendingGroupRuleId(g.ruleId)}
+                                    className="h-7 rounded-lg bg-[#1E293B] px-3 text-xs text-white hover:bg-[#0F172A]"
+                                  >
+                                    إنشاء الفوج
+                                  </Button>
+                                )}
+                              </div>
+                            );
+                          })}
                           <ul className="divide-y divide-slate-100 text-xs">
                             {d.students.map((s) => {
                               const ruleId = result.findings.find(

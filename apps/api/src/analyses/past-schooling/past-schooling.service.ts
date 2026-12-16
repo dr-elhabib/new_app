@@ -167,13 +167,17 @@ export class PastSchoolingService {
     if (readinessBlocks(readiness)) return { readiness, result: null, rules: rulesText };
 
     if (!run) {
-      const stored = await this.repo.loadSnapshot(this.repo.executor, scope);
+      const [stored, createdGroups] = await Promise.all([
+        this.repo.loadSnapshot(this.repo.executor, scope),
+        this.groups.findCreatedBySourceRef(scope, `${ANALYSIS}:${scope.yearId}`),
+      ]);
       if (!stored) return { readiness, result: null, rules: rulesText };
       return {
         readiness,
         result: filterFindings(stored.result, q),
         computedAt: stored.computedAt.toISOString(),
         rules: rulesText,
+        createdGroups,
         resolved: stored.resolved,
       };
     }
@@ -231,11 +235,13 @@ export class PastSchoolingService {
       route: '/analyses',
     });
 
+    const createdGroups = await this.groups.findCreatedBySourceRef(scope, `${ANALYSIS}:${scope.yearId}`);
     return {
       readiness,
       result: filterFindings(calculated, q),
       computedAt: computedAt.toISOString(),
       rules: rulesText,
+      createdGroups,
       resolved,
     };
   }

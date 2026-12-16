@@ -18,9 +18,15 @@ function studentMetricValues(row: ProgressiveStudentRow): MetricValues {
       : undefined;
   const grantedWish = placedWish ? placedWish.rank : 0;
 
+  const wishProfiles: Record<number, number | null> = {};
+  for (const w of row.current.wishes) {
+    wishProfiles[w.rank] = w.optionType === 'STREAM' ? w.profileAverage : null;
+  }
+
   return {
     general: row.current.generalAverage,
-    subjects: {},
+    subjects: row.current.subjectMarks ?? {},
+    wishProfiles,
     grantedWish,
     proposalChanged: row.metrics.proposalChanged,
     wishProfileDeltas: row.metrics.wishProfileDeltas,
@@ -34,6 +40,17 @@ function studentMetricValues(row: ProgressiveStudentRow): MetricValues {
 }
 
 function groupMetricValues(members: ProgressiveStudentRow[]): MetricValues {
+  const subjectCodes = new Set<string>();
+  for (const m of members) {
+    const marks = m.current.subjectMarks;
+    if (marks) for (const code of Object.keys(marks)) subjectCodes.add(code);
+  }
+  const subjects: Record<string, number | null> = {};
+  for (const code of subjectCodes) {
+    const vals = members.map((m) => m.current.subjectMarks?.[code]).filter(isNum);
+    subjects[code] = mean(vals);
+  }
+
   const wishSatisfiedRates: Record<number, number | null> = {};
   for (let rank = 1; rank <= 10; rank++) {
     let total = 0;
@@ -56,7 +73,7 @@ function groupMetricValues(members: ProgressiveStudentRow[]): MetricValues {
 
   return {
     general: mean(members.map((m) => m.current.generalAverage).filter(isNum)),
-    subjects: {},
+    subjects,
     wishSatisfiedRates,
     proposalChangeRate,
   };
@@ -106,7 +123,12 @@ export function evaluateProgressiveRules(params: {
 
   for (const rule of rules) {
     const levels = rule.levelCodes ?? [];
-    const scoped = levels.length > 0 ? rows.filter((r) => levels.includes(r.levelCode)) : rows;
+    const streams = rule.streamCodes ?? [];
+    const scoped = rows.filter(
+      (r) =>
+        (levels.length === 0 || levels.includes(r.levelCode)) &&
+        (streams.length === 0 || (r.sourceStreamCode !== null && streams.includes(r.sourceStreamCode))),
+    );
 
     if (rule.target === 'STUDENT') {
       const matchedIds: number[] = [];

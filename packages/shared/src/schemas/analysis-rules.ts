@@ -78,6 +78,8 @@ export const ANALYSIS_RULE_META: Record<string, AnalysisRuleMeta> = {
     supportsLevels: true,
     studentMetrics: [
       'GENERAL_AVERAGE',
+      'SUBJECT_AVERAGE',
+      'WISH_PROFILE',
       'GRANTED_WISH',
       'PROPOSAL_CHANGED',
       'WISH_PROFILE_DELTA',
@@ -88,7 +90,12 @@ export const ANALYSIS_RULE_META: Record<string, AnalysisRuleMeta> = {
       'PERSISTENT_MISSING',
       'WISH_CHANGES',
     ],
-    groupMetrics: ['GENERAL_AVERAGE', 'PROPOSAL_CHANGE_RATE', 'WISH_SATISFIED_RATE'],
+    groupMetrics: [
+      'GENERAL_AVERAGE',
+      'SUBJECT_AVERAGE',
+      'PROPOSAL_CHANGE_RATE',
+      'WISH_SATISFIED_RATE',
+    ],
   },
   [AnalysisCode.EDUCATIONAL_ORGANIZATION]: {
     allowedTargets: STREAM_FIT_ALLOWED_TARGETS,
@@ -156,6 +163,8 @@ export const analysisRuleInputSchema = z
     proposeGroup: z.boolean().default(false),
     /** Level codes the rule is limited to (D9); empty = every level of its school type. */
     levelCodes: z.array(z.string().min(2).max(4)).max(10).default([]),
+    /** Stream codes the rule is limited to (secondary); empty = every stream. */
+    streamCodes: z.array(z.string().min(1).max(10)).max(20).default([]),
   })
   .superRefine((r, ctx) => {
     const meta = ANALYSIS_RULE_META[r.analysis];
@@ -188,6 +197,7 @@ export interface AnalysisRuleView {
   diagnosisCategoryAr: string;
   proposeGroup: boolean;
   levelCodes: string[];
+  streamCodes?: string[];
   /** e.g. "10 < الرياضيات ≤ 14 أو 10 < اللغة العربية ≤ 14" */
   textAr: string;
 }
@@ -212,4 +222,6 @@ export interface PastSchoolingResponse {
   computedAt?: string | null;
   /** Rules in force, as text, for the "why" panel. */
   rules?: Array<{ id: number; target: RuleTarget; textAr: string; diagnosisId: number; proposeGroup: boolean }>;
+  /** Guidance groups already created from proposed groups, keyed by `ruleId`. */
+  createdGroups?: Record<string, number>;
 }

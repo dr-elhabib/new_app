@@ -94,6 +94,11 @@ export function useTermAnalysis(term: TermKey) {
     (ruleId: number) =>
       run(async () => {
         const group = await analysesService.termGroupFromRule({ term, ruleId });
+        setData((prev) =>
+          prev
+            ? { ...prev, createdGroups: { ...(prev.createdGroups ?? {}), [String(ruleId)]: group.id } }
+            : prev,
+        );
         return `تم إنشاء الفوج «${group.nameAr}».`;
       }, false),
     [run, term],

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  AnalysisCode,
   type HandledActionLink,
   ORIENTATION_LEVELS,
   type OrientationDraftStatus,
@@ -16,6 +17,7 @@ import type { Database, Executor } from '../db/client';
 import { DB } from '../db/db.module';
 import {
   adviserSpecialties,
+  analysisRules,
   classes,
   curriculum,
   desires,
@@ -331,10 +333,10 @@ export class PreOrientationRepository {
       .orderBy(asc(desires.studentId), asc(desires.rank));
   }
 
-  /** When any input of a station last changed: marks, averages, wishes, settings or profiles. */
+  /** When any input of a station last changed: marks, averages, wishes, settings, profiles, or rules. */
   async inputsChangedAt(executor: Executor, scope: OwnerScope, station: OrientationStation): Promise<Date | null> {
     const terms = STATION_TERMS[station];
-    const [[g], [a], [d], [s], [p]] = await Promise.all([
+    const [[g], [a], [d], [s], [p], [r]] = await Promise.all([
       executor
         .select({ at: max(grades.updatedAt) })
         .from(grades)
@@ -358,8 +360,12 @@ export class PreOrientationRepository {
         .from(orientationSettings)
         .where(and(eq(orientationSettings.adviserId, scope.adviserId), eq(orientationSettings.schoolYearId, scope.yearId))),
       executor.select({ at: max(streamProfiles.updatedAt) }).from(streamProfiles),
+      executor
+        .select({ at: max(analysisRules.updatedAt) })
+        .from(analysisRules)
+        .where(eq(analysisRules.analysis, AnalysisCode.STREAM_FIT)),
     ]);
-    const dates = [g?.at, a?.at, d?.at, s?.at, p?.at].filter((x): x is Date => x instanceof Date);
+    const dates = [g?.at, a?.at, d?.at, s?.at, p?.at, r?.at].filter((x): x is Date => x instanceof Date);
     return dates.length ? new Date(Math.max(...dates.map((x) => x.getTime()))) : null;
   }
 

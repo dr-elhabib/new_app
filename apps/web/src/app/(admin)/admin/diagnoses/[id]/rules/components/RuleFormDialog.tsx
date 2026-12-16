@@ -290,6 +290,7 @@ const emptyDraft = (diagnosisId: number): AnalysisRuleInput => ({
   diagnosisId,
   proposeGroup: true,
   levelCodes: [],
+  streamCodes: [],
 });
 
 const SELECT_CLASS =
@@ -321,7 +322,6 @@ export function RuleFormDialog({
   const [draft, setDraft] = useState<AnalysisRuleInput>(() =>
     emptyDraft(diagnosisId),
   );
-  const [selectedStreams, setSelectedStreams] = useState<string[]>([]);
   const [preview, setPreview] = useState('');
   const [previewValid, setPreviewValid] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -339,11 +339,11 @@ export function RuleFormDialog({
         diagnosisId: rule.diagnosisId,
         proposeGroup: rule.proposeGroup,
         levelCodes: rule.levelCodes,
+        streamCodes: rule.streamCodes ?? [],
       });
     } else {
       setDraft(emptyDraft(diagnosisId));
     }
-    setSelectedStreams([]);
     setPreview('');
     setPreviewValid(true);
   }, [open, rule, diagnosisId]);
@@ -404,6 +404,7 @@ export function RuleFormDialog({
     availableLevels.length > 0 &&
     availableLevels.every((l) => draft.levelCodes.includes(l));
   const availableStreams = streamsFor(draft.schoolType, draft.levelCodes);
+  const selectedStreams = draft.streamCodes ?? [];
   const allStreamsSelected =
     availableStreams.length > 0 &&
     availableStreams.every((s) => selectedStreams.includes(s));
@@ -415,8 +416,10 @@ export function RuleFormDialog({
   );
 
   const updateScope = (
-    next: Partial<Pick<AnalysisRuleInput, 'analysis' | 'target' | 'schoolType' | 'levelCodes'>>,
-    nextStreams = selectedStreams,
+    next: Partial<
+      Pick<AnalysisRuleInput, 'analysis' | 'target' | 'schoolType' | 'levelCodes' | 'streamCodes'>
+    >,
+    nextStreams?: string[],
   ) => {
     const analysis = next.analysis ?? draft.analysis;
     const rawTarget = next.target ?? draft.target;
@@ -428,7 +431,9 @@ export function RuleFormDialog({
     const schoolType = next.schoolType ?? draft.schoolType;
     const levelCodes = next.levelCodes ?? draft.levelCodes;
     const validStreams = streamsFor(schoolType, levelCodes);
-    const cleanedStreams = nextStreams.filter((s) => validStreams.includes(s));
+    const cleanedStreams = (nextStreams ?? next.streamCodes ?? selectedStreams).filter((s) =>
+      validStreams.includes(s),
+    );
     const scopedSubjects = filterSubjectsByScope(
       subjects,
       schoolType,
@@ -438,13 +443,13 @@ export function RuleFormDialog({
     const fallbackSubject = scopedSubjects[0]?.code ?? subjects[0]?.code ?? 'MATH';
     const allowedCodes = new Set(scopedSubjects.map((s) => s.code));
 
-    setSelectedStreams(cleanedStreams);
     setDraft({
       ...draft,
       analysis,
       target,
       schoolType,
       levelCodes,
+      streamCodes: cleanedStreams,
       proposeGroup: target === 'STUDENT' ? draft.proposeGroup : false,
       conditions: sanitizeConditionsForScope(
         draft.conditions,
@@ -702,7 +707,7 @@ export function RuleFormDialog({
                         <legend className="text-[11px] font-semibold text-slate-600">
                           الشعب المعنية
                           <span className="ms-1.5 font-normal text-slate-400">
-                            (لتصفية المواد — بدون اختيار = كل الشعب)
+                            (بدون اختيار = كل الشعب)
                           </span>
                         </legend>
                         <button

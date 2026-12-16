@@ -237,7 +237,7 @@ describe('ConditionEditor', () => {
     expect(next[0]!.max).toEqual({ value: 10, inclusive: true });
   });
 
-  it('PROGRESSIVE_ORIENTATION STUDENT offers the 9 student metrics, wish rank picker, and boolean toggle', async () => {
+  it('PROGRESSIVE_ORIENTATION STUDENT offers subject averages, wish profiles, progressive metrics, wish rank picker, and boolean toggle', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     render(
@@ -254,18 +254,19 @@ describe('ConditionEditor', () => {
     expect(screen.getByRole('button', { name: 'نعم' })).toBeInTheDocument();
 
     const listbox = await openPicker(user);
-    expect(optionLabels(listbox)).toEqual([
-      'المعدل العام',
-      'الرغبة الممنوحة',
-      'تغيّر الاقتراح',
-      'تطور ملمح الرغبة',
-      'توافق الرغبة',
-      'الانتقال إلى إعادة أو مغادرة متوقعة',
-      'في الانتظار',
-      'فارق القدرة غير المستغلة',
-      'نقص مستمر في البيانات أو الرغبات',
-      'عدد تغييرات الرغبات',
-    ]);
+    const labels = optionLabels(listbox);
+    expect(labels).toContain('المعدل العام');
+    expect(labels).toContain('الرياضيات');
+    expect(labels).toContain('معدل ملمح الرغبة 1');
+    expect(labels).toContain('الرغبة الممنوحة');
+    expect(labels).toContain('تغيّر الاقتراح');
+    expect(labels).toContain('تطور ملمح الرغبة');
+    expect(labels).toContain('توافق الرغبة');
+    expect(labels).toContain('الانتقال إلى إعادة أو مغادرة متوقعة');
+    expect(labels).toContain('في الانتظار');
+    expect(labels).toContain('فارق القدرة غير المستغلة');
+    expect(labels).toContain('نقص مستمر في البيانات أو الرغبات');
+    expect(labels).toContain('عدد تغييرات الرغبات');
 
     await user.click(within(listbox).getByRole('option', { name: /تطور ملمح الرغبة/ }));
     const next = onChange.mock.calls.at(-1)![0] as Condition[];

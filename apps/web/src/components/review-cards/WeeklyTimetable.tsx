@@ -14,10 +14,12 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Coffee,
   Plus,
   Printer,
   Save,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -81,6 +83,7 @@ export function WeeklyTimetable({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverDay, setDragOverDay] = useState<number | null>(null);
   const [showAllocation, setShowAllocation] = useState(true);
   const [onlyScheduledDays, setOnlyScheduledDays] = useState(false);
   const [editingSlot, setEditingSlot] = useState<EditableSlot | null>(null);
@@ -232,6 +235,12 @@ export function WeeklyTimetable({
             </select>
           )}
 
+          {!readOnly && dirty && (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 border border-amber-200">
+              تعديلات غير محفوظة
+            </span>
+          )}
+
           {!readOnly && (
             <button
               type="button"
@@ -280,56 +289,76 @@ export function WeeklyTimetable({
         </div>
 
         {showAllocation && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-[repeat(auto-fit,minmax(160px,1fr))]">
-            {card.subjects.map((subj) => {
-              const palette = subjectColorMap.get(subj.subjectCode) ?? SUBJECT_PALETTE[0]!;
-              const minutes =
-                slots.length > 0
-                  ? (liveMinutesBySubject.get(subj.subjectCode) ?? 0)
-                  : subj.allocatedMinutes;
-              const pct =
-                liveTotalMinutes > 0
-                  ? Math.round((minutes / liveTotalMinutes) * 100)
-                  : Math.round(subj.percentage * 100);
-              const isLowMark = subj.referenceMark !== null && subj.referenceMark < 10;
+          <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200/80">
+            <table className="w-full text-right text-xs">
+              <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] text-slate-500">
+                <tr>
+                  <th className="px-3 py-2 font-medium">المادة</th>
+                  <th className="px-3 py-2 text-center font-medium">المعامل</th>
+                  <th className="px-3 py-2 text-center font-medium">العلامة</th>
+                  <th className="w-[42%] px-3 py-2 font-medium">توزيع الوقت</th>
+                  <th className="px-3 py-2 text-center font-medium">النسبة</th>
+                  <th className="px-3 py-2 text-left font-medium">المدة</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {card.subjects.map((subj) => {
+                  const palette = subjectColorMap.get(subj.subjectCode) ?? SUBJECT_PALETTE[0]!;
+                  const minutes =
+                    slots.length > 0
+                      ? (liveMinutesBySubject.get(subj.subjectCode) ?? 0)
+                      : subj.allocatedMinutes;
+                  const pct =
+                    liveTotalMinutes > 0
+                      ? Math.round((minutes / liveTotalMinutes) * 100)
+                      : Math.round(subj.percentage * 100);
+                  const isLowMark = subj.referenceMark !== null && subj.referenceMark < 10;
 
-              return (
-                <div
-                  key={subj.subjectCode}
-                  className={`rounded-xl border border-slate-200/90 border-s-4 ${palette.border} bg-slate-50/40 p-3 text-xs`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-bold text-slate-900">{subj.subjectNameAr}</span>
-                    <span
-                      className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${palette.badge}`}
-                    >
-                      {minutes} د
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>
-                      معامل {subj.coefficient} ·{' '}
-                      <strong className={isLowMark ? 'text-rose-600' : 'text-slate-700'}>
-                        {subj.referenceMark ?? '—'}
-                      </strong>
-                    </span>
-                    <span className="font-semibold tabular-nums text-slate-700">{pct}%</span>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className={`h-full rounded-full ${palette.bar}`}
-                      style={{ width: `${Math.min(100, Math.max(4, pct))}%` }}
-                    />
-                  </div>
-                  {subj.insufficientTime && (
-                    <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-                      <AlertTriangle className="size-3" />
-                      <span>وقت غير كافٍ</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                  return (
+                    <tr key={subj.subjectCode} className="hover:bg-slate-50/60">
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`size-2.5 shrink-0 rounded-full ${palette.bar}`} />
+                          <span className="font-semibold text-slate-900">{subj.subjectNameAr}</span>
+                          {subj.insufficientTime && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                              <AlertTriangle className="size-3" />
+                              <span>وقت غير كافٍ</span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-center tabular-nums text-slate-600">
+                        {subj.coefficient}
+                      </td>
+                      <td className="px-3 py-2 text-center tabular-nums">
+                        <strong className={isLowMark ? 'text-rose-600' : 'text-slate-800'}>
+                          {subj.referenceMark ?? '—'}
+                        </strong>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${palette.bar}`}
+                            style={{ width: `${pct > 0 ? Math.max(2, Math.min(100, pct)) : 0}%` }}
+                          />
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-center font-semibold tabular-nums text-slate-700">
+                        {pct}%
+                      </td>
+                      <td className="px-3 py-2 text-left">
+                        <span
+                          className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold tabular-nums ${palette.badge}`}
+                        >
+                          {minutes} د
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
@@ -387,7 +416,7 @@ export function WeeklyTimetable({
         <div
           className={
             onlyScheduledDays
-              ? 'grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(185px,1fr))]'
+              ? 'grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]'
               : 'grid gap-2.5 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7'
           }
         >
@@ -396,52 +425,89 @@ export function WeeklyTimetable({
               .filter((s) => s.dayOfWeek === day.dayOfWeek)
               .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
             const dayMinutes = daySlots.reduce((sum, s) => sum + s.durationMinutes, 0);
+            const maxDayMinutes = Math.max(
+              180,
+              ...DAYS_AR.map((d) =>
+                slots
+                  .filter((s) => s.dayOfWeek === d.dayOfWeek)
+                  .reduce((acc, s) => acc + s.durationMinutes, 0),
+              ),
+            );
+            const dayLoadPct = Math.round((dayMinutes / maxDayMinutes) * 100);
 
             return (
               <div
                 key={day.dayOfWeek}
                 onDragOver={(e) => {
-                  if (!readOnly) e.preventDefault();
+                  if (!readOnly) {
+                    e.preventDefault();
+                    setDragOverDay(day.dayOfWeek);
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOverDay === day.dayOfWeek) setDragOverDay(null);
                 }}
                 onDrop={() => {
                   if (!readOnly && draggedId) {
                     moveSlotToDay(draggedId, day.dayOfWeek);
                     setDraggedId(null);
+                    setDragOverDay(null);
                   }
                 }}
-                className="flex min-h-[250px] flex-col rounded-2xl border border-slate-200/90 bg-slate-50/30 p-2.5"
+                className={`flex min-h-[280px] flex-col rounded-2xl border p-2.5 transition ${
+                  dragOverDay === day.dayOfWeek
+                    ? 'border-slate-800 bg-slate-100/80 ring-2 ring-slate-800/15'
+                    : daySlots.length > 0
+                      ? 'border-slate-200/90 bg-white'
+                      : 'border-dashed border-slate-200 bg-slate-50/40'
+                }`}
               >
-                <div className="mb-2.5 flex items-center justify-between border-b border-slate-200/70 pb-2 text-xs font-bold text-slate-800">
-                  <span>{day.label}</span>
-                  <div className="flex items-center gap-1">
-                    <span className="rounded-full border bg-white px-2 py-0.5 text-[10px] font-semibold tabular-nums text-slate-500">
-                      {dayMinutes} د
-                    </span>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        aria-label={`إضافة حصة يوم ${day.label}`}
-                        onClick={() => openNewSlotModal(day.dayOfWeek)}
-                        className="rounded-md p-0.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                <div className="mb-2.5 space-y-1.5 border-b border-slate-100 pb-2">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                    <span>{day.label}</span>
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                          dayMinutes > 0
+                            ? 'bg-slate-900 text-white'
+                            : 'border bg-white text-slate-400'
+                        }`}
                       >
-                        <Plus className="size-3.5" />
-                      </button>
-                    )}
+                        {dayMinutes} د
+                      </span>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          aria-label={`إضافة حصة يوم ${day.label}`}
+                          onClick={() => openNewSlotModal(day.dayOfWeek)}
+                          className="rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <Plus className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-slate-700 transition-all duration-300"
+                      style={{ width: `${dayLoadPct}%` }}
+                    />
                   </div>
                 </div>
 
                 <div className="flex-1 space-y-2">
                   {daySlots.length === 0 ? (
-                    <div className="flex h-full min-h-[175px] flex-col items-center justify-center p-3 text-center">
-                      <p className="text-[11px] text-slate-400">يوم راحة</p>
+                    <div className="flex h-full min-h-[190px] flex-col items-center justify-center p-3 text-center">
+                      <Coffee className="mb-1.5 size-5 text-slate-300" />
+                      <p className="text-[11px] font-medium text-slate-400">يوم راحة</p>
                       {!readOnly && (
                         <button
                           type="button"
                           onClick={() => openNewSlotModal(day.dayOfWeek)}
-                          className="mt-2 inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500 hover:border-slate-400 hover:text-slate-800"
+                          className="mt-2.5 inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500 transition hover:border-slate-500 hover:text-slate-800"
                         >
                           <Plus className="size-3" />
-                          إضافة
+                          إضافة حصة
                         </button>
                       )}
                     </div>
@@ -449,37 +515,44 @@ export function WeeklyTimetable({
                     daySlots.map((slot) => {
                       const palette =
                         subjectColorMap.get(slot.subjectCode) ?? SUBJECT_PALETTE[0]!;
+
                       return (
                         <button
                           key={slot.localId}
                           type="button"
                           draggable={!readOnly}
                           onDragStart={() => setDraggedId(slot.localId)}
+                          onDragEnd={() => {
+                            setDraggedId(null);
+                            setDragOverDay(null);
+                          }}
                           onClick={() => {
                             if (!readOnly) {
                               setIsNewSlot(false);
                               setEditingSlot(slot);
                             }
                           }}
-                          className={`w-full rounded-xl border border-slate-200/90 border-s-4 ${palette.border} bg-white p-2.5 text-right text-xs shadow-xs transition hover:shadow-sm`}
+                          className={`w-full space-y-2 rounded-xl border border-slate-200 border-s-4 ${palette.border} bg-white p-3 text-right shadow-xs transition hover:border-slate-300 hover:shadow-sm ${
+                            draggedId === slot.localId ? 'opacity-50' : ''
+                          }`}
                         >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="truncate font-bold text-slate-900">
-                              {slot.subjectNameAr}
+                          {/* 1. Subject name — clear primary focus */}
+                          <div className="text-[13px] font-bold leading-snug text-slate-900">
+                            {slot.subjectNameAr}
+                          </div>
+
+                          {/* 2. Time range (LTR) + duration */}
+                          <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                            <span dir="ltr" className="font-semibold text-slate-600">
+                              {slot.startTime} - {slot.endTime}
                             </span>
-                            <span
-                              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${palette.badge}`}
-                            >
+                            <span className="font-medium text-slate-400">
                               {slot.durationMinutes} د
                             </span>
                           </div>
-                          <div className="mt-1.5 flex items-center gap-1 text-[11px] font-medium tabular-nums text-slate-600">
-                            <Clock className="size-3 text-slate-400" />
-                            <span>
-                              {slot.startTime} - {slot.endTime}
-                            </span>
-                          </div>
-                          <div className="mt-1.5 text-[10px] text-slate-500">
+
+                          {/* 3. Calm activity label */}
+                          <div className="border-t border-slate-100 pt-1.5 text-[11px] text-slate-500">
                             {TASK_LABELS[slot.taskType]}
                           </div>
                         </button>
@@ -499,34 +572,43 @@ export function WeeklyTimetable({
           role="dialog"
           aria-modal="true"
           aria-label={isNewSlot ? 'إضافة حصة جديدة' : 'تعديل الحصة'}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingSlot(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs"
         >
           <form
             onSubmit={commitModalEdit}
-            className="w-full max-w-sm space-y-4 rounded-2xl border bg-background p-5 shadow-xl"
+            className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
           >
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold">
-                {isNewSlot ? 'إضافة حصة جديدة' : 'تعديل الحصة'}
-              </h4>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                  <Calendar className="size-4" />
+                </div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  {isNewSlot ? 'إضافة حصة جديدة' : 'تعديل الحصة'}
+                </h4>
+              </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setEditingSlot(null)}
-                className="text-xs text-muted-foreground hover:text-foreground"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                إغلاق
+                <X className="size-4" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
               <label className="block space-y-1">
-                <span className="font-medium">المادة</span>
+                <span className="font-semibold text-slate-700">المادة</span>
                 <select
                   value={editingSlot.subjectCode}
                   onChange={(e) =>
                     setEditingSlot({ ...editingSlot, subjectCode: e.target.value })
                   }
-                  className="w-full rounded-lg border bg-background px-2.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm focus:bg-white focus:outline-none"
                 >
                   {card.subjects.map((s) => (
                     <option key={s.subjectCode} value={s.subjectCode}>
@@ -537,14 +619,14 @@ export function WeeklyTimetable({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-medium">اليوم</span>
+                <span className="font-semibold text-slate-700">اليوم</span>
                 <select
                   aria-label="يوم الحصة"
                   value={editingSlot.dayOfWeek}
                   onChange={(e) =>
                     setEditingSlot({ ...editingSlot, dayOfWeek: Number(e.target.value) })
                   }
-                  className="w-full rounded-lg border bg-background px-2.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm focus:bg-white focus:outline-none"
                 >
                   {DAYS_AR.map((d) => (
                     <option key={d.dayOfWeek} value={d.dayOfWeek}>
@@ -554,35 +636,51 @@ export function WeeklyTimetable({
                 </select>
               </label>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <label className="space-y-1">
-                  <span className="font-medium">من</span>
+                  <span className="font-semibold text-slate-700">من</span>
                   <input
                     type="time"
                     value={editingSlot.startTime}
                     onChange={(e) =>
                       setEditingSlot({ ...editingSlot, startTime: e.target.value })
                     }
-                    className="w-full rounded-lg border bg-background px-2.5 py-1.5"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-1.5 tabular-nums focus:bg-white focus:outline-none"
                     required
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium">إلى</span>
+                  <span className="font-semibold text-slate-700">إلى</span>
                   <input
                     type="time"
                     value={editingSlot.endTime}
                     onChange={(e) =>
                       setEditingSlot({ ...editingSlot, endTime: e.target.value })
                     }
-                    className="w-full rounded-lg border bg-background px-2.5 py-1.5"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-1.5 tabular-nums focus:bg-white focus:outline-none"
                     required
                   />
                 </label>
               </div>
 
+              {(() => {
+                const dur =
+                  timeToMinutes(editingSlot.endTime) - timeToMinutes(editingSlot.startTime);
+                return dur > 0 ? (
+                  <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
+                    <Clock className="size-3.5 text-slate-400" />
+                    <span>مدة الحصة: {dur} دقيقة</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800">
+                    <AlertTriangle className="size-3.5 shrink-0" />
+                    <span>وقت النهاية يجب أن يكون بعد وقت البداية.</span>
+                  </div>
+                );
+              })()}
+
               <label className="block space-y-1">
-                <span className="font-medium">نوع النشاط</span>
+                <span className="font-semibold text-slate-700">نوع النشاط</span>
                 <select
                   value={editingSlot.taskType}
                   onChange={(e) =>
@@ -591,7 +689,7 @@ export function WeeklyTimetable({
                       taskType: e.target.value as ReviewTaskType,
                     })
                   }
-                  className="w-full rounded-lg border bg-background px-2.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm focus:bg-white focus:outline-none"
                 >
                   {Object.entries(TASK_LABELS).map(([k, label]) => (
                     <option key={k} value={k}>
@@ -602,12 +700,12 @@ export function WeeklyTimetable({
               </label>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center justify-between border-t border-slate-100 pt-3">
               {!isNewSlot ? (
                 <button
                   type="button"
                   onClick={deleteEditingSlot}
-                  className="inline-flex items-center gap-1 text-xs text-destructive hover:underline"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
                 >
                   <Trash2 className="size-3.5" />
                   حذف الحصة
@@ -620,13 +718,16 @@ export function WeeklyTimetable({
                 <button
                   type="button"
                   onClick={() => setEditingSlot(null)}
-                  className="rounded-lg border px-3 py-1.5 text-xs"
+                  className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#1E293B] px-4 py-1.5 text-xs font-medium text-white"
+                  disabled={
+                    timeToMinutes(editingSlot.endTime) <= timeToMinutes(editingSlot.startTime)
+                  }
+                  className="rounded-xl bg-[#1E293B] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0F172A] disabled:opacity-50"
                 >
                   تطبيق
                 </button>

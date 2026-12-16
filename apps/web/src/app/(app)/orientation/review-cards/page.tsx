@@ -70,18 +70,20 @@ function ReviewCardsWorkspace() {
 
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [students, setStudents] = useState<StudentRow[]>([]);
-  const [studentQuery, setStudentQuery] = useState('');
   const [cardSearch, setCardSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'FINALIZED'>('ALL');
+  const [classFilter, setClassFilter] = useState('');
 
   const [singleOpen, setSingleOpen] = useState(Boolean(studentIdParam));
   const [batchOpen, setBatchOpen] = useState(
     Boolean(preselectedIds && preselectedIds.length > 0),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [approvingAll, setApprovingAll] = useState(false);
   const [printingTerm, setPrintingTerm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     setError(null);
@@ -92,7 +94,7 @@ function ReviewCardsWorkspace() {
         reviewCardsService.listPresets(),
         reviewCardsService.listCards({ targetTerm }),
         classesService.list(),
-        studentsService.list({ limit: 100, q: studentQuery.trim() || undefined }),
+        studentsService.list({ limit: 100 }),
         reviewCardsService.getImpact(targetTerm),
       ]);
       setReadiness(r);
@@ -104,18 +106,29 @@ function ReviewCardsWorkspace() {
       setImpact(imp);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات بطاقات المراجعة');
+    } finally {
+      setLoading(false);
     }
-  }, [targetTerm, referenceTerm, studentQuery]);
+  }, [targetTerm, referenceTerm]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const availableCardClasses = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const c of cards) {
+      map.set(c.classId, c.classNameAr);
+    }
+    return [...map.entries()].map(([id, code]) => ({ id, code }));
+  }, [cards]);
 
   const filteredCards = useMemo(() => {
     const q = cardSearch.trim().toLowerCase();
     return cards.filter((c) => {
       if (statusFilter === 'DRAFT' && c.status !== ReviewCardStatus.DRAFT) return false;
       if (statusFilter === 'FINALIZED' && c.status === ReviewCardStatus.DRAFT) return false;
+      if (classFilter && String(c.classId) !== classFilter) return false;
       if (!q) return true;
       const clsLabel = formatClassCodeAr(c.classNameAr).toLowerCase();
       return (
@@ -124,7 +137,7 @@ function ReviewCardsWorkspace() {
         clsLabel.includes(q)
       );
     });
-  }, [cards, cardSearch, statusFilter]);
+  }, [cards, cardSearch, statusFilter, classFilter]);
 
   const draftCount = useMemo(
     () => cards.filter((c) => c.status === ReviewCardStatus.DRAFT).length,
@@ -143,10 +156,12 @@ function ReviewCardsWorkspace() {
 
   async function handleApproveAll() {
     setError(null);
+    setNotice(null);
     setApprovingAll(true);
     try {
-      await reviewCardsService.approveAll(targetTerm);
+      const res = await reviewCardsService.approveAll(targetTerm);
       await loadAll();
+      setNotice(`تم اعتماد ${res.updatedCount} بطاقة بنجاح.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر اعتماد البطاقات');
     } finally {
@@ -346,6 +361,19 @@ function ReviewCardsWorkspace() {
         </div>
       )}
 
+      {notice && (
+        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="text-emerald-700 hover:underline"
+          >
+            إخفاء
+          </button>
+        </div>
+      )}
+
       {/* Tabs + bulk actions */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
         <div className="flex items-center gap-3">
@@ -410,6 +438,12 @@ function ReviewCardsWorkspace() {
 
       {tab === 'impact' ? (
         <ImpactTab impact={impact} />
+      ) : loading ? (
+        <div className="space-y-3 rounded-2xl border bg-white p-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+          ))}
+        </div>
       ) : (
         <ReviewCardsListSection
           totalCount={cards.length}
@@ -418,6 +452,9 @@ function ReviewCardsWorkspace() {
           onSearchChange={setCardSearch}
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
+          classFilter={classFilter}
+          onClassFilterChange={setClassFilter}
+          availableClasses={availableCardClasses}
           onOpenCard={(id) => void handleSelectCard(id)}
         />
       )}
@@ -430,7 +467,6 @@ function ReviewCardsWorkspace() {
         initialStudentId={studentIdParam ?? undefined}
         referenceTerm={referenceTerm}
         targetTerm={targetTerm}
-        onSearchChange={setStudentQuery}
         onGenerated={async (created) => {
           await loadAll();
           setSelectedCard(created);
@@ -446,8 +482,13 @@ function ReviewCardsWorkspace() {
         referenceTerm={referenceTerm}
         targetTerm={targetTerm}
         onPresetSaved={loadAll}
-        onGenerated={async () => {
+        onGenerated={async (res) => {
           await loadAll();
+          setNotice(
+            `تم توليد ${res.generatedCount} بطاقة بنجاح${
+              res.skippedFinalizedCount > 0 ? ` · تم تخطي ${res.skippedFinalizedCount} معتمدة` : ''
+            }${res.skippedNoGradesCount > 0 ? ` · ${res.skippedNoGradesCount} بدون علامات` : ''}`,
+          );
         }}
       />
 

@@ -21,6 +21,9 @@ export function ReviewCardsListSection({
   onSearchChange,
   statusFilter,
   onStatusFilterChange,
+  classFilter,
+  onClassFilterChange,
+  availableClasses,
   onOpenCard,
 }: {
   totalCount: number;
@@ -29,6 +32,9 @@ export function ReviewCardsListSection({
   onSearchChange: (v: string) => void;
   statusFilter: 'ALL' | 'DRAFT' | 'FINALIZED';
   onStatusFilterChange: (v: 'ALL' | 'DRAFT' | 'FINALIZED') => void;
+  classFilter?: string;
+  onClassFilterChange?: (v: string) => void;
+  availableClasses?: Array<{ id: number; code: string }>;
   onOpenCard: (id: number) => void;
 }) {
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -69,6 +75,22 @@ export function ReviewCardsListSection({
               </button>
             ))}
           </div>
+
+          {availableClasses && availableClasses.length > 1 && onClassFilterChange && (
+            <select
+              aria-label="تصفية حسب القسم"
+              value={classFilter ?? ''}
+              onChange={(e) => onClassFilterChange(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-1.5 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none"
+            >
+              <option value="">كل الأقسام</option>
+              {availableClasses.map((cls) => (
+                <option key={cls.id} value={String(cls.id)}>
+                  {formatClassCodeAr(cls.code)}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="flex items-center gap-3 text-xs text-slate-500">

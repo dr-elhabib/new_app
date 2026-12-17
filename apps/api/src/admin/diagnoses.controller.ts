@@ -35,10 +35,11 @@ export class AdminDiagnosesController {
   async list(
     @Query('q') q?: string,
     @Query('category') category?: string,
+    @Query('analysis') analysis?: string,
     @Query('sortBy') sortBy?: string,
     @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ): Promise<DiagnosisView[]> {
-    return this.diagnosesService.list({ q, category, sortBy, sortOrder });
+    return this.diagnosesService.list({ q, category, analysis, sortBy, sortOrder });
   }
 
   @Get('diagnoses/:id')

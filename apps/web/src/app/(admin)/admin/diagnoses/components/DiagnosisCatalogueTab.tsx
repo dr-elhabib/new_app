@@ -7,10 +7,20 @@ import type { DiagnosisView } from '@oriachad/shared';
 import {
   ListPage,
   type ListPageColumn,
+  type QuickFilterOption,
   type SortOption,
 } from '@/components/list-page';
 
 const PAGE_SIZE = 20;
+
+const ANALYSIS_FILTERS: QuickFilterOption[] = [
+  { id: 'ALL', label: 'الكل' },
+  { id: 'PAST_SCHOOLING', label: 'الماضي الدراسي' },
+  { id: 'TERM_ANALYSIS', label: 'تحليل نتائج الفصل' },
+  { id: 'STREAM_FIT', label: 'التوجيه المسبق' },
+  { id: 'PROGRESSIVE_ORIENTATION', label: 'التوجيه التدريجي' },
+  { id: 'EDUCATIONAL_ORGANIZATION', label: 'التنظيم التربوي' },
+];
 
 const SORT_OPTIONS: readonly SortOption[] = [
   { value: 'titleAr:asc', label: 'التشخيص (أ - ي)' },
@@ -24,6 +34,8 @@ export interface DiagnosisCatalogueTabProps {
   error: string | null;
   search: string;
   onSearchChange: (value: string) => void;
+  analysisFilter: string;
+  onAnalysisFilterChange: (value: string) => void;
   onClearFilters: () => void;
   currentView: 'list' | 'kanban';
   onViewChange: (view: 'list' | 'kanban') => void;
@@ -54,6 +66,8 @@ export function DiagnosisCatalogueTab({
   error,
   search,
   onSearchChange,
+  analysisFilter,
+  onAnalysisFilterChange,
   onClearFilters,
   currentView,
   onViewChange,
@@ -66,7 +80,7 @@ export function DiagnosisCatalogueTab({
 }: DiagnosisCatalogueTabProps) {
   const [page, setPage] = useState(1);
 
-  const hasActiveFilters = Boolean(search.trim());
+  const hasActiveFilters = Boolean(search.trim()) || analysisFilter !== 'ALL';
 
   const safePage = Math.min(
     page,
@@ -180,6 +194,12 @@ export function DiagnosisCatalogueTab({
           onSearchChange(val);
         }}
         searchPlaceholder="بحث في التشخيصات أو الوصف..."
+        quickFilters={ANALYSIS_FILTERS}
+        activeQuickFilter={analysisFilter}
+        onQuickFilterChange={(id) => {
+          setPage(1);
+          onAnalysisFilterChange(id);
+        }}
         sortOptions={SORT_OPTIONS}
         sortValue={`${sortBy}:${sortOrder}`}
         onSortChange={(val) => {

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type AdviserSupportDto,
+  type AnalysisCode,
   type DiagnosisSupport,
   type DiagnosisView,
   type DirectionShedDto,
@@ -23,6 +24,7 @@ import {
 export interface DiagnosisListFilters {
   q?: string;
   category?: string;
+  analysis?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
 }
@@ -52,6 +54,20 @@ export class DiagnosesRepository {
     const conditions = [isNull(diagnoses.archivedAt)];
     if (filters?.category) {
       conditions.push(eq(diagnoses.categoryAr, filters.category));
+    }
+    if (filters?.analysis) {
+      const linked = await executor
+        .selectDistinct({ diagnosisId: analysisRules.diagnosisId })
+        .from(analysisRules)
+        .where(
+          and(
+            eq(analysisRules.analysis, filters.analysis as AnalysisCode),
+            isNull(analysisRules.archivedAt),
+          ),
+        );
+      const linkedIds = linked.map((r) => r.diagnosisId);
+      if (linkedIds.length === 0) return [];
+      conditions.push(inArray(diagnoses.id, linkedIds));
     }
     if (filters?.q) {
       const q = `%${filters.q}%`;

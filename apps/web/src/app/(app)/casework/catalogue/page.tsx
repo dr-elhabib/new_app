@@ -14,12 +14,22 @@ import {
   ListPage,
   type ListPageAlertMessage,
   type ListPageColumn,
+  type QuickFilterOption,
   type SortOption,
 } from '@/components/list-page';
 import { diagnosesService } from '@/services/diagnoses.service';
 import { DiagnosisDetailDialog } from './components/DiagnosisDetailDialog';
 
 const PAGE_SIZE = 24;
+
+const ANALYSIS_FILTERS: QuickFilterOption[] = [
+  { id: 'ALL', label: 'الكل' },
+  { id: 'PAST_SCHOOLING', label: 'الماضي الدراسي' },
+  { id: 'TERM_ANALYSIS', label: 'تحليل نتائج الفصل' },
+  { id: 'STREAM_FIT', label: 'التوجيه المسبق' },
+  { id: 'PROGRESSIVE_ORIENTATION', label: 'التوجيه التدريجي' },
+  { id: 'EDUCATIONAL_ORGANIZATION', label: 'التنظيم التربوي' },
+];
 
 const SORT_OPTIONS: readonly SortOption[] = [
   { value: 'titleAr:asc', label: 'التشخيص (أ-ي)' },
@@ -44,6 +54,7 @@ export default function CaseworkCataloguePage() {
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [analysisFilter, setAnalysisFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<string>('titleAr');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [currentView, setCurrentView] = useState<'kanban' | 'list'>('list');
@@ -71,11 +82,16 @@ export default function CaseworkCataloguePage() {
     setLoadError(null);
 
     diagnosesService
-      .list({ q: debouncedSearch, sortBy, sortOrder })
+      .list({
+        q: debouncedSearch,
+        analysis: analysisFilter !== 'ALL' ? analysisFilter : undefined,
+        sortBy,
+        sortOrder,
+      })
       .then((data) => {
         if (cancelled) return;
         setDiagnoses(data);
-        if (!debouncedSearch.trim()) {
+        if (!debouncedSearch.trim() && analysisFilter === 'ALL') {
           setTotalCount(data.length);
         }
       })
@@ -92,13 +108,13 @@ export default function CaseworkCataloguePage() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, sortBy, sortOrder]);
+  }, [analysisFilter, debouncedSearch, sortBy, sortOrder]);
 
   useEffect(() => {
     return loadCatalogue();
   }, [loadCatalogue]);
 
-  const hasActiveFilters = Boolean(search.trim());
+  const hasActiveFilters = Boolean(search.trim()) || analysisFilter !== 'ALL';
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(diagnoses.length / PAGE_SIZE)));
 
@@ -115,6 +131,7 @@ export default function CaseworkCataloguePage() {
   const clearFilters = () => {
     setSearch('');
     setDebouncedSearch('');
+    setAnalysisFilter('ALL');
     setPage(1);
   };
 
@@ -245,6 +262,12 @@ export default function CaseworkCataloguePage() {
             setPage(1);
           }}
           searchPlaceholder="بحث في التشخيصات أو الوصف…"
+          quickFilters={ANALYSIS_FILTERS}
+          activeQuickFilter={analysisFilter}
+          onQuickFilterChange={(id) => {
+            setAnalysisFilter(id);
+            setPage(1);
+          }}
           sortOptions={SORT_OPTIONS}
           sortValue={`${sortBy}:${sortOrder}`}
           onSortChange={(val) => {

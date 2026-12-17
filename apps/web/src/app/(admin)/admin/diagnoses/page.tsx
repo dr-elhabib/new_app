@@ -27,9 +27,10 @@ export default function AdminDiagnosesPage() {
     'catalogue',
   );
 
-  // Search, sorting, view
+  // Search, filter, sorting, view
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [analysisFilter, setAnalysisFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<string>('titleAr');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [currentView, setCurrentView] = useState<'list' | 'kanban'>('list');
@@ -63,11 +64,16 @@ export default function AdminDiagnosesPage() {
     setLoadError(null);
 
     adminDiagnosesService
-      .list({ q: debouncedSearch, sortBy, sortOrder })
+      .list({
+        q: debouncedSearch,
+        analysis: analysisFilter !== 'ALL' ? analysisFilter : undefined,
+        sortBy,
+        sortOrder,
+      })
       .then((list) => {
         if (cancelled) return;
         setDiagnoses(list);
-        if (!debouncedSearch.trim()) {
+        if (!debouncedSearch.trim() && analysisFilter === 'ALL') {
           setTotalCount(list.length);
         }
       })
@@ -85,7 +91,7 @@ export default function AdminDiagnosesPage() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, sortBy, sortOrder]);
+  }, [analysisFilter, debouncedSearch, sortBy, sortOrder]);
 
   const loadSuggestions = useCallback(() => {
     setLoadingSuggestions(true);
@@ -125,6 +131,7 @@ export default function AdminDiagnosesPage() {
   const clearFilters = () => {
     setSearch('');
     setDebouncedSearch('');
+    setAnalysisFilter('ALL');
   };
 
   const handleArchiveDiag = async () => {
@@ -271,6 +278,8 @@ export default function AdminDiagnosesPage() {
             error={loadError}
             search={search}
             onSearchChange={setSearch}
+            analysisFilter={analysisFilter}
+            onAnalysisFilterChange={setAnalysisFilter}
             onClearFilters={clearFilters}
             currentView={currentView}
             onViewChange={setCurrentView}

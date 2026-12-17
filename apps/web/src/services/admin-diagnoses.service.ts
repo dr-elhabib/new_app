@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/api';
 
 export interface AdminDiagnosesListParams {
   category?: string;
+  analysis?: string;
   q?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
@@ -21,6 +22,7 @@ export const adminDiagnosesService = {
   list: (params: AdminDiagnosesListParams = {}) => {
     const sp = new URLSearchParams();
     if (params.category) sp.set('category', params.category);
+    if (params.analysis) sp.set('analysis', params.analysis);
     if (params.q?.trim()) sp.set('q', params.q.trim());
     if (params.sortBy) sp.set('sortBy', params.sortBy);
     if (params.sortOrder) sp.set('sortOrder', params.sortOrder);
